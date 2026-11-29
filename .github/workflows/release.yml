@@ -4,6 +4,7 @@ on:
   push:
     tags:
       - 'v*'
+  workflow_dispatch:
 
 permissions:
   contents: write
@@ -14,3 +15,4 @@ jobs:
     with:
       source_dir: .
       declaration: library.json
+      release: ${{ github.event_name == 'push' }}
