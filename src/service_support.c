@@ -3,6 +3,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "ascii_case.h"
 #include "spisor/definition.h"
 
 spisor_status service_out_of_memory(service_reply *reply) {
@@ -66,10 +67,6 @@ int service_push(cJSON *array, cJSON *item) {
     return 1;
 }
 
-static char lower_ascii(char value) {
-    return (value >= 'A' && value <= 'Z') ? (char)(value + 32) : value;
-}
-
 int service_contains_ignoring_case(const char *haystack, const char *needle) {
     size_t needle_length = strlen(needle);
     size_t haystack_length = strlen(haystack);
@@ -78,7 +75,7 @@ int service_contains_ignoring_case(const char *haystack, const char *needle) {
     }
     for (size_t start = 0; start + needle_length <= haystack_length; start++) {
         size_t offset = 0;
-        while (offset < needle_length && lower_ascii(haystack[start + offset]) == lower_ascii(needle[offset])) {
+        while (offset < needle_length && ascii_lower(haystack[start + offset]) == ascii_lower(needle[offset])) {
             offset++;
         }
         if (offset == needle_length) {

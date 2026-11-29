@@ -3,7 +3,7 @@
 #include <stdint.h>
 #include <string.h>
 
-#include "anthropic_header_names.h"
+#include "ascii_case.h"
 #include "definition_support.h"
 #include "spisor/definition.h"
 
@@ -127,7 +127,7 @@ static int read_milliseconds(const char *value, uint64_t *milliseconds) {
 static const char *header_value(const forebay_pair *headers, size_t header_count, const char *name) {
     const char *value = NULL;
     for (size_t index = 0; index < header_count; index++) {
-        if (anthropic_names_match(headers[index].name, name)) {
+        if (ascii_equals_ignoring_case(headers[index].name, name)) {
             value = headers[index].value;
         }
     }
