@@ -1,5 +1,6 @@
 #include "routing_arrival.h"
 
+#include "ascii_case.h"
 #include "answer_storage.h"
 #include "spisor/allocation.h"
 
@@ -22,7 +23,7 @@ static const char *header_value(const forebay_pair *headers, size_t count, const
         }
     }
     for (size_t index = 0; exact == NULL && index < count; index++) {
-        if (routing_equals_ignoring_case(headers[index].name, name)) {
+        if (ascii_equals_ignoring_case(headers[index].name, name)) {
             return header_value(headers, count, headers[index].name);
         }
     }
@@ -35,12 +36,12 @@ static int is_addressed_to_the_port(const forebay_pair *headers, size_t count, u
     char name[32];
     snprintf(address, sizeof address, LOOPBACK_ADDRESS ":%u", (unsigned)port);
     snprintf(name, sizeof name, LOOPBACK_NAME ":%u", (unsigned)port);
-    return host != NULL && (routing_equals_ignoring_case(host, address) || routing_equals_ignoring_case(host, name));
+    return host != NULL && (ascii_equals_ignoring_case(host, address) || ascii_equals_ignoring_case(host, name));
 }
 
 static int carries_an_origin(const forebay_pair *headers, size_t count) {
     for (size_t index = 0; index < count; index++) {
-        if (routing_equals_ignoring_case(headers[index].name, "origin")) {
+        if (ascii_equals_ignoring_case(headers[index].name, "origin")) {
             return 1;
         }
     }

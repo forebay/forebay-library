@@ -5,7 +5,7 @@
 #include <stdio.h>
 #include <string.h>
 
-#include "anthropic_header_names.h"
+#include "ascii_case.h"
 #include "anthropic_operations.h"
 #include "anthropic_reset_time.h"
 #include "definition_support.h"
@@ -36,18 +36,9 @@ typedef struct header_set {
     size_t count;
 } header_set;
 
-static int is_one_of(const char *name, const char *const *names, size_t count) {
-    for (size_t index = 0; index < count; index++) {
-        if (anthropic_names_match(name, names[index])) {
-            return 1;
-        }
-    }
-    return 0;
-}
-
 static forebay_pair *find_header(const header_set *set, const char *name) {
     for (size_t index = 0; index < set->count; index++) {
-        if (anthropic_names_match(set->pairs[index].name, name)) {
+        if (ascii_equals_ignoring_case(set->pairs[index].name, name)) {
             return &set->pairs[index];
         }
     }
@@ -73,7 +64,7 @@ static void set_header_if_absent(header_set *set, const char *name, const char *
 static void copy_upstream_headers(const forebay_anthropic_rate_limit_argument *argument, header_set *set) {
     for (size_t index = 0; index < argument->upstream_header_count; index++) {
         const forebay_pair *pair = &argument->upstream_headers[index];
-        if (!is_one_of(pair->name, DROPPED_HEADERS, sizeof DROPPED_HEADERS / sizeof DROPPED_HEADERS[0])) {
+        if (!ascii_is_one_of_ignoring_case(pair->name, DROPPED_HEADERS, sizeof DROPPED_HEADERS / sizeof DROPPED_HEADERS[0])) {
             set_header(set, pair->name, pair->value);
         }
     }

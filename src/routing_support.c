@@ -1,8 +1,8 @@
 #include "routing_support.h"
 
+#include "ascii_case.h"
 #include "spisor/allocation.h"
 
-#include <ctype.h>
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -269,28 +269,6 @@ int routing_compile_unserved_pattern(const routing_profile *profile, routing_pat
     return *pattern != NULL;
 }
 
-int routing_equals_ignoring_case(const char *left, const char *right) {
-    while (*left != '\0' && *right != '\0') {
-        if (tolower((unsigned char)*left) != tolower((unsigned char)*right)) {
-            return 0;
-        }
-        left++;
-        right++;
-    }
-    return *left == *right;
-}
-
-int routing_starts_with_ignoring_case(const char *text, const char *prefix) {
-    while (*prefix != '\0') {
-        if (*text == '\0' || tolower((unsigned char)*text) != tolower((unsigned char)*prefix)) {
-            return 0;
-        }
-        text++;
-        prefix++;
-    }
-    return 1;
-}
-
 const char *routing_header(const cJSON *headers, const char *name) {
     const cJSON *direct = cJSON_GetObjectItemCaseSensitive(headers, name);
     if (cJSON_IsString(direct)) {
@@ -298,7 +276,7 @@ const char *routing_header(const cJSON *headers, const char *name) {
     }
     const cJSON *entry = NULL;
     cJSON_ArrayForEach(entry, headers) {
-        if (cJSON_IsString(entry) && routing_equals_ignoring_case(entry->string, name)) {
+        if (cJSON_IsString(entry) && ascii_equals_ignoring_case(entry->string, name)) {
             return entry->valuestring;
         }
     }
