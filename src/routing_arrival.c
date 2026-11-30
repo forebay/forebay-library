@@ -1,7 +1,7 @@
 #include "routing_arrival.h"
 
-#include "ascii_case.h"
 #include "answer_storage.h"
+#include "ascii_case.h"
 #include "spisor/allocation.h"
 
 #include <stdio.h>
