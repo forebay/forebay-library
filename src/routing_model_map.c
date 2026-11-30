@@ -4,8 +4,6 @@
 
 #include "routing_tiers.h"
 
-#define DEFAULT_SLOT "default"
-
 static const char *text_of(const cJSON *entry, const char *member) {
     return cJSON_GetObjectItemCaseSensitive(entry, member)->valuestring;
 }
@@ -145,7 +143,7 @@ static cJSON *derived_copy(const cJSON *chain) {
 
 static cJSON *default_chain(const cJSON *map, const cJSON *tiers, const cJSON *catalog, const cJSON *stored_map,
                             const routing_profile *profile) {
-    cJSON *own = pick(catalog, stored_map, profile, DEFAULT_SLOT, NULL);
+    cJSON *own = pick(catalog, stored_map, profile, ROUTING_DEFAULT_SLOT, NULL);
     if (own == NULL || cJSON_GetArraySize(own) > 0) {
         return own;
     }
@@ -163,7 +161,7 @@ static cJSON *resolve_map(const cJSON *tiers, const cJSON *catalog, const cJSON 
         ok = ok && set_slot(map, tier->valuestring,
                             pick(catalog, stored_map, profile, tier->valuestring, tier->valuestring));
     }
-    ok = ok && set_slot(map, DEFAULT_SLOT, default_chain(map, tiers, catalog, stored_map, profile));
+    ok = ok && set_slot(map, ROUTING_DEFAULT_SLOT, default_chain(map, tiers, catalog, stored_map, profile));
     if (!ok) {
         cJSON_Delete(map);
         return NULL;

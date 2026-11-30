@@ -2,7 +2,6 @@
 
 #include <string.h>
 
-#define DEFAULT_SLOT "default"
 #define NOTICE_SWITCHED "model_switched"
 #define NOTICE_HEALED "healed"
 
@@ -44,11 +43,12 @@ static const cJSON *chain_serving_model(const cJSON *map, const char *requested)
 static const char *slot_for_model(const cJSON *map, const char *requested) {
     const cJSON *chain = NULL;
     cJSON_ArrayForEach(chain, map) {
-        if (strcmp(chain->string, DEFAULT_SLOT) != 0 && service_contains_ignoring_case(requested, chain->string)) {
+        if (strcmp(chain->string, ROUTING_DEFAULT_SLOT) != 0 &&
+            service_contains_ignoring_case(requested, chain->string)) {
             return chain->string;
         }
     }
-    return DEFAULT_SLOT;
+    return ROUTING_DEFAULT_SLOT;
 }
 
 static const cJSON *catalog_entry_for(const cJSON *catalog, const char *requested) {
@@ -82,7 +82,7 @@ static const cJSON *slot_chain_or_default(const cJSON *map, const char *slot) {
     if (cJSON_GetArraySize(chain) > 0) {
         return chain;
     }
-    return cJSON_GetObjectItemCaseSensitive(map, DEFAULT_SLOT);
+    return cJSON_GetObjectItemCaseSensitive(map, ROUTING_DEFAULT_SLOT);
 }
 
 static int primary_is_derived(const cJSON *chain) {
@@ -108,7 +108,7 @@ static int resolve_chain(const cJSON *map, const cJSON *catalog, const char *req
     }
     if (resolved->chain == NULL) {
         const char *slot = slot_for_model(map, requested);
-        if (strcmp(slot, DEFAULT_SLOT) == 0 && requested[0] != '\0') {
+        if (strcmp(slot, ROUTING_DEFAULT_SLOT) == 0 && requested[0] != '\0') {
             const cJSON *offered = catalog_entry_for(catalog, requested);
             if (offered != NULL) {
                 resolved->owned_chain = single_chain(offered);

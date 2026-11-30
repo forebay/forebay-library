@@ -9,6 +9,9 @@
 #include "routing_pattern.h"
 #include "service_support.h"
 
+/** The model map slot a request falls back to when it names no other. */
+#define ROUTING_DEFAULT_SLOT "default"
+
 /** The cause of a refusal; a NULL return with refused clear means memory ran out. */
 typedef struct routing_refusal {
     int refused;
@@ -64,12 +67,6 @@ routing_pattern *routing_compile_profile_pattern(const char *member, const char 
  */
 int routing_compile_unserved_pattern(const routing_profile *profile, routing_pattern **pattern,
                                      routing_refusal *refusal);
-
-/** Whether left and right are equal comparing ASCII letters without regard to case. */
-int routing_equals_ignoring_case(const char *left, const char *right);
-
-/** Whether text begins with prefix, comparing ASCII letters without regard to case. */
-int routing_starts_with_ignoring_case(const char *text, const char *prefix);
 
 /** The exact key first, then the first key matching ignoring case, as the JavaScript Headers API reads; NULL when
  * absent or not a string. */

@@ -3,7 +3,7 @@
 #include <string.h>
 
 #include "answer_storage.h"
-#include "anthropic_header_names.h"
+#include "ascii_case.h"
 
 static const char *const NOT_FORWARDED[] = {"authorization",
                                             "x-api-key",
@@ -33,7 +33,7 @@ static const char *lowered_copy(void **storage, const char *name) {
     size_t length = strlen(name);
     char *copy = forebay_storage_allocate(storage, length + 1);
     for (size_t index = 0; copy != NULL && index < length; index++) {
-        copy[index] = anthropic_ascii_lower(name[index]);
+        copy[index] = ascii_lower(name[index]);
     }
     return copy;
 }
