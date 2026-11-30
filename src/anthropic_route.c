@@ -2,8 +2,8 @@
 
 #include <string.h>
 
-#include "anthropic_header_names.h"
 #include "anthropic_operations.h"
+#include "ascii_case.h"
 #include "definition_support.h"
 #include "spisor/definition.h"
 
@@ -24,8 +24,8 @@ static int has_prefix(const char *path, size_t length, const char *prefix) {
 }
 
 static uint32_t kind_of(const char *method, const char *path, size_t length) {
-    int is_get = anthropic_names_match(method, "GET");
-    if (anthropic_names_match(method, "POST") && is_path(path, length, MESSAGES_PATH)) {
+    int is_get = ascii_equals_ignoring_case(method, "GET");
+    if (ascii_equals_ignoring_case(method, "POST") && is_path(path, length, MESSAGES_PATH)) {
         return FOREBAY_ANTHROPIC_ROUTE_MESSAGES;
     }
     if (is_get && (is_path(path, length, MODELS_PATH) || is_path(path, length, MODELS_PATH "/"))) {

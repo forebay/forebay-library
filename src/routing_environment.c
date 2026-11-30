@@ -1,5 +1,6 @@
 #include "routing_environment.h"
 
+#include "ascii_case.h"
 #include "spisor/allocation.h"
 
 #include <ctype.h>
@@ -10,25 +11,12 @@
 #include "spisor/json_file.h"
 #include "spisor/path.h"
 
-#define DEFAULT_SLOT "default"
-
-static int equals_ignoring_case(const char *left, const char *right) {
-    while (*left != '\0' && *right != '\0') {
-        if (tolower((unsigned char)*left) != tolower((unsigned char)*right)) {
-            return 0;
-        }
-        left++;
-        right++;
-    }
-    return *left == *right;
-}
-
 /** The variable as the host's environment matches names: exact, and on Windows ignoring case too. */
 static const char *variable(const cJSON *environment, const char *name) {
     const cJSON *entry = cJSON_GetObjectItemCaseSensitive(environment, name);
     if (!cJSON_IsString(entry) && SERVICE_WINDOWS) {
         cJSON_ArrayForEach(entry, environment) {
-            if (equals_ignoring_case(entry->string, name)) {
+            if (ascii_equals_ignoring_case(entry->string, name)) {
                 break;
             }
         }
@@ -176,7 +164,7 @@ static const cJSON *usable_primary(const cJSON *chain) {
 
 static int add_tier_pair(cJSON *environment, const cJSON *variables, const cJSON *chain) {
     const cJSON *primary = usable_primary(chain);
-    if (primary == NULL || strcmp(chain->string, DEFAULT_SLOT) == 0) {
+    if (primary == NULL || strcmp(chain->string, ROUTING_DEFAULT_SLOT) == 0) {
         return 1;
     }
     char upper[256];
@@ -185,7 +173,7 @@ static int add_tier_pair(cJSON *environment, const cJSON *variables, const cJSON
         length = sizeof(upper) - 1;
     }
     for (size_t index = 0; index < length; index++) {
-        upper[index] = (char)toupper((unsigned char)chain->string[index]);
+        upper[index] = ascii_upper(chain->string[index]);
     }
     upper[length] = '\0';
     return add_pair(environment, variables, upper, primary);
@@ -199,7 +187,7 @@ static int add_model_pairs(cJSON *environment, const cJSON *variables, const cJS
         }
     }
     const char *default_variable = text_member(variables, "model");
-    const cJSON *primary = usable_primary(cJSON_GetObjectItemCaseSensitive(map, DEFAULT_SLOT));
+    const cJSON *primary = usable_primary(cJSON_GetObjectItemCaseSensitive(map, ROUTING_DEFAULT_SLOT));
     if (primary == NULL || default_variable == NULL) {
         return 1;
     }

@@ -1,5 +1,6 @@
 #include "routing_headers.h"
 
+#include "ascii_case.h"
 #include "spisor/allocation.h"
 
 #include <ctype.h>
@@ -16,27 +17,18 @@ static const char *const HOP_BY_HOP[] = {"connection", "keep-alive", "proxy-conn
                                          "upgrade",    "te",         "trailer"};
 static const char *const REFRAMED[] = {"content-encoding", "content-length"};
 
-static int is_one_of(const char *name, const char *const *names, size_t count) {
-    for (size_t index = 0; index < count; index++) {
-        if (routing_equals_ignoring_case(name, names[index])) {
-            return 1;
-        }
-    }
-    return 0;
-}
-
 static int is_hop_by_hop(const char *name) {
-    return is_one_of(name, HOP_BY_HOP, sizeof(HOP_BY_HOP) / sizeof(HOP_BY_HOP[0])) ||
-           routing_starts_with_ignoring_case(name, PROXY_PREFIX);
+    return ascii_is_one_of_ignoring_case(name, HOP_BY_HOP, sizeof(HOP_BY_HOP) / sizeof(HOP_BY_HOP[0])) ||
+           ascii_starts_with_ignoring_case(name, PROXY_PREFIX);
 }
 
 static int is_reframed(const char *name) {
-    return is_one_of(name, REFRAMED, sizeof(REFRAMED) / sizeof(REFRAMED[0]));
+    return ascii_is_one_of_ignoring_case(name, REFRAMED, sizeof(REFRAMED) / sizeof(REFRAMED[0]));
 }
 
 static int token_names(const char *start, const char *end, const char *name) {
     for (; start < end && *name != '\0'; start++, name++) {
-        if (tolower((unsigned char)*start) != tolower((unsigned char)*name)) {
+        if (ascii_lower(*start) != ascii_lower(*name)) {
             return 0;
         }
     }
@@ -87,13 +79,13 @@ cJSON *routing_end_to_end_headers(const cJSON *headers, int rewritten) {
 }
 
 static int is_set_by_the_proxy(const char *name) {
-    return routing_equals_ignoring_case(name, "host") || routing_equals_ignoring_case(name, "content-length");
+    return ascii_equals_ignoring_case(name, "host") || ascii_equals_ignoring_case(name, "content-length");
 }
 
 /** The key the placeholder authorization carries: what follows a `Bearer ` scheme, or the whole value without one. */
 static const char *placeholder_key(const char *placeholder) {
     static const char scheme[] = "Bearer ";
-    return routing_starts_with_ignoring_case(placeholder, scheme) ? placeholder + sizeof scheme - 1 : placeholder;
+    return ascii_starts_with_ignoring_case(placeholder, scheme) ? placeholder + sizeof scheme - 1 : placeholder;
 }
 
 /** The placeholder authorization a client sent, and the names of the headers its protocol carries a key in. */
@@ -105,7 +97,7 @@ typedef struct placeholder_credential {
 static int is_key_header(const char *name, const cJSON *key_headers) {
     const cJSON *key_header;
     cJSON_ArrayForEach(key_header, key_headers) {
-        if (routing_equals_ignoring_case(name, key_header->valuestring)) {
+        if (ascii_equals_ignoring_case(name, key_header->valuestring)) {
             return 1;
         }
     }
@@ -113,7 +105,7 @@ static int is_key_header(const char *name, const cJSON *key_headers) {
 }
 
 static int is_placeholder_credential(const cJSON *entry, const placeholder_credential *placeholder) {
-    if (routing_equals_ignoring_case(entry->string, "authorization")) {
+    if (ascii_equals_ignoring_case(entry->string, "authorization")) {
         return strcmp(entry->valuestring, placeholder->authorization) == 0;
     }
     return is_key_header(entry->string, placeholder->key_headers) &&

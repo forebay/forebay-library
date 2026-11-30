@@ -1,8 +1,8 @@
 #include "routing_upstream.h"
 
+#include "ascii_case.h"
 #include "spisor/allocation.h"
 
-#include <ctype.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -12,10 +12,10 @@
 #define UPSTREAM_FIX "give the profile an upstream such as https://api.example.com"
 
 static size_t scheme_length(const char *upstream) {
-    if (routing_starts_with_ignoring_case(upstream, SCHEME_HTTP)) {
+    if (ascii_starts_with_ignoring_case(upstream, SCHEME_HTTP)) {
         return strlen(SCHEME_HTTP);
     }
-    if (routing_starts_with_ignoring_case(upstream, SCHEME_HTTPS)) {
+    if (ascii_starts_with_ignoring_case(upstream, SCHEME_HTTPS)) {
         return strlen(SCHEME_HTTPS);
     }
     return 0;
@@ -31,7 +31,7 @@ static size_t trimmed_path_length(const char *path) {
 
 static void lower_case(char *text, size_t length) {
     for (size_t index = 0; index < length; index++) {
-        text[index] = (char)tolower((unsigned char)text[index]);
+        text[index] = ascii_lower(text[index]);
     }
 }
 
