@@ -15,32 +15,37 @@
     {
       "id": "github:1434914426",
       "importName": "library",
-      "commit": "01059db9ad24e605d82412338ba7f09d537d4e35"
+      "commit": "0b596582670920871f88131af58090c35413bdda"
     },
     {
       "id": "github:1455223370",
       "importName": "core",
-      "commit": "fba572ac6fc61ab719dd331a5409796c06ef23b4"
+      "commit": "15800809b3ee4fdb7aba4d43fe2e6f3015ab26a6"
     },
     {
       "id": "github:1456093642",
       "importName": "standard",
-      "commit": "832decb50711a34db9bf0d572f26fc4a52e5046f"
+      "commit": "c94bdf2b6e8dd1ba4930a584fafb2e14a2c43145"
     },
     {
       "id": "github:1457141747",
       "importName": "c",
-      "commit": "89b98aea33e2704f7f3bcd5def7208d49ac006b9"
+      "commit": "f2deb90ac195aeb541a846c3d166e21467081c2c"
+    },
+    {
+      "id": "github:1472199689",
+      "importName": "naula",
+      "commit": "78e7ba4e19543de2e1b0dfe873e39e0cf9f2da5b"
     },
     {
       "id": "github:1427561829",
       "importName": "typescript",
-      "commit": "4f714ea850005e007e5707dbe424c5e2a6aed0e1"
+      "commit": "e60adefd969d597dd557f429b01f364847fa9fb7"
     },
     {
       "id": "github:1350572676",
       "importName": "java",
-      "commit": "1026283c49702dcb8d0a80eb315bc07641e06d3b"
+      "commit": "dae5e847b711a35d63d2111a49e593d94e69efe3"
     }
   ]
 }

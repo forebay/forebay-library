@@ -37,6 +37,8 @@ add_test(NAME sources_are_ascii
 add_test(NAME public_headers_are_ascii
     COMMAND ${CMAKE_COMMAND} -DDIRECTORY=${PROJECT_SOURCE_DIR}/include
         -P ${forebay_spisor_test_directory}/ascii_check.cmake)
+add_test(NAME install_pins_test
+    COMMAND ${CMAKE_COMMAND} -DREPO=${PROJECT_SOURCE_DIR} -P ${spisor_library_SOURCE_DIR}/cmake/check_install_pins.cmake)
 
 include(${spisor_library_SOURCE_DIR}/cmake/header_isolation.cmake)
 file(GLOB forebay_isolated_headers CONFIGURE_DEPENDS ${PROJECT_SOURCE_DIR}/include/forebay/*.h)
