@@ -2,8 +2,8 @@
 
 #include <string.h>
 
-#include "ascii_case.h"
 #include "anthropic_operations.h"
+#include "ascii_case.h"
 #include "definition_support.h"
 #include "spisor/definition.h"
 

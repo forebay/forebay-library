@@ -8,6 +8,11 @@ static inline char ascii_lower(char letter) {
     return letter >= 'A' && letter <= 'Z' ? (char)(letter - 'A' + 'a') : letter;
 }
 
+/** `letter` in upper case when it is an ASCII small letter, else unchanged, whatever the C locale. */
+static inline char ascii_upper(char letter) {
+    return letter >= 'a' && letter <= 'z' ? (char)(letter - 'a' + 'A') : letter;
+}
+
 static inline int ascii_equals_ignoring_case(const char *left, const char *right) {
     for (; *left != '\0' && *right != '\0'; left++, right++) {
         if (ascii_lower(*left) != ascii_lower(*right)) {

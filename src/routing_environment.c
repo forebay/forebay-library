@@ -173,7 +173,7 @@ static int add_tier_pair(cJSON *environment, const cJSON *variables, const cJSON
         length = sizeof(upper) - 1;
     }
     for (size_t index = 0; index < length; index++) {
-        upper[index] = (char)toupper((unsigned char)chain->string[index]);
+        upper[index] = ascii_upper(chain->string[index]);
     }
     upper[length] = '\0';
     return add_pair(environment, variables, upper, primary);
