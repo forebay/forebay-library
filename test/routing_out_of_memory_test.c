@@ -329,34 +329,6 @@ static void every_failure_of_the_steps(allocation_failure_mode mode) {
     routing->release_step_answer(NULL, &answer);
 }
 
-static const forebay_application application = {sizeof(forebay_application), "BASE_URL", "TOKEN", "placeholder",
-                                                 NULL, 0, NULL, NULL, NULL, NULL};
-
-/**
- * A port out of range is MALFORMED before anything is allocated, so memory running out cannot answer it.
- *
- * @implNote With no refusal to fill, since filling one is itself an allocation.
- */
-static void a_port_out_of_range_is_malformed_without_memory(uint32_t port) {
-    const forebay_routing_definition *routing = routing_definition();
-    forebay_environment_argument argument = SPISOR_INIT(forebay_environment_argument);
-    forebay_environment_answer answer = SPISOR_INIT(forebay_environment_answer);
-    char label[64];
-    snprintf(label, sizeof label, "environment on port %u", (unsigned)port);
-    argument.slots = slots;
-    argument.slot_count = 1;
-    argument.port = port;
-    argument.user_home = "/home";
-    argument.application = &application;
-    fail_allocation(FAIL_EVERY_LATER_ALLOCATION, 1);
-    spisor_status status = routing->environment(NULL, &argument, &answer, NULL);
-    spisor_memory_fail_at(0);
-    if (status != SPISOR_MALFORMED) {
-        support_failf(label, "answered %d with no memory to spare", (int)status);
-    }
-    routing->release_environment_answer(NULL, &answer);
-}
-
 int main(void) {
     spisor_json_use_library_allocator();
     char *list = support_read_text(ROUTING_VECTOR_LIST);
@@ -378,8 +350,6 @@ int main(void) {
     every_failure_of_the_steps(FAIL_ONE_ALLOCATION);
     every_failure_of_the_steps(FAIL_EVERY_LATER_ALLOCATION);
     a_refused_timer_reported_again_does_what_it_would_have();
-    a_port_out_of_range_is_malformed_without_memory(0);
-    a_port_out_of_range_is_malformed_without_memory(70000);
     printf("routing_out_of_memory_test: %d vectors and the steps, every allocation failed singly and for good\n",
            count);
     return support_summary("routing_out_of_memory_test");

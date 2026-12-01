@@ -72,7 +72,6 @@ add_library(forebay_objects OBJECT
     src/routing_catalog_kept.c
     src/routing_definition.c
     src/routing_definition_step.c
-    src/routing_environment.c
     src/routing_failure.c
     src/routing_headers.c
     src/routing_limits.c
