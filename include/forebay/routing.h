@@ -4,13 +4,12 @@
 /**
  * @file
  * forebay-library's `routing` service: the proxy's decisions, from whether a request is admitted, through which
- * provider and model serve it and what to do when one fails, to the environment an application starts with. Every
- * decision reads only its argument, apart from `environment`'s state file and a catalog, the one state routing keeps,
- * which the host opens and hands back. A size-prefixed struct is read only up to its `size`; an array element has no
- * size, and changes only with the declaration's version. Text the caller hands in is NUL-terminated UTF-8 borrowed for
- * the call; what an answer or a refusal points at is the provider's until the release for its kind. An array is
- * `count` elements at its pointer, which may be NULL only when `count` is 0. In a list of `forebay_pair`, headers or
- * environment variables, a later pair with a name already given replaces the earlier one.
+ * provider and model serve it, to what to do when one fails. Every decision reads only its argument, apart from a
+ * catalog, the one state routing keeps, which the host opens and hands back. A size-prefixed struct is read only up to
+ * its `size`; an array element has no size, and changes only with the declaration's version. Text the caller hands in
+ * is NUL-terminated UTF-8 borrowed for the call; what an answer or a refusal points at is the provider's until the
+ * release for its kind. An array is `count` elements at its pointer, which may be NULL only when `count` is 0. In a
+ * list of `forebay_pair`, headers, a later pair with a name already given replaces the earlier one.
  */
 
 #include <stddef.h>
@@ -615,59 +614,6 @@ typedef struct forebay_failure_answer {
 } forebay_failure_answer;
 
 /**
- * Where an application's own login keeps its state: `name` in the directory `directory_variable` names, or home.
- * First shape ends at `member`.
- */
-typedef struct forebay_state_file {
-    uint32_t size;
-    const char *directory_variable;
-    const char *name;
-    const char *member;
-} forebay_state_file;
-
-/**
- * How an application is pointed at the proxy: the variable naming its base URL, the placeholder credential it needs,
- * the variables of its own login and, NULL for none, its state file, and the variables naming its model, each NULL
- * when it has none. First shape ends at `model_variable`.
- */
-typedef struct forebay_application {
-    uint32_t size;
-    const char *base_url_variable;
-    const char *placeholder_variable;
-    const char *placeholder_value;
-    const char *const *own_login_variables;
-    size_t own_login_variable_count;
-    const forebay_state_file *state_file;
-    const char *tier_model_variable;
-    const char *tier_model_name_variable;
-    const char *model_variable;
-} forebay_application;
-
-/**
- * The environment an application starts with, from the one it would have had, pointed at the proxy on `port`, from 1
- * to 65535. First shape ends at `application`.
- */
-typedef struct forebay_environment_argument {
-    uint32_t size;
-    const forebay_slot *slots;
-    size_t slot_count;
-    uint32_t port;
-    uint32_t providers_enabled;
-    const forebay_pair *environment;
-    size_t environment_count;
-    const char *user_home;
-    const forebay_application *application;
-} forebay_environment_argument;
-
-/** The whole environment to start the application with. First shape ends at `storage`. */
-typedef struct forebay_environment_answer {
-    uint32_t size;
-    const forebay_pair *environment;
-    size_t environment_count;
-    void *storage;
-} forebay_environment_answer;
-
-/**
  * The routing service. Every operation answers MALFORMED, before it allocates, for an argument or an answer absent
  * or short of its first shape, an answer that is not empty, a required text that is NULL, an array NULL beside a
  * nonzero count, or an enum value the header does not name; REFUSED, with the refusal saying what to repair; and
@@ -706,8 +652,6 @@ typedef struct forebay_routing_definition {
     /** REFUSED for a failure routing has no reply for. */
     spisor_status (*failure)(void *context, const forebay_failure_argument *argument, forebay_failure_answer *answer,
                              spisor_refusal *refusal);
-    spisor_status (*environment)(void *context, const forebay_environment_argument *argument,
-                                 forebay_environment_answer *answer, spisor_refusal *refusal);
     void (*release_tiers_answer)(void *context, forebay_tiers_answer *answer);
     void (*release_model_map_answer)(void *context, forebay_model_map_answer *answer);
     void (*release_resolve_answer)(void *context, forebay_resolve_answer *answer);
@@ -719,7 +663,6 @@ typedef struct forebay_routing_definition {
     void (*release_reply_headers_answer)(void *context, forebay_reply_headers_answer *answer);
     void (*release_port_answer)(void *context, forebay_port_answer *answer);
     void (*release_failure_answer)(void *context, forebay_failure_answer *answer);
-    void (*release_environment_answer)(void *context, forebay_environment_answer *answer);
     void (*release_refusal)(void *context, spisor_refusal *refusal);
     /**
      * Every model id the catalog serves, once as the first provider offers it, each with its name and limits filled
