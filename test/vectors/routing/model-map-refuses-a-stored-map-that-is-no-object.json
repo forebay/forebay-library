@@ -1,5 +1,5 @@
 {
-  "source": "ModelMapTest.normalizeChain_null_returnsEmptyList",
+  "source": "a stored map that is no object is refused",
   "function": "modelMap",
   "argument": {
     "profile": {
@@ -25,21 +25,15 @@
     },
     "settings": {
       "routing": {
-        "modelMap": {
-          "opus": null
-        }
+        "modelMap": [
+          "opus"
+        ]
       }
     },
     "models": {}
   },
   "result": {
-    "map": {
-      "opus": [],
-      "sonnet": [],
-      "haiku": [],
-      "fable": [],
-      "default": []
-    },
-    "healed": []
+    "refused": "the stored model map routing.modelMap is no object of tiers to lists of models",
+    "fix": "store routing.modelMap as an object of tiers to lists of {provider, model, name}"
   }
 }

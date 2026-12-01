@@ -26,10 +26,12 @@
     "settings": {
       "routing": {
         "modelMap": {
-          "default": {
-            "provider": "a",
-            "model": "m1"
-          }
+          "default": [
+            {
+              "provider": "a",
+              "model": "m1"
+            }
+          ]
         }
       }
     },

@@ -1,6 +1,9 @@
 #include "routing_model_map.h"
 
+#include <stdio.h>
 #include <string.h>
+
+#include "spisor/model_map.h"
 
 #include "routing_tiers.h"
 
@@ -213,7 +216,30 @@ static cJSON *answer_for(const cJSON *tiers, const cJSON *catalog, const cJSON *
 static const cJSON *stored_map_of(const cJSON *settings, const cJSON *empty) {
     const cJSON *routing = cJSON_GetObjectItemCaseSensitive(settings, "routing");
     const cJSON *declared = cJSON_GetObjectItemCaseSensitive(routing, "modelMap");
-    return cJSON_IsObject(declared) ? declared : empty;
+    return declared == NULL ? empty : declared;
+}
+
+/**
+ * Refuses a stored map of any shape but spisor/model_map.h's, naming the slot at fault; 0 when it is one.
+ *
+ * @implNote A map of another shape is refused rather than reshaped, so it is repaired where it is stored and every
+ * reader of it, the front door's launch included, reads the one shape.
+ */
+static int refuses_stored_map(const cJSON *stored, service_reply *reply, spisor_status *status) {
+    const char *fault = spisor_model_map_fault(stored);
+    char cause[320];
+    if (fault == NULL) {
+        return 0;
+    }
+    if (fault[0] == '\0') {
+        snprintf(cause, sizeof cause, "the stored model map routing.modelMap is no object of tiers to lists of models");
+    } else {
+        snprintf(cause, sizeof cause, "the stored model map routing.modelMap holds %.200s as no list of {provider, model, name}",
+                 fault);
+    }
+    *status = service_refuse(cause, "store routing.modelMap as an object of tiers to lists of {provider, model, name}",
+                             reply);
+    return 1;
 }
 
 static spisor_status answer_call(const cJSON *profile_json, const cJSON *settings, const cJSON *models,
@@ -234,11 +260,16 @@ static spisor_status answer_call(const cJSON *profile_json, const cJSON *setting
         return refusal.refused ? routing_answer_refusal(&refusal, reply)
                                : service_answer(NULL, reply);
     }
-    cJSON *catalog = routing_catalog(models, unserved);
     cJSON *empty = cJSON_CreateObject();
-    cJSON *result = (catalog == NULL || empty == NULL)
-                        ? NULL
-                        : answer_for(tiers, catalog, stored_map_of(settings, empty), &profile);
+    const cJSON *stored = empty == NULL ? NULL : stored_map_of(settings, empty);
+    if (stored != NULL && refuses_stored_map(stored, reply, &status)) {
+        cJSON_Delete(empty);
+        cJSON_Delete(tiers);
+        routing_pattern_free(unserved);
+        return status;
+    }
+    cJSON *catalog = routing_catalog(models, unserved);
+    cJSON *result = (catalog == NULL || empty == NULL) ? NULL : answer_for(tiers, catalog, stored, &profile);
     status = service_answer(result, reply);
     cJSON_Delete(tiers);
     cJSON_Delete(catalog);

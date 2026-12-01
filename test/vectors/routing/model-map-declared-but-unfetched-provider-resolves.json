@@ -25,10 +25,12 @@
     "settings": {
       "routing": {
         "modelMap": {
-          "opus": {
-            "provider": "newprov",
-            "model": "newprov-model-1"
-          }
+          "opus": [
+            {
+              "provider": "newprov",
+              "model": "newprov-model-1"
+            }
+          ]
         }
       }
     },

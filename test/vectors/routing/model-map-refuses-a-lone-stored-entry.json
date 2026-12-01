@@ -1,0 +1,42 @@
+{
+  "source": "a stored slot holding one entry rather than a list of them is refused where it is read, never reshaped",
+  "function": "modelMap",
+  "argument": {
+    "profile": {
+      "defaultContext": 200000,
+      "defaultOutput": 64000,
+      "upstream": "http://127.0.0.1:1",
+      "tierSourceProvider": "antigravity",
+      "tierOrder": [
+        "opus",
+        "sonnet",
+        "haiku",
+        "fable"
+      ],
+      "tierFallback": [
+        "opus",
+        "sonnet",
+        "haiku",
+        "fable"
+      ],
+      "tierRegex": "^claude-([a-z]+)-\\d",
+      "envPrefix": "ANTHROPIC",
+      "nativeModelPattern": null
+    },
+    "settings": {
+      "routing": {
+        "modelMap": {
+          "opus": {
+            "provider": "antigravity",
+            "model": "m-opus"
+          }
+        }
+      }
+    },
+    "models": {}
+  },
+  "result": {
+    "refused": "the stored model map routing.modelMap holds opus as no list of {provider, model, name}",
+    "fix": "store routing.modelMap as an object of tiers to lists of {provider, model, name}"
+  }
+}
