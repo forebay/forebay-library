@@ -40,7 +40,7 @@ model map a slot per tier and the default, each served by `forebay_assignment`s 
 | operation | decides |
 | --- | --- |
 | `tiers` | the tiers: `tier_regex` group 1 over the tier source's ranking, ordered by `tier_order`, unknown last |
-| `model_map` | the map stored in the user's settings, its entries kept, healed within their provider, or derived, and whether it healed |
+| `model_map` | the map stored in the user's settings, its entries kept, healed within their provider, or derived, and whether it healed; a stored map of any shape but spisor/library's `include/spisor/model_map.h` (an object of tiers to lists of `{provider, model, name?}`) is refused naming the slot at fault, never reshaped |
 | `resolve` | the chain and its notices for a requested model: exact id, tier keyword, an offered model, then the default |
 | `outcome` | whether a response was rate limited (on 429) and its reset: the retry hint in milliseconds when given, else the `retry-after` header in seconds |
 | `step` | the next thing a proxy plugin does for one request, the log lines to write, and the walk to hand back with the report of what happened |

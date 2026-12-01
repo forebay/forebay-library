@@ -1,5 +1,5 @@
 {
-  "source": "ModelMapTest.normalizeChain_legacyObject_becomesSingleElementList",
+  "source": "a stored chain holding an entry with no model is refused, never filtered",
   "function": "modelMap",
   "argument": {
     "profile": {
@@ -26,39 +26,22 @@
     "settings": {
       "routing": {
         "modelMap": {
-          "opus": {
-            "provider": "antigravity",
-            "model": "m-opus"
-          }
+          "opus": [
+            {
+              "provider": "antigravity",
+              "model": "m-opus"
+            },
+            {
+              "provider": "antigravity"
+            }
+          ]
         }
       }
     },
     "models": {}
   },
   "result": {
-    "map": {
-      "opus": [
-        {
-          "provider": "antigravity",
-          "model": "m-opus",
-          "name": "m-opus",
-          "derived": false
-        }
-      ],
-      "sonnet": [],
-      "haiku": [],
-      "fable": [],
-      "default": [
-        {
-          "provider": "antigravity",
-          "model": "m-opus",
-          "name": "m-opus",
-          "derived": true
-        }
-      ]
-    },
-    "healed": [
-      "default"
-    ]
+    "refused": "the stored model map routing.modelMap holds opus as no list of {provider, model, name}",
+    "fix": "store routing.modelMap as an object of tiers to lists of {provider, model, name}"
   }
 }

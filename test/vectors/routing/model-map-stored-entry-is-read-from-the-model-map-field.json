@@ -27,10 +27,12 @@
       "routing": {
         "unrelated": true,
         "modelMap": {
-          "opus": {
-            "provider": "antigravity",
-            "model": "m-opus"
-          }
+          "opus": [
+            {
+              "provider": "antigravity",
+              "model": "m-opus"
+            }
+          ]
         }
       }
     },
