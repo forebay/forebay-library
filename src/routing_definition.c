@@ -9,7 +9,6 @@
 #include "routing_arguments.h"
 #include "routing_arrival.h"
 #include "routing_catalog.h"
-#include "routing_environment.h"
 #include "routing_failure.h"
 #include "routing_headers.h"
 #include "routing_limits.h"
@@ -41,10 +40,6 @@
 #define PORT_ANSWER_SHAPE SPISOR_SHAPE_THROUGH(forebay_port_answer, storage)
 #define FAILURE_SHAPE SPISOR_SHAPE_THROUGH(forebay_failure_argument, detail)
 #define FAILURE_ANSWER_SHAPE SPISOR_SHAPE_THROUGH(forebay_failure_answer, storage)
-#define ENVIRONMENT_SHAPE SPISOR_SHAPE_THROUGH(forebay_environment_argument, application)
-#define ENVIRONMENT_ANSWER_SHAPE SPISOR_SHAPE_THROUGH(forebay_environment_answer, storage)
-#define APPLICATION_SHAPE SPISOR_SHAPE_THROUGH(forebay_application, model_variable)
-#define STATE_FILE_SHAPE SPISOR_SHAPE_THROUGH(forebay_state_file, member)
 
 spisor_status routing_decide(routing_decision decision, cJSON *argument, routing_answer_filler fill, void *answer,
                              void **storage, size_t shape, spisor_refusal *refusal) {
@@ -385,102 +380,6 @@ static spisor_status failure(void *context, const forebay_failure_argument *argu
                           &answer->storage, FAILURE_ANSWER_SHAPE, refusal);
 }
 
-static int fill_environment(const cJSON *result, void *filled) {
-    forebay_environment_answer *answer = filled;
-    return routing_read_pairs(&answer->storage, cJSON_GetObjectItemCaseSensitive(result, "environment"),
-                              &answer->environment, &answer->environment_count);
-}
-
-static int is_application(const forebay_application *application) {
-    const forebay_state_file *state_file = application == NULL ? NULL : application->state_file;
-    return application != NULL && spisor_has_shape(application->size, APPLICATION_SHAPE) &&
-           application->base_url_variable != NULL &&
-           application->placeholder_variable != NULL && application->placeholder_value != NULL &&
-           routing_are_texts(application->own_login_variables, application->own_login_variable_count) &&
-           (state_file == NULL || (spisor_has_shape(state_file->size, STATE_FILE_SHAPE) && state_file->name != NULL &&
-                                   state_file->member != NULL));
-}
-
-static int add_optional_text(cJSON *object, const char *name, const char *text) {
-    return text == NULL || cJSON_AddStringToObject(object, name, text) != NULL;
-}
-
-static cJSON *state_file_json(const forebay_state_file *state_file) {
-    cJSON *json = cJSON_CreateObject();
-    if (json == NULL || !add_optional_text(json, "directoryVariable", state_file->directory_variable) ||
-        cJSON_AddStringToObject(json, "name", state_file->name) == NULL ||
-        cJSON_AddStringToObject(json, "member", state_file->member) == NULL) {
-        cJSON_Delete(json);
-        return NULL;
-    }
-    return json;
-}
-
-static cJSON *own_login_json(const forebay_application *application) {
-    cJSON *json = cJSON_CreateObject();
-    if (json == NULL ||
-        !routing_add_json(json, "variables", routing_texts_json(application->own_login_variables,
-                                                                application->own_login_variable_count)) ||
-        (application->state_file != NULL &&
-         !routing_add_json(json, "stateFile", state_file_json(application->state_file)))) {
-        cJSON_Delete(json);
-        return NULL;
-    }
-    return json;
-}
-
-static int has_model_variables(const forebay_application *application) {
-    return application->tier_model_variable != NULL || application->tier_model_name_variable != NULL ||
-           application->model_variable != NULL;
-}
-
-static cJSON *model_variables_json(const forebay_application *application) {
-    cJSON *json = cJSON_CreateObject();
-    if (json == NULL || !add_optional_text(json, "tierModel", application->tier_model_variable) ||
-        !add_optional_text(json, "tierModelName", application->tier_model_name_variable) ||
-        !add_optional_text(json, "model", application->model_variable)) {
-        cJSON_Delete(json);
-        return NULL;
-    }
-    return json;
-}
-
-static cJSON *application_json(const forebay_application *application) {
-    static const char *const names[] = {"baseUrlVariable", "placeholder", "ownLogin", "modelVariables"};
-    static const char *const placeholder_names[] = {"variable", "value"};
-    cJSON *placeholder_items[] = {cJSON_CreateString(application->placeholder_variable),
-                                  cJSON_CreateString(application->placeholder_value)};
-    cJSON *items[] = {cJSON_CreateString(application->base_url_variable),
-                      object_of(2, placeholder_names, placeholder_items), own_login_json(application),
-                      has_model_variables(application) ? model_variables_json(application) : NULL};
-    return object_of(has_model_variables(application) ? 4 : 3, names, items);
-}
-
-static spisor_status environment(void *context, const forebay_environment_argument *argument,
-                                 forebay_environment_answer *answer, spisor_refusal *refusal) {
-    (void)context;
-    if (argument == NULL || !spisor_has_shape(argument->size, ENVIRONMENT_SHAPE) ||
-        !SPISOR_IS_EMPTY_COUNTED_ANSWER(answer, ENVIRONMENT_ANSWER_SHAPE, answer->environment_count)) {
-        return spisor_refuse_shape(refusal, "routing's environment");
-    }
-    if (!routing_are_slots(argument->slots, argument->slot_count) || argument->user_home == NULL ||
-        !routing_are_pairs(argument->environment, argument->environment_count) ||
-        !is_application(argument->application)) {
-        return forebay_refuse_member(refusal, "the slots, the environment, user_home or the application",
-                                     "complete, with every text the application needs set");
-    }
-    if (argument->port < 1 || argument->port > 65535) {
-        return forebay_refuse_member(refusal, "port", "a port number from 1 to 65535");
-    }
-    static const char *const names[] = {"map", "port", "providersEnabled", "environment", "userHome", "application"};
-    cJSON *items[] = {routing_slots_json(argument->slots, argument->slot_count), cJSON_CreateNumber(argument->port),
-                      cJSON_CreateBool(argument->providers_enabled != 0),
-                      routing_pairs_json(argument->environment, argument->environment_count),
-                      cJSON_CreateString(argument->user_home), application_json(argument->application)};
-    return routing_decide(routing_environment_call, object_of(6, names, items), fill_environment, answer,
-                          &answer->storage, ENVIRONMENT_ANSWER_SHAPE, refusal);
-}
-
 #define RELEASE_ANSWER(name, type, shape)                              \
     static void name(void *context, type *answer) {                    \
         (void)context;                                                 \
@@ -498,7 +397,6 @@ RELEASE_ANSWER(release_pass_through_answer, forebay_pass_through_answer, PASS_TH
 RELEASE_ANSWER(release_reply_headers_answer, forebay_reply_headers_answer, REPLY_HEADERS_ANSWER_SHAPE)
 RELEASE_ANSWER(release_port_answer, forebay_port_answer, PORT_ANSWER_SHAPE)
 RELEASE_ANSWER(release_failure_answer, forebay_failure_answer, FAILURE_ANSWER_SHAPE)
-RELEASE_ANSWER(release_environment_answer, forebay_environment_answer, ENVIRONMENT_ANSWER_SHAPE)
 
 static const forebay_routing_definition definition = {
     sizeof(forebay_routing_definition),
@@ -514,7 +412,6 @@ static const forebay_routing_definition definition = {
     arrival,
     port,
     failure,
-    environment,
     release_tiers_answer,
     release_model_map_answer,
     release_resolve_answer,
@@ -525,7 +422,6 @@ static const forebay_routing_definition definition = {
     release_reply_headers_answer,
     release_port_answer,
     release_failure_answer,
-    release_environment_answer,
     spisor_release_refusal,
     routing_model_entries,
     routing_release_model_entries_answer,

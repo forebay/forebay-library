@@ -7,7 +7,7 @@
 extern "C" {
 #endif
 
-/** One header or environment variable. */
+/** One header. */
 typedef struct forebay_pair {
     const char *name;
     const char *value;

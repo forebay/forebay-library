@@ -52,7 +52,6 @@ model map a slot per tier and the default, each served by `forebay_assignment`s 
 | `failure` | the reply: for an unreachable upstream a 502 `proxyError` naming the upstream's origin (scheme, host and port) and the detail, an unusable upstream refused as `pass_through` refuses it; for a failed request a 500 `proxyError` whose message is the detail, with a `warn` line `a request failed: <detail>` |
 | `model_entries` | every model id the catalog serves, once as the first provider offers it, with its name (the id when the catalog names none) and each limit the model's or the profile's default; the tier members are not read, so a profile with no tiers lists every model |
 | `catalog` | what a host does about an event of its providers' catalog, so it keeps only the timers, the asks and the models: a change always starts a new round, superseding an open one: a change of providers (their ordered list, a reordering included), and a read whose list changed, ask every provider within `limits`' budget whether or not a round is open, and a late answer of the superseded round from a provider the new round does not ask is dropped; every request that wants the catalog sends a read, which otherwise waits while a round is open and else reads the catalog as it stands; the periodic refresh asks unless a round is open, which it waits for; a request finding no model does the same, but asks nothing within `limits`' interval of the last round's start; a failed ask keeps the provider's last models with the `warn` line `a provider answered no models: <message>`; an answer after its round closed, and a closed round, re-derive the model map; an answer from an implementation the current round did not ask is dropped (a failure of it still warned); a request that asked or waits reads the catalog only after the round's close and its re-derivation; a failed derivation keeps the last map with the `warn` line `the model map could not be derived, so routing keeps the last one: <message>` |
-| `environment` | the environment an application starts with: the base URL, and with providers the model pairs named by the application's model variables and the placeholder token unless the application has a login of its own |
 
 A refusal answers REFUSED with the refusal saying what to repair. Windows has no `regcomp`, so one matcher
 serves every platform: `^ $`, literals, `.`, classes, `\d \w \s`, `* + ?` on one atom and at most one
@@ -61,12 +60,6 @@ capture group. A pattern using anything else is refused naming the construct. `n
 says it is the application's own), then `healed` when the chain's primary is derived; both are
 listed when both apply, in that order. A model `unserved_model_pattern` matches counts as not offered, since the
 profile never serves it.
-The application is described to the library as data, and the library names no application: its `placeholder`
-(variable and value), `own_login` (the variables that mean a login of its own and the state file that records
-one) and the model variables (`model` for the default, and `tier_model` and `tier_model_name` templates in which every `{{TIER}}`
-stands for the upper-cased tier, and a template without one is refused) arrive in the call.
-It has a login of its own when one of those variables is non-blank, the placeholder variable holds anything
-but the placeholder value, or the state file records an account.
 `step` walks a request's chain without ever calling into the plugin: the plugin performs each step,
 reports what happened, and hands back the walk it was given, an opaque `forebay_walk` the library owns, present
 exactly when a report is expected. A walk never changes once answered, so it may be handed back more than once
@@ -86,8 +79,7 @@ The step argument gives the login command and settings file the 503 names. The h
 `transfer-encoding`, `upgrade`, `te`, `trailer`, every name starting `proxy-` and every name the `connection`
 header lists, all compared ignoring case.
 `test/vectors/routing/` holds the vectors, each from a basekit test, a rule of `ModelMap.java` or
-`Router.java`, or a proxy plugin's profile (`model-entries-*`, OpenCode's); `routing_step_test` drives `step` call by call. A vector's `files` are laid out in a fresh
-directory that becomes its `userHome`, or with `filesUnder` the value of the environment variable it names.
+`Router.java`, or a proxy plugin's profile (`model-entries-*`, OpenCode's); `routing_step_test` drives `step` call by call.
 The vectors are JSON test data, turned into the definition's structs by a test-only reader that no shipped
 binary links; a vector naming `"status": 1` is a call the definition refuses as MALFORMED.
 

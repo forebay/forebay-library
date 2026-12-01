@@ -6,12 +6,6 @@
 #include "cJSON.h"
 #include "spisor/status.h"
 
-#if defined(_WIN32)
-#define SERVICE_WINDOWS 1
-#else
-#define SERVICE_WINDOWS 0
-#endif
-
 /**
  * What one of routing's decisions answered, over the cJSON tree its definition built from the caller's structs: a
  * result it owns on OK, or on MALFORMED and REFUSED the definition's `refusal` filled.
