@@ -26,10 +26,12 @@
     "settings": {
       "routing": {
         "modelMap": {
-          "opus": {
-            "provider": "antigravity",
-            "model": "m-opus"
-          }
+          "opus": [
+            {
+              "provider": "antigravity",
+              "model": "m-opus"
+            }
+          ]
         }
       }
     },

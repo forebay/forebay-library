@@ -25,10 +25,12 @@
     "settings": {
       "routing": {
         "modelMap": {
-          "opus": {
-            "provider": "antigravity",
-            "model": "claude-opus-4-6-thinking"
-          }
+          "opus": [
+            {
+              "provider": "antigravity",
+              "model": "claude-opus-4-6-thinking"
+            }
+          ]
         }
       }
     },
