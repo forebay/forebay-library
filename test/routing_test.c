@@ -11,25 +11,6 @@
  * short or not empty, a required text NULL, an array NULL beside a count, and enum values the header does not name.
  */
 
-/**
- * Lays out the vector's files in a fresh directory and points the argument at it: its userHome, or with
- * `filesUnder` the environment variable that names it, the userHome then left as the vector gives it.
- */
-static void lay_out_files(cJSON *argument, const cJSON *files, const cJSON *under) {
-    char *directory = support_scratch();
-    const cJSON *file = NULL;
-    cJSON_ArrayForEach(file, files) {
-        char *path = support_join(directory, file->string);
-        support_write(path, file->valuestring);
-        spisor_memory_release(path);
-    }
-    cJSON *target = cJSON_IsString(under) ? cJSON_GetObjectItemCaseSensitive(argument, "environment") : argument;
-    const char *member = cJSON_IsString(under) ? under->valuestring : "userHome";
-    cJSON_DeleteItemFromObjectCaseSensitive(target, member);
-    cJSON_AddStringToObject(target, member, directory);
-    spisor_memory_release(directory);
-}
-
 static void expect_answer(const cJSON *vector, const routing_call *call, const routing_answers *answers,
                           const char *path) {
     const cJSON *result = cJSON_GetObjectItemCaseSensitive(vector, "result");
@@ -53,12 +34,8 @@ static void expect_answer(const cJSON *vector, const routing_call *call, const r
 static void run_vector(const char *path) {
     cJSON *vector = spisor_vector_read(path);
     cJSON *argument = cJSON_GetObjectItemCaseSensitive(vector, "argument");
-    const cJSON *files = cJSON_GetObjectItemCaseSensitive(vector, "files");
     routing_call call;
     routing_answers answers;
-    if (files != NULL) {
-        lay_out_files(argument, files, cJSON_GetObjectItemCaseSensitive(vector, "filesUnder"));
-    }
     if (vector == NULL || cJSON_GetObjectItemCaseSensitive(vector, "result") == NULL ||
         !routing_read_call(routing_text_of(vector, "function"), argument, &call)) {
         support_fail(path, "not a vector the definition's structs can hold");

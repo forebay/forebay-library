@@ -21,7 +21,6 @@ typedef enum routing_operation {
     ROUTING_MODEL_MAP,
     ROUTING_RESOLVE,
     ROUTING_OUTCOME,
-    ROUTING_ENVIRONMENT,
     ROUTING_LIMITS,
     ROUTING_PASS_THROUGH,
     ROUTING_REPLY_HEADERS,
@@ -40,9 +39,6 @@ typedef struct routing_call {
     forebay_model_map_argument model_map;
     forebay_resolve_argument resolve;
     forebay_outcome_argument outcome;
-    forebay_environment_argument environment;
-    forebay_application application;
-    forebay_state_file state_file;
     forebay_pass_through_argument pass_through;
     forebay_reply_headers_argument reply_headers;
     forebay_arrival_argument arrival;
@@ -62,7 +58,6 @@ typedef struct routing_answers {
     forebay_model_map_answer model_map;
     forebay_resolve_answer resolve;
     forebay_outcome_answer outcome;
-    forebay_environment_answer environment;
     forebay_limits_answer limits;
     forebay_pass_through_answer pass_through;
     forebay_reply_headers_answer reply_headers;
@@ -81,7 +76,7 @@ static inline const forebay_routing_definition *routing_definition(void) {
 }
 
 static inline routing_operation routing_operation_named(const char *name) {
-    static const char *const names[] = {"tiers",       "modelMap",     "resolve", "outcome", "environment", "limits",
+    static const char *const names[] = {"tiers",       "modelMap",     "resolve", "outcome", "limits",
                                         "passThrough", "replyHeaders", "arrival", "port",    "failure",
                                         "modelEntries", "catalog"};
     for (int index = 0; index < ROUTING_UNKNOWN; index++) {
@@ -99,9 +94,6 @@ static inline void routing_empty_call(routing_call *call) {
     ROUTING_INIT_INTO(call->model_map, forebay_model_map_argument);
     ROUTING_INIT_INTO(call->resolve, forebay_resolve_argument);
     ROUTING_INIT_INTO(call->outcome, forebay_outcome_argument);
-    ROUTING_INIT_INTO(call->environment, forebay_environment_argument);
-    ROUTING_INIT_INTO(call->application, forebay_application);
-    ROUTING_INIT_INTO(call->state_file, forebay_state_file);
     ROUTING_INIT_INTO(call->pass_through, forebay_pass_through_argument);
     ROUTING_INIT_INTO(call->reply_headers, forebay_reply_headers_argument);
     ROUTING_INIT_INTO(call->arrival, forebay_arrival_argument);
@@ -119,7 +111,6 @@ static inline void routing_empty_answers(routing_answers *answers) {
     ROUTING_INIT_INTO(answers->model_map, forebay_model_map_answer);
     ROUTING_INIT_INTO(answers->resolve, forebay_resolve_answer);
     ROUTING_INIT_INTO(answers->outcome, forebay_outcome_answer);
-    ROUTING_INIT_INTO(answers->environment, forebay_environment_answer);
     ROUTING_INIT_INTO(answers->limits, forebay_limits_answer);
     ROUTING_INIT_INTO(answers->pass_through, forebay_pass_through_answer);
     ROUTING_INIT_INTO(answers->reply_headers, forebay_reply_headers_answer);
@@ -141,38 +132,6 @@ static inline const cJSON *routing_member(const cJSON *object, const char *name)
 static inline void routing_read_catalog(const cJSON *argument, const forebay_catalog_provider **providers,
                                         size_t *count) {
     *providers = routing_catalog_of(routing_member(argument, "models"), count);
-}
-
-static inline void routing_read_application(const cJSON *json, routing_call *call) {
-    const cJSON *placeholder = routing_member(json, "placeholder");
-    const cJSON *own_login = routing_member(json, "ownLogin");
-    const cJSON *state_file = routing_member(own_login, "stateFile");
-    const cJSON *variables = routing_member(json, "modelVariables");
-    forebay_application *application = &call->application;
-    application->base_url_variable = routing_text_of(json, "baseUrlVariable");
-    application->placeholder_variable = routing_text_of(placeholder, "variable");
-    application->placeholder_value = routing_text_of(placeholder, "value");
-    application->own_login_variables = routing_texts_of(routing_member(own_login, "variables"),
-                                                        &application->own_login_variable_count);
-    call->state_file.directory_variable = routing_text_of(state_file, "directoryVariable");
-    call->state_file.name = routing_text_of(state_file, "name");
-    call->state_file.member = routing_text_of(state_file, "member");
-    application->state_file = state_file == NULL ? NULL : &call->state_file;
-    application->tier_model_variable = routing_text_of(variables, "tierModel");
-    application->tier_model_name_variable = routing_text_of(variables, "tierModelName");
-    application->model_variable = routing_text_of(variables, "model");
-}
-
-static inline int routing_read_environment(const cJSON *argument, routing_call *call) {
-    forebay_environment_argument *environment = &call->environment;
-    environment->slots = routing_slots_of(routing_member(argument, "map"), &environment->slot_count);
-    environment->port = (uint32_t)routing_number_of(argument, "port");
-    environment->providers_enabled = cJSON_IsTrue(routing_member(argument, "providersEnabled")) ? 1u : 0u;
-    environment->user_home = routing_text_of(argument, "userHome");
-    routing_read_application(routing_member(argument, "application"), call);
-    environment->application = routing_member(argument, "application") == NULL ? NULL : &call->application;
-    return routing_pairs_of(routing_member(argument, "environment"), &environment->environment,
-                            &environment->environment_count);
 }
 
 static inline int routing_read_pass_through(const cJSON *argument, forebay_pass_through_argument *pass) {
@@ -284,8 +243,6 @@ static inline int routing_read_call(const char *function, const cJSON *argument,
     case ROUTING_REPLY_HEADERS:
     case ROUTING_ARRIVAL:
         return routing_read_headers_calls(argument, call);
-    case ROUTING_ENVIRONMENT:
-        return routing_read_environment(argument, call);
     case ROUTING_LIMITS:
         return 1;
     case ROUTING_PASS_THROUGH:
@@ -328,9 +285,6 @@ static inline void routing_make_call(const routing_call *call, routing_answers *
     case ROUTING_OUTCOME:
         answers->status = routing->outcome(context, &call->outcome, &answers->outcome, refusal);
         break;
-    case ROUTING_ENVIRONMENT:
-        answers->status = routing->environment(context, &call->environment, &answers->environment, refusal);
-        break;
     case ROUTING_LIMITS:
         answers->status = routing->limits(context, &answers->limits, refusal);
         break;
@@ -365,7 +319,6 @@ static inline void routing_release_answers(routing_answers *answers) {
     routing->release_tiers_answer(context, &answers->tiers);
     routing->release_model_map_answer(context, &answers->model_map);
     routing->release_resolve_answer(context, &answers->resolve);
-    routing->release_environment_answer(context, &answers->environment);
     routing->release_pass_through_answer(context, &answers->pass_through);
     routing->release_reply_headers_answer(context, &answers->reply_headers);
     routing->release_arrival_answer(context, &answers->arrival);
@@ -475,9 +428,6 @@ static inline cJSON *routing_answer_json_of(const routing_call *call, const rout
             cJSON_AddNumberToObject(result, "resetAt", answers->outcome.reset_at);
         }
         return result;
-    case ROUTING_ENVIRONMENT:
-        return routing_wrap("environment", routing_pairs_json_of(answers->environment.environment,
-                                                                 answers->environment.environment_count));
     case ROUTING_LIMITS:
         return routing_limits_json_of(&answers->limits);
     case ROUTING_PASS_THROUGH:
