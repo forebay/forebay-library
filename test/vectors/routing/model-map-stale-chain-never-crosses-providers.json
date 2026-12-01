@@ -26,10 +26,12 @@
     "settings": {
       "routing": {
         "modelMap": {
-          "haiku": {
-            "provider": "zed",
-            "model": "old"
-          }
+          "haiku": [
+            {
+              "provider": "zed",
+              "model": "old"
+            }
+          ]
         }
       }
     },
