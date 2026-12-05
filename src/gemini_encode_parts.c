@@ -26,7 +26,9 @@ static void set_inner(wire_writer *writer, cJSON *part, const char *key, cJSON *
 
 static void set_image(wire_writer *writer, cJSON *part, const forebay_ir_block *image) {
     cJSON *inner = wire_new_object(writer);
-    wire_set_text(writer, inner, "mimeType", image->media_type);
+    if (image->media_type[0] != '\0' || !has_flag(image, GEMINI_EXTENSION_MIME_TYPE_IS_ABSENT)) {
+        wire_set_text(writer, inner, "mimeType", image->media_type);
+    }
     if (image->url != NULL) {
         wire_set_text(writer, inner, "fileUri", image->url);
         set_inner(writer, part, "fileData", inner, image);

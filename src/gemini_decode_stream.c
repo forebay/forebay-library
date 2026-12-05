@@ -103,15 +103,18 @@ static void add_thought(gemini_decode_feed *feed, const cJSON *part) {
     }
 }
 
-/** A function call: a whole tool use block, its arguments one delta, its other members in the start's extensions. */
+/**
+ * A function call: a whole tool use block, its arguments one delta (none for absent ones, which the start's
+ * $argsIsAbsent says), its other members in the start's extensions.
+ */
 static void add_function_call(gemini_decode_feed *feed, const cJSON *part) {
     wire_reader *reader = reader_of(feed);
     forebay_ir_block call;
     memset(&call, 0, sizeof call);
     gemini_decode_part(reader, part, NULL, &call);
     const cJSON *args = wire_member(wire_member(part, "functionCall"), "args");
-    char *arguments = args == NULL || cJSON_IsNull(args) ? NULL : spisor_json_stringify(args);
-    if (arguments == NULL && args != NULL && !cJSON_IsNull(args)) {
+    char *arguments = args == NULL ? NULL : spisor_json_stringify(args);
+    if (arguments == NULL && args != NULL) {
         reader->out_of_memory = 1;
     }
     forebay_ir_event *start = open_block(feed, FOREBAY_IR_BLOCK_TOOL_USE);
@@ -120,10 +123,10 @@ static void add_function_call(gemini_decode_feed *feed, const cJSON *part) {
         start->tool_name = call.name;
         start->extensions = call.extensions;
     }
-    forebay_ir_event *delta = event_feed_add(&feed->base, FOREBAY_IR_EVENT_TOOL_INPUT_DELTA);
+    forebay_ir_event *delta = args == NULL ? NULL : event_feed_add(&feed->base, FOREBAY_IR_EVENT_TOOL_INPUT_DELTA);
     if (delta != NULL) {
         delta->index = feed->state.index;
-        delta->partial_json = wire_copy_text(reader, arguments == NULL ? "{}" : arguments);
+        delta->partial_json = wire_copy_text(reader, arguments);
     }
     spisor_memory_release(arguments);
     feed->state.saw_tool_use = 1;

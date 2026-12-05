@@ -8,6 +8,8 @@
 #define GEMINI_EXTENSION_PARTS_IS_ABSENT "$partsIsAbsent"
 #define GEMINI_EXTENSION_SYSTEM_INSTRUCTION_EXTRA "$systemInstructionExtra"
 #define GEMINI_EXTENSION_TOOLS_EXTRA "$toolsExtra"
+#define GEMINI_EXTENSION_TOOLS_LAYOUT "$toolsLayout"
+#define GEMINI_EXTENSION_ALLOWED_FUNCTION_NAMES "$allowedFunctionNames"
 #define GEMINI_EXTENSION_TOOL_CONFIG_EXTRA "$toolConfigExtra"
 #define GEMINI_EXTENSION_MODE_RAW "$modeRaw"
 #define GEMINI_EXTENSION_MODE_IS_ABSENT "$modeIsAbsent"
@@ -24,6 +26,7 @@
 #define GEMINI_EXTENSION_ARGS_IS_ABSENT "$argsIsAbsent"
 #define GEMINI_EXTENSION_ARGS_IS_NULL "$argsIsNull"
 #define GEMINI_EXTENSION_TEXT_IS_ABSENT "$textIsAbsent"
+#define GEMINI_EXTENSION_MIME_TYPE_IS_ABSENT "$mimeTypeIsAbsent"
 #define GEMINI_EXTENSION_PART_EXTRA_RAW "$partExtraRaw"
 #define GEMINI_EXTENSION_INNER_EXTRA_RAW "$innerExtraRaw"
 

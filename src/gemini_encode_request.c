@@ -73,8 +73,9 @@ static cJSON *encode_contents(wire_writer *writer, const forebay_ir_request *req
     return contents;
 }
 
+/** `systemInstruction` when the request has a system or its body's had other members, its parts then empty. */
 static void set_system(wire_writer *writer, cJSON *wire, const forebay_ir_request *request) {
-    if (!request->has_system) {
+    if (!request->has_system && recorded(request->extensions, GEMINI_EXTENSION_SYSTEM_INSTRUCTION_EXTRA) == NULL) {
         return;
     }
     cJSON *system = wire_new_object(writer);
@@ -95,26 +96,78 @@ static cJSON *encode_declaration(wire_writer *writer, const forebay_ir_tool *too
     return declaration;
 }
 
-/** `tools`: the function declarations in one entry, then the other entries the body had. */
+/** An entry holding `count` declarations from `first` on, then the members it had besides. */
+static cJSON *declaring_entry(wire_writer *writer, const forebay_ir_tool *first, size_t count,
+                              const spisor_value *extra) {
+    cJSON *declarations = wire_new_array(writer);
+    for (size_t index = 0; index < count; index++) {
+        wire_append(writer, declarations, encode_declaration(writer, &first[index]));
+    }
+    cJSON *entry = wire_new_object(writer);
+    wire_set(writer, entry, "functionDeclarations", declarations);
+    wire_set_record(writer, entry, extra, GEMINI_EXTENSION_TOOLS_LAYOUT);
+    return entry;
+}
+
+/** The declarations a layout item holds, 0 for another entry. */
+static size_t declarations_in(const spisor_value *item) {
+    const spisor_value *count = wire_value_of_kind(wire_extension_of(item, "declarations"), SPISOR_VALUE_NUMBER);
+    return count == NULL ? 0 : (size_t)count->number;
+}
+
+/** Whether a layout places exactly the request's tools and its other entries, so it can be followed. */
+static int layout_fits(const spisor_value *layout, size_t declared, size_t others) {
+    size_t declarations = 0;
+    size_t other_entries = 0;
+    for (size_t index = 0; layout != NULL && index < layout->count; index++) {
+        declarations += declarations_in(&layout->items[index]);
+        other_entries += wire_extension_flag_is_set(&layout->items[index], "other") ? 1u : 0u;
+    }
+    return layout != NULL && declarations == declared && other_entries == others;
+}
+
+/** The entries as the body grouped them: each declaring entry its tools and members, each other entry as it was. */
+static void append_laid_out(wire_writer *writer, cJSON *tools, const forebay_ir_request *request,
+                            const spisor_value *layout, const spisor_value *extra) {
+    size_t tool = 0;
+    size_t other = 0;
+    for (size_t index = 0; index < layout->count; index++) {
+        const spisor_value *item = &layout->items[index];
+        if (wire_extension_flag_is_set(item, "other")) {
+            wire_append(writer, tools, wire_json_of(writer, &extra->items[other++], GEMINI_EXTENSION_TOOLS_EXTRA));
+        } else {
+            size_t count = declarations_in(item);
+            wire_append(writer, tools,
+                        declaring_entry(writer, request->tools + tool, count, wire_extension_of(item, "extra")));
+            tool += count;
+        }
+    }
+}
+
+/**
+ * `tools`: as the body grouped them when its $toolsLayout still fits the request, else the function declarations in
+ * one entry, then the other entries the body had.
+ */
 static void set_tools(wire_writer *writer, cJSON *wire, const forebay_ir_request *request) {
     const spisor_value *extra =
         wire_value_of_kind(recorded(request->extensions, GEMINI_EXTENSION_TOOLS_EXTRA), SPISOR_VALUE_LIST);
+    const spisor_value *layout =
+        wire_value_of_kind(recorded(request->extensions, GEMINI_EXTENSION_TOOLS_LAYOUT), SPISOR_VALUE_LIST);
     size_t declared = request->has_tools ? request->tool_count : 0;
-    if (declared == 0 && (extra == NULL || extra->count == 0)) {
+    size_t others = extra == NULL ? 0 : extra->count;
+    if (declared == 0 && others == 0) {
         return;
     }
     cJSON *tools = wire_new_array(writer);
-    if (declared > 0) {
-        cJSON *declarations = wire_new_array(writer);
-        for (size_t index = 0; index < declared; index++) {
-            wire_append(writer, declarations, encode_declaration(writer, &request->tools[index]));
+    if (layout_fits(layout, declared, others)) {
+        append_laid_out(writer, tools, request, layout, extra);
+    } else {
+        if (declared > 0) {
+            wire_append(writer, tools, declaring_entry(writer, request->tools, declared, NULL));
         }
-        cJSON *entry = wire_new_object(writer);
-        wire_set(writer, entry, "functionDeclarations", declarations);
-        wire_append(writer, tools, entry);
-    }
-    for (size_t index = 0; extra != NULL && index < extra->count; index++) {
-        wire_append(writer, tools, wire_json_of(writer, &extra->items[index], GEMINI_EXTENSION_TOOLS_EXTRA));
+        for (size_t index = 0; index < others; index++) {
+            wire_append(writer, tools, wire_json_of(writer, &extra->items[index], GEMINI_EXTENSION_TOOLS_EXTRA));
+        }
     }
     wire_set(writer, wire, "tools", tools);
 }
@@ -131,9 +184,9 @@ static void set_mode(wire_writer *writer, cJSON *config, const forebay_ir_tool_c
         wire_set_text(writer, config, "mode", "NONE");
     } else if (strcmp(choice->type, "any") == 0) {
         wire_set_text(writer, config, "mode", "ANY");
-        const spisor_value *allowed = recorded(choice->extensions, "allowedFunctionNames");
+        const spisor_value *allowed = recorded(choice->extensions, GEMINI_EXTENSION_ALLOWED_FUNCTION_NAMES);
         if (allowed != NULL) {
-            wire_set_value(writer, config, "allowedFunctionNames", allowed, "tool_choice's allowedFunctionNames");
+            wire_set_value(writer, config, "allowedFunctionNames", allowed, GEMINI_EXTENSION_ALLOWED_FUNCTION_NAMES);
         }
     } else if (strcmp(choice->type, "tool") == 0) {
         cJSON *names = wire_new_array(writer);
@@ -164,15 +217,23 @@ static void set_tool_config(wire_writer *writer, cJSON *wire, const forebay_ir_r
     wire_set(writer, wire, "toolConfig", tool_config);
 }
 
+/**
+ * `thinkingConfig`: `includeThoughts` as the body had it, else true for thinking that is on; the budget, 0 for thinking
+ * that is off, which is how Gemini turns it off; then the members the body had besides.
+ */
 static cJSON *encode_thinking(wire_writer *writer, const forebay_ir_request *request) {
     cJSON *thinking = wire_new_object(writer);
+    int enabled = request->thinking->enabled != 0;
     const spisor_value *include = recorded(request->extensions, GEMINI_EXTENSION_INCLUDE_THOUGHTS);
     if (include != NULL) {
         wire_set_value(writer, thinking, "includeThoughts", include, GEMINI_EXTENSION_INCLUDE_THOUGHTS);
-    } else if (!wire_extension_flag_is_set(request->extensions, GEMINI_EXTENSION_INCLUDE_THOUGHTS_IS_ABSENT)) {
+    } else if (enabled &&
+               !wire_extension_flag_is_set(request->extensions, GEMINI_EXTENSION_INCLUDE_THOUGHTS_IS_ABSENT)) {
         wire_set_flag(writer, thinking, "includeThoughts", 1);
     }
-    if (request->thinking->has_budget_tokens) {
+    if (!enabled) {
+        wire_set_count(writer, thinking, "thinkingBudget", 0);
+    } else if (request->thinking->has_budget_tokens) {
         wire_set_count(writer, thinking, "thinkingBudget", request->thinking->budget_tokens);
     }
     wire_set_record(writer, thinking, recorded(request->extensions, GEMINI_EXTENSION_THINKING_CONFIG_EXTRA),
