@@ -19,14 +19,12 @@ int data_url_split(const char *url, size_t *media_type_length, const char **data
     }
     const char *header = url + scheme_length;
     size_t mark_length = sizeof BASE64_MARK - 1;
-    for (const char *at = header; at + mark_length <= comma; at++) {
-        if (memcmp(at, BASE64_MARK, mark_length) == 0) {
-            *media_type_length = (size_t)(at - header);
-            *data = comma + 1;
-            return 1;
-        }
+    if ((size_t)(comma - header) < mark_length || memcmp(comma - mark_length, BASE64_MARK, mark_length) != 0) {
+        return 0;
     }
-    return 0;
+    *media_type_length = (size_t)(comma - mark_length - header);
+    *data = comma + 1;
+    return 1;
 }
 
 char *data_url_join(const char *media_type, const char *data) {

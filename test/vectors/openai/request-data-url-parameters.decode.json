@@ -1,0 +1,47 @@
+{
+  "direction": "decodeRequest",
+  "input": {
+    "model": "m",
+    "stream": false,
+    "messages": [
+      {
+        "role": "user",
+        "content": [
+          {
+            "type": "image_url",
+            "image_url": {
+              "url": "data:image/png;base64;x=1,AA"
+            }
+          },
+          {
+            "type": "image_url",
+            "image_url": {
+              "url": "data:image/png;name=a.png;base64,AA"
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "output": {
+    "model": "m",
+    "stream": false,
+    "messages": [
+      {
+        "role": "user",
+        "content": [
+          {
+            "kind": "image",
+            "mediaType": "",
+            "url": "data:image/png;base64;x=1,AA"
+          },
+          {
+            "kind": "image",
+            "mediaType": "image/png;name=a.png",
+            "data": "AA"
+          }
+        ]
+      }
+    ]
+  }
+}
