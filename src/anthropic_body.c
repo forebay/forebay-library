@@ -1,41 +1,16 @@
-#include <string.h>
-
 #include "anthropic_operations.h"
-#include "spisor/allocation.h"
-#include "spisor/json_write.h"
-
-/** Fills the answer with the JSON of a wire object, which it deletes; the answer is left empty unless OK. */
-static spisor_status write_body(cJSON *wire, forebay_anthropic_body_answer *answer) {
-    char *text = spisor_json_stringify(wire);
-    cJSON_Delete(wire);
-    if (text == NULL) {
-        return SPISOR_OUT_OF_MEMORY;
-    }
-    size_t length = strlen(text);
-    void *storage = NULL;
-    char *body = forebay_storage_allocate(&storage, length + 1);
-    if (body != NULL) {
-        memcpy(body, text, length + 1);
-        answer->bytes = (const uint8_t *)body;
-        answer->length = length;
-        answer->storage = storage;
-    }
-    spisor_memory_release(text);
-    return body == NULL ? SPISOR_OUT_OF_MEMORY : SPISOR_OK;
-}
+#include "wire_body.h"
 
 spisor_status anthropic_finish_body(const wire_writer *writer, cJSON *wire, forebay_anthropic_body_answer *answer,
                                     spisor_refusal *refusal) {
-    if (writer->status == SPISOR_OK) {
-        return write_body(wire, answer);
+    wire_text text = {NULL, 0, NULL};
+    spisor_status status = wire_body_text(writer, wire, &text, refusal);
+    if (status == SPISOR_OK) {
+        answer->bytes = text.bytes;
+        answer->length = text.length;
+        answer->storage = text.storage;
     }
-    cJSON_Delete(wire);
-    if (writer->status != SPISOR_MALFORMED) {
-        return writer->status;
-    }
-    ir_problem problem;
-    wire_writer_problem(writer, &problem);
-    return ir_refuse_problem(refusal, &problem);
+    return status;
 }
 
 spisor_status anthropic_finish_reply(const wire_writer *writer, cJSON *wire, uint32_t status,
