@@ -47,10 +47,16 @@ forebay_ir_usage *usage_decode(wire_reader *reader, const usage_map *map, const 
                                int *cache_reads_past_input);
 
 /**
- * The wire object of IR usage, holding the counts that are present in the map's order, the cache reads added back to
- * the input for a map whose input holds them, then, for a map that keeps what it does not read, the usage's
- * extensions, a record merged into the object of its name. NULL once the writer failed.
+ * The wire object of IR usage, holding the counts that are present in the map's order, the cache reads and the cache
+ * creation added to the input for a map whose input holds them, then, for a map that keeps what it does not read, the
+ * usage's extensions, a record merged into the object of its name. NULL once the writer failed.
  */
 cJSON *usage_encode(wire_writer *writer, const usage_map *map, const forebay_ir_usage *usage);
+
+/** `later`, each count it lacks taken from `earlier`, as a stream's final usage carries what its start reported. */
+void usage_merge(forebay_ir_usage *merged, const forebay_ir_usage *earlier, const forebay_ir_usage *later);
+
+/** Whether a usage holds any count. */
+int usage_is_counted(const forebay_ir_usage *usage);
 
 #endif
