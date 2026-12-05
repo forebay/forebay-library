@@ -30,7 +30,10 @@
             "kind": "tool_use",
             "id": "call_1",
             "name": "now",
-            "input": {}
+            "input": {},
+            "extensions": {
+              "$openai.argumentsRaw": ""
+            }
           }
         ],
         "extensions": {

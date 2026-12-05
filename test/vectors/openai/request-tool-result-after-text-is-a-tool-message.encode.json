@@ -36,6 +36,16 @@
             "text": "hi"
           }
         ]
+      },
+      {
+        "role": "tool",
+        "tool_call_id": "call_1",
+        "content": [
+          {
+            "type": "text",
+            "text": "5"
+          }
+        ]
       }
     ],
     "stream": false

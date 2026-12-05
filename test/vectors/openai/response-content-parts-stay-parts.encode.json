@@ -1,0 +1,39 @@
+{
+  "direction": "encodeResponse",
+  "input": {
+    "id": "r",
+    "model": "m",
+    "stopReason": "end_turn",
+    "content": [
+      {
+        "kind": "text",
+        "text": "a"
+      }
+    ],
+    "extensions": {
+      "$openai.choiceIndexRaw": 0,
+      "$openai.finishReasonRaw": "stop",
+      "$openai.messageRoleRaw": "assistant",
+      "$openai.contentIsParts": true
+    }
+  },
+  "output": {
+    "id": "r",
+    "model": "m",
+    "choices": [
+      {
+        "index": 0,
+        "finish_reason": "stop",
+        "message": {
+          "role": "assistant",
+          "content": [
+            {
+              "type": "text",
+              "text": "a"
+            }
+          ]
+        }
+      }
+    ]
+  }
+}
