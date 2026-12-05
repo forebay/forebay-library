@@ -190,14 +190,33 @@ static int is_started_block_kind(uint32_t kind) {
     return kind == FOREBAY_IR_BLOCK_TEXT || kind == FOREBAY_IR_BLOCK_TOOL_USE || kind == FOREBAY_IR_BLOCK_THINKING;
 }
 
+static int is_whole_block_kind(uint32_t kind) {
+    return kind == FOREBAY_IR_BLOCK_IMAGE || kind == FOREBAY_IR_BLOCK_UNKNOWN;
+}
+
+/** A content block start's kind, and for one that arrives whole, its block. */
+static spisor_status check_started_block(const forebay_ir_event *event, ir_problem *problem) {
+    if (is_started_block_kind(event->block_kind)) {
+        return SPISOR_OK;
+    }
+    if (!is_whole_block_kind(event->block_kind)) {
+        return refuse(problem, "a content block start's block_kind", "text, tool use, thinking, image or unknown");
+    }
+    if (event->block == NULL || event->block->kind != event->block_kind) {
+        return refuse(problem, "a content block start's block", "a block of its block_kind");
+    }
+    return check_block(event->block, problem);
+}
+
 static spisor_status check_event(const forebay_ir_event *event, ir_problem *problem) {
     if (event->kind < FOREBAY_IR_EVENT_MESSAGE_START || event->kind > FOREBAY_IR_EVENT_ERROR) {
         return refuse(problem, "an event's kind", "a forebay_ir_event_kind");
     }
-    if (event->kind == FOREBAY_IR_EVENT_CONTENT_BLOCK_START && !is_started_block_kind(event->block_kind)) {
-        return refuse(problem, "a content block start's block_kind", "text, tool use or thinking");
+    spisor_status status =
+        event->kind == FOREBAY_IR_EVENT_CONTENT_BLOCK_START ? check_started_block(event, problem) : SPISOR_OK;
+    if (status == SPISOR_OK) {
+        status = check_value(event->extensions, "an event's extensions", problem);
     }
-    spisor_status status = check_value(event->extensions, "an event's extensions", problem);
     return status == SPISOR_OK ? check_usage(event->usage, problem) : status;
 }
 

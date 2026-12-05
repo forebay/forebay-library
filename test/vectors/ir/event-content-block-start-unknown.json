@@ -1,0 +1,18 @@
+{
+  "definition": "IrStreamEvent",
+  "valid": true,
+  "value": {
+    "event": "content_block_start",
+    "index": 0,
+    "blockKind": "unknown",
+    "block": {
+      "kind": "unknown",
+      "raw": {
+        "executableCode": {
+          "language": "PYTHON",
+          "code": "print(1)"
+        }
+      }
+    }
+  }
+}

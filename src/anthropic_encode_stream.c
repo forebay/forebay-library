@@ -37,7 +37,21 @@ static cJSON *encode_message_start(wire_writer *writer, const forebay_ir_event *
     return data;
 }
 
+/** The wire block of a block that arrived whole, as a message's content writes it. */
+static cJSON *whole_block_of(wire_writer *writer, const forebay_ir_block *block) {
+    cJSON *list = anthropic_encode_block_list(writer, block, 1);
+    cJSON *item = list == NULL ? NULL : cJSON_DetachItemFromArray(list, 0);
+    cJSON_Delete(list);
+    if (item == NULL && writer->status == SPISOR_OK) {
+        writer->status = SPISOR_OUT_OF_MEMORY;
+    }
+    return item;
+}
+
 static cJSON *content_block_of(wire_writer *writer, const forebay_ir_event *event) {
+    if (event->block_kind == FOREBAY_IR_BLOCK_IMAGE || event->block_kind == FOREBAY_IR_BLOCK_UNKNOWN) {
+        return whole_block_of(writer, event->block);
+    }
     if (event->block_kind == FOREBAY_IR_BLOCK_TOOL_USE) {
         cJSON *block = typed_object(writer, "tool_use");
         wire_set_text_or_null(writer, block, "id", event->tool_use_id);

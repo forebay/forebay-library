@@ -187,8 +187,9 @@ typedef enum forebay_ir_event_kind {
 /**
  * One stream event, carrying the members of every kind; those of other kinds are NULL or zero. Every kind has
  * `extensions`. Message start has `id`, `model`, `role` and `usage`. Content block start, the deltas, the signature and
- * content block stop have `index`, required. Content block start has `block_kind`, required and one of text, tool use
- * or thinking, and `tool_use_id` and `tool_name`. Text and thinking deltas have `text`, the signature `signature`, and
+ * content block stop have `index`, required. Content block start has `block_kind`, required, and `tool_use_id` and
+ * `tool_name`: text, tool use or thinking for a block whose content the deltas that follow carry, or image or unknown
+ * for a block that arrives whole, then held in `block`, required, a block of that kind, which no delta follows. Text and thinking deltas have `text`, the signature `signature`, and
  * the tool input delta `partial_json`. Message delta has `stop_reason`, text, and `usage`. Error has `error_type` and
  * `message`. Every text and `usage` is NULL for none.
  */
@@ -211,6 +212,7 @@ typedef struct forebay_ir_event {
     const char *stop_reason;
     const char *error_type;
     const char *message;
+    const forebay_ir_block *block;
 } forebay_ir_event;
 
 /**

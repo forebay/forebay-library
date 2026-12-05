@@ -687,6 +687,7 @@ static void print_ir_layouts(void) {
     FIELD(forebay_ir_event, stop_reason);
     FIELD(forebay_ir_event, error_type);
     FIELD(forebay_ir_event, message);
+    FIELD(forebay_ir_event, block);
     SIZE(forebay_ir_event);
     FIELD(forebay_ir_failure, size);
     FIELD(forebay_ir_failure, status);

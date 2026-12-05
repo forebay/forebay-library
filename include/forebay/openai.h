@@ -224,8 +224,9 @@ typedef struct forebay_openai_definition {
      * tool use block start's call (`id`, `type` function, `function` with the name and empty `arguments`) and a tool
      * input delta's `arguments`, each tool call numbered from 0 in the order its block started; a message delta's
      * `finish_reason` (`stop` for none) and `usage`; `[DONE]` for the message stop; and `{"error":...}` of an error's
-     * `message`, `type` and extensions. A text or thinking block start, a thinking signature and a block stop write
-     * nothing. MALFORMED when `encoder` is NULL and for an event the header does not name.
+     * `message`, `type` and extensions. A text or thinking block start, a block that arrives whole (the stream has no
+     * part for one), a thinking signature and a block stop write nothing. MALFORMED when `encoder` is NULL and for an
+     * event the header does not name.
      */
     spisor_status (*stream_encode)(void *context, const forebay_openai_stream_encode_argument *argument,
                                    forebay_openai_body_answer *answer, spisor_refusal *refusal);
