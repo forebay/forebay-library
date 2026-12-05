@@ -71,6 +71,9 @@ int wire_extension_flag_is_set(const spisor_value *extensions, const char *key);
 void wire_set_extensions(wire_writer *writer, cJSON *object, const spisor_value *extensions,
                          int include_translator_keys);
 
+/** Whether a block is a text block with no cache control and no extensions, as one read from a string is. */
+int wire_is_plain_text(const forebay_ir_block *block);
+
 /**
  * Whether `blocks` are written back as a string: `extensions` has `flag` set, which says the string was read as one
  * text block, and that block is still plain, with no cache control and no extensions.

@@ -6,6 +6,7 @@
 #include "definition_support.h"
 #include "spisor/allocation.h"
 #include "spisor/json_write.h"
+#include "wire_body.h"
 
 #define ENCODE_SHAPE SPISOR_SHAPE_THROUGH(forebay_anthropic_stream_encode_argument, event_count)
 #define STREAM_STATUS 200u
@@ -70,17 +71,13 @@ static spisor_status write_frames(const forebay_anthropic_stream_encode_argument
 
 /** Fills the answer with a copy of the text, "" for none; 0 when memory runs out, the answer left empty. */
 static int fill_body(const byte_buffer *text, forebay_anthropic_body_answer *answer) {
-    void *storage = NULL;
-    char *body = forebay_storage_allocate(&storage, text->length + 1);
-    if (body == NULL) {
+    wire_text copy = {NULL, 0, NULL};
+    if (!wire_text_copy(text->bytes, text->length, &copy)) {
         return 0;
     }
-    if (text->length > 0) {
-        memcpy(body, text->bytes, text->length);
-    }
-    answer->bytes = (const uint8_t *)body;
-    answer->length = text->length;
-    answer->storage = storage;
+    answer->bytes = copy.bytes;
+    answer->length = copy.length;
+    answer->storage = copy.storage;
     return 1;
 }
 

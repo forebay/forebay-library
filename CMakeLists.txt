@@ -83,6 +83,8 @@ add_library(forebay_objects OBJECT
     src/routing_upstream.c
     src/service_support.c
     src/sse_frames.c
+    src/usage_map.c
+    src/wire_body.c
     src/wire_read.c
     src/wire_reader.c
     src/wire_refusal.c

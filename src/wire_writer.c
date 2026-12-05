@@ -146,9 +146,11 @@ static int is_absent(const spisor_value *value) {
     return value == NULL || value->kind == SPISOR_VALUE_NULL;
 }
 
+int wire_is_plain_text(const forebay_ir_block *block) {
+    return block->kind == FOREBAY_IR_BLOCK_TEXT && block->cache_control == NULL && is_absent(block->extensions);
+}
+
 int wire_is_written_as_string(const spisor_value *extensions, const char *flag, const forebay_ir_block *blocks,
                               size_t count) {
-    return wire_extension_flag_is_set(extensions, flag) && count == 1 &&
-           blocks[0].kind == FOREBAY_IR_BLOCK_TEXT && blocks[0].cache_control == NULL &&
-           is_absent(blocks[0].extensions);
+    return wire_extension_flag_is_set(extensions, flag) && count == 1 && wire_is_plain_text(&blocks[0]);
 }
