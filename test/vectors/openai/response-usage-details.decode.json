@@ -36,7 +36,7 @@
       }
     ],
     "usage": {
-      "inputTokens": 120,
+      "inputTokens": 20,
       "outputTokens": 40,
       "totalTokens": 160,
       "cacheReadInputTokens": 100,

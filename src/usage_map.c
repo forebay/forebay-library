@@ -1,5 +1,7 @@
 #include "usage_map.h"
 
+#include <string.h>
+
 #include "wire_read.h"
 
 static uint32_t *has_of(forebay_ir_usage *usage, const usage_field *field) {
@@ -22,7 +24,60 @@ static const cJSON *holder_of(const cJSON *wire, const usage_field *field) {
     return field->within == NULL ? wire : wire_map(wire_member(wire, field->within));
 }
 
-const forebay_ir_usage *usage_decode(wire_reader *reader, const usage_map *map, const cJSON *wire) {
+/** Whether a field reads the member `key` of the object `within`, NULL for the usage object itself. */
+static int is_read(const usage_map *map, const char *within, const char *key) {
+    for (size_t index = 0; index < map->count; index++) {
+        const usage_field *field = &map->fields[index];
+        int same_holder = within == NULL ? field->within == NULL
+                                         : field->within != NULL && strcmp(field->within, within) == 0;
+        if (same_holder && strcmp(field->key, key) == 0) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+/** Whether `key` names an object some field reads a member of. */
+static int is_holder(const usage_map *map, const char *key) {
+    for (size_t index = 0; index < map->count; index++) {
+        if (map->fields[index].within != NULL && strcmp(map->fields[index].within, key) == 0) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+/** The members of a holder no field reads, as a record; NULL for none. */
+static const spisor_value *unread_of_holder(wire_reader *reader, const usage_map *map, const cJSON *holder) {
+    wire_extension_list unread;
+    wire_extensions_begin(reader, &unread, 0, (size_t)cJSON_GetArraySize(holder));
+    const cJSON *member = NULL;
+    cJSON_ArrayForEach(member, holder) {
+        if (!is_read(map, holder->string, member->string)) {
+            wire_extensions_put_json(reader, &unread, member->string, member);
+        }
+    }
+    return wire_extensions_finish(reader, &unread);
+}
+
+static const spisor_value *unread_of(wire_reader *reader, const usage_map *map, const cJSON *wire) {
+    wire_extension_list unread;
+    wire_extensions_begin(reader, &unread, 0, (size_t)cJSON_GetArraySize(wire));
+    const cJSON *member = NULL;
+    cJSON_ArrayForEach(member, wire) {
+        if (is_holder(map, member->string) && cJSON_IsObject(member)) {
+            const spisor_value *record = unread_of_holder(reader, map, member);
+            if (record != NULL) {
+                wire_extensions_put_value(reader, &unread, member->string, record);
+            }
+        } else if (!is_read(map, NULL, member->string)) {
+            wire_extensions_put_json(reader, &unread, member->string, member);
+        }
+    }
+    return wire_extensions_finish(reader, &unread);
+}
+
+forebay_ir_usage *usage_decode(wire_reader *reader, const usage_map *map, const cJSON *wire) {
     if (wire_map(wire) == NULL) {
         return NULL;
     }
@@ -31,6 +86,9 @@ const forebay_ir_usage *usage_decode(wire_reader *reader, const usage_map *map, 
         const usage_field *field = &map->fields[index];
         *has_of(usage, field) = (uint32_t)wire_integer(wire_member(holder_of(wire, field), field->key),
                                                        count_of(usage, field));
+    }
+    if (usage != NULL && map->keeps_unread) {
+        usage->extensions = unread_of(reader, map, wire);
     }
     return usage;
 }
@@ -48,6 +106,25 @@ static cJSON *holder_for(wire_writer *writer, cJSON *wire, const usage_field *fi
     return within;
 }
 
+/** Sets each kept member, a record into the object of its name when there is one, `$` keys left out. */
+static void set_unread(wire_writer *writer, cJSON *wire, const spisor_value *extensions) {
+    if (wire_value_of_kind(extensions, SPISOR_VALUE_RECORD) == NULL) {
+        return;
+    }
+    for (size_t index = 0; index < extensions->count; index++) {
+        const spisor_entry *entry = &extensions->entries[index];
+        cJSON *holder = wire == NULL ? NULL : cJSON_GetObjectItemCaseSensitive(wire, entry->key);
+        if (entry->key[0] == '$') {
+            continue;
+        }
+        if (cJSON_IsObject(holder) && entry->value.kind == SPISOR_VALUE_RECORD) {
+            wire_set_record(writer, holder, &entry->value, "a usage's extensions");
+        } else {
+            wire_set_value(writer, wire, entry->key, &entry->value, "a usage's extensions");
+        }
+    }
+}
+
 cJSON *usage_encode(wire_writer *writer, const usage_map *map, const forebay_ir_usage *usage) {
     cJSON *wire = wire_new_object(writer);
     for (size_t index = 0; index < map->count; index++) {
@@ -55,6 +132,9 @@ cJSON *usage_encode(wire_writer *writer, const usage_map *map, const forebay_ir_
         if (has_in(usage, field)) {
             wire_set_count(writer, holder_for(writer, wire, field), field->key, count_in(usage, field));
         }
+    }
+    if (map->keeps_unread) {
+        set_unread(writer, wire, usage->extensions);
     }
     return wire;
 }

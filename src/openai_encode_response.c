@@ -16,7 +16,8 @@ static cJSON *encode_message(wire_writer *writer, const forebay_ir_response *res
     }
     openai_set_assistant_members(
         writer, message, response->content, response->content_count,
-        wire_extension_flag_is_set(response->extensions, OPENAI_EXTENSION_CONTENT_IS_STRING), 1);
+        wire_extension_flag_is_set(response->extensions, OPENAI_EXTENSION_CONTENT_IS_STRING),
+        openai_empty_content_of(response->extensions, OPENAI_EMPTY_AS_NULL));
     wire_set_record(writer, message, recorded_raw(response, OPENAI_EXTENSION_MESSAGE_EXTRA_RAW),
                     OPENAI_EXTENSION_MESSAGE_EXTRA_RAW);
     return message;

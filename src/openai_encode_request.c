@@ -6,21 +6,12 @@ static int is_role(const forebay_ir_message *message, const char *role) {
     return strcmp(message->role, role) == 0;
 }
 
-/** Sets `content` to the blocks as a string when `flag` says it was one and it is still one plain text block. */
-static void set_content(wire_writer *writer, cJSON *wire, const spisor_value *extensions, const char *flag,
-                        const forebay_ir_block *blocks, size_t count) {
-    if (wire_is_written_as_string(extensions, flag, blocks, count)) {
-        wire_set_text(writer, wire, "content", blocks[0].text);
-    } else {
-        wire_set(writer, wire, "content", openai_encode_parts(writer, blocks, count));
-    }
-}
-
 static cJSON *encode_system(wire_writer *writer, const forebay_ir_request *request) {
     cJSON *wire = wire_new_object(writer);
     wire_set_text(writer, wire, "role", "system");
-    set_content(writer, wire, request->extensions, OPENAI_EXTENSION_SYSTEM_IS_STRING, request->system,
-                request->system_count);
+    openai_set_content(writer, wire, request->system, request->system_count,
+                       wire_extension_flag_is_set(request->extensions, OPENAI_EXTENSION_SYSTEM_IS_STRING),
+                       OPENAI_EMPTY_AS_PARTS);
     return wire;
 }
 
@@ -41,8 +32,9 @@ static void set_tool_result(wire_writer *writer, cJSON *wire, const forebay_ir_m
         return;
     }
     wire_set_text(writer, wire, "tool_call_id", result->tool_use_id);
-    set_content(writer, wire, result->extensions, OPENAI_EXTENSION_CONTENT_IS_STRING, result->content,
-                result->content_count);
+    openai_set_content(writer, wire, result->content, result->content_count,
+                       wire_extension_flag_is_set(result->extensions, OPENAI_EXTENSION_CONTENT_IS_STRING),
+                       openai_empty_content_of(result->extensions, OPENAI_EMPTY_AS_PARTS));
 }
 
 static cJSON *encode_message(wire_writer *writer, const forebay_ir_message *message) {
@@ -54,7 +46,7 @@ static cJSON *encode_message(wire_writer *writer, const forebay_ir_message *mess
         openai_set_assistant_members(
             writer, wire, message->content, message->content_count,
             wire_extension_flag_is_set(message->extensions, OPENAI_EXTENSION_CONTENT_IS_STRING),
-            wire_extension_flag_is_set(message->extensions, OPENAI_EXTENSION_CONTENT_IS_NULL));
+            openai_empty_content_of(message->extensions, OPENAI_EMPTY_AS_PARTS));
     }
     wire_set_extensions(writer, wire, message->extensions, 0);
     return wire;
@@ -71,17 +63,27 @@ static cJSON *encode_messages(wire_writer *writer, const forebay_ir_request *req
     return messages;
 }
 
-static cJSON *encode_tool(wire_writer *writer, const forebay_ir_tool *tool) {
+/** The function of a tool: its name, description and parameters, then the members its function had besides. */
+static cJSON *encode_function(wire_writer *writer, const forebay_ir_tool *tool) {
     cJSON *function = wire_new_object(writer);
     wire_set_text(writer, function, "name", tool->name);
     if (tool->description != NULL) {
         wire_set_text(writer, function, "description", tool->description);
     }
     wire_set_value(writer, function, "parameters", tool->input_schema, "a tool's input_schema");
-    wire_set_extensions(writer, function, tool->extensions, 1);
+    wire_set_record(writer, function, wire_extension_of(tool->extensions, OPENAI_EXTENSION_FUNCTION_EXTRA_RAW),
+                    "a tool's $functionExtraRaw");
+    return function;
+}
+
+/** A tool, a function unless its extensions name another `type`, which they then hold whole. */
+static cJSON *encode_tool(wire_writer *writer, const forebay_ir_tool *tool) {
     cJSON *wire = wire_new_object(writer);
-    wire_set_text(writer, wire, "type", "function");
-    wire_set(writer, wire, "function", function);
+    if (wire_extension_of(tool->extensions, "type") == NULL) {
+        wire_set_text(writer, wire, "type", "function");
+        wire_set(writer, wire, "function", encode_function(writer, tool));
+    }
+    wire_set_extensions(writer, wire, tool->extensions, 0);
     return wire;
 }
 
@@ -100,10 +102,12 @@ static cJSON *encode_tool_choice(wire_writer *writer, const forebay_ir_tool_choi
     }
     cJSON *function = wire_new_object(writer);
     wire_set_text_or_null(writer, function, "name", choice->name);
-    wire_set_extensions(writer, function, choice->extensions, 1);
+    wire_set_record(writer, function, wire_extension_of(choice->extensions, OPENAI_EXTENSION_FUNCTION_EXTRA_RAW),
+                    "tool_choice's $functionExtraRaw");
     cJSON *wire = wire_new_object(writer);
     wire_set_text(writer, wire, "type", "function");
     wire_set(writer, wire, "function", function);
+    wire_set_extensions(writer, wire, choice->extensions, 0);
     return wire;
 }
 

@@ -1,0 +1,38 @@
+{
+  "direction": "decodeStream",
+  "input": [
+    "data: {\"choices\":[{\"delta\":{\"content\":\"a\"}}]}\n\ndata: {\"choices\":[{\"delta\":{},\"finish_reason\":\"stop\"}]}\n\ndata: {\"choices\":[{\"delta\":{\"content\":\"b\"}}]}\n\ndata: [DONE]\n\n"
+  ],
+  "output": [
+    {
+      "event": "message_start",
+      "role": "assistant"
+    },
+    {
+      "event": "content_block_start",
+      "index": 0,
+      "blockKind": "text"
+    },
+    {
+      "event": "text_delta",
+      "index": 0,
+      "text": "a"
+    },
+    {
+      "event": "content_block_stop",
+      "index": 0
+    },
+    {
+      "event": "error",
+      "errorType": "invalid_stream",
+      "message": "the stream sent content after its finish reason"
+    },
+    {
+      "event": "message_delta",
+      "stopReason": "end_turn"
+    },
+    {
+      "event": "message_stop"
+    }
+  ]
+}

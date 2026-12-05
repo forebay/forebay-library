@@ -9,13 +9,22 @@
 #include "wire_reader.h"
 #include "wire_writer.h"
 
-/**
- * One read of a wire body into the reader's storage, and whether a tool call's `function.arguments` was text that is no
- * JSON this library can read, which the body is refused for.
- */
+/** Why a body that is JSON is refused, as its refusal says it, static text. */
+typedef struct openai_refusal {
+    const char *detail;
+    const char *fix;
+} openai_refusal;
+
+/** A tool call's `function.arguments` that is neither "" nor JSON this library can read. */
+extern const openai_refusal OPENAI_UNREADABLE_ARGUMENTS;
+
+/** A usage whose cached tokens are more than its prompt tokens, which hold them. */
+extern const openai_refusal OPENAI_CACHED_PAST_PROMPT;
+
+/** One read of a wire body into the reader's storage, and why the body is refused, NULL while it is not. */
 typedef struct openai_reading {
     wire_reader reader;
-    int unreadable_arguments;
+    const openai_refusal *refused;
 } openai_reading;
 
 /** A wire request, which is a JSON object, as an IR request in the reader's storage; NULL once memory has run out. */
@@ -28,7 +37,8 @@ const forebay_ir_response *openai_decode_response(openai_reading *reading, const
 typedef enum openai_content_shape {
     OPENAI_CONTENT_PARTS,
     OPENAI_CONTENT_STRING,
-    OPENAI_CONTENT_NULL
+    OPENAI_CONTENT_NULL,
+    OPENAI_CONTENT_ABSENT
 } openai_content_shape;
 
 /** How many blocks a `content` reads as: 1 for a string, the objects of an array, else 0. */
@@ -38,7 +48,7 @@ size_t openai_content_block_count(const cJSON *content);
  * Reads a `content` into the openai_content_block_count blocks at `blocks`: a string as one text block, an array's
  * objects as content parts.
  *
- * @return its shape: a string, null or absent, or anything else, which reads as parts.
+ * @return its shape: a string, null, absent, or anything else, which reads as parts.
  */
 openai_content_shape openai_decode_content(wire_reader *reader, const cJSON *content, forebay_ir_block *blocks);
 
@@ -51,10 +61,14 @@ openai_content_shape openai_decode_content(wire_reader *reader, const cJSON *con
 openai_content_shape openai_decode_message_blocks(openai_reading *reading, const cJSON *message,
                                                   const forebay_ir_block **blocks, size_t *count);
 
-/** The usage of a wire `usage` member; NULL when it is no object, and once memory has run out. */
-const forebay_ir_usage *openai_decode_usage(wire_reader *reader, const cJSON *wire);
+/**
+ * The usage of a wire `usage` member, its input the prompt tokens less the cached ones; NULL when it is no object, and
+ * once memory has run out. `*refused` is set to OPENAI_CACHED_PAST_PROMPT when the cached tokens are more than the
+ * prompt tokens.
+ */
+const forebay_ir_usage *openai_decode_usage(wire_reader *reader, const cJSON *wire, const openai_refusal **refused);
 
-/** The wire object of IR usage. NULL once the writer has failed. */
+/** The wire object of IR usage, its prompt tokens the input and the cache reads. NULL once the writer has failed. */
 cJSON *openai_encode_usage(wire_writer *writer, const forebay_ir_usage *usage);
 
 /** The IR stop reason of a wire finish reason, static text. */
@@ -72,13 +86,28 @@ cJSON *openai_encode_response_object(wire_writer *writer, const forebay_ir_respo
 /** The content parts of IR blocks, a block with no content part shape left out. NULL once the writer has failed. */
 cJSON *openai_encode_parts(wire_writer *writer, const forebay_ir_block *blocks, size_t count);
 
+/** How a content holding no block is written. */
+typedef enum openai_empty_content {
+    OPENAI_EMPTY_AS_PARTS,
+    OPENAI_EMPTY_AS_NULL,
+    OPENAI_EMPTY_LEFT_OUT
+} openai_empty_content;
+
+/**
+ * Sets `content` to the blocks: as `empty` says when there is none, a string for `as_string` 1 when they are one plain
+ * text block, and the parts otherwise.
+ */
+void openai_set_content(wire_writer *writer, cJSON *wire, const forebay_ir_block *blocks, size_t count, int as_string,
+                        openai_empty_content empty);
+
+/** How an owner's extensions say an empty content was read: left out, null, or else as parts. */
+openai_empty_content openai_empty_content_of(const spisor_value *extensions, openai_empty_content otherwise);
+
 /**
  * Sets an assistant message's members from its blocks: the first thinking block's text as `reasoning_content`, the
- * other blocks but tool uses as `content`, and the tool uses as `tool_calls`. The content is null for
- * `null_when_empty` 1 when no block remains, a string for `as_string` 1 when it is one plain text block, and the parts
- * otherwise.
+ * other blocks but tool uses as `content`, as openai_set_content writes them, and the tool uses as `tool_calls`.
  */
 void openai_set_assistant_members(wire_writer *writer, cJSON *message, const forebay_ir_block *blocks, size_t count,
-                                  int as_string, int null_when_empty);
+                                  int as_string, openai_empty_content empty);
 
 #endif

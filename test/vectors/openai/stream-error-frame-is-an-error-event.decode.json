@@ -28,6 +28,11 @@
         "param": null,
         "code": "internal"
       }
+    },
+    {
+      "event": "error",
+      "errorType": "invalid_stream",
+      "message": "the stream ended before its finish reason"
     }
   ]
 }

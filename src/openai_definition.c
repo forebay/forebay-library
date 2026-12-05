@@ -19,12 +19,6 @@ static spisor_status refuse_not_json(spisor_refusal *refusal) {
     return spisor_refuse_as(refusal, SPISOR_MALFORMED, detail, "send a JSON body without a NUL in any string");
 }
 
-static spisor_status refuse_arguments(spisor_refusal *refusal) {
-    static const char detail[] =
-        "a tool call's function.arguments is not JSON this library can read, so its input cannot be read";
-    return spisor_refuse_as(refusal, SPISOR_MALFORMED, detail,
-                            "send each tool call's arguments as JSON text without a NUL in any string");
-}
 
 typedef const void *(*body_reader)(openai_reading *reading, const cJSON *root);
 
@@ -50,12 +44,14 @@ static spisor_status decode_body(const forebay_openai_body_argument *argument, b
         return out_of_memory ? SPISOR_OUT_OF_MEMORY : refuse_not_json(refusal);
     }
     void *chain = NULL;
-    openai_reading reading = {{&chain, 0}, 0};
+    openai_reading reading = {{&chain, 0}, NULL};
     const void *decoded = read(&reading, root);
     cJSON_Delete(root);
-    if (decoded == NULL || reading.unreadable_arguments) {
+    if (decoded == NULL || reading.refused != NULL) {
         forebay_storage_release(chain);
-        return decoded == NULL ? SPISOR_OUT_OF_MEMORY : refuse_arguments(refusal);
+        return decoded == NULL ? SPISOR_OUT_OF_MEMORY
+                               : spisor_refuse_as(refusal, SPISOR_MALFORMED, reading.refused->detail,
+                                                  reading.refused->fix);
     }
     *result = decoded;
     *storage = chain;

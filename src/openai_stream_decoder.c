@@ -57,6 +57,9 @@ static int answer_events(openai_decode_feed *feed, forebay_openai_events_answer 
 }
 
 static void settle(forebay_openai_stream_decoder *decoder, openai_decode_feed *feed, int keep) {
+    if (feed->state.pending_usage != decoder->state.pending_usage) {
+        spisor_memory_release(keep ? decoder->state.pending_usage : feed->state.pending_usage);
+    }
     index_map_settle(&decoder->state.tool_blocks, &feed->state.tool_blocks, keep);
     index_map_settle(&decoder->state.open_blocks, &feed->state.open_blocks, keep);
     if (keep) {
@@ -89,18 +92,24 @@ static spisor_status decode_piece(const forebay_openai_stream_decode_argument *a
         return SPISOR_OUT_OF_MEMORY;
     }
     void *storage = NULL;
-    openai_decode_feed feed = {{&storage, 0}, {NULL, 0, 0}, decoder->state, &decoder->state};
+    openai_decode_feed feed = {{&storage, 0}, {NULL, 0, 0}, decoder->state, &decoder->state, NULL};
     sse_frame frame;
     int decoded = 1;
-    while (decoded && sse_frames_next(&scan, &frame)) {
+    while (decoded && feed.refused == NULL && sse_frames_next(&scan, &frame)) {
         decoded = decode_frame(&feed, &scan, &frame);
     }
-    if (!decoded || !answer_events(&feed, answer)) {
+    if (decoded && feed.refused == NULL && ends) {
+        openai_decode_end(&feed);
+        decoded = !feed.reader.out_of_memory;
+    }
+    if (!decoded || feed.refused != NULL || !answer_events(&feed, answer)) {
+        const openai_refusal *refused = decoded ? feed.refused : NULL;
         settle(decoder, &feed, 0);
         forebay_storage_release(storage);
         answer->events = NULL;
         answer->event_count = 0;
-        return SPISOR_OUT_OF_MEMORY;
+        return refused == NULL ? SPISOR_OUT_OF_MEMORY
+                               : spisor_refuse_as(refusal, SPISOR_MALFORMED, refused->detail, refused->fix);
     }
     sse_frames_commit(&decoder->pending, &scan);
     settle(decoder, &feed, 1);
@@ -128,6 +137,7 @@ void openai_release_stream_decoder(void *context, forebay_openai_stream_decoder 
         spisor_memory_release(decoder->pending.text.bytes);
         spisor_memory_release(decoder->state.tool_blocks.entries);
         spisor_memory_release(decoder->state.open_blocks.entries);
+        spisor_memory_release(decoder->state.pending_usage);
         spisor_memory_release(decoder);
     }
 }

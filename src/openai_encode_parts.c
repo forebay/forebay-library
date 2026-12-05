@@ -113,20 +113,41 @@ static void set_tool_calls(wire_writer *writer, cJSON *message, const forebay_ir
     wire_set(writer, message, "tool_calls", calls);
 }
 
-void openai_set_assistant_members(wire_writer *writer, cJSON *message, const forebay_ir_block *blocks, size_t count,
-                                  int as_string, int null_when_empty) {
-    const forebay_ir_block *reasoning = reasoning_of(blocks, count);
+/** Sets `content` to every block but `reasoning` and the tool uses, as openai_set_content writes them. */
+static void set_content_without(wire_writer *writer, cJSON *wire, const forebay_ir_block *blocks, size_t count,
+                                const forebay_ir_block *reasoning, int as_string, openai_empty_content empty) {
     const forebay_ir_block *only = NULL;
     size_t content = content_count_of(blocks, count, reasoning, &only);
+    if (content == 0 && empty == OPENAI_EMPTY_LEFT_OUT) {
+        return;
+    }
+    if (content == 0 && empty == OPENAI_EMPTY_AS_NULL) {
+        wire_set(writer, wire, "content", writer->status == SPISOR_OK ? cJSON_CreateNull() : NULL);
+    } else if (as_string && content == 1 && wire_is_plain_text(only)) {
+        wire_set_text(writer, wire, "content", only->text);
+    } else {
+        wire_set(writer, wire, "content", openai_encode_parts(writer, blocks, count));
+    }
+}
+
+void openai_set_content(wire_writer *writer, cJSON *wire, const forebay_ir_block *blocks, size_t count, int as_string,
+                        openai_empty_content empty) {
+    set_content_without(writer, wire, blocks, count, NULL, as_string, empty);
+}
+
+openai_empty_content openai_empty_content_of(const spisor_value *extensions, openai_empty_content otherwise) {
+    if (wire_extension_flag_is_set(extensions, OPENAI_EXTENSION_CONTENT_IS_ABSENT)) {
+        return OPENAI_EMPTY_LEFT_OUT;
+    }
+    return wire_extension_flag_is_set(extensions, OPENAI_EXTENSION_CONTENT_IS_NULL) ? OPENAI_EMPTY_AS_NULL : otherwise;
+}
+
+void openai_set_assistant_members(wire_writer *writer, cJSON *message, const forebay_ir_block *blocks, size_t count,
+                                  int as_string, openai_empty_content empty) {
+    const forebay_ir_block *reasoning = reasoning_of(blocks, count);
     if (reasoning != NULL) {
         wire_set_text(writer, message, "reasoning_content", reasoning->text);
     }
-    if (null_when_empty && content == 0) {
-        wire_set(writer, message, "content", cJSON_CreateNull());
-    } else if (as_string && content == 1 && wire_is_plain_text(only)) {
-        wire_set_text(writer, message, "content", only->text);
-    } else {
-        wire_set(writer, message, "content", openai_encode_parts(writer, blocks, count));
-    }
+    set_content_without(writer, message, blocks, count, reasoning, as_string, empty);
     set_tool_calls(writer, message, blocks, count);
 }

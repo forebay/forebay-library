@@ -19,7 +19,16 @@ static const usage_field OPENAI_USAGE_FIELDS[] = {
     USAGE_FIELD("completion_tokens_details", "reasoning_tokens", reasoning_tokens),
 };
 
-static const usage_map OPENAI_USAGE = {OPENAI_USAGE_FIELDS, sizeof OPENAI_USAGE_FIELDS / sizeof OPENAI_USAGE_FIELDS[0]};
+static const usage_map OPENAI_USAGE = {OPENAI_USAGE_FIELDS, sizeof OPENAI_USAGE_FIELDS / sizeof OPENAI_USAGE_FIELDS[0],
+                                       1};
+
+const openai_refusal OPENAI_UNREADABLE_ARGUMENTS = {
+    "a tool call's function.arguments is neither empty nor JSON this library can read, so its input cannot be read",
+    "send each tool call's arguments as JSON text without a NUL in any string"};
+
+const openai_refusal OPENAI_CACHED_PAST_PROMPT = {
+    "a usage's prompt_tokens_details.cached_tokens is more than its prompt_tokens, which count them",
+    "send cached_tokens no larger than prompt_tokens"};
 
 const char *openai_stop_reason_to_ir(const char *finish_reason) {
     return stop_reason_to_ir(&OPENAI_STOP_REASONS, finish_reason);
@@ -29,10 +38,23 @@ const char *openai_stop_reason_to_wire(const char *stop_reason) {
     return stop_reason_to_wire(&OPENAI_STOP_REASONS, stop_reason);
 }
 
-const forebay_ir_usage *openai_decode_usage(wire_reader *reader, const cJSON *wire) {
-    return usage_decode(reader, &OPENAI_USAGE, wire);
+const forebay_ir_usage *openai_decode_usage(wire_reader *reader, const cJSON *wire, const openai_refusal **refused) {
+    forebay_ir_usage *usage = usage_decode(reader, &OPENAI_USAGE, wire);
+    if (usage == NULL || !usage->has_input_tokens || !usage->has_cache_read_input_tokens) {
+        return usage;
+    }
+    if (usage->cache_read_input_tokens > usage->input_tokens) {
+        *refused = &OPENAI_CACHED_PAST_PROMPT;
+    } else {
+        usage->input_tokens -= usage->cache_read_input_tokens;
+    }
+    return usage;
 }
 
 cJSON *openai_encode_usage(wire_writer *writer, const forebay_ir_usage *usage) {
-    return usage_encode(writer, &OPENAI_USAGE, usage);
+    forebay_ir_usage prompt = *usage;
+    if (prompt.has_input_tokens && prompt.has_cache_read_input_tokens) {
+        prompt.input_tokens += prompt.cache_read_input_tokens;
+    }
+    return usage_encode(writer, &OPENAI_USAGE, &prompt);
 }
