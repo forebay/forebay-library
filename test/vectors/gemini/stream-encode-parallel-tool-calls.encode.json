@@ -1,0 +1,55 @@
+{
+  "direction": "encodeStream",
+  "input": [
+    {
+      "event": "message_start",
+      "id": "a",
+      "model": "m",
+      "role": "assistant"
+    },
+    {
+      "event": "content_block_start",
+      "index": 0,
+      "blockKind": "tool_use",
+      "toolUseId": "c0",
+      "toolName": "f"
+    },
+    {
+      "event": "tool_input_delta",
+      "index": 0,
+      "partialJson": "{\"x\":0}"
+    },
+    {
+      "event": "content_block_start",
+      "index": 1,
+      "blockKind": "tool_use",
+      "toolUseId": "c1",
+      "toolName": "g"
+    },
+    {
+      "event": "tool_input_delta",
+      "index": 1,
+      "partialJson": "{\"y\":1}"
+    },
+    {
+      "event": "content_block_stop",
+      "index": 0
+    },
+    {
+      "event": "content_block_stop",
+      "index": 1
+    },
+    {
+      "event": "message_delta",
+      "stopReason": "tool_use"
+    },
+    {
+      "event": "message_stop"
+    }
+  ],
+  "output": [
+    "data: {\"responseId\":\"a\",\"candidates\":[{\"content\":{\"role\":\"model\",\"parts\":[{\"functionCall\":{\"id\":\"c0\",\"name\":\"f\",\"args\":{\"x\":0}}}]},\"index\":0}],\"modelVersion\":\"m\"}\n\n",
+    "data: {\"responseId\":\"a\",\"candidates\":[{\"content\":{\"role\":\"model\",\"parts\":[{\"functionCall\":{\"id\":\"c1\",\"name\":\"g\",\"args\":{\"y\":1}}}]},\"index\":0}],\"modelVersion\":\"m\"}\n\n",
+    "data: {\"responseId\":\"a\",\"candidates\":[{\"content\":{\"role\":\"model\",\"parts\":[]},\"finishReason\":\"STOP\",\"index\":0}],\"modelVersion\":\"m\"}\n\n"
+  ]
+}

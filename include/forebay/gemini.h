@@ -25,8 +25,8 @@
  * other way, any other IR reason as `STOP`. Usage reads `candidatesTokenCount` as output, `cachedContentTokenCount` as
  * cache read input, `promptTokenCount` less the cached tokens as input, since the IR's input counts no cache read,
  * `thoughtsTokenCount` as reasoning and `totalTokenCount` as the total; every other member is kept in the usage's
- * `extensions`. It is written back the same way, `promptTokenCount` the input and the cache reads together, each count
- * only when present.
+ * `extensions`. It is written back the same way, `promptTokenCount` the input, the cache reads and the cache creation
+ * together, each count only when present.
  */
 
 #include <stddef.h>
@@ -221,11 +221,12 @@ typedef struct forebay_gemini_definition {
      * The SSE text of the events, each a `data:` line and a blank line holding a chunk of the message start's
      * `responseId` and `modelVersion` whose first candidate holds one part: a text delta's text, a thinking delta's
      * thought, a thinking signature's thought signature, a whole block's part, and a tool use block's function call,
-     * its arguments the tool input deltas joined, the empty object for none, written when the block stops; a message
-     * delta's chunk holds no part, the finish reason and the usage; and an error's frame is `{"error":...}` of its
-     * `message`, `status` and extensions. A message start and stop, a text or thinking block start and stop write
-     * nothing. MALFORMED when `encoder` is NULL, for an event the header does not name, and for a tool's joined input
-     * that is not JSON.
+     * its arguments the tool input deltas of its block index joined, the empty object for none, written when its block
+     * stops, so tool uses whose blocks are open at once each arrive whole; a message delta's chunk holds no part, the
+     * finish reason and the usage, each count it lacks taken from the message start's usage; and an error's frame is
+     * `{"error":...}` of its `message`, `status` and extensions. A message start and stop, a text or thinking block
+     * start and stop write nothing. MALFORMED when `encoder` is NULL, for an event the header does not name, and for a
+     * tool's joined input that is not JSON.
      */
     spisor_status (*stream_encode)(void *context, const forebay_gemini_stream_encode_argument *argument,
                                    forebay_gemini_body_answer *answer, spisor_refusal *refusal);

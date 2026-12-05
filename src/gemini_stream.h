@@ -52,19 +52,29 @@ void gemini_decode_end(gemini_decode_feed *feed);
 
 /**
  * What a stream being written remembers between events: the message start's `id` and `model`, which each chunk
- * carries, and the open tool use: its id (NULL for one read from its name), its name, whether its args were absent,
- * the JSON text of the part's and the function call's other members, and its input deltas joined.
+/**
+ * A tool use whose block is open: its block index, its id (NULL for one read from its name), its name, whether its args
+ * were absent, the JSON text of the part's and the function call's other members, and its input deltas joined.
+ */
+typedef struct gemini_open_tool {
+    uint64_t index;
+    char *id;
+    char *name;
+    uint32_t args_absent;
+    char *part_extra;
+    char *inner_extra;
+    byte_buffer input;
+} gemini_open_tool;
+
+ * carries, its usage counts, which the final usage carries where the message delta has none, and every open tool use,
+ * so calls whose blocks are open at once each arrive whole.
  */
 typedef struct gemini_encode_state {
     char *id;
     char *model;
-    uint32_t tool_open;
-    char *tool_id;
-    char *tool_name;
-    uint32_t tool_args_absent;
-    char *tool_part_extra;
-    char *tool_inner_extra;
-    byte_buffer tool_input;
+    forebay_ir_usage start_usage;
+    gemini_open_tool *tools;
+    size_t tool_count;
 } gemini_encode_state;
 
 struct forebay_gemini_stream_encoder {
