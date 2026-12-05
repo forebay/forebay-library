@@ -56,6 +56,9 @@ void wire_set_record(wire_writer *writer, cJSON *object, const spisor_value *rec
 /** The value when it is of kind `kind`, else NULL. */
 const spisor_value *wire_value_of_kind(const spisor_value *value, spisor_value_kind kind);
 
+/** Whether the value is a whole number from 0 to 2^53, setting `*count` to it. */
+int wire_value_count(const spisor_value *value, uint64_t *count);
+
 /** The member of an extensions record, NULL for none or when `extensions` is not a record. */
 const spisor_value *wire_extension_of(const spisor_value *extensions, const char *key);
 

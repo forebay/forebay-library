@@ -5,15 +5,20 @@
 #include "spisor/javascript.h"
 #include "wire_read.h"
 
-/** $stopIsString and $systemIsString. */
-#define REQUEST_TRANSLATOR_KEYS 2
-/** $contentIsString, $contentIsNull or $contentIsAbsent. */
+/** $stopIsString, $systemIsString, $systemLayout, $maxTokensField and $streamIsAbsent. */
+#define REQUEST_TRANSLATOR_KEYS 5
+/** $contentIsString, $contentIsNull, $contentIsAbsent or $contentIsParts. */
 #define CONTENT_TRANSLATOR_KEYS 1
+/** A system message's place in $systemLayout: position, blocks, isString, isNull or isAbsent, and extra. */
+#define LAYOUT_ITEM_KEYS 5
 /** $functionExtraRaw. */
 #define FUNCTION_TRANSLATOR_KEYS 1
 
 static const char *const REQUEST_CONSUMED[] = {"model",       "messages", "tools", "tool_choice", "max_tokens",
                                                "temperature", "top_p",    "stop",  "stream"};
+static const char *const REQUEST_CONSUMED_WITH_COMPLETION[] = {
+    "model", "messages", "tools", "tool_choice", "max_completion_tokens", "temperature", "top_p", "stop", "stream"};
+static const char *const SYSTEM_CONSUMED[] = {"role", "content"};
 static const char *const MESSAGE_CONSUMED[] = {"role", "content", "tool_calls", "reasoning_content"};
 static const char *const TOOL_MESSAGE_CONSUMED[] = {"role", "content", "tool_call_id"};
 static const char *const FUNCTION_CONSUMED[] = {"name", "description", "parameters"};
@@ -77,21 +82,104 @@ static void decode_message(body_reading *reading, const cJSON *wire, forebay_ir_
         decode_tool_result(reader, wire, message);
         wire_extensions_put_unconsumed(reader, &extensions, wire, WIRE_KEYS_OF(TOOL_MESSAGE_CONSUMED));
     } else {
-        put_shape(reader, &extensions,
-                  openai_decode_message_blocks(reading, wire, &message->content, &message->content_count));
+        openai_content_shape shape =
+            openai_decode_message_blocks(reading, wire, &message->content, &message->content_count);
+        if (shape == OPENAI_CONTENT_PARTS && openai_content_block_count(wire_member(wire, "content")) == 0 &&
+            cJSON_IsArray(wire_member(wire, "content"))) {
+            wire_extensions_put_flag(reader, &extensions, OPENAI_EXTENSION_CONTENT_IS_PARTS);
+        }
+        put_shape(reader, &extensions, shape);
         wire_extensions_put_unconsumed(reader, &extensions, wire, WIRE_KEYS_OF(MESSAGE_CONSUMED));
     }
     message->extensions = wire_extensions_finish(reader, &extensions);
+}
+
+static void put_layout_flag(wire_reader *reader, wire_extension_list *members, const char *key, int set) {
+    spisor_value flag = {SPISOR_VALUE_BOOLEAN, set ? 1u : 0u, 0, NULL, 0, NULL, NULL, 0};
+    wire_extensions_put_value(reader, members, key, &flag);
+}
+
+/** A system message's place in $systemLayout: its position among the messages, its blocks, its shape and extra. */
+static void fill_layout_item(wire_reader *reader, const cJSON *message, size_t position, spisor_value *item) {
+    const cJSON *content = wire_member(message, "content");
+    spisor_value position_value = {SPISOR_VALUE_NUMBER, 0, (double)position, NULL, 0, NULL, NULL, 0};
+    spisor_value blocks = {SPISOR_VALUE_NUMBER, 0, (double)openai_content_block_count(content), NULL, 0, NULL, NULL, 0};
+    wire_extension_list members;
+    wire_extensions_begin(reader, &members, LAYOUT_ITEM_KEYS, 0);
+    wire_extensions_put_value(reader, &members, "position", &position_value);
+    wire_extensions_put_value(reader, &members, "blocks", &blocks);
+    put_layout_flag(reader, &members, "isString", cJSON_IsString(content));
+    if (content == NULL || cJSON_IsNull(content)) {
+        put_layout_flag(reader, &members, content == NULL ? "isAbsent" : "isNull", 1);
+    }
+    const spisor_value *extra = wire_record_of_unconsumed(reader, message, WIRE_KEYS_OF(SYSTEM_CONSUMED));
+    if (extra != NULL) {
+        wire_extensions_put_value(reader, &members, "extra", extra);
+    }
+    const spisor_value *record = wire_extensions_finish(reader, &members);
+    if (record != NULL) {
+        *item = *record;
+    }
+}
+
+static int is_system(const cJSON *item) {
+    return cJSON_IsObject(item) && is_role(item, "system");
+}
+
+/** Whether the system messages are as a default body writes them: one, first, a string or a list and nothing else. */
+static int is_default_system_layout(const cJSON *messages) {
+    size_t systems = 0;
+    size_t position = 0;
+    const cJSON *item = NULL;
+    cJSON_ArrayForEach(item, messages) {
+        if (!cJSON_IsObject(item)) {
+            continue;
+        }
+        if (is_system(item)) {
+            const cJSON *content = wire_member(item, "content");
+            if (systems++ > 0 || position > 0 || cJSON_GetArraySize(item) > 2 ||
+                !(cJSON_IsString(content) || cJSON_IsArray(content))) {
+                return 0;
+            }
+        }
+        position++;
+    }
+    return 1;
+}
+
+/** Where each system message sat and how it was written, kept in $systemLayout unless a default body is so. */
+static void put_system_layout(wire_reader *reader, const cJSON *messages, size_t system_messages,
+                              wire_extension_list *extensions) {
+    if (system_messages == 0 || is_default_system_layout(messages)) {
+        return;
+    }
+    spisor_value *items = wire_take(reader, system_messages, sizeof *items);
+    if (items == NULL) {
+        return;
+    }
+    size_t index = 0;
+    size_t position = 0;
+    const cJSON *item = NULL;
+    cJSON_ArrayForEach(item, messages) {
+        if (is_system(item)) {
+            fill_layout_item(reader, item, position, &items[index++]);
+        }
+        position += cJSON_IsObject(item) ? 1u : 0u;
+    }
+    spisor_value list = {SPISOR_VALUE_LIST, 0, 0, NULL, 0, items, NULL, system_messages};
+    wire_extensions_put_value(reader, extensions, OPENAI_EXTENSION_SYSTEM_LAYOUT, &list);
 }
 
 /** The blocks of every `system` message, appended in order; `has_system` is 1 when there is one. */
 static void decode_system(wire_reader *reader, const cJSON *messages, forebay_ir_request *request,
                           wire_extension_list *extensions) {
     size_t count = 0;
+    size_t system_messages = 0;
     const cJSON *item = NULL;
     cJSON_ArrayForEach(item, messages) {
-        if (cJSON_IsObject(item) && is_role(item, "system")) {
+        if (is_system(item)) {
             request->has_system = 1;
+            system_messages++;
             count += openai_content_block_count(wire_member(item, "content"));
         }
     }
@@ -101,23 +189,26 @@ static void decode_system(wire_reader *reader, const cJSON *messages, forebay_ir
     }
     size_t filled = 0;
     cJSON_ArrayForEach(item, messages) {
-        if (cJSON_IsObject(item) && is_role(item, "system")) {
+        if (is_system(item)) {
             const cJSON *content = wire_member(item, "content");
-            if (openai_decode_content(reader, content, blocks + filled) == OPENAI_CONTENT_STRING) {
+            size_t content_count = openai_content_block_count(content);
+            if (content_count > 0 &&
+                openai_decode_content(reader, content, blocks + filled) == OPENAI_CONTENT_STRING) {
                 wire_extensions_put_flag(reader, extensions, OPENAI_EXTENSION_SYSTEM_IS_STRING);
             }
-            filled += openai_content_block_count(content);
+            filled += content_count;
         }
     }
     request->system = blocks;
     request->system_count = count;
+    put_system_layout(reader, messages, system_messages, extensions);
 }
 
 static void decode_messages(body_reading *reading, const cJSON *messages, forebay_ir_request *request) {
     size_t count = 0;
     const cJSON *item = NULL;
     cJSON_ArrayForEach(item, messages) {
-        count += cJSON_IsObject(item) && !is_role(item, "system") ? 1u : 0u;
+        count += cJSON_IsObject(item) && !is_system(item) ? 1u : 0u;
     }
     forebay_ir_message *decoded = wire_take(&reading->reader, count, sizeof *decoded);
     if (count > 0 && decoded == NULL) {
@@ -125,7 +216,7 @@ static void decode_messages(body_reading *reading, const cJSON *messages, foreba
     }
     size_t index = 0;
     cJSON_ArrayForEach(item, messages) {
-        if (cJSON_IsObject(item) && !is_role(item, "system")) {
+        if (cJSON_IsObject(item) && !is_system(item)) {
             decode_message(reading, item, &decoded[index++]);
         }
     }
@@ -254,11 +345,22 @@ static void decode_members(body_reading *reading, const cJSON *root, forebay_ir_
     wire_extension_list extensions;
     wire_extensions_begin(reader, &extensions, REQUEST_TRANSLATOR_KEYS, (size_t)cJSON_GetArraySize(root));
     request->model = wire_copy_text(reader, wire_string_or_empty(wire_member(root, "model")));
-    request->has_max_tokens = (uint32_t)wire_integer(wire_member(root, "max_tokens"), &request->max_tokens);
+    int reads_completion =
+        wire_member(root, "max_tokens") == NULL && wire_member(root, "max_completion_tokens") != NULL;
+    request->has_max_tokens = (uint32_t)wire_integer(
+        wire_member(root, reads_completion ? "max_completion_tokens" : "max_tokens"), &request->max_tokens);
+    if (reads_completion) {
+        spisor_value field = {SPISOR_VALUE_TEXT, 0, 0, "max_completion_tokens", strlen("max_completion_tokens"),
+                              NULL, NULL, 0};
+        wire_extensions_put_value(reader, &extensions, OPENAI_EXTENSION_MAX_TOKENS_FIELD, &field);
+    }
     request->has_temperature = (uint32_t)wire_number(wire_member(root, "temperature"), &request->temperature);
     request->has_top_p = (uint32_t)wire_number(wire_member(root, "top_p"), &request->top_p);
     decode_stop(reader, wire_member(root, "stop"), request, &extensions);
     wire_boolean(wire_member(root, "stream"), &request->stream);
+    if (wire_member(root, "stream") == NULL) {
+        wire_extensions_put_flag(reader, &extensions, OPENAI_EXTENSION_STREAM_IS_ABSENT);
+    }
     const cJSON *messages = wire_list(wire_member(root, "messages"));
     decode_system(reader, messages, request, &extensions);
     decode_messages(reading, messages, request);
@@ -267,7 +369,11 @@ static void decode_members(body_reading *reading, const cJSON *root, forebay_ir_
         decode_tools(reader, tools, request);
     }
     request->tool_choice = decode_tool_choice(reader, wire_member(root, "tool_choice"));
-    wire_extensions_put_unconsumed(reader, &extensions, root, WIRE_KEYS_OF(REQUEST_CONSUMED));
+    if (reads_completion) {
+        wire_extensions_put_unconsumed(reader, &extensions, root, WIRE_KEYS_OF(REQUEST_CONSUMED_WITH_COMPLETION));
+    } else {
+        wire_extensions_put_unconsumed(reader, &extensions, root, WIRE_KEYS_OF(REQUEST_CONSUMED));
+    }
     request->extensions = wire_extensions_finish(reader, &extensions);
 }
 

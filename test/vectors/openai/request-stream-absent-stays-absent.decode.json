@@ -1,0 +1,33 @@
+{
+  "direction": "decodeRequest",
+  "input": {
+    "model": "m",
+    "messages": [
+      {
+        "role": "user",
+        "content": "hi"
+      }
+    ]
+  },
+  "output": {
+    "model": "m",
+    "messages": [
+      {
+        "role": "user",
+        "content": [
+          {
+            "kind": "text",
+            "text": "hi"
+          }
+        ],
+        "extensions": {
+          "$openai.contentIsString": true
+        }
+      }
+    ],
+    "stream": false,
+    "extensions": {
+      "$openai.streamIsAbsent": true
+    }
+  }
+}

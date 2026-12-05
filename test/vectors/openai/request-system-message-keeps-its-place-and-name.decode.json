@@ -1,0 +1,55 @@
+{
+  "direction": "decodeRequest",
+  "input": {
+    "model": "m",
+    "stream": false,
+    "messages": [
+      {
+        "role": "user",
+        "content": "hi"
+      },
+      {
+        "role": "system",
+        "content": "late",
+        "name": "sys2"
+      }
+    ]
+  },
+  "output": {
+    "model": "m",
+    "stream": false,
+    "system": [
+      {
+        "kind": "text",
+        "text": "late"
+      }
+    ],
+    "messages": [
+      {
+        "role": "user",
+        "content": [
+          {
+            "kind": "text",
+            "text": "hi"
+          }
+        ],
+        "extensions": {
+          "$openai.contentIsString": true
+        }
+      }
+    ],
+    "extensions": {
+      "$openai.systemIsString": true,
+      "$openai.systemLayout": [
+        {
+          "position": 1,
+          "blocks": 1,
+          "isString": true,
+          "extra": {
+            "name": "sys2"
+          }
+        }
+      ]
+    }
+  }
+}

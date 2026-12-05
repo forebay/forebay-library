@@ -84,14 +84,26 @@ typedef enum openai_empty_content {
     OPENAI_EMPTY_LEFT_OUT
 } openai_empty_content;
 
-/**
- * Sets `content` to the blocks: as `empty` says when there is none, a string for `as_string` 1 when they are one plain
- * text block, and the parts otherwise.
- */
-void openai_set_content(wire_writer *writer, cJSON *wire, const forebay_ir_block *blocks, size_t count, int as_string,
-                        openai_empty_content empty);
+/** When a content is written as a string rather than parts. */
+typedef enum openai_string_rule {
+    OPENAI_STRING_NEVER,
+    /** When it is one plain text block. */
+    OPENAI_STRING_ONE_PLAIN,
+    /** When every block is plain text, their texts joined. */
+    OPENAI_STRING_ALL_PLAIN
+} openai_string_rule;
 
-/** How an owner's extensions say an empty content was read: left out, null, or else as parts. */
+/**
+ * Whether a block is text whose part would hold nothing but its text: its extensions hold no consumer member and no
+ * note of this service, another service's notes being ones this service never writes.
+ */
+int openai_is_plain_text(const forebay_ir_block *block);
+
+/** Sets `content` to the blocks: as `empty` says when there is none, a string when `rule` says so, and parts else. */
+void openai_set_content(wire_writer *writer, cJSON *wire, const forebay_ir_block *blocks, size_t count,
+                        openai_string_rule rule, openai_empty_content empty);
+
+/** How an owner's extensions say an empty content was read: left out, null, parts, or else `otherwise`. */
 openai_empty_content openai_empty_content_of(const spisor_value *extensions, openai_empty_content otherwise);
 
 /**
@@ -99,6 +111,6 @@ openai_empty_content openai_empty_content_of(const spisor_value *extensions, ope
  * other blocks but tool uses as `content`, as openai_set_content writes them, and the tool uses as `tool_calls`.
  */
 void openai_set_assistant_members(wire_writer *writer, cJSON *message, const forebay_ir_block *blocks, size_t count,
-                                  int as_string, openai_empty_content empty);
+                                  openai_string_rule rule, openai_empty_content empty);
 
 #endif

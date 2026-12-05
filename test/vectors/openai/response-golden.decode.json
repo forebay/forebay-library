@@ -54,8 +54,7 @@
     "extensions": {
       "$openai.choiceIndexRaw": 0,
       "$openai.finishReasonRaw": "tool_calls",
-      "$openai.messageRoleRaw": "assistant",
-      "$openai.contentIsString": true
+      "$openai.messageRoleRaw": "assistant"
     }
   }
 }

@@ -2,13 +2,21 @@
 
 #include "data_url.h"
 #include "openai_codec.h"
+#include "spisor/allocation.h"
 #include "spisor/json_kind.h"
+#include "spisor/json_write.h"
 #include "wire_read.h"
 
 /** $imageUrlRaw. */
 #define IMAGE_TRANSLATOR_KEYS 1
+/** $argumentsRaw and $functionExtraRaw. */
+#define TOOL_CALL_TRANSLATOR_KEYS 2
 
 static const char *const IMAGE_URL_CONSUMED[] = {"url"};
+static const char *const TEXT_PART_CONSUMED[] = {"type", "text"};
+static const char *const IMAGE_PART_CONSUMED[] = {"type", "image_url"};
+static const char *const TOOL_CALL_CONSUMED[] = {"id", "type", "function"};
+static const char *const CALL_FUNCTION_CONSUMED[] = {"name", "arguments"};
 
 static void decode_image_url(wire_reader *reader, const cJSON *image_url, forebay_ir_block *block) {
     const char *url = wire_string(wire_member(image_url, "url"));
@@ -29,27 +37,34 @@ static void decode_image_url(wire_reader *reader, const cJSON *image_url, foreba
 static void decode_image(wire_reader *reader, const cJSON *part, forebay_ir_block *block) {
     block->kind = FOREBAY_IR_BLOCK_IMAGE;
     block->media_type = "";
-    const cJSON *image_url = wire_map(wire_member(part, "image_url"));
-    if (image_url == NULL) {
-        return;
-    }
-    decode_image_url(reader, image_url, block);
-    const spisor_value *extra_record =
-        wire_record_of_unconsumed(reader, image_url, WIRE_KEYS_OF(IMAGE_URL_CONSUMED));
-    if (extra_record == NULL) {
-        return;
-    }
     wire_extension_list extensions;
-    wire_extensions_begin(reader, &extensions, IMAGE_TRANSLATOR_KEYS, 0);
-    wire_extensions_put_value(reader, &extensions, OPENAI_EXTENSION_IMAGE_URL_RAW, extra_record);
+    wire_extensions_begin(reader, &extensions, IMAGE_TRANSLATOR_KEYS, (size_t)cJSON_GetArraySize(part));
+    const cJSON *image_url = wire_map(wire_member(part, "image_url"));
+    if (image_url != NULL) {
+        decode_image_url(reader, image_url, block);
+        const spisor_value *extra_record =
+            wire_record_of_unconsumed(reader, image_url, WIRE_KEYS_OF(IMAGE_URL_CONSUMED));
+        if (extra_record != NULL) {
+            wire_extensions_put_value(reader, &extensions, OPENAI_EXTENSION_IMAGE_URL_RAW, extra_record);
+        }
+    }
+    wire_extensions_put_unconsumed(reader, &extensions, part, WIRE_KEYS_OF(IMAGE_PART_CONSUMED));
+    block->extensions = wire_extensions_finish(reader, &extensions);
+}
+
+static void decode_text(wire_reader *reader, const cJSON *part, forebay_ir_block *block) {
+    block->kind = FOREBAY_IR_BLOCK_TEXT;
+    block->text = wire_copy_text(reader, wire_string_or_empty(wire_member(part, "text")));
+    wire_extension_list extensions;
+    wire_extensions_begin(reader, &extensions, 0, (size_t)cJSON_GetArraySize(part));
+    wire_extensions_put_unconsumed(reader, &extensions, part, WIRE_KEYS_OF(TEXT_PART_CONSUMED));
     block->extensions = wire_extensions_finish(reader, &extensions);
 }
 
 static void decode_part(wire_reader *reader, const cJSON *part, forebay_ir_block *block) {
     const char *type = wire_string(wire_member(part, "type"));
     if (type != NULL && strcmp(type, "text") == 0) {
-        block->kind = FOREBAY_IR_BLOCK_TEXT;
-        block->text = wire_copy_text(reader, wire_string_or_empty(wire_member(part, "text")));
+        decode_text(reader, part, block);
     } else if (type != NULL && strcmp(type, "image_url") == 0) {
         decode_image(reader, part, block);
     } else {
@@ -113,6 +128,24 @@ static const spisor_value *decode_arguments(body_reading *reading, const char *a
     return input;
 }
 
+/** Whether the arguments text differs from the compact JSON of the input it read as, so writing needs it kept. */
+static int arguments_differ(wire_reader *reader, const char *arguments, const spisor_value *input) {
+    if (input == NULL || arguments[0] == '\0') {
+        return arguments[0] == '\0';
+    }
+    int out_of_memory = 0;
+    cJSON *parsed = spisor_parse_json_reporting((const uint8_t *)arguments, strlen(arguments), &out_of_memory);
+    char *compact = parsed == NULL ? NULL : spisor_json_stringify(parsed);
+    cJSON_Delete(parsed);
+    if (compact == NULL) {
+        reader->out_of_memory = 1;
+        return 0;
+    }
+    int differ = strcmp(compact, arguments) != 0;
+    spisor_memory_release(compact);
+    return differ;
+}
+
 static void decode_tool_call(body_reading *reading, const cJSON *call, forebay_ir_block *block) {
     wire_reader *reader = &reading->reader;
     const cJSON *function = wire_map(wire_member(call, "function"));
@@ -121,6 +154,19 @@ static void decode_tool_call(body_reading *reading, const cJSON *call, forebay_i
     block->id = wire_copy_text(reader, wire_string_or_empty(wire_member(call, "id")));
     block->name = wire_copy_text(reader, wire_string_or_empty(wire_member(function, "name")));
     block->input = arguments == NULL ? wire_null_value() : decode_arguments(reading, arguments);
+    wire_extension_list extensions;
+    wire_extensions_begin(reader, &extensions, TOOL_CALL_TRANSLATOR_KEYS, (size_t)cJSON_GetArraySize(call));
+    if (arguments != NULL && block->input != NULL && arguments_differ(reader, arguments, block->input)) {
+        wire_extensions_put_json(reader, &extensions, OPENAI_EXTENSION_ARGUMENTS_RAW,
+                                 wire_member(function, "arguments"));
+    }
+    const spisor_value *function_extra =
+        function == NULL ? NULL : wire_record_of_unconsumed(reader, function, WIRE_KEYS_OF(CALL_FUNCTION_CONSUMED));
+    if (function_extra != NULL) {
+        wire_extensions_put_value(reader, &extensions, OPENAI_EXTENSION_FUNCTION_EXTRA_RAW, function_extra);
+    }
+    wire_extensions_put_unconsumed(reader, &extensions, call, WIRE_KEYS_OF(TOOL_CALL_CONSUMED));
+    block->extensions = wire_extensions_finish(reader, &extensions);
 }
 
 openai_content_shape openai_decode_message_blocks(body_reading *reading, const cJSON *message,

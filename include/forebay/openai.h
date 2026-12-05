@@ -141,30 +141,41 @@ typedef struct forebay_openai_definition {
     void *context;
     /**
      * A body to an IR request. Each `system` message is lifted out of `messages` into `system`, its blocks appended in
-     * order, and `$systemIsString` set on the request when one's content was a string. A message's string `content` is
-     * one text block with `$contentIsString` set, a null one sets `$contentIsNull` and an absent one
-     * `$contentIsAbsent`; an array is its parts, `text` a text block, `image_url` an image block whose other
-     * `image_url` members are kept in `$imageUrlRaw`, any other an unknown block. A `tool` message is one tool result
-     * block of its `tool_call_id`, holding the content, its shape flagged on the block as a message's is. An
-     * assistant's `reasoning_content` is a thinking block before the content and each of its `tool_calls` a tool use
-     * block after it, the input the `function.arguments` text read as JSON (null when absent, the empty object when
-     * ""). A tool's `function` gives its name, description and parameters, the function's other members kept in
-     * `$functionExtraRaw` and the tool's own in its extensions, a `type` other than `function` among them; a named
-     * `tool_choice` keeps its members apart alike. A string `stop` is one stop sequence with `$stopIsString` set, a
-     * list each item as JavaScript's String writes it. `tool_choice` `auto` and `none` are as they are, `required` is
-     * `any`, an object naming a function is `tool` with that name, and any other string is kept as the type. A JSON
-     * root that is not an object reads as a request with model "" and nothing else.
+     * order, and `$systemIsString` set on the request when one's content was a string; unless there is one system
+     * message, first, of a string or a list and nothing else, `$systemLayout` keeps, for each, its position among the
+     * messages, its block count, its shape (`isString`, `isNull`, `isAbsent`) and its other members (`extra`). A
+     * message's string `content` is one text block with `$contentIsString` set, a null one sets `$contentIsNull`, an
+     * absent one `$contentIsAbsent` and an empty list `$contentIsParts`; a list is its parts, `text` a text block,
+     * `image_url` an image block whose other `image_url` members are kept in `$imageUrlRaw`, any other an unknown
+     * block, a text or image part's other members kept as the block's. A `tool` message is one tool result block of its
+     * `tool_call_id`, holding the content, its shape flagged on the block as a message's is. An assistant's
+     * `reasoning_content` is a thinking block before the content and each of its `tool_calls` a tool use block after
+     * it, the input the `function.arguments` text read as JSON (null when absent, the empty object when ""), the text
+     * kept in `$argumentsRaw` when it is not the input's compact JSON, the function's other members in
+     * `$functionExtraRaw` and the call's own as the block's. A tool's `function` gives its name, description and
+     * parameters, the function's other members kept in `$functionExtraRaw` and the tool's own in its extensions, a
+     * `type` other than `function` among them; a named `tool_choice` keeps its members apart alike. A string `stop` is
+     * one stop sequence with `$stopIsString` set, a list each item as JavaScript's String writes it. `tool_choice`
+     * `auto` and `none` are as they are, `required` is `any`, an object naming a function is `tool` with that name, and
+     * any other string is kept as the type. `max_completion_tokens` is the maximum when there is no `max_tokens`,
+     * `$maxTokensField` naming it, and an absent `stream` sets `$streamIsAbsent`. A JSON root that is not an object
+     * reads as a request with model "" and nothing else.
      */
     spisor_status (*decode_request)(void *context, const forebay_openai_body_argument *argument,
                                     forebay_openai_request_answer *answer, spisor_refusal *refusal);
     /**
-     * An IR request to a body: `model`, `messages` (a leading `system` message when the request has system blocks, then
-     * each message, a thinking block's text as `reasoning_content` and tool use blocks as `tool_calls`, blocks with no
-     * content part shape left out), `tools`, `tool_choice`, `max_tokens`, `temperature`, `top_p`, `stop`, `stream`,
-     * then the request's own extensions. A content is written as a string where it was read from one and is still one
-     * plain text block, as null where it was read null and nothing remains, and left out where it was absent and
-     * nothing remains. A tool whose extensions name a `type` is written as its extensions alone; any other is a
-     * `function` with its `$functionExtraRaw` members, its own extensions beside.
+     * An IR request to a body: `model`, `messages` (the system messages as `$systemLayout` places them when it holds
+     * exactly the system blocks, else one leading `system` message when the request has system blocks; then each
+     * message, a thinking block's text as `reasoning_content` and tool use blocks as `tool_calls`, their arguments the
+     * `$argumentsRaw` text while it still reads as the input; each tool result block of a message other than a `tool`
+     * one a `tool` message of its own, in order, the blocks around it messages of their own; blocks with no content
+     * part shape left out), `tools`, `tool_choice`, `max_tokens` or the field `$maxTokensField` names, `temperature`,
+     * `top_p`, `stop`, `stream` unless it is false and was absent, then the request's own extensions. A content is
+     * written as a string where it was read from one and is still one plain text block (text whose extensions hold only
+     * another service's notes), as null where it was read null and nothing remains, as null for an assistant message
+     * and an empty list for any other where nothing remains and no note says otherwise, and left out where it was
+     * absent and nothing remains. A tool whose extensions name a `type` is written as its extensions alone; any other
+     * is a `function` with its `$functionExtraRaw` members, its own extensions beside.
      */
     spisor_status (*encode_request)(void *context, const forebay_openai_encode_request_argument *argument,
                                     forebay_openai_body_answer *answer, spisor_refusal *refusal);
@@ -173,13 +184,16 @@ typedef struct forebay_openai_definition {
      * content and its tool calls as a request's assistant message reads them, and the finish reason the stop reason.
      * The choice's `index` (`$choiceIndexRaw`), its finish reason as the wire wrote it (`$finishReasonRaw`), the
      * message's `role` (`$messageRoleRaw`), the choice's and the message's other members (`$choiceExtraRaw`,
-     * `$messageExtraRaw`) and every later choice (`$extraChoicesRaw`) are kept so writing restores them, and an absent
-     * content sets `$contentIsAbsent`, which writing leaves out where a null one is null. A JSON root that is not an
-     * object reads as a response with id and model "", stop reason "error" and nothing else.
+     * `$messageExtraRaw`) and every later choice (`$extraChoicesRaw`) are kept so writing restores them, a list content
+     * sets `$contentIsParts`, and an absent one `$contentIsAbsent`, which writing leaves out where a null one is null.
+     * A JSON root that is not an object reads as a response with id and model "", stop reason "error" and nothing else.
      */
     spisor_status (*decode_response)(void *context, const forebay_openai_body_argument *argument,
                                      forebay_openai_response_answer *answer, spisor_refusal *refusal);
-    /** An IR response to a body, `id`, `model`, `choices` and `usage`, restoring what decode_response kept. */
+    /**
+     * An IR response to a body, `id`, `model`, `choices` and `usage`, restoring what decode_response kept; a content of
+     * plain text blocks only is one string of their texts joined, unless `$contentIsParts` is set.
+     */
     spisor_status (*encode_response)(void *context, const forebay_openai_encode_response_argument *argument,
                                      forebay_openai_body_answer *answer, spisor_refusal *refusal);
     /**

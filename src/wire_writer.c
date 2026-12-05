@@ -2,6 +2,7 @@
 
 #include <string.h>
 
+#include "definition_support.h"
 #include "spisor/json_value.h"
 
 static int is_failed(const wire_writer *writer) {
@@ -108,6 +109,15 @@ void wire_set_record(wire_writer *writer, cJSON *object, const spisor_value *rec
     for (size_t index = 0; index < record->count; index++) {
         wire_set_value(writer, object, record->entries[index].key, &record->entries[index].value, member);
     }
+}
+
+int wire_value_count(const spisor_value *value, uint64_t *count) {
+    if (value == NULL || value->kind != SPISOR_VALUE_NUMBER || !(value->number >= 0) ||
+        value->number > FOREBAY_EXACT_LIMIT || (double)(uint64_t)value->number != value->number) {
+        return 0;
+    }
+    *count = (uint64_t)value->number;
+    return 1;
 }
 
 const spisor_value *wire_value_of_kind(const spisor_value *value, spisor_value_kind kind) {

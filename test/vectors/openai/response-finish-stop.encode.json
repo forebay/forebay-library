@@ -17,8 +17,7 @@
     "extensions": {
       "$openai.choiceIndexRaw": 0,
       "$openai.finishReasonRaw": "stop",
-      "$openai.messageRoleRaw": "assistant",
-      "$openai.contentIsString": true
+      "$openai.messageRoleRaw": "assistant"
     }
   },
   "output": {

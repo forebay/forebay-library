@@ -27,8 +27,8 @@ static void decode_message(body_reading *reading, const cJSON *message, forebay_
     wire_extensions_put_json(reader, extensions, OPENAI_EXTENSION_MESSAGE_ROLE_RAW, wire_member(message, "role"));
     openai_content_shape shape =
         openai_decode_message_blocks(reading, message, &response->content, &response->content_count);
-    if (shape == OPENAI_CONTENT_STRING) {
-        wire_extensions_put_flag(reader, extensions, OPENAI_EXTENSION_CONTENT_IS_STRING);
+    if (shape == OPENAI_CONTENT_PARTS && cJSON_IsArray(wire_member(message, "content"))) {
+        wire_extensions_put_flag(reader, extensions, OPENAI_EXTENSION_CONTENT_IS_PARTS);
     } else if (shape == OPENAI_CONTENT_ABSENT) {
         wire_extensions_put_flag(reader, extensions, OPENAI_EXTENSION_CONTENT_IS_ABSENT);
     }
