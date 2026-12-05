@@ -1,12 +1,14 @@
 ## What this is
 
 The forebay ecosystem's C library, `forebay-library`. `library.json` declares it in the weivel standard's
-format, `forebay-library` 0.2.0, with three services, `routing`, `accounts` and `anthropic`, each one function of kind
+format, `forebay-library` 0.3.0, with four services, `routing`, `accounts`, `anthropic` and `openai`, each one function of kind
 `definition` and its `description`, `forebay_<service>_definition_description`: the function's exported symbol
-(`forebay_routing_definition_of`, `forebay_accounts_definition_of`, `forebay_anthropic_definition_of`)
+(`forebay_routing_definition_of`, `forebay_accounts_definition_of`, `forebay_anthropic_definition_of`,
+`forebay_openai_definition_of`)
 answers a static C struct that begins with its `size`, then the provider's `context`, then one function pointer
 per operation and one release per kind of answer, living until the library is unloaded. The structs are declared
-in `include/forebay/routing.h`, `include/forebay/accounts.h` and `include/forebay/anthropic.h`, which document every operation, what it takes
+in `include/forebay/routing.h`, `include/forebay/accounts.h`, `include/forebay/anthropic.h` and
+`include/forebay/openai.h`, which document every operation, what it takes
 and answers, and every refusal; this file says what they decide. No JSON crosses the boundary. The reply kinds both
 `routing` and `anthropic` answer with are `include/forebay/reply.h`'s.
 
@@ -166,6 +168,22 @@ past 2^53 milliseconds. Its `forebay_anthropic_reset_answer` owns nothing and ha
 one through `rate_limit_reply`, each `reset-time-*` one through `reset_time`, each `decode-*` one through `decode_request` with its headers, each `route-*` one through `route_request`, each `envelope-*` one through `error_envelope`, each `reply-*` one through its direction with the reply its answer names, `anthropic_stream_test` every `stream-*` one, a decode
 also split in two at every byte and fed a byte at a time, and `anthropic_out_of_memory_test` fails each allocation of
 every vector, singly and from that one on.
+## The openai service
+
+`openai` translates the OpenAI chat completions bodies and SSE stream to and from the same IR, the port of
+`openai-translator` with the defects ruled in spisor rev 332 fixed; nothing of HTTP, URLs or keys. Its operations are
+`anthropic`'s first ten: decode and encode a request and a response, and the stream decoder and encoder. A reasoning
+model's `reasoning_content` is thinking both ways, an error frame is an error event and back, tool calls are numbered
+per call, usage carries the cached and reasoning counts with the input less the cached tokens (the IR's input counts no
+cache read) and every other count in the usage's `extensions`, and a stream that ends without `[DONE]` ends its message
+after a finish reason or reports the truncation. The finish reasons, the usage counts and the data URL split are each
+decided once, in `stop_reason_map`, `usage_map` and `data_url`, which `anthropic` shares where it reads the same thing.
+
+`test/vectors/openai/` holds every case of the translator's JUnit and TypeScript suites as a vector, and one or more for
+each fix; a vector the service refuses says `refused` in place of an `output`. `openai_test` runs each through the
+definition, a stream decode also split in two at every byte and fed a byte at a time, and `openai_out_of_memory_test`
+fails each allocation of every vector, singly and from that one on.
+
 The test-only IR JSON codec the vectors are read with has its own `ir_codec_test` round trip and
 `ir_codec_out_of_memory_test`.
 
@@ -240,7 +258,7 @@ with its documents in `test/vectors/ir/`; nothing here validates against it.
 
 A `v*` tag runs `intisy/workflows`' `library.yml`, which builds `forebay_library-linux-x64.so` and
 `forebay_library-win32-x64.dll`, and publishes them with `library.json` and `SHA256SUMS` as a GitHub release.
-Publishing is halted, and that workflow cannot release the 0.2.0 declaration yet: it reads a top-level
+Publishing is halted, and that workflow cannot release the 0.3.0 declaration yet: it reads a top-level
 `binary` the weivel standard's format does not have (spisor S-92). The releases below are the JSON builds.
 
 ### Released
