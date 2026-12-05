@@ -341,7 +341,8 @@ static inline spisor_status openai_feed_encoder(forebay_openai_stream_encoder *e
         *answer = (forebay_openai_body_answer)SPISOR_INIT(forebay_openai_body_answer);
         status = finish ? openai_definition()->stream_encode_finish(NULL, &argument, answer, refusal)
                         : openai_definition()->stream_encode(NULL, &argument, answer, refusal);
-        if (status == SPISOR_OUT_OF_MEMORY && (answer->bytes != NULL || answer->length != 0 || answer->storage != NULL)) {
+        if (status == SPISOR_OUT_OF_MEMORY &&
+            (answer->bytes != NULL || answer->length != 0 || answer->storage != NULL)) {
             support_fail("a stream encode", "an out-of-memory feed did not leave its answer empty");
         }
     }

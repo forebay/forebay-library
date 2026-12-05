@@ -81,8 +81,8 @@ typedef struct forebay_openai_body_answer {
 } forebay_openai_body_answer;
 
 /**
- * A stream being read, SSE text to IR events, the provider's from stream_decoder_open until release_stream_decoder.
- * It is used by one thread at a time. A feed that answers anything but OK leaves it as it was before that feed, so the
+ * A stream being read, SSE text to IR events, the provider's from stream_decoder_open until release_stream_decoder. It
+ * is used by one thread at a time. A feed that answers anything but OK leaves it as it was before that feed, so the
  * same piece may be fed again.
  */
 typedef struct forebay_openai_stream_decoder forebay_openai_stream_decoder;
@@ -122,20 +122,20 @@ typedef struct forebay_openai_stream_encode_argument {
 
 /**
  * The openai service. Every operation answers MALFORMED, before it allocates, for an argument or an answer absent or
- * short of its first shape, an answer that is not empty and `bytes` NULL beside a nonzero `length`; MALFORMED, with
- * the refusal saying what to repair, for a body that is not JSON this library can read (a string holding a NUL,
- * `\u0000`, among it), for a tool call whose `function.arguments` is not such JSON, and for an IR that breaks the rule
- * its header states (a required text NULL, an array NULL beside a nonzero count, a block or event kind the header does
- * not name, a value tree spisor_value_check refuses); and OUT_OF_MEMORY, with the answer empty. A number that is not
- * finite (`1e400`) reads as null. First shape ends at `release_refusal`.
+ * short of its first shape, an answer that is not empty and `bytes` NULL beside a nonzero `length`; MALFORMED, with the
+ * refusal saying what to repair, for a body that is not JSON this library can read (a string holding a NUL, `\u0000`,
+ * among it), for a tool call whose `function.arguments` is not such JSON, and for an IR that breaks the rule its header
+ * states (a required text NULL, an array NULL beside a nonzero count, a block or event kind the header does not name, a
+ * value tree spisor_value_check refuses); and OUT_OF_MEMORY, with the answer empty. A number that is not finite
+ * (`1e400`) reads as null. First shape ends at `release_refusal`.
  */
 typedef struct forebay_openai_definition {
     uint32_t size;
     void *context;
     /**
-     * A body to an IR request. Each `system` message is lifted out of `messages` into `system`, its blocks appended
-     * in order, and `$systemIsString` set on the request when one's content was a string. A message's string `content`
-     * is one text block with `$contentIsString` set, and a `content` that is null or absent sets `$contentIsNull`; an
+     * A body to an IR request. Each `system` message is lifted out of `messages` into `system`, its blocks appended in
+     * order, and `$systemIsString` set on the request when one's content was a string. A message's string `content` is
+     * one text block with `$contentIsString` set, and a `content` that is null or absent sets `$contentIsNull`; an
      * array is its parts, `text` a text block, `image_url` an image block whose other `image_url` members are kept in
      * `$imageUrlRaw`, any other an unknown block. A `tool` message is one tool result block of its `tool_call_id`,
      * holding the content. An assistant's `reasoning_content` is a thinking block before the content and each of its
@@ -148,9 +148,9 @@ typedef struct forebay_openai_definition {
     spisor_status (*decode_request)(void *context, const forebay_openai_body_argument *argument,
                                     forebay_openai_request_answer *answer, spisor_refusal *refusal);
     /**
-     * An IR request to a body: `model`, `messages` (a leading `system` message when the request has system blocks,
-     * then each message, a thinking block's text as `reasoning_content` and tool use blocks as `tool_calls`, blocks with
-     * no content part shape left out), `tools`, `tool_choice`, `max_tokens`, `temperature`, `top_p`, `stop`, `stream`,
+     * An IR request to a body: `model`, `messages` (a leading `system` message when the request has system blocks, then
+     * each message, a thinking block's text as `reasoning_content` and tool use blocks as `tool_calls`, blocks with no
+     * content part shape left out), `tools`, `tool_choice`, `max_tokens`, `temperature`, `top_p`, `stop`, `stream`,
      * then the request's own extensions. A content is written as a string where it was read from one and is still one
      * plain text block, and as null where it was read null and nothing remains.
      */
@@ -182,19 +182,19 @@ typedef struct forebay_openai_definition {
      * it dropped; a frame ends at a blank line and is its `data:` lines joined with LF; a comment, any other field, a
      * frame of no JSON object and an empty one yield nothing. The first frame that is not an error opens the message
      * (`message_start` of its `id` and `model`, the delta's `role` or `assistant`). Of the first choice's delta,
-     * `reasoning_content` streams into a thinking block, `content` into a text block, and each tool call into a tool use
-     * block per its `index` (0 when absent), its first fragment carrying the id and name; each block opens on its first
-     * fragment, numbered in the order they open. A `finish_reason` closes every open block in that order and is the stop
-     * reason, and the last `usage` any frame carries is the usage. A frame holding an `error` object is an error event
-     * of its `type` and `message`, its other members kept in `extensions`. `[DONE]` closes what is open, writes the
-     * message delta once and the message stop. MALFORMED when `decoder` is NULL.
+     * `reasoning_content` streams into a thinking block, `content` into a text block, and each tool call into a tool
+     * use block per its `index` (0 when absent), its first fragment carrying the id and name; each block opens on its
+     * first fragment, numbered in the order they open. A `finish_reason` closes every open block in that order and is
+     * the stop reason, and the last `usage` any frame carries is the usage. A frame holding an `error` object is an
+     * error event of its `type` and `message`, its other members kept in `extensions`. `[DONE]` closes what is open,
+     * writes the message delta once and the message stop. MALFORMED when `decoder` is NULL.
      */
     spisor_status (*stream_decode)(void *context, const forebay_openai_stream_decode_argument *argument,
                                    forebay_openai_events_answer *answer, spisor_refusal *refusal);
     /**
-     * Feeds a last piece, possibly empty, then ends the stream: an unterminated last line and a frame with no blank line
-     * after it yield their events as a complete one would. The decoder is left as it was after the last frame, so a
-     * stream with no `[DONE]` writes no message stop.
+     * Feeds a last piece, possibly empty, then ends the stream: an unterminated last line and a frame with no blank
+     * line after it yield their events as a complete one would. The decoder is left as it was after the last frame, so
+     * a stream with no `[DONE]` writes no message stop.
      */
     spisor_status (*stream_decode_finish)(void *context, const forebay_openai_stream_decode_argument *argument,
                                           forebay_openai_events_answer *answer, spisor_refusal *refusal);
