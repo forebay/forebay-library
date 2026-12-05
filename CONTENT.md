@@ -1,14 +1,14 @@
 ## What this is
 
 The forebay ecosystem's C library, `forebay-library`. `library.json` declares it in the weivel standard's
-format, `forebay-library` 0.3.0, with four services, `routing`, `accounts`, `anthropic` and `openai`, each one function of kind
+format, `forebay-library` 0.3.0, with five services, `routing`, `accounts`, `anthropic`, `openai` and `gemini`, each one function of kind
 `definition` and its `description`, `forebay_<service>_definition_description`: the function's exported symbol
 (`forebay_routing_definition_of`, `forebay_accounts_definition_of`, `forebay_anthropic_definition_of`,
-`forebay_openai_definition_of`)
+`forebay_openai_definition_of`, `forebay_gemini_definition_of`)
 answers a static C struct that begins with its `size`, then the provider's `context`, then one function pointer
 per operation and one release per kind of answer, living until the library is unloaded. The structs are declared
 in `include/forebay/routing.h`, `include/forebay/accounts.h`, `include/forebay/anthropic.h` and
-`include/forebay/openai.h`, which document every operation, what it takes
+`include/forebay/openai.h` and `include/forebay/gemini.h`, which document every operation, what it takes
 and answers, and every refusal; this file says what they decide. No JSON crosses the boundary. The reply kinds both
 `routing` and `anthropic` answer with are `include/forebay/reply.h`'s.
 
@@ -183,6 +183,19 @@ decided once, in `stop_reason_map`, `usage_map` and `data_url`, which `anthropic
 each fix; a vector the service refuses says `refused` in place of an `output`. `openai_test` runs each through the
 definition, a stream decode also split in two at every byte and fed a byte at a time, and `openai_out_of_memory_test`
 fails each allocation of every vector, singly and from that one on.
+
+## The gemini service
+
+`gemini` translates the Gemini `generateContent` bodies and `streamGenerateContent` SSE stream to and from the same IR,
+the port of `gemini-translator` with its defects fixed as `openai`'s were; nothing of HTTP, URLs, keys or a provider's
+envelope. Its operations are `openai`'s. A function response is named as its body named it, a member a body left out is
+left out again, and a part's, a candidate's and a usage's members the IR does not read are kept for writing back. In a
+stream an image or a part of no stream shape arrives as a whole block, an error frame is an error event and back, a part
+after the finish reason or a stream that ends before one is an error event, and the usage of every frame is merged. It
+shares `stop_reason_map`, `usage_map`, `body_read` and `event_feed` with `openai`.
+
+`test/vectors/gemini/` holds every case of the translator's JUnit and TypeScript suites as a vector, and one or more for
+each fix; `gemini_test` and `gemini_out_of_memory_test` run them as `openai`'s do.
 
 The test-only IR JSON codec the vectors are read with has its own `ir_codec_test` round trip and
 `ir_codec_out_of_memory_test`.

@@ -45,6 +45,17 @@
           "kind": "definition"
         }
       ]
+    },
+    {
+      "id": "gemini",
+      "description": "forebay_gemini_definition_description",
+      "functions": [
+        {
+          "name": "definition",
+          "symbol": "forebay_gemini_definition_of",
+          "kind": "definition"
+        }
+      ]
     }
   ],
   "contracts": [
