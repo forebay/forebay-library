@@ -1,0 +1,19 @@
+{
+  "direction": "encodeRequest",
+  "input": {
+    "model": "m",
+    "messages": [],
+    "stream": false,
+    "thinking": {
+      "enabled": true
+    }
+  },
+  "output": {
+    "model": "m",
+    "messages": [],
+    "stream": false,
+    "thinking": {
+      "type": "adaptive"
+    }
+  }
+}

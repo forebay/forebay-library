@@ -1,0 +1,20 @@
+{
+  "direction": "encodeRequest",
+  "input": {
+    "model": "m",
+    "messages": [],
+    "stream": false,
+    "thinking": {
+      "enabled": false,
+      "budgetTokens": 1024
+    }
+  },
+  "output": {
+    "model": "m",
+    "messages": [],
+    "stream": false,
+    "thinking": {
+      "type": "disabled"
+    }
+  }
+}

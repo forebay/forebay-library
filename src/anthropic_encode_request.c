@@ -78,17 +78,28 @@ static void set_scalars(wire_writer *writer, cJSON *wire, const forebay_ir_reque
     }
 }
 
-/** The `type` recorded when the request was read, else what `enabled` says. */
+/** The type of thinking a request reads as: off is `disabled`, on with a budget `enabled`, and on without `adaptive`. */
+static const char *derived_thinking_type(const forebay_ir_thinking *thinking) {
+    if (!thinking->enabled) {
+        return "disabled";
+    }
+    return thinking->has_budget_tokens ? "enabled" : "adaptive";
+}
+
+/**
+ * The `type` recorded when the request was read and its budget as read, else the type derived_thinking_type gives and
+ * the budget only of `enabled`, the one type that takes one.
+ */
 static void set_thinking(wire_writer *writer, cJSON *wire, const forebay_ir_request *request) {
     if (request->thinking == NULL) {
         return;
     }
     const spisor_value *recorded = wire_value_of_kind(
         wire_extension_of(request->extensions, ANTHROPIC_EXTENSION_THINKING_TYPE), SPISOR_VALUE_TEXT);
+    const char *type = recorded != NULL ? recorded->text : derived_thinking_type(request->thinking);
     cJSON *thinking = wire_new_object(writer);
-    wire_set_text(writer, thinking, "type",
-                  recorded != NULL ? recorded->text : (request->thinking->enabled ? "enabled" : "disabled"));
-    if (request->thinking->has_budget_tokens) {
+    wire_set_text(writer, thinking, "type", type);
+    if (request->thinking->has_budget_tokens && (recorded != NULL || strcmp(type, "enabled") == 0)) {
         wire_set_count(writer, thinking, "budget_tokens", request->thinking->budget_tokens);
     }
     wire_set(writer, wire, "thinking", thinking);
