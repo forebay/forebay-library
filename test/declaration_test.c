@@ -10,7 +10,7 @@
 
 /**
  * @file
- * Reads `library.json` with the weivel standard's own reader and requires it to declare forebay-library 0.2.0 with no
+ * Reads `library.json` with the weivel standard's own reader and requires it to declare forebay-library 0.3.0 with no
  * release, since every service is a definition, and exactly one service per `forebay_*_definition_of` a header
  * under `include/forebay` declares: named by the symbol's middle, holding that symbol as its one function of the
  * definition kind and declaring `forebay_<id>_definition_description` as its description. A header including
@@ -182,7 +182,7 @@ static void the_declaration_reads_in_the_standards_format(void) {
         return;
     }
     check_text(library.import_name, "forebay-library", "importName");
-    check_text(library.version, "0.2.0", "version");
+    check_text(library.version, "0.3.0", "version");
     CHECK(library.release == NULL);
     every_header_definition_is_declared_and_nothing_else(&library);
     every_header_contract_is_declared_and_nothing_else(&library);
