@@ -6,7 +6,10 @@
 #include "spisor/json_write.h"
 #include "wire_read.h"
 
-/** The most notes a block gets: $idFromName or $nameRaw, $args or $response note, $partExtraRaw, $innerExtraRaw. */
+/**
+ * The most notes a block gets: $idFromName or $nameRaw, an $args, $response or $mimeType note, $partExtraRaw and
+ * $innerExtraRaw.
+ */
 #define BLOCK_TRANSLATOR_KEYS 4
 
 static const char *const FUNCTION_CALL_PART[] = {"functionCall"};
@@ -152,9 +155,13 @@ static void decode_function_response(wire_reader *reader, const cJSON *response_
     decode_response_content(reader, wire_member(response_part, "response"), block, extensions);
 }
 
-static void decode_image(wire_reader *reader, const cJSON *data, const char *location, forebay_ir_block *block) {
+static void decode_image(wire_reader *reader, const cJSON *data, const char *location, forebay_ir_block *block,
+                         wire_extension_list *extensions) {
     block->kind = FOREBAY_IR_BLOCK_IMAGE;
     block->media_type = wire_copy_text(reader, wire_string_or_empty(wire_member(data, "mimeType")));
+    if (wire_member(data, "mimeType") == NULL) {
+        wire_extensions_put_flag(reader, extensions, GEMINI_EXTENSION_MIME_TYPE_IS_ABSENT);
+    }
     const char *where = wire_string(wire_member(data, location));
     if (strcmp(location, "fileUri") == 0) {
         block->url = wire_copy_text(reader, where);
@@ -216,7 +223,7 @@ void gemini_decode_part(wire_reader *reader, const cJSON *part, const gemini_too
     } else if (kind == GEMINI_PART_FUNCTION_RESPONSE) {
         decode_function_response(reader, inner, names, block, &extensions);
     } else if (kind == GEMINI_PART_INLINE_DATA || kind == GEMINI_PART_FILE_DATA) {
-        decode_image(reader, inner, kind == GEMINI_PART_FILE_DATA ? "fileUri" : "data", block);
+        decode_image(reader, inner, kind == GEMINI_PART_FILE_DATA ? "fileUri" : "data", block, &extensions);
     } else if (kind == GEMINI_PART_THOUGHT) {
         decode_thought(reader, part, block, &extensions);
     } else {

@@ -17,7 +17,8 @@ static int copy_text(const char *text, char **copy) {
 }
 
 int gemini_encode_state_copy(const gemini_encode_state *state, gemini_encode_state *copy) {
-    *copy = (gemini_encode_state){NULL, NULL, state->tool_open, NULL, NULL, NULL, NULL, {NULL, 0, 0}};
+    *copy = (gemini_encode_state){NULL, NULL, state->tool_open, NULL, NULL, state->tool_args_absent,
+                                  NULL, NULL, {NULL, 0, 0}};
     int copied = copy_text(state->id, &copy->id) && copy_text(state->model, &copy->model) &&
                  copy_text(state->tool_id, &copy->tool_id) && copy_text(state->tool_name, &copy->tool_name) &&
                  copy_text(state->tool_part_extra, &copy->tool_part_extra) &&
@@ -37,7 +38,7 @@ void gemini_encode_state_release(gemini_encode_state *state) {
     spisor_memory_release(state->tool_part_extra);
     spisor_memory_release(state->tool_inner_extra);
     spisor_memory_release(state->tool_input.bytes);
-    *state = (gemini_encode_state){NULL, NULL, 0, NULL, NULL, NULL, NULL, {NULL, 0, 0}};
+    *state = (gemini_encode_state){NULL, NULL, 0, NULL, NULL, 0, NULL, NULL, {NULL, 0, 0}};
 }
 
 /** Replaces an owned text with a copy of `text`; 0 when memory runs out, the text unchanged. */
@@ -145,6 +146,7 @@ static spisor_status open_tool(gemini_encode_feed *feed, const forebay_ir_event 
     int from_name = wire_extension_flag_is_set(event->extensions, GEMINI_EXTENSION_ID_FROM_NAME);
     state->tool_input.length = 0;
     state->tool_open = 1;
+    state->tool_args_absent = (uint32_t)wire_extension_flag_is_set(event->extensions, GEMINI_EXTENSION_ARGS_IS_ABSENT);
     int opened = replace_text(&state->tool_id, from_name ? NULL : event->tool_use_id) &&
                  replace_text(&state->tool_name, event->tool_name) &&
                  replace_with_json(&state->tool_part_extra,
@@ -175,7 +177,10 @@ static void set_kept(wire_writer *writer, cJSON *object, const char *kept) {
     cJSON_Delete(record);
 }
 
-/** The arguments the tool's input deltas joined: the empty object for none; NULL, `*unreadable` 1, for no JSON. */
+/**
+ * The arguments the tool's input deltas joined: the empty object for empty text, as OpenAI's empty arguments are;
+ * NULL, `*unreadable` 1, for text that is no JSON.
+ */
 static cJSON *joined_args(const gemini_encode_state *state, int *unreadable) {
     *unreadable = 0;
     if (state->tool_input.length == 0) {
@@ -203,7 +208,11 @@ static spisor_status close_tool(gemini_encode_feed *feed, wire_writer *writer, i
         wire_set_text(writer, call, "id", state->tool_id);
     }
     wire_set_text_or_null(writer, call, "name", state->tool_name);
-    wire_set(writer, call, "args", args);
+    if (state->tool_args_absent && state->tool_input.length == 0) {
+        cJSON_Delete(args);
+    } else {
+        wire_set(writer, call, "args", args);
+    }
     set_kept(writer, call, state->tool_inner_extra);
     cJSON *part = wire_new_object(writer);
     wire_set(writer, part, "functionCall", call);

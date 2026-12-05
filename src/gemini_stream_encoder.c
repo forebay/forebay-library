@@ -47,7 +47,7 @@ static spisor_status encode_events(const forebay_gemini_stream_encode_argument *
     if (status != SPISOR_OK) {
         return status == SPISOR_MALFORMED ? ir_refuse_problem(refusal, &problem) : status;
     }
-    gemini_encode_feed feed = {{NULL, 0, 0}, {NULL, NULL, 0, NULL, NULL, NULL, NULL, {NULL, 0, 0}}};
+    gemini_encode_feed feed = {{NULL, 0, 0}, {NULL, NULL, 0, NULL, NULL, 0, NULL, NULL, {NULL, 0, 0}}};
     if (!gemini_encode_state_copy(&encoder->state, &feed.state)) {
         return SPISOR_OUT_OF_MEMORY;
     }

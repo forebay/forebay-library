@@ -52,8 +52,8 @@ void gemini_decode_end(gemini_decode_feed *feed);
 
 /**
  * What a stream being written remembers between events: the message start's `id` and `model`, which each chunk
- * carries, and the open tool use: its id (NULL for one read from its name), its name, the JSON text of the part's and
- * the function call's other members, and its input deltas joined.
+ * carries, and the open tool use: its id (NULL for one read from its name), its name, whether its args were absent,
+ * the JSON text of the part's and the function call's other members, and its input deltas joined.
  */
 typedef struct gemini_encode_state {
     char *id;
@@ -61,6 +61,7 @@ typedef struct gemini_encode_state {
     uint32_t tool_open;
     char *tool_id;
     char *tool_name;
+    uint32_t tool_args_absent;
     char *tool_part_extra;
     char *tool_inner_extra;
     byte_buffer tool_input;

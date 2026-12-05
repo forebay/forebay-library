@@ -6,13 +6,13 @@
 #include "wire_read.h"
 
 /**
- * $modelIsAbsent, $systemInstructionExtra, $toolsExtra, $toolConfigExtra, $includeThoughts or its absence,
- * $thinkingConfigExtra and $generationConfigExtra.
+ * $modelIsAbsent, $systemInstructionExtra, $toolsExtra, $toolsLayout, $toolConfigExtra, $includeThoughts or its
+ * absence, $thinkingConfigExtra and $generationConfigExtra.
  */
-#define REQUEST_TRANSLATOR_KEYS 7
+#define REQUEST_TRANSLATOR_KEYS 8
 /** $roleIsAbsent or $roleRaw, and $partsIsAbsent. */
 #define MESSAGE_TRANSLATOR_KEYS 2
-/** $modeRaw or its absence, allowedFunctionNames and $functionCallingConfigExtra. */
+/** $modeRaw or its absence, $allowedFunctionNames and $functionCallingConfigExtra. */
 #define CHOICE_TRANSLATOR_KEYS 3
 
 static const char *const REQUEST_READ[] = {"model", "contents", "systemInstruction", "tools", "toolConfig",
@@ -24,8 +24,7 @@ static const char *const ANY_CONFIG_READ[] = {"mode", "allowedFunctionNames"};
 static const char *const CONFIG_READ[] = {"mode"};
 static const char *const GENERATION_READ[] = {"maxOutputTokens", "temperature", "topP", "topK", "stopSequences",
                                               "thinkingConfig"};
-static const char *const THINKING_READ[] = {"thinkingBudget", "includeThoughts"};
-static const char *const THINKING_WITHOUT_INCLUDE_READ[] = {"thinkingBudget"};
+static const char *const ENTRY_READ[] = {"functionDeclarations"};
 
 /** The members of `wire` not among `read`, as a record; NULL for none. */
 static const spisor_value *unread_of(wire_reader *reader, const cJSON *wire, const char *const *read,
@@ -143,6 +142,58 @@ static const cJSON *declarations_of(const cJSON *entry) {
     return wire_list(wire_member(wire_map(entry), "functionDeclarations"));
 }
 
+/** Whether the entries are as a body is written by default: one entry of declarations, first, of nothing else. */
+static int is_default_layout(const cJSON *tools) {
+    size_t declaring = 0;
+    int other_seen = 0;
+    const cJSON *entry = NULL;
+    cJSON_ArrayForEach(entry, tools) {
+        if (declarations_of(entry) == NULL) {
+            other_seen = 1;
+        } else if (other_seen || declaring++ > 0 || cJSON_GetArraySize(entry) > 1) {
+            return 0;
+        }
+    }
+    return 1;
+}
+
+/** One entry's place in $toolsLayout: how many declarations it holds and its other members, or that it is another. */
+static void fill_layout_item(wire_reader *reader, const cJSON *entry, spisor_value *item) {
+    const cJSON *declarations = declarations_of(entry);
+    wire_extension_list members;
+    wire_extensions_begin(reader, &members, 2, 0);
+    if (declarations == NULL) {
+        wire_extensions_put_flag(reader, &members, "other");
+    } else {
+        spisor_value count = {SPISOR_VALUE_NUMBER, 0, (double)wire_map_count(declarations), NULL, 0, NULL, NULL, 0};
+        wire_extensions_put_value(reader, &members, "declarations", &count);
+        put_record(reader, &members, "extra", unread_of(reader, entry, WIRE_KEYS_OF(ENTRY_READ)));
+    }
+    const spisor_value *record = wire_extensions_finish(reader, &members);
+    if (record != NULL) {
+        *item = *record;
+    }
+}
+
+/** How the entries group the tools, kept in $toolsLayout when a default body would group them otherwise. */
+static void put_tools_layout(wire_reader *reader, const cJSON *tools, wire_extension_list *extensions) {
+    if (is_default_layout(tools)) {
+        return;
+    }
+    size_t count = (size_t)cJSON_GetArraySize(tools);
+    spisor_value *items = wire_take(reader, count, sizeof *items);
+    if (items == NULL) {
+        return;
+    }
+    size_t index = 0;
+    const cJSON *entry = NULL;
+    cJSON_ArrayForEach(entry, tools) {
+        fill_layout_item(reader, entry, &items[index++]);
+    }
+    spisor_value list = {SPISOR_VALUE_LIST, 0, 0, NULL, 0, items, NULL, count};
+    wire_extensions_put_value(reader, extensions, GEMINI_EXTENSION_TOOLS_LAYOUT, &list);
+}
+
 /** The function declarations of every tool entry as tools, every other entry kept whole in $toolsExtra. */
 static void decode_tools(wire_reader *reader, const cJSON *tools, forebay_ir_request *request,
                          wire_extension_list *extensions) {
@@ -181,6 +232,7 @@ static void decode_tools(wire_reader *reader, const cJSON *tools, forebay_ir_req
         spisor_value list = {SPISOR_VALUE_LIST, 0, 0, NULL, 0, extra, NULL, others};
         wire_extensions_put_value(reader, extensions, GEMINI_EXTENSION_TOOLS_EXTRA, &list);
     }
+    put_tools_layout(reader, tools, extensions);
 }
 
 /** The tool choice of `ANY`: of one allowed name the `tool` choice of it, else `any`, the names kept beside. */
@@ -199,7 +251,7 @@ static void decode_any(wire_reader *reader, const cJSON *allowed, forebay_ir_too
     }
     choice->type = "any";
     if (cJSON_GetArraySize(allowed) > 0) {
-        wire_extensions_put_json(reader, extensions, "allowedFunctionNames", allowed);
+        wire_extensions_put_json(reader, extensions, GEMINI_EXTENSION_ALLOWED_FUNCTION_NAMES, allowed);
     }
 }
 
@@ -270,9 +322,9 @@ static void decode_thinking(wire_reader *reader, const cJSON *config, forebay_ir
     if (thinking == NULL) {
         return;
     }
-    thinking->enabled = 1;
     thinking->has_budget_tokens =
         (uint32_t)wire_integer(wire_member(config, "thinkingBudget"), &thinking->budget_tokens);
+    thinking->enabled = thinking->has_budget_tokens && thinking->budget_tokens == 0 ? 0u : 1u;
     request->thinking = thinking;
     const cJSON *include = wire_member(config, "includeThoughts");
     if (include == NULL) {
@@ -280,9 +332,15 @@ static void decode_thinking(wire_reader *reader, const cJSON *config, forebay_ir
     } else if (cJSON_IsBool(include)) {
         wire_extensions_put_json(reader, extensions, GEMINI_EXTENSION_INCLUDE_THOUGHTS, include);
     }
-    put_record(reader, extensions, GEMINI_EXTENSION_THINKING_CONFIG_EXTRA,
-               cJSON_IsBool(include) ? unread_of(reader, config, WIRE_KEYS_OF(THINKING_READ))
-                                     : unread_of(reader, config, WIRE_KEYS_OF(THINKING_WITHOUT_INCLUDE_READ)));
+    const char *read[2];
+    size_t read_count = 0;
+    if (thinking->has_budget_tokens) {
+        read[read_count++] = "thinkingBudget";
+    }
+    if (cJSON_IsBool(include)) {
+        read[read_count++] = "includeThoughts";
+    }
+    put_record(reader, extensions, GEMINI_EXTENSION_THINKING_CONFIG_EXTRA, unread_of(reader, config, read, read_count));
 }
 
 static void decode_generation_config(wire_reader *reader, const cJSON *config, forebay_ir_request *request,
