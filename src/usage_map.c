@@ -145,8 +145,9 @@ static void set_unread(wire_writer *writer, cJSON *wire, const spisor_value *ext
 cJSON *usage_encode(wire_writer *writer, const usage_map *map, const forebay_ir_usage *ir_usage) {
     forebay_ir_usage written = *ir_usage;
     const forebay_ir_usage *usage = &written;
-    if (map->input_holds_cache_reads && written.has_input_tokens && written.has_cache_read_input_tokens) {
-        written.input_tokens += written.cache_read_input_tokens;
+    if (map->input_holds_cache_reads && written.has_input_tokens) {
+        written.input_tokens += written.has_cache_read_input_tokens ? written.cache_read_input_tokens : 0;
+        written.input_tokens += written.has_cache_creation_input_tokens ? written.cache_creation_input_tokens : 0;
     }
     cJSON *wire = wire_new_object(writer);
     for (size_t index = 0; index < map->count; index++) {
@@ -159,4 +160,25 @@ cJSON *usage_encode(wire_writer *writer, const usage_map *map, const forebay_ir_
         set_unread(writer, wire, wire_extension_of(usage->extensions, map->extra_key));
     }
     return wire;
+}
+
+#define TAKE_MISSING(merged, earlier, member)                    \
+    if (!(merged)->has_##member && (earlier)->has_##member) { \
+        (merged)->has_##member = 1;                           \
+        (merged)->member = (earlier)->member;                 \
+    }
+
+void usage_merge(forebay_ir_usage *merged, const forebay_ir_usage *earlier, const forebay_ir_usage *later) {
+    *merged = *later;
+    TAKE_MISSING(merged, earlier, cache_creation_input_tokens)
+    TAKE_MISSING(merged, earlier, cache_read_input_tokens)
+    TAKE_MISSING(merged, earlier, input_tokens)
+    TAKE_MISSING(merged, earlier, output_tokens)
+    TAKE_MISSING(merged, earlier, reasoning_tokens)
+    TAKE_MISSING(merged, earlier, total_tokens)
+}
+
+int usage_is_counted(const forebay_ir_usage *usage) {
+    return usage->has_cache_creation_input_tokens || usage->has_cache_read_input_tokens || usage->has_input_tokens ||
+           usage->has_output_tokens || usage->has_reasoning_tokens || usage->has_total_tokens;
 }

@@ -4,6 +4,7 @@
 #include "openai_stream.h"
 #include "spisor/allocation.h"
 #include "spisor/json_write.h"
+#include "usage_map.h"
 
 static const char DATA_PREFIX[] = "data: ";
 static const char FRAME_END[] = "\n\n";
@@ -136,6 +137,10 @@ static spisor_status encode_message_start(openai_encode_feed *feed, const foreba
         !take_text(&feed->state.model, &feed->held->model, event->model)) {
         return SPISOR_OUT_OF_MEMORY;
     }
+    if (event->usage != NULL) {
+        feed->state.start_usage = *event->usage;
+        feed->state.start_usage.extensions = NULL;
+    }
     cJSON *delta = text_delta(writer, "role", event->role == NULL ? "assistant" : event->role);
     return append_frame(feed, writer, chunk_of(writer, feed, delta, NULL, NULL));
 }
@@ -143,7 +148,11 @@ static spisor_status encode_message_start(openai_encode_feed *feed, const foreba
 static spisor_status encode_message_delta(openai_encode_feed *feed, const forebay_ir_event *event,
                                           wire_writer *writer) {
     const char *finish_reason = event->stop_reason == NULL ? "stop" : openai_stop_reason_to_wire(event->stop_reason);
-    return append_frame(feed, writer, chunk_of(writer, feed, wire_new_object(writer), finish_reason, event->usage));
+    forebay_ir_usage usage;
+    usage_merge(&usage, &feed->state.start_usage, event->usage == NULL ? &feed->state.start_usage : event->usage);
+    int has_usage = event->usage != NULL || usage_is_counted(&usage);
+    return append_frame(feed, writer,
+                        chunk_of(writer, feed, wire_new_object(writer), finish_reason, has_usage ? &usage : NULL));
 }
 
 static int is_tool_use_start(const forebay_ir_event *event) {

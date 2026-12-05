@@ -25,8 +25,9 @@
  * input, `prompt_tokens` less the cached tokens as input, since the IR's input counts no cache read, and
  * `completion_tokens_details.reasoning_tokens` as reasoning; every other member is kept in the usage's `extensions`, a
  * `*_details` member's under a record of that name. It is written back the same way, `prompt_tokens` the input and the
- * cache reads together, each count only when present. An image part's URL that is a `data:<media type>;base64,<data>`
- * URL reads as the image's media type and data, any other as its `url`.
+ * cache reads and the cache creation together, each count only when present. An image part's URL that is a
+ * `data:<media type>;base64,<data>` URL, `;base64,` right before its first comma, reads as the image's media type,
+ * every parameter before `;base64` kept in it, and data, any other as its `url`.
  */
 
 #include <stddef.h>
@@ -228,10 +229,10 @@ typedef struct forebay_openai_definition {
      * whose first choice's delta is the role, of a text delta's `content`, a thinking delta's `reasoning_content`, a
      * tool use block start's call (`id`, `type` function, `function` with the name and empty `arguments`) and a tool
      * input delta's `arguments`, each tool call numbered from 0 in the order its block started; a message delta's
-     * `finish_reason` (`stop` for none) and `usage`; `[DONE]` for the message stop; and `{"error":...}` of an error's
-     * `message`, `type` and extensions. A text or thinking block start, a block that arrives whole (the stream has no
-     * part for one), a thinking signature and a block stop write nothing. MALFORMED when `encoder` is NULL and for an
-     * event the header does not name.
+     * `finish_reason` (`stop` for none) and `usage`, each count it lacks taken from the message start's usage; `[DONE]`
+     * for the message stop; and `{"error":...}` of an error's `message`, `type` and extensions. A text or thinking
+     * block start, a block that arrives whole (the stream has no part for one), a thinking signature and a block stop
+     * write nothing. MALFORMED when `encoder` is NULL and for an event the header does not name.
      */
     spisor_status (*stream_encode)(void *context, const forebay_openai_stream_encode_argument *argument,
                                    forebay_openai_body_answer *answer, spisor_refusal *refusal);

@@ -62,11 +62,13 @@ void openai_decode_end(openai_decode_feed *feed);
 
 /**
  * What a stream being written remembers between events: the message start's `id` and `model`, each chunk carries,
- * and the call number of each tool use block's index.
+ * its usage counts, which the final usage carries where the message delta has none, and the call number of each tool
+ * use block's index.
  */
 typedef struct openai_encode_state {
     char *id;
     char *model;
+    forebay_ir_usage start_usage;
     index_map tool_calls;
     uint64_t next_tool_call;
 } openai_encode_state;
