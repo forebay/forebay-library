@@ -26,6 +26,7 @@
       "properties": {
         "cacheCreationInputTokens": { "$ref": "#/definitions/NullableCount" },
         "cacheReadInputTokens": { "$ref": "#/definitions/NullableCount" },
+        "extensions": { "$ref": "#/definitions/Extensions" },
         "inputTokens": { "$ref": "#/definitions/NullableCount" },
         "outputTokens": { "$ref": "#/definitions/NullableCount" },
         "reasoningTokens": { "$ref": "#/definitions/NullableCount" },

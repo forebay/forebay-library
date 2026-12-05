@@ -31,13 +31,17 @@
 extern "C" {
 #endif
 
-/** Token counts, each present when its `has_` flag is 1. */
+/**
+ * Token counts, each present when its `has_` flag is 1, and `extensions`, the counts a wire format reports that no
+ * member here names, NULL for none.
+ */
 typedef struct forebay_ir_usage {
     uint32_t has_cache_creation_input_tokens;
     uint64_t cache_creation_input_tokens;
     uint32_t has_cache_read_input_tokens;
     uint64_t cache_read_input_tokens;
     uint32_t has_input_tokens;
+    /** The input tokens not read from a cache, as Anthropic counts them: a cache read is `cache_read_input_tokens`. */
     uint64_t input_tokens;
     uint32_t has_output_tokens;
     uint64_t output_tokens;
@@ -45,6 +49,7 @@ typedef struct forebay_ir_usage {
     uint64_t reasoning_tokens;
     uint32_t has_total_tokens;
     uint64_t total_tokens;
+    const spisor_value *extensions;
 } forebay_ir_usage;
 
 /** A tool the model may call: `name` and `input_schema` required, `description` NULL for none. */
