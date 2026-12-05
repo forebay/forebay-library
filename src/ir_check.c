@@ -167,6 +167,10 @@ spisor_status ir_check_request(const forebay_ir_request *request, ir_problem *pr
     return status == SPISOR_OK ? check_stop_sequences(request, problem) : status;
 }
 
+static spisor_status check_usage(const forebay_ir_usage *usage, ir_problem *problem) {
+    return usage == NULL ? SPISOR_OK : check_value(usage->extensions, "a usage's extensions", problem);
+}
+
 spisor_status ir_check_response(const forebay_ir_response *response, ir_problem *problem) {
     if (response == NULL || !spisor_has_shape(response->size, RESPONSE_SHAPE)) {
         return refuse(problem, "response", "a forebay_ir_response that reaches its first shape");
@@ -175,6 +179,9 @@ spisor_status ir_check_response(const forebay_ir_response *response, ir_problem 
                                    problem, "a response's id, model and stop_reason", "set");
     if (status == SPISOR_OK) {
         status = check_value(response->extensions, "the response's extensions", problem);
+    }
+    if (status == SPISOR_OK) {
+        status = check_usage(response->usage, problem);
     }
     return status == SPISOR_OK ? check_blocks(response->content, response->content_count, problem) : status;
 }
@@ -190,7 +197,8 @@ static spisor_status check_event(const forebay_ir_event *event, ir_problem *prob
     if (event->kind == FOREBAY_IR_EVENT_CONTENT_BLOCK_START && !is_started_block_kind(event->block_kind)) {
         return refuse(problem, "a content block start's block_kind", "text, tool use or thinking");
     }
-    return check_value(event->extensions, "an event's extensions", problem);
+    spisor_status status = check_value(event->extensions, "an event's extensions", problem);
+    return status == SPISOR_OK ? check_usage(event->usage, problem) : status;
 }
 
 spisor_status ir_check_events(const forebay_ir_event *events, size_t count, ir_problem *problem) {

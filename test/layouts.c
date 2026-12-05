@@ -597,6 +597,7 @@ static void print_ir_layouts(void) {
     FIELD(forebay_ir_usage, reasoning_tokens);
     FIELD(forebay_ir_usage, has_total_tokens);
     FIELD(forebay_ir_usage, total_tokens);
+    FIELD(forebay_ir_usage, extensions);
     SIZE(forebay_ir_usage);
     FIELD(forebay_ir_tool, name);
     FIELD(forebay_ir_tool, description);
