@@ -1,0 +1,51 @@
+{
+  "direction": "decodeRequest",
+  "input": {
+    "contents": [
+      {
+        "role": "user",
+        "parts": [
+          {
+            "text": "hi"
+          }
+        ]
+      }
+    ],
+    "toolConfig": {
+      "functionCallingConfig": {
+        "mode": "ANY",
+        "allowedFunctionNames": [
+          "a",
+          "b"
+        ]
+      }
+    }
+  },
+  "output": {
+    "model": "",
+    "messages": [
+      {
+        "role": "user",
+        "content": [
+          {
+            "kind": "text",
+            "text": "hi"
+          }
+        ]
+      }
+    ],
+    "stream": false,
+    "extensions": {
+      "$modelIsAbsent": true
+    },
+    "toolChoice": {
+      "type": "any",
+      "extensions": {
+        "$allowedFunctionNames": [
+          "a",
+          "b"
+        ]
+      }
+    }
+  }
+}

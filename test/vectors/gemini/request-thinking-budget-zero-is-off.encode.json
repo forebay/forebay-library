@@ -1,0 +1,44 @@
+{
+  "direction": "encodeRequest",
+  "input": {
+    "model": "",
+    "messages": [
+      {
+        "role": "user",
+        "content": [
+          {
+            "kind": "text",
+            "text": "hi"
+          }
+        ]
+      }
+    ],
+    "thinking": {
+      "enabled": false,
+      "budgetTokens": 0
+    },
+    "stream": false,
+    "extensions": {
+      "$modelIsAbsent": true,
+      "$includeThoughts": false
+    }
+  },
+  "output": {
+    "contents": [
+      {
+        "role": "user",
+        "parts": [
+          {
+            "text": "hi"
+          }
+        ]
+      }
+    ],
+    "generationConfig": {
+      "thinkingConfig": {
+        "includeThoughts": false,
+        "thinkingBudget": 0
+      }
+    }
+  }
+}

@@ -1,0 +1,92 @@
+{
+  "direction": "encodeRequest",
+  "input": {
+    "model": "",
+    "messages": [
+      {
+        "role": "user",
+        "content": [
+          {
+            "kind": "text",
+            "text": "hi"
+          }
+        ]
+      }
+    ],
+    "stream": false,
+    "tools": [
+      {
+        "name": "a",
+        "inputSchema": {
+          "type": "object"
+        }
+      },
+      {
+        "name": "b",
+        "inputSchema": {
+          "type": "object"
+        }
+      }
+    ],
+    "extensions": {
+      "$modelIsAbsent": true,
+      "$toolsExtra": [
+        {
+          "googleSearch": {}
+        }
+      ],
+      "$toolsLayout": [
+        {
+          "other": true
+        },
+        {
+          "declarations": 1
+        },
+        {
+          "declarations": 1,
+          "extra": {
+            "x": 1
+          }
+        }
+      ]
+    }
+  },
+  "output": {
+    "contents": [
+      {
+        "role": "user",
+        "parts": [
+          {
+            "text": "hi"
+          }
+        ]
+      }
+    ],
+    "tools": [
+      {
+        "googleSearch": {}
+      },
+      {
+        "functionDeclarations": [
+          {
+            "name": "a",
+            "parameters": {
+              "type": "object"
+            }
+          }
+        ]
+      },
+      {
+        "functionDeclarations": [
+          {
+            "name": "b",
+            "parameters": {
+              "type": "object"
+            }
+          }
+        ],
+        "x": 1
+      }
+    ]
+  }
+}

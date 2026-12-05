@@ -1,0 +1,22 @@
+{
+  "direction": "encodeStream",
+  "input": [
+    {
+      "event": "content_block_start",
+      "index": 0,
+      "blockKind": "tool_use",
+      "toolUseId": "c1",
+      "toolName": "now"
+    },
+    {
+      "event": "tool_input_delta",
+      "index": 0,
+      "partialJson": "{\"a\":"
+    },
+    {
+      "event": "content_block_stop",
+      "index": 0
+    }
+  ],
+  "refused": true
+}
