@@ -24,36 +24,12 @@ spisor_status openai_stream_decoder_open(void *context, forebay_openai_stream_de
     return SPISOR_OK;
 }
 
-/**
- * The payload of one frame added to the feed; 0 once memory has run out.
- *
- * @implNote A frame cut short by a dropped connection is not JSON and yields nothing, as a frame of no object does.
- */
-static int decode_frame(openai_decode_feed *feed, const sse_frame_scan *scan, const sse_frame *frame) {
-    size_t length = 0;
-    int out_of_memory = 0;
-    char *payload = sse_frame_payload(scan, frame, &length, &out_of_memory);
-    feed->reader.out_of_memory |= out_of_memory;
-    if (payload != NULL) {
-        openai_decode_payload(feed, payload, length);
-    }
-    spisor_memory_release(payload);
-    return !feed->reader.out_of_memory;
+static void read_payload(event_feed *feed, const char *payload, size_t length) {
+    openai_decode_payload((openai_decode_feed *)feed, payload, length);
 }
 
-/** The feed's events as an array in its storage, into the answer; 0 when memory runs out. */
-static int answer_events(openai_decode_feed *feed, forebay_openai_events_answer *answer) {
-    size_t count = feed->events.length / sizeof(forebay_ir_event);
-    forebay_ir_event *events = wire_take(&feed->reader, count, sizeof *events);
-    if (count > 0 && events == NULL) {
-        return 0;
-    }
-    if (count > 0) {
-        memcpy(events, feed->events.bytes, feed->events.length);
-    }
-    answer->events = events;
-    answer->event_count = count;
-    return 1;
+static void read_end(event_feed *feed) {
+    openai_decode_end((openai_decode_feed *)feed);
 }
 
 static void settle(forebay_openai_stream_decoder *decoder, openai_decode_feed *feed, int keep) {
@@ -69,7 +45,6 @@ static void settle(forebay_openai_stream_decoder *decoder, openai_decode_feed *f
         decoder->state.tool_blocks = tool_blocks;
         decoder->state.open_blocks = open_blocks;
     }
-    spisor_memory_release(feed->events.bytes);
 }
 
 /** Feeds a piece, then the end of the stream when `ends` is 1; the decoder changes only when the answer is OK. */
@@ -91,30 +66,17 @@ static spisor_status decode_piece(const forebay_openai_stream_decode_argument *a
     if (!sse_frames_begin(&decoder->pending, argument->bytes, argument->length, ends, &scan)) {
         return SPISOR_OUT_OF_MEMORY;
     }
-    void *storage = NULL;
-    openai_decode_feed feed = {{&storage, 0}, {NULL, 0, 0}, decoder->state, &decoder->state, NULL};
-    sse_frame frame;
-    int decoded = 1;
-    while (decoded && feed.refused == NULL && sse_frames_next(&scan, &frame)) {
-        decoded = decode_frame(&feed, &scan, &frame);
+    openai_decode_feed feed;
+    event_feed_begin(&feed.base);
+    feed.state = decoder->state;
+    feed.held = &decoder->state;
+    spisor_status status = event_feed_run(&feed.base, &scan, ends, read_payload, read_end, &answer->events,
+                                          &answer->event_count, &answer->storage, refusal);
+    if (status == SPISOR_OK) {
+        sse_frames_commit(&decoder->pending, &scan);
     }
-    if (decoded && feed.refused == NULL && ends) {
-        openai_decode_end(&feed);
-        decoded = !feed.reader.out_of_memory;
-    }
-    if (!decoded || feed.refused != NULL || !answer_events(&feed, answer)) {
-        const openai_refusal *refused = decoded ? feed.refused : NULL;
-        settle(decoder, &feed, 0);
-        forebay_storage_release(storage);
-        answer->events = NULL;
-        answer->event_count = 0;
-        return refused == NULL ? SPISOR_OUT_OF_MEMORY
-                               : spisor_refuse_as(refusal, SPISOR_MALFORMED, refused->detail, refused->fix);
-    }
-    sse_frames_commit(&decoder->pending, &scan);
-    settle(decoder, &feed, 1);
-    answer->storage = storage;
-    return SPISOR_OK;
+    settle(decoder, &feed, status == SPISOR_OK);
+    return status;
 }
 
 spisor_status openai_stream_decode(void *context, const forebay_openai_stream_decode_argument *argument,

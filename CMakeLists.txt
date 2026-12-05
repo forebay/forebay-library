@@ -58,6 +58,7 @@ add_library(forebay_objects OBJECT
     src/byte_buffer.c
     src/data_url.c
     src/definition_support.c
+    src/event_feed.c
     src/index_map.c
     src/ir_check.c
     src/openai_decode_parts.c

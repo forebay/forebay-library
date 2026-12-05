@@ -8,26 +8,11 @@
 #include "wire_read.h"
 
 static const char DONE_PAYLOAD[] = "[DONE]";
-static const char INVALID_STREAM[] = "invalid_stream";
-static const char CONTENT_AFTER_FINISH[] = "the stream sent content after its finish reason";
-static const char ENDED_BEFORE_FINISH[] = "the stream ended before its finish reason";
 
 static const char *const ERROR_CONSUMED[] = {"type", "message"};
 
-/** The next event of the feed, zeroed, of `kind`; NULL once memory has run out. */
-static forebay_ir_event *add_event(openai_decode_feed *feed, uint32_t kind) {
-    forebay_ir_event event;
-    memset(&event, 0, sizeof event);
-    event.kind = kind;
-    if (feed->reader.out_of_memory || !byte_buffer_append(&feed->events, &event, sizeof event)) {
-        feed->reader.out_of_memory = 1;
-        return NULL;
-    }
-    return (forebay_ir_event *)(feed->events.bytes + feed->events.length - sizeof event);
-}
-
 static void add_indexed(openai_decode_feed *feed, uint32_t kind, uint64_t index) {
-    forebay_ir_event *event = add_event(feed, kind);
+    forebay_ir_event *event = event_feed_add(&feed->base, kind);
     if (event != NULL) {
         event->index = index;
     }
@@ -37,10 +22,10 @@ static void add_indexed(openai_decode_feed *feed, uint32_t kind, uint64_t index)
 static forebay_ir_event *open_block(openai_decode_feed *feed, uint32_t block_kind, uint64_t *index) {
     *index = feed->state.next_block_index++;
     if (!index_map_put(&feed->state.open_blocks, &feed->held->open_blocks, *index, 0)) {
-        feed->reader.out_of_memory = 1;
+        feed->base.reader.out_of_memory = 1;
         return NULL;
     }
-    forebay_ir_event *start = add_event(feed, FOREBAY_IR_EVENT_CONTENT_BLOCK_START);
+    forebay_ir_event *start = event_feed_add(&feed->base, FOREBAY_IR_EVENT_CONTENT_BLOCK_START);
     if (start != NULL) {
         start->index = *index;
         start->block_kind = block_kind;
@@ -60,14 +45,14 @@ static void start_message(openai_decode_feed *feed, const cJSON *frame, const cJ
         return;
     }
     feed->state.message_started = 1;
-    forebay_ir_event *start = add_event(feed, FOREBAY_IR_EVENT_MESSAGE_START);
+    forebay_ir_event *start = event_feed_add(&feed->base, FOREBAY_IR_EVENT_MESSAGE_START);
     if (start == NULL) {
         return;
     }
     const char *role = wire_string(wire_member(delta, "role"));
-    start->id = wire_copy_text(&feed->reader, wire_string(wire_member(frame, "id")));
-    start->model = wire_copy_text(&feed->reader, wire_string(wire_member(frame, "model")));
-    start->role = role == NULL ? "assistant" : wire_copy_text(&feed->reader, role);
+    start->id = wire_copy_text(&feed->base.reader, wire_string(wire_member(frame, "id")));
+    start->model = wire_copy_text(&feed->base.reader, wire_string(wire_member(frame, "model")));
+    start->role = role == NULL ? "assistant" : wire_copy_text(&feed->base.reader, role);
 }
 
 /** A text or thinking fragment: its block opened on the first one, then a delta of `delta_kind` holding `text`. */
@@ -77,10 +62,10 @@ static void add_fragment(openai_decode_feed *feed, uint32_t block_kind, uint32_t
         *has_block = 1;
         open_block(feed, block_kind, block_index);
     }
-    forebay_ir_event *delta = add_event(feed, delta_kind);
+    forebay_ir_event *delta = event_feed_add(&feed->base, delta_kind);
     if (delta != NULL) {
         delta->index = *block_index;
-        delta->text = wire_copy_text(&feed->reader, text);
+        delta->text = wire_copy_text(&feed->base.reader, text);
     }
 }
 
@@ -93,19 +78,19 @@ static void add_tool_call(openai_decode_feed *feed, const cJSON *call) {
     if (!index_map_find(&feed->state.tool_blocks, call_index, &block_index)) {
         forebay_ir_event *start = open_block(feed, FOREBAY_IR_BLOCK_TOOL_USE, &block_index);
         if (!index_map_put(&feed->state.tool_blocks, &feed->held->tool_blocks, call_index, block_index)) {
-            feed->reader.out_of_memory = 1;
+            feed->base.reader.out_of_memory = 1;
         }
         if (start != NULL) {
-            start->tool_use_id = wire_copy_text(&feed->reader, wire_string(wire_member(call, "id")));
-            start->tool_name = wire_copy_text(&feed->reader, wire_string(wire_member(function, "name")));
+            start->tool_use_id = wire_copy_text(&feed->base.reader, wire_string(wire_member(call, "id")));
+            start->tool_name = wire_copy_text(&feed->base.reader, wire_string(wire_member(function, "name")));
         }
     }
     const char *arguments = wire_string(wire_member(function, "arguments"));
     if (arguments != NULL) {
-        forebay_ir_event *delta = add_event(feed, FOREBAY_IR_EVENT_TOOL_INPUT_DELTA);
+        forebay_ir_event *delta = event_feed_add(&feed->base, FOREBAY_IR_EVENT_TOOL_INPUT_DELTA);
         if (delta != NULL) {
             delta->index = block_index;
-            delta->partial_json = wire_copy_text(&feed->reader, arguments);
+            delta->partial_json = wire_copy_text(&feed->base.reader, arguments);
         }
     }
 }
@@ -133,24 +118,16 @@ static void decode_delta(openai_decode_feed *feed, const cJSON *delta) {
 
 /** An error frame's event: its `type` and `message`, its other members kept in `extensions`. */
 static void add_error(openai_decode_feed *feed, const cJSON *error) {
-    forebay_ir_event *event = add_event(feed, FOREBAY_IR_EVENT_ERROR);
+    forebay_ir_event *event = event_feed_add(&feed->base, FOREBAY_IR_EVENT_ERROR);
     if (event == NULL) {
         return;
     }
-    event->error_type = wire_copy_text(&feed->reader, wire_string(wire_member(error, "type")));
-    event->message = wire_copy_text(&feed->reader, wire_string(wire_member(error, "message")));
+    event->error_type = wire_copy_text(&feed->base.reader, wire_string(wire_member(error, "type")));
+    event->message = wire_copy_text(&feed->base.reader, wire_string(wire_member(error, "message")));
     wire_extension_list extensions;
-    wire_extensions_begin(&feed->reader, &extensions, 0, (size_t)cJSON_GetArraySize(error));
-    wire_extensions_put_unconsumed(&feed->reader, &extensions, error, WIRE_KEYS_OF(ERROR_CONSUMED));
-    event->extensions = wire_extensions_finish(&feed->reader, &extensions);
-}
-
-static void add_stream_error(openai_decode_feed *feed, const char *message) {
-    forebay_ir_event *event = add_event(feed, FOREBAY_IR_EVENT_ERROR);
-    if (event != NULL) {
-        event->error_type = INVALID_STREAM;
-        event->message = message;
-    }
+    wire_extensions_begin(&feed->base.reader, &extensions, 0, (size_t)cJSON_GetArraySize(error));
+    wire_extensions_put_unconsumed(&feed->base.reader, &extensions, error, WIRE_KEYS_OF(ERROR_CONSUMED));
+    event->extensions = wire_extensions_finish(&feed->base.reader, &extensions);
 }
 
 /** Whether a delta carries content: reasoning, text or a tool call. */
@@ -175,8 +152,8 @@ static int keep_usage(openai_decode_feed *feed, const cJSON *usage) {
 
 static void read_usage(openai_decode_feed *feed, const cJSON *frame) {
     const cJSON *wire = wire_member(frame, "usage");
-    if (openai_decode_usage(&feed->reader, wire, &feed->refused) != NULL && !keep_usage(feed, wire)) {
-        feed->reader.out_of_memory = 1;
+    if (openai_decode_usage(&feed->base.reader, wire, &feed->base.refused) != NULL && !keep_usage(feed, wire)) {
+        feed->base.reader.out_of_memory = 1;
     }
 }
 
@@ -196,7 +173,7 @@ static void decode_frame(openai_decode_feed *feed, const cJSON *frame) {
     const cJSON *delta = wire_map(wire_member(choice, "delta"));
     start_message(feed, frame, delta);
     if (feed->state.finished && has_content(delta)) {
-        add_stream_error(feed, CONTENT_AFTER_FINISH);
+        event_feed_add_error(&feed->base, EVENT_FEED_INVALID_STREAM, EVENT_FEED_CONTENT_AFTER_FINISH);
     } else if (delta != NULL) {
         decode_delta(feed, delta);
     }
@@ -217,9 +194,9 @@ static const forebay_ir_usage *pending_usage(openai_decode_feed *feed) {
     }
     int out_of_memory = 0;
     cJSON *wire = spisor_parse_json_reporting((const uint8_t *)text, strlen(text), &out_of_memory);
-    const openai_refusal *refused = NULL;
-    const forebay_ir_usage *usage = openai_decode_usage(&feed->reader, wire, &refused);
-    feed->reader.out_of_memory |= out_of_memory;
+    const wire_refusal_reason *refused = NULL;
+    const forebay_ir_usage *usage = openai_decode_usage(&feed->base.reader, wire, &refused);
+    feed->base.reader.out_of_memory |= out_of_memory;
     cJSON_Delete(wire);
     return usage;
 }
@@ -235,13 +212,13 @@ static void finish_message(openai_decode_feed *feed) {
         feed->state.message_delta_sent = 1;
         close_open_blocks(feed);
         const forebay_ir_usage *usage = pending_usage(feed);
-        forebay_ir_event *delta = add_event(feed, FOREBAY_IR_EVENT_MESSAGE_DELTA);
+        forebay_ir_event *delta = event_feed_add(&feed->base, FOREBAY_IR_EVENT_MESSAGE_DELTA);
         if (delta != NULL) {
             delta->stop_reason = feed->state.pending_stop_reason;
             delta->usage = usage;
         }
     }
-    add_event(feed, FOREBAY_IR_EVENT_MESSAGE_STOP);
+    event_feed_add(&feed->base, FOREBAY_IR_EVENT_MESSAGE_STOP);
 }
 
 void openai_decode_payload(openai_decode_feed *feed, const char *payload, size_t length) {
@@ -252,7 +229,7 @@ void openai_decode_payload(openai_decode_feed *feed, const char *payload, size_t
     }
     int out_of_memory = 0;
     cJSON *frame = spisor_parse_json_reporting((const uint8_t *)payload, length, &out_of_memory);
-    feed->reader.out_of_memory |= out_of_memory;
+    feed->base.reader.out_of_memory |= out_of_memory;
     if (cJSON_IsObject(frame)) {
         decode_frame(feed, frame);
     }
@@ -267,6 +244,6 @@ void openai_decode_end(openai_decode_feed *feed) {
     if (feed->state.finished) {
         finish_message(feed);
     } else {
-        add_stream_error(feed, ENDED_BEFORE_FINISH);
+        event_feed_add_error(&feed->base, EVENT_FEED_INVALID_STREAM, EVENT_FEED_ENDED_BEFORE_FINISH);
     }
 }

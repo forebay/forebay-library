@@ -50,8 +50,7 @@ static spisor_status decode_body(const forebay_openai_body_argument *argument, b
     if (decoded == NULL || reading.refused != NULL) {
         forebay_storage_release(chain);
         return decoded == NULL ? SPISOR_OUT_OF_MEMORY
-                               : spisor_refuse_as(refusal, SPISOR_MALFORMED, reading.refused->detail,
-                                                  reading.refused->fix);
+                               : wire_refuse_reason(refusal, reading.refused);
     }
     *result = decoded;
     *storage = chain;
