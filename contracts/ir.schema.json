@@ -207,6 +207,8 @@
       "type": "object",
       "additionalProperties": false,
       "required": ["event", "index", "blockKind"],
+      "if": { "properties": { "blockKind": { "enum": ["image", "unknown"] } } },
+      "then": { "required": ["block"] },
       "properties": {
         "block": { "$ref": "#/definitions/IrBlock" },
         "blockKind": { "enum": ["text", "tool_use", "thinking", "image", "unknown"] },
