@@ -77,7 +77,20 @@ static const spisor_value *unread_of(wire_reader *reader, const usage_map *map, 
     return wire_extensions_finish(reader, &unread);
 }
 
-forebay_ir_usage *usage_decode(wire_reader *reader, const usage_map *map, const cJSON *wire) {
+/** Takes the cache reads out of an input that holds them, or says they are more than it. */
+static void separate_cache_reads(forebay_ir_usage *usage, int *cache_reads_past_input) {
+    if (!usage->has_input_tokens || !usage->has_cache_read_input_tokens) {
+        return;
+    }
+    if (usage->cache_read_input_tokens > usage->input_tokens) {
+        *cache_reads_past_input = 1;
+    } else {
+        usage->input_tokens -= usage->cache_read_input_tokens;
+    }
+}
+
+forebay_ir_usage *usage_decode(wire_reader *reader, const usage_map *map, const cJSON *wire,
+                               int *cache_reads_past_input) {
     if (wire_map(wire) == NULL) {
         return NULL;
     }
@@ -89,6 +102,9 @@ forebay_ir_usage *usage_decode(wire_reader *reader, const usage_map *map, const 
     }
     if (usage != NULL && map->keeps_unread) {
         usage->extensions = unread_of(reader, map, wire);
+    }
+    if (usage != NULL && map->input_holds_cache_reads) {
+        separate_cache_reads(usage, cache_reads_past_input);
     }
     return usage;
 }
@@ -125,7 +141,12 @@ static void set_unread(wire_writer *writer, cJSON *wire, const spisor_value *ext
     }
 }
 
-cJSON *usage_encode(wire_writer *writer, const usage_map *map, const forebay_ir_usage *usage) {
+cJSON *usage_encode(wire_writer *writer, const usage_map *map, const forebay_ir_usage *ir_usage) {
+    forebay_ir_usage written = *ir_usage;
+    const forebay_ir_usage *usage = &written;
+    if (map->input_holds_cache_reads && written.has_input_tokens && written.has_cache_read_input_tokens) {
+        written.input_tokens += written.cache_read_input_tokens;
+    }
     cJSON *wire = wire_new_object(writer);
     for (size_t index = 0; index < map->count; index++) {
         const usage_field *field = &map->fields[index];

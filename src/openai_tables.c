@@ -20,7 +20,7 @@ static const usage_field OPENAI_USAGE_FIELDS[] = {
 };
 
 static const usage_map OPENAI_USAGE = {OPENAI_USAGE_FIELDS, sizeof OPENAI_USAGE_FIELDS / sizeof OPENAI_USAGE_FIELDS[0],
-                                       1};
+                                       1, 1};
 
 static const openai_refusal UNREADABLE_ARGUMENTS = {
     "a tool call's function.arguments is neither empty nor JSON this library can read, so its input cannot be read",
@@ -47,22 +47,14 @@ const char *openai_stop_reason_to_wire(const char *stop_reason) {
 }
 
 const forebay_ir_usage *openai_decode_usage(wire_reader *reader, const cJSON *wire, const openai_refusal **refused) {
-    forebay_ir_usage *usage = usage_decode(reader, &OPENAI_USAGE, wire);
-    if (usage == NULL || !usage->has_input_tokens || !usage->has_cache_read_input_tokens) {
-        return usage;
-    }
-    if (usage->cache_read_input_tokens > usage->input_tokens) {
+    int cache_reads_past_input = 0;
+    const forebay_ir_usage *usage = usage_decode(reader, &OPENAI_USAGE, wire, &cache_reads_past_input);
+    if (cache_reads_past_input) {
         *refused = &CACHED_PAST_PROMPT;
-    } else {
-        usage->input_tokens -= usage->cache_read_input_tokens;
     }
     return usage;
 }
 
 cJSON *openai_encode_usage(wire_writer *writer, const forebay_ir_usage *usage) {
-    forebay_ir_usage prompt = *usage;
-    if (prompt.has_input_tokens && prompt.has_cache_read_input_tokens) {
-        prompt.input_tokens += prompt.cache_read_input_tokens;
-    }
-    return usage_encode(writer, &OPENAI_USAGE, &prompt);
+    return usage_encode(writer, &OPENAI_USAGE, usage);
 }
