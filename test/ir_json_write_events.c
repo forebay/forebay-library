@@ -9,8 +9,12 @@ static void write_message_start(ir_writer *writer, cJSON *json, const forebay_ir
 }
 
 static void write_content_block_start(ir_writer *writer, cJSON *json, const forebay_ir_event *event) {
-    if (!ir_json_is_started_block_kind(event->block_kind) && writer->status == SPISOR_OK) {
+    int whole = ir_json_is_whole_block_kind(event->block_kind);
+    if (!ir_json_is_started_block_kind(event->block_kind) && !whole && writer->status == SPISOR_OK) {
         writer->status = SPISOR_MALFORMED;
+    }
+    if (whole && event->block != NULL) {
+        ir_write_item(writer, json, "block", ir_write_block_object(writer, event->block));
     }
     ir_write_text(writer, json, "blockKind", ir_json_block_kind_name(event->block_kind));
     ir_write_text(writer, json, "toolUseId", event->tool_use_id);

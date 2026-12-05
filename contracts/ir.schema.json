@@ -208,7 +208,8 @@
       "additionalProperties": false,
       "required": ["event", "index", "blockKind"],
       "properties": {
-        "blockKind": { "enum": ["text", "tool_use", "thinking"] },
+        "block": { "$ref": "#/definitions/IrBlock" },
+        "blockKind": { "enum": ["text", "tool_use", "thinking", "image", "unknown"] },
         "event": { "const": "content_block_start" },
         "extensions": { "$ref": "#/definitions/Extensions" },
         "index": { "$ref": "#/definitions/BlockIndex" },

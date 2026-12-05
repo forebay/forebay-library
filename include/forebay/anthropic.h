@@ -362,8 +362,9 @@ typedef struct forebay_anthropic_definition {
      * The SSE text of the events, one `event:` and one `data:` line and a blank line per event, as the translator's
      * stream encoder writes them, with its defaults for what an event leaves NULL. Every feed answers the reply the
      * stream's first bytes begin: 200, `text/event-stream`, and `cache-control: no-cache` among its headers.
-     * MALFORMED when `encoder` is NULL, for an event of a kind the header does not name, and a content block start
-     * whose `block_kind` is not text, tool use or thinking.
+     * A content block start of a block that arrives whole, an image or an unknown one, writes that block as a message's
+     * content does. MALFORMED when `encoder` is NULL, for an event of a kind the header does not name, and a content
+     * block start that breaks ir.h's rule for one.
      */
     spisor_status (*stream_encode)(void *context, const forebay_anthropic_stream_encode_argument *argument,
                                    forebay_anthropic_body_answer *answer, spisor_refusal *refusal);
