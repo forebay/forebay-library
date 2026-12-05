@@ -4,8 +4,8 @@
 #include <stddef.h>
 
 /**
- * Splits a `data:<media type>;base64,<data>` URL: the media type is the `media_type_length` bytes at `url + 5`, the
- * text between `data:` and the first `;base64` before the first comma, and the data is all after that comma.
+ * Splits a `data:<media type>;base64,<data>` URL whose first comma follows `;base64` exactly: the media type is the
+ * `media_type_length` bytes at `url + 5`, every parameter before `;base64` kept as it is, and the data all after it.
  *
  * @return 1 for such a URL, setting `*media_type_length` and `*data`; 0 for any other, NULL among it.
  */
