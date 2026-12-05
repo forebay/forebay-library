@@ -198,9 +198,11 @@ typedef struct forebay_openai_definition {
      * use block per its `index` (0 when absent), its first fragment carrying the id and name; each block opens on its
      * first fragment, numbered in the order they open. A `finish_reason` closes every open block in that order and is
      * the stop reason, and the last `usage` any frame carries is the usage. A delta carrying content after the finish
-     * reason is an error event of type `invalid_stream`, never a delta to a closed block. A frame holding an `error`
-     * object is an error event of its `type` and `message`, its other members kept in `extensions`. `[DONE]` closes
-     * what is open, writes the message delta once and the message stop. MALFORMED when `decoder` is NULL, and, the
+     * reason is an error event of type `invalid_stream`, never a delta to a closed block, and so is a frame holding a
+     * choice other than the first (an `index` that is not 0, or a second choice), which yields nothing else. A frame
+     * holding an `error` object is an error event of its `type` and `message`, its other members kept in `extensions`.
+     * `[DONE]` closes what is open, writes the message delta once and the message stop, or is an `invalid_stream` error
+     * when no message started; nothing after it yields anything. MALFORMED when `decoder` is NULL, and, the
      * decoder left as it was, for a usage refused as a body's is.
      */
     spisor_status (*stream_decode)(void *context, const forebay_openai_stream_decode_argument *argument,

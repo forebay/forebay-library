@@ -8,6 +8,8 @@
 #include "wire_read.h"
 
 static const char DONE_PAYLOAD[] = "[DONE]";
+static const char DONE_BEFORE_MESSAGE[] = "the stream sent [DONE] before any message";
+static const char OTHER_CHOICE[] = "more than one choice is not supported";
 
 static const char *const ERROR_CONSUMED[] = {"type", "message"};
 
@@ -157,6 +159,15 @@ static void read_usage(openai_decode_feed *feed, const cJSON *frame) {
     }
 }
 
+/** Whether a frame holds a choice other than the first, by an `index` that is not 0 or by a second item. */
+static int has_other_choice(const cJSON *choices) {
+    if (cJSON_GetArraySize(choices) > 1) {
+        return 1;
+    }
+    uint64_t index = 0;
+    return wire_integer(wire_member(wire_map(cJSON_GetArrayItem(choices, 0)), "index"), &index) && index != 0;
+}
+
 /**
  * A frame's events.
  *
@@ -169,7 +180,13 @@ static void decode_frame(openai_decode_feed *feed, const cJSON *frame) {
         add_error(feed, error);
         return;
     }
-    const cJSON *choice = wire_map(cJSON_GetArrayItem(wire_list(wire_member(frame, "choices")), 0));
+    const cJSON *choices = wire_list(wire_member(frame, "choices"));
+    if (has_other_choice(choices)) {
+        start_message(feed, frame, NULL);
+        event_feed_add_error(&feed->base, EVENT_FEED_INVALID_STREAM, OTHER_CHOICE);
+        return;
+    }
+    const cJSON *choice = wire_map(cJSON_GetArrayItem(choices, 0));
     const cJSON *delta = wire_map(wire_member(choice, "delta"));
     start_message(feed, frame, delta);
     if (feed->state.finished && has_content(delta)) {
@@ -222,8 +239,15 @@ static void finish_message(openai_decode_feed *feed) {
 }
 
 void openai_decode_payload(openai_decode_feed *feed, const char *payload, size_t length) {
+    if (feed->state.ended) {
+        return;
+    }
     if (length == sizeof DONE_PAYLOAD - 1 && memcmp(payload, DONE_PAYLOAD, length) == 0) {
-        finish_message(feed);
+        if (feed->state.message_started) {
+            finish_message(feed);
+        } else {
+            event_feed_add_error(&feed->base, EVENT_FEED_INVALID_STREAM, DONE_BEFORE_MESSAGE);
+        }
         feed->state.ended = 1;
         return;
     }
