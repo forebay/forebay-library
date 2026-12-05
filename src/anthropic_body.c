@@ -24,7 +24,7 @@ static spisor_status write_body(cJSON *wire, forebay_anthropic_body_answer *answ
     return body == NULL ? SPISOR_OUT_OF_MEMORY : SPISOR_OK;
 }
 
-spisor_status anthropic_finish_body(const anthropic_writer *writer, cJSON *wire, forebay_anthropic_body_answer *answer,
+spisor_status anthropic_finish_body(const wire_writer *writer, cJSON *wire, forebay_anthropic_body_answer *answer,
                                     spisor_refusal *refusal) {
     if (writer->status == SPISOR_OK) {
         return write_body(wire, answer);
@@ -33,12 +33,12 @@ spisor_status anthropic_finish_body(const anthropic_writer *writer, cJSON *wire,
     if (writer->status != SPISOR_MALFORMED) {
         return writer->status;
     }
-    anthropic_problem problem;
-    anthropic_writer_problem(writer, &problem);
-    return anthropic_refuse_problem(refusal, &problem);
+    ir_problem problem;
+    wire_writer_problem(writer, &problem);
+    return ir_refuse_problem(refusal, &problem);
 }
 
-spisor_status anthropic_finish_reply(const anthropic_writer *writer, cJSON *wire, uint32_t status,
+spisor_status anthropic_finish_reply(const wire_writer *writer, cJSON *wire, uint32_t status,
                                      forebay_anthropic_body_answer *answer, spisor_refusal *refusal) {
     spisor_status finished = anthropic_finish_body(writer, wire, answer, refusal);
     if (finished == SPISOR_OK) {

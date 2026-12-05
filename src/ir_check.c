@@ -1,23 +1,23 @@
-#include "anthropic_check.h"
+#include "ir_check.h"
 
 #include "spisor/definition.h"
 
 #define REQUEST_SHAPE SPISOR_SHAPE_THROUGH(forebay_ir_request, extensions)
 #define RESPONSE_SHAPE SPISOR_SHAPE_THROUGH(forebay_ir_response, extensions)
 
-static spisor_status refuse(anthropic_problem *problem, const char *member, const char *rule) {
+static spisor_status refuse(ir_problem *problem, const char *member, const char *rule) {
     problem->member = member;
     problem->rule = rule;
     return SPISOR_MALFORMED;
 }
 
 /** Whether `condition` holds, else the refusal. */
-static spisor_status require(int condition, anthropic_problem *problem, const char *member, const char *rule) {
+static spisor_status require(int condition, ir_problem *problem, const char *member, const char *rule) {
     return condition ? SPISOR_OK : refuse(problem, member, rule);
 }
 
 /** A value tree, absent or well formed; the tree is walked before anything else reads it. */
-static spisor_status check_value(const spisor_value *value, const char *member, anthropic_problem *problem) {
+static spisor_status check_value(const spisor_value *value, const char *member, ir_problem *problem) {
     spisor_status status = value == NULL ? SPISOR_OK : spisor_value_check(value);
     return status == SPISOR_MALFORMED ? refuse(problem, member, "a well-formed spisor_value") : status;
 }
@@ -26,9 +26,9 @@ static int is_array(const void *elements, size_t count) {
     return elements != NULL || count == 0;
 }
 
-static spisor_status check_block(const forebay_ir_block *block, anthropic_problem *problem);
+static spisor_status check_block(const forebay_ir_block *block, ir_problem *problem);
 
-static spisor_status check_blocks(const forebay_ir_block *blocks, size_t count, anthropic_problem *problem) {
+static spisor_status check_blocks(const forebay_ir_block *blocks, size_t count, ir_problem *problem) {
     if (!is_array(blocks, count)) {
         return refuse(problem, "a block list", "present beside a nonzero count");
     }
@@ -41,7 +41,7 @@ static spisor_status check_blocks(const forebay_ir_block *blocks, size_t count, 
     return SPISOR_OK;
 }
 
-static spisor_status check_block_texts(const forebay_ir_block *block, anthropic_problem *problem) {
+static spisor_status check_block_texts(const forebay_ir_block *block, ir_problem *problem) {
     switch (block->kind) {
     case FOREBAY_IR_BLOCK_TEXT:
         return require(block->text != NULL, problem, "a text block's text", "set");
@@ -58,7 +58,7 @@ static spisor_status check_block_texts(const forebay_ir_block *block, anthropic_
     }
 }
 
-static spisor_status check_block_values(const forebay_ir_block *block, anthropic_problem *problem) {
+static spisor_status check_block_values(const forebay_ir_block *block, ir_problem *problem) {
     if (block->kind == FOREBAY_IR_BLOCK_TOOL_USE && block->input == NULL) {
         return refuse(problem, "a tool use's input", "set, JSON null for none");
     }
@@ -71,7 +71,7 @@ static spisor_status check_block_values(const forebay_ir_block *block, anthropic
     return check_value(block->extensions, "a block's extensions", problem);
 }
 
-static spisor_status check_block(const forebay_ir_block *block, anthropic_problem *problem) {
+static spisor_status check_block(const forebay_ir_block *block, ir_problem *problem) {
     if (block->kind < FOREBAY_IR_BLOCK_TEXT || block->kind > FOREBAY_IR_BLOCK_UNKNOWN) {
         return refuse(problem, "a block's kind", "a forebay_ir_block_kind");
     }
@@ -85,7 +85,7 @@ static spisor_status check_block(const forebay_ir_block *block, anthropic_proble
     return status;
 }
 
-static spisor_status check_messages(const forebay_ir_request *request, anthropic_problem *problem) {
+static spisor_status check_messages(const forebay_ir_request *request, ir_problem *problem) {
     if (!is_array(request->messages, request->message_count)) {
         return refuse(problem, "messages", "present beside a nonzero message_count");
     }
@@ -105,7 +105,7 @@ static spisor_status check_messages(const forebay_ir_request *request, anthropic
     return SPISOR_OK;
 }
 
-static spisor_status check_tools(const forebay_ir_request *request, anthropic_problem *problem) {
+static spisor_status check_tools(const forebay_ir_request *request, ir_problem *problem) {
     if (!is_array(request->tools, request->tool_count)) {
         return refuse(problem, "tools", "present beside a nonzero tool_count");
     }
@@ -123,7 +123,7 @@ static spisor_status check_tools(const forebay_ir_request *request, anthropic_pr
     return SPISOR_OK;
 }
 
-static spisor_status check_stop_sequences(const forebay_ir_request *request, anthropic_problem *problem) {
+static spisor_status check_stop_sequences(const forebay_ir_request *request, ir_problem *problem) {
     if (!is_array(request->stop_sequences, request->stop_sequence_count)) {
         return refuse(problem, "stop_sequences", "present beside a nonzero stop_sequence_count");
     }
@@ -135,7 +135,7 @@ static spisor_status check_stop_sequences(const forebay_ir_request *request, ant
     return SPISOR_OK;
 }
 
-static spisor_status check_tool_choice(const forebay_ir_request *request, anthropic_problem *problem) {
+static spisor_status check_tool_choice(const forebay_ir_request *request, ir_problem *problem) {
     if (request->tool_choice == NULL) {
         return SPISOR_OK;
     }
@@ -144,7 +144,7 @@ static spisor_status check_tool_choice(const forebay_ir_request *request, anthro
                                : status;
 }
 
-spisor_status anthropic_check_request(const forebay_ir_request *request, anthropic_problem *problem) {
+spisor_status ir_check_request(const forebay_ir_request *request, ir_problem *problem) {
     if (request == NULL || !spisor_has_shape(request->size, REQUEST_SHAPE)) {
         return refuse(problem, "request", "a forebay_ir_request that reaches its first shape");
     }
@@ -167,7 +167,7 @@ spisor_status anthropic_check_request(const forebay_ir_request *request, anthrop
     return status == SPISOR_OK ? check_stop_sequences(request, problem) : status;
 }
 
-spisor_status anthropic_check_response(const forebay_ir_response *response, anthropic_problem *problem) {
+spisor_status ir_check_response(const forebay_ir_response *response, ir_problem *problem) {
     if (response == NULL || !spisor_has_shape(response->size, RESPONSE_SHAPE)) {
         return refuse(problem, "response", "a forebay_ir_response that reaches its first shape");
     }
@@ -183,7 +183,7 @@ static int is_started_block_kind(uint32_t kind) {
     return kind == FOREBAY_IR_BLOCK_TEXT || kind == FOREBAY_IR_BLOCK_TOOL_USE || kind == FOREBAY_IR_BLOCK_THINKING;
 }
 
-static spisor_status check_event(const forebay_ir_event *event, anthropic_problem *problem) {
+static spisor_status check_event(const forebay_ir_event *event, ir_problem *problem) {
     if (event->kind < FOREBAY_IR_EVENT_MESSAGE_START || event->kind > FOREBAY_IR_EVENT_ERROR) {
         return refuse(problem, "an event's kind", "a forebay_ir_event_kind");
     }
@@ -193,7 +193,7 @@ static spisor_status check_event(const forebay_ir_event *event, anthropic_proble
     return check_value(event->extensions, "an event's extensions", problem);
 }
 
-spisor_status anthropic_check_events(const forebay_ir_event *events, size_t count, anthropic_problem *problem) {
+spisor_status ir_check_events(const forebay_ir_event *events, size_t count, ir_problem *problem) {
     if (!is_array(events, count)) {
         return refuse(problem, "events", "present beside a nonzero event_count");
     }

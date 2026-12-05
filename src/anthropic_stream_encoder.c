@@ -1,6 +1,6 @@
 #include <string.h>
 
-#include "anthropic_byte_buffer.h"
+#include "byte_buffer.h"
 #include "anthropic_encode.h"
 #include "anthropic_operations.h"
 #include "definition_support.h"
@@ -35,12 +35,12 @@ spisor_status anthropic_stream_encoder_open(void *context, forebay_anthropic_str
     return SPISOR_OK;
 }
 
-static int append_text(anthropic_byte_buffer *text, const char *bytes) {
-    return anthropic_byte_buffer_append(text, bytes, strlen(bytes));
+static int append_text(byte_buffer *text, const char *bytes) {
+    return byte_buffer_append(text, bytes, strlen(bytes));
 }
 
 /** Appends one event's frame: `event:` naming the data's type, `data:` holding its JSON, and a blank line. */
-static int append_frame(anthropic_byte_buffer *text, const cJSON *data) {
+static int append_frame(byte_buffer *text, const cJSON *data) {
     char *json = spisor_json_stringify(data);
     int appended = json != NULL && append_text(text, "event: ") &&
                    append_text(text, cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(data, "type"))) &&
@@ -51,14 +51,14 @@ static int append_frame(anthropic_byte_buffer *text, const cJSON *data) {
 
 /** Writes every event's frame into `text`; OK, MALFORMED with the writer's problem, or OUT_OF_MEMORY. */
 static spisor_status write_frames(const forebay_anthropic_stream_encode_argument *argument,
-                                  anthropic_byte_buffer *text, anthropic_problem *problem) {
+                                  byte_buffer *text, ir_problem *problem) {
     for (size_t index = 0; index < argument->event_count; index++) {
-        anthropic_writer writer = {SPISOR_OK, NULL};
+        wire_writer writer = {SPISOR_OK, NULL};
         cJSON *data = anthropic_encode_stream_event(&writer, &argument->events[index]);
         int appended = writer.status == SPISOR_OK && append_frame(text, data);
         cJSON_Delete(data);
         if (writer.status == SPISOR_MALFORMED) {
-            anthropic_writer_problem(&writer, problem);
+            wire_writer_problem(&writer, problem);
             return SPISOR_MALFORMED;
         }
         if (!appended) {
@@ -69,7 +69,7 @@ static spisor_status write_frames(const forebay_anthropic_stream_encode_argument
 }
 
 /** Fills the answer with a copy of the text, "" for none; 0 when memory runs out, the answer left empty. */
-static int fill_body(const anthropic_byte_buffer *text, forebay_anthropic_body_answer *answer) {
+static int fill_body(const byte_buffer *text, forebay_anthropic_body_answer *answer) {
     void *storage = NULL;
     char *body = forebay_storage_allocate(&storage, text->length + 1);
     if (body == NULL) {
@@ -94,9 +94,9 @@ static spisor_status encode_events(const forebay_anthropic_stream_encode_argumen
     if (argument->encoder == NULL) {
         return forebay_refuse_member(refusal, "encoder", "an encoder stream_encoder_open answered");
     }
-    anthropic_problem problem;
-    spisor_status status = anthropic_check_events(argument->events, argument->event_count, &problem);
-    anthropic_byte_buffer text = {NULL, 0, 0};
+    ir_problem problem;
+    spisor_status status = ir_check_events(argument->events, argument->event_count, &problem);
+    byte_buffer text = {NULL, 0, 0};
     if (status == SPISOR_OK) {
         status = write_frames(argument, &text, &problem);
     }
@@ -107,7 +107,7 @@ static spisor_status encode_events(const forebay_anthropic_stream_encode_argumen
         anthropic_head_body(answer, STREAM_STATUS, ANTHROPIC_EVENT_STREAM);
     }
     spisor_memory_release(text.bytes);
-    return status == SPISOR_MALFORMED ? anthropic_refuse_problem(refusal, &problem) : status;
+    return status == SPISOR_MALFORMED ? ir_refuse_problem(refusal, &problem) : status;
 }
 
 spisor_status anthropic_stream_encode(void *context, const forebay_anthropic_stream_encode_argument *argument,

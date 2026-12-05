@@ -1,10 +1,12 @@
+#include "wire_refusal.h"
+
 #include <stdio.h>
 
-#include "anthropic_operations.h"
+#include "spisor/definition.h"
 
 #define DETAIL_LIMIT 200
 
-spisor_status anthropic_refuse_problem(spisor_refusal *refusal, const anthropic_problem *problem) {
+spisor_status ir_refuse_problem(spisor_refusal *refusal, const ir_problem *problem) {
     char detail[DETAIL_LIMIT];
     char fix[DETAIL_LIMIT];
     snprintf(detail, sizeof detail, "%s must be %s", problem->member, problem->rule);
@@ -12,12 +14,12 @@ spisor_status anthropic_refuse_problem(spisor_refusal *refusal, const anthropic_
     return spisor_refuse_as(refusal, SPISOR_MALFORMED, detail, fix);
 }
 
-void anthropic_writer_problem(const anthropic_writer *writer, anthropic_problem *problem) {
+void wire_writer_problem(const wire_writer *writer, ir_problem *problem) {
     problem->member = writer->member;
     problem->rule = "a well-formed spisor_value";
 }
 
-spisor_status anthropic_refuse_bytes(spisor_refusal *refusal) {
+spisor_status wire_refuse_bytes(spisor_refusal *refusal) {
     return spisor_refuse_as(refusal, SPISOR_MALFORMED, "bytes is NULL beside a length that is not 0",
                             "set bytes to the bytes, or length to 0");
 }

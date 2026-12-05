@@ -26,13 +26,13 @@ static spisor_status refuse_not_json(spisor_refusal *refusal) {
     return spisor_refuse_as(refusal, SPISOR_MALFORMED, detail, "send a JSON body without a NUL in any string");
 }
 
-typedef const void *(*body_reader)(anthropic_reader *reader, const cJSON *root);
+typedef const void *(*body_reader)(wire_reader *reader, const cJSON *root);
 
-static const void *read_request(anthropic_reader *reader, const cJSON *root) {
+static const void *read_request(wire_reader *reader, const cJSON *root) {
     return anthropic_decode_request(reader, root);
 }
 
-static const void *read_response(anthropic_reader *reader, const cJSON *root) {
+static const void *read_response(wire_reader *reader, const cJSON *root) {
     return anthropic_decode_response(reader, root);
 }
 
@@ -40,7 +40,7 @@ static const void *read_response(anthropic_reader *reader, const cJSON *root) {
 static spisor_status parse_body(const forebay_anthropic_body_argument *argument, cJSON **root,
                                 spisor_refusal *refusal) {
     if (argument->bytes == NULL && argument->length > 0) {
-        return anthropic_refuse_bytes(refusal);
+        return wire_refuse_bytes(refusal);
     }
     static const uint8_t no_bytes[1] = {0};
     int out_of_memory = 0;
@@ -58,7 +58,7 @@ static spisor_status parse_body(const forebay_anthropic_body_argument *argument,
  */
 static spisor_status read_parsed(const cJSON *root, body_reader read, const void **result, void **storage) {
     void *chain = NULL;
-    anthropic_reader reader = {&chain, 0};
+    wire_reader reader = {&chain, 0};
     const void *decoded = read(&reader, root);
     if (decoded == NULL) {
         forebay_storage_release(chain);
@@ -135,15 +135,15 @@ static spisor_status encode_request(void *context, const forebay_anthropic_encod
         !anthropic_body_answer_is_empty(answer)) {
         return spisor_refuse_shape(refusal, "anthropic's encode_request");
     }
-    anthropic_problem problem;
-    spisor_status checked = anthropic_check_request(argument->request, &problem);
+    ir_problem problem;
+    spisor_status checked = ir_check_request(argument->request, &problem);
     if (checked == SPISOR_MALFORMED) {
-        return anthropic_refuse_problem(refusal, &problem);
+        return ir_refuse_problem(refusal, &problem);
     }
     if (checked != SPISOR_OK) {
         return checked;
     }
-    anthropic_writer writer = {SPISOR_OK, NULL};
+    wire_writer writer = {SPISOR_OK, NULL};
     cJSON *wire = anthropic_encode_request_object(&writer, argument->request);
     return anthropic_finish_reply(&writer, wire, NO_STATUS, answer, refusal);
 }
@@ -155,15 +155,15 @@ static spisor_status encode_response(void *context, const forebay_anthropic_enco
         !anthropic_body_answer_is_empty(answer)) {
         return spisor_refuse_shape(refusal, "anthropic's encode_response");
     }
-    anthropic_problem problem;
-    spisor_status checked = anthropic_check_response(argument->response, &problem);
+    ir_problem problem;
+    spisor_status checked = ir_check_response(argument->response, &problem);
     if (checked == SPISOR_MALFORMED) {
-        return anthropic_refuse_problem(refusal, &problem);
+        return ir_refuse_problem(refusal, &problem);
     }
     if (checked != SPISOR_OK) {
         return checked;
     }
-    anthropic_writer writer = {SPISOR_OK, NULL};
+    wire_writer writer = {SPISOR_OK, NULL};
     cJSON *wire = anthropic_encode_response_object(&writer, argument->response);
     return anthropic_finish_reply(&writer, wire, OK_STATUS, answer, refusal);
 }

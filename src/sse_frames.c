@@ -1,4 +1,4 @@
-#include "anthropic_frames.h"
+#include "sse_frames.h"
 
 #include <string.h>
 
@@ -7,12 +7,12 @@
 static const char DATA_FIELD[] = "data:";
 static const uint8_t STREAM_END[] = {'\n', '\n'};
 
-int anthropic_frames_begin(forebay_anthropic_stream_decoder *decoder, const uint8_t *bytes, size_t length, int ends,
-                           anthropic_frame_scan *scan) {
+int sse_frames_begin(sse_pending *lines, const uint8_t *bytes, size_t length, int ends,
+                     sse_frame_scan *scan) {
     size_t ending = ends ? sizeof STREAM_END : 0;
-    anthropic_byte_buffer *pending = &decoder->pending;
+    byte_buffer *pending = &lines->text;
     if (length > SIZE_MAX - ending - pending->length ||
-        !anthropic_byte_buffer_reserve(pending, pending->length + length + ending)) {
+        !byte_buffer_reserve(pending, pending->length + length + ending)) {
         return 0;
     }
     if (length > 0) {
@@ -24,7 +24,7 @@ int anthropic_frames_begin(forebay_anthropic_stream_decoder *decoder, const uint
     scan->text = pending->bytes;
     scan->end = pending->length + length + ending;
     scan->frame_start = 0;
-    scan->line_start = decoder->line_start;
+    scan->line_start = lines->line_start;
     scan->search_from = pending->length;
     return 1;
 }
@@ -34,7 +34,7 @@ static size_t line_end_of(const uint8_t *text, size_t line_start, size_t newline
     return newline > line_start && text[newline - 1] == '\r' ? newline - 1 : newline;
 }
 
-int anthropic_frames_next(anthropic_frame_scan *scan, anthropic_frame *frame) {
+int sse_frames_next(sse_frame_scan *scan, sse_frame *frame) {
     while (scan->search_from < scan->end) {
         const uint8_t *found = memchr(scan->text + scan->search_from, '\n', scan->end - scan->search_from);
         if (found == NULL) {
@@ -70,7 +70,7 @@ static int data_of_line(const uint8_t *text, size_t start, size_t end, size_t *d
  *
  * @return how many data lines the frame has; `*length` is their joined length.
  */
-static size_t join_data_lines(const anthropic_frame_scan *scan, const anthropic_frame *frame, char *payload,
+static size_t join_data_lines(const sse_frame_scan *scan, const sse_frame *frame, char *payload,
                               size_t *length) {
     size_t lines = 0;
     *length = 0;
@@ -92,8 +92,8 @@ static size_t join_data_lines(const anthropic_frame_scan *scan, const anthropic_
     return lines;
 }
 
-char *anthropic_frame_payload(const anthropic_frame_scan *scan, const anthropic_frame *frame, size_t *length,
-                              int *out_of_memory) {
+char *sse_frame_payload(const sse_frame_scan *scan, const sse_frame *frame, size_t *length,
+                        int *out_of_memory) {
     *out_of_memory = 0;
     if (join_data_lines(scan, frame, NULL, length) == 0 || *length == 0) {
         return NULL;
@@ -108,11 +108,11 @@ char *anthropic_frame_payload(const anthropic_frame_scan *scan, const anthropic_
     return payload;
 }
 
-void anthropic_frames_commit(forebay_anthropic_stream_decoder *decoder, const anthropic_frame_scan *scan) {
+void sse_frames_commit(sse_pending *pending, const sse_frame_scan *scan) {
     size_t kept = scan->end - scan->frame_start;
     if (kept > 0 && scan->frame_start > 0) {
-        memmove(decoder->pending.bytes, decoder->pending.bytes + scan->frame_start, kept);
+        memmove(pending->text.bytes, pending->text.bytes + scan->frame_start, kept);
     }
-    decoder->pending.length = kept;
-    decoder->line_start = scan->line_start - scan->frame_start;
+    pending->text.length = kept;
+    pending->line_start = scan->line_start - scan->frame_start;
 }
