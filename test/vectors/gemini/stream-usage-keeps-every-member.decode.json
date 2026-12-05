@@ -1,0 +1,49 @@
+{
+  "direction": "decodeStream",
+  "input": [
+    "data: {\"candidates\":[{\"content\":{\"role\":\"model\",\"parts\":[{\"text\":\"ok\"}]}}],\"usageMetadata\":{\"promptTokenCount\":100,\"cachedContentTokenCount\":60,\"promptTokensDetails\":[{\"modality\":\"TEXT\",\"tokenCount\":30}]}}\n\ndata: {\"candidates\":[{\"content\":{\"role\":\"model\",\"parts\":[]},\"finishReason\":\"STOP\"}],\"usageMetadata\":{\"promptTokenCount\":100,\"candidatesTokenCount\":7}}\n\n"
+  ],
+  "output": [
+    {
+      "event": "message_start",
+      "role": "assistant"
+    },
+    {
+      "event": "content_block_start",
+      "index": 0,
+      "blockKind": "text"
+    },
+    {
+      "event": "text_delta",
+      "index": 0,
+      "text": "ok"
+    },
+    {
+      "event": "content_block_stop",
+      "index": 0
+    },
+    {
+      "event": "message_delta",
+      "stopReason": "end_turn",
+      "usage": {
+        "inputTokens": 40,
+        "outputTokens": 7,
+        "cacheReadInputTokens": 60,
+        "extensions": {
+          "promptTokensDetails": [
+            {
+              "modality": "TEXT",
+              "tokenCount": 30
+            }
+          ]
+        }
+      },
+      "extensions": {
+        "$finishReasonRaw": "STOP"
+      }
+    },
+    {
+      "event": "message_stop"
+    }
+  ]
+}

@@ -1,0 +1,55 @@
+{
+  "direction": "encodeRequest",
+  "input": {
+    "model": "",
+    "messages": [
+      {
+        "role": "user",
+        "content": [
+          {
+            "kind": "text",
+            "text": "hi"
+          }
+        ]
+      }
+    ],
+    "stream": false,
+    "extensions": {
+      "$modelIsAbsent": true,
+      "$toolsExtra": [
+        {
+          "googleSearch": {}
+        }
+      ],
+      "safetySettings": [
+        {
+          "category": "HARM_CATEGORY_HARASSMENT",
+          "threshold": "BLOCK_NONE"
+        }
+      ]
+    }
+  },
+  "output": {
+    "contents": [
+      {
+        "role": "user",
+        "parts": [
+          {
+            "text": "hi"
+          }
+        ]
+      }
+    ],
+    "tools": [
+      {
+        "googleSearch": {}
+      }
+    ],
+    "safetySettings": [
+      {
+        "category": "HARM_CATEGORY_HARASSMENT",
+        "threshold": "BLOCK_NONE"
+      }
+    ]
+  }
+}

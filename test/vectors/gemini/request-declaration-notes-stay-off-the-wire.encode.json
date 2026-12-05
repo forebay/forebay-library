@@ -1,0 +1,58 @@
+{
+  "direction": "encodeRequest",
+  "input": {
+    "model": "",
+    "messages": [
+      {
+        "role": "user",
+        "content": [
+          {
+            "kind": "text",
+            "text": "hi"
+          }
+        ]
+      }
+    ],
+    "stream": false,
+    "extensions": {
+      "$modelIsAbsent": true
+    },
+    "tools": [
+      {
+        "name": "now",
+        "inputSchema": {
+          "type": "object"
+        },
+        "extensions": {
+          "$fromAnotherFormat": true,
+          "behavior": "BLOCKING"
+        }
+      }
+    ]
+  },
+  "output": {
+    "contents": [
+      {
+        "role": "user",
+        "parts": [
+          {
+            "text": "hi"
+          }
+        ]
+      }
+    ],
+    "tools": [
+      {
+        "functionDeclarations": [
+          {
+            "name": "now",
+            "parameters": {
+              "type": "object"
+            },
+            "behavior": "BLOCKING"
+          }
+        ]
+      }
+    ]
+  }
+}

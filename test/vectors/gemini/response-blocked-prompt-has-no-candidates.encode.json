@@ -1,0 +1,30 @@
+{
+  "direction": "encodeResponse",
+  "input": {
+    "id": "r5",
+    "model": "gemini-2.5-pro",
+    "stopReason": "error",
+    "content": [],
+    "usage": {
+      "inputTokens": 5,
+      "totalTokens": 5
+    },
+    "extensions": {
+      "$candidatesIsAbsent": true,
+      "promptFeedback": {
+        "blockReason": "SAFETY"
+      }
+    }
+  },
+  "output": {
+    "promptFeedback": {
+      "blockReason": "SAFETY"
+    },
+    "usageMetadata": {
+      "promptTokenCount": 5,
+      "totalTokenCount": 5
+    },
+    "modelVersion": "gemini-2.5-pro",
+    "responseId": "r5"
+  }
+}

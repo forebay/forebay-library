@@ -1,0 +1,41 @@
+{
+  "direction": "decodeStream",
+  "input": [
+    "data: {\"candidates\":[{\"content\":{\"role\":\"model\",\"parts\":[{\"text\":\"a\"}]},\"finishReason\":\"STOP\"}]}\n\ndata: {\"candidates\":[{\"content\":{\"role\":\"model\",\"parts\":[{\"text\":\"b\"}]}}]}\n\n"
+  ],
+  "output": [
+    {
+      "event": "message_start",
+      "role": "assistant"
+    },
+    {
+      "event": "content_block_start",
+      "index": 0,
+      "blockKind": "text"
+    },
+    {
+      "event": "text_delta",
+      "index": 0,
+      "text": "a"
+    },
+    {
+      "event": "content_block_stop",
+      "index": 0
+    },
+    {
+      "event": "message_delta",
+      "stopReason": "end_turn",
+      "extensions": {
+        "$finishReasonRaw": "STOP"
+      }
+    },
+    {
+      "event": "message_stop"
+    },
+    {
+      "event": "error",
+      "errorType": "invalid_stream",
+      "message": "the stream sent content after its finish reason"
+    }
+  ]
+}

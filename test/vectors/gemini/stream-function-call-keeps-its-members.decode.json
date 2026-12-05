@@ -1,0 +1,44 @@
+{
+  "direction": "decodeStream",
+  "input": [
+    "data: {\"candidates\":[{\"content\":{\"role\":\"model\",\"parts\":[{\"functionCall\":{\"name\":\"now\",\"args\":{}},\"thoughtSignature\":\"sig-3\"}]},\"finishReason\":\"STOP\"}]}\n\n"
+  ],
+  "output": [
+    {
+      "event": "message_start",
+      "role": "assistant"
+    },
+    {
+      "event": "content_block_start",
+      "index": 0,
+      "blockKind": "tool_use",
+      "toolUseId": "now",
+      "toolName": "now",
+      "extensions": {
+        "$idFromName": true,
+        "$partExtraRaw": {
+          "thoughtSignature": "sig-3"
+        }
+      }
+    },
+    {
+      "event": "tool_input_delta",
+      "index": 0,
+      "partialJson": "{}"
+    },
+    {
+      "event": "content_block_stop",
+      "index": 0
+    },
+    {
+      "event": "message_delta",
+      "stopReason": "tool_use",
+      "extensions": {
+        "$finishReasonRaw": "STOP"
+      }
+    },
+    {
+      "event": "message_stop"
+    }
+  ]
+}

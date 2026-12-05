@@ -1,0 +1,43 @@
+{
+  "direction": "decodeResponse",
+  "input": {
+    "candidates": [
+      {
+        "content": {
+          "role": "model",
+          "parts": [
+            {
+              "text": "blocked"
+            }
+          ]
+        },
+        "finishReason": "SAFETY",
+        "index": 0
+      }
+    ],
+    "usageMetadata": {
+      "promptTokenCount": 10,
+      "candidatesTokenCount": 2
+    }
+  },
+  "output": {
+    "id": "",
+    "model": "",
+    "stopReason": "error",
+    "content": [
+      {
+        "kind": "text",
+        "text": "blocked"
+      }
+    ],
+    "usage": {
+      "inputTokens": 10,
+      "outputTokens": 2
+    },
+    "extensions": {
+      "$finishReasonRaw": "SAFETY",
+      "$responseIdIsAbsent": true,
+      "$modelVersionIsAbsent": true
+    }
+  }
+}

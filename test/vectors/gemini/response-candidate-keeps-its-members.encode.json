@@ -1,0 +1,59 @@
+{
+  "direction": "encodeResponse",
+  "input": {
+    "id": "r6",
+    "model": "gemini-2.5-pro",
+    "stopReason": "error",
+    "content": [],
+    "extensions": {
+      "$contentIsAbsent": true,
+      "$finishReasonRaw": "SAFETY",
+      "$candidateIndexIsAbsent": true,
+      "$candidateExtra": {
+        "safetyRatings": [
+          {
+            "category": "HARM_CATEGORY_HARASSMENT",
+            "probability": "HIGH"
+          }
+        ]
+      },
+      "$candidatesExtra": [
+        {
+          "content": {
+            "parts": [
+              {
+                "text": "second"
+              }
+            ]
+          },
+          "index": 1
+        }
+      ]
+    }
+  },
+  "output": {
+    "candidates": [
+      {
+        "finishReason": "SAFETY",
+        "safetyRatings": [
+          {
+            "category": "HARM_CATEGORY_HARASSMENT",
+            "probability": "HIGH"
+          }
+        ]
+      },
+      {
+        "content": {
+          "parts": [
+            {
+              "text": "second"
+            }
+          ]
+        },
+        "index": 1
+      }
+    ],
+    "responseId": "r6",
+    "modelVersion": "gemini-2.5-pro"
+  }
+}
