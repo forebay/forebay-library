@@ -1,7 +1,7 @@
 #include <string.h>
 
 #include "anthropic_decode.h"
-#include "anthropic_frames.h"
+#include "sse_frames.h"
 #include "anthropic_operations.h"
 #include "definition_support.h"
 #include "spisor/allocation.h"
@@ -9,6 +9,11 @@
 
 #define DECODE_SHAPE SPISOR_SHAPE_THROUGH(forebay_anthropic_stream_decode_argument, length)
 #define EVENTS_ANSWER_SHAPE SPISOR_SHAPE_THROUGH(forebay_anthropic_events_answer, storage)
+
+/** A stream being read: the SSE text not yet read. */
+struct forebay_anthropic_stream_decoder {
+    sse_pending pending;
+};
 
 spisor_status anthropic_stream_decoder_open(void *context, forebay_anthropic_stream_decoder **decoder,
                                             spisor_refusal *refusal) {
@@ -25,11 +30,11 @@ spisor_status anthropic_stream_decoder_open(void *context, forebay_anthropic_str
 }
 
 /** How many frames the scan will complete, read from a copy, so the scan itself is left where it was. */
-static size_t frame_count(const anthropic_frame_scan *scan) {
-    anthropic_frame_scan copy = *scan;
-    anthropic_frame frame;
+static size_t frame_count(const sse_frame_scan *scan) {
+    sse_frame_scan copy = *scan;
+    sse_frame frame;
     size_t count = 0;
-    while (anthropic_frames_next(&copy, &frame)) {
+    while (sse_frames_next(&copy, &frame)) {
         count++;
     }
     return count;
@@ -41,11 +46,11 @@ static size_t frame_count(const anthropic_frame_scan *scan) {
  * @implNote A frame cut short by a dropped connection is not JSON and yields nothing, as a frame of an unknown type
  * does; so does JSON with a NUL in a string, which this library cannot read.
  */
-static int decode_frame(anthropic_reader *reader, const anthropic_frame_scan *scan, const anthropic_frame *frame,
+static int decode_frame(wire_reader *reader, const sse_frame_scan *scan, const sse_frame *frame,
                         forebay_ir_event *event) {
     size_t length = 0;
     int out_of_memory = 0;
-    char *payload = anthropic_frame_payload(scan, frame, &length, &out_of_memory);
+    char *payload = sse_frame_payload(scan, frame, &length, &out_of_memory);
     cJSON *root =
         payload == NULL ? NULL : spisor_parse_json_reporting((const uint8_t *)payload, length, &out_of_memory);
     spisor_memory_release(payload);
@@ -56,12 +61,12 @@ static int decode_frame(anthropic_reader *reader, const anthropic_frame_scan *sc
 }
 
 /** The events of every frame the scan completes, into the reader's storage; 0 once memory has run out. */
-static int decode_frames(anthropic_reader *reader, anthropic_frame_scan *scan,
+static int decode_frames(wire_reader *reader, sse_frame_scan *scan,
                          forebay_anthropic_events_answer *answer) {
-    forebay_ir_event *events = anthropic_take(reader, frame_count(scan), sizeof *events);
+    forebay_ir_event *events = wire_take(reader, frame_count(scan), sizeof *events);
     size_t count = 0;
-    anthropic_frame frame;
-    while (!reader->out_of_memory && anthropic_frames_next(scan, &frame)) {
+    sse_frame frame;
+    while (!reader->out_of_memory && sse_frames_next(scan, &frame)) {
         if (decode_frame(reader, scan, &frame, &events[count])) {
             count++;
         } else {
@@ -85,20 +90,20 @@ static spisor_status decode_piece(const forebay_anthropic_stream_decode_argument
         return forebay_refuse_member(refusal, "decoder", "a decoder stream_decoder_open answered");
     }
     if (argument->bytes == NULL && argument->length > 0) {
-        return anthropic_refuse_bytes(refusal);
+        return wire_refuse_bytes(refusal);
     }
-    anthropic_frame_scan scan;
-    if (!anthropic_frames_begin(argument->decoder, argument->bytes, argument->length, ends, &scan)) {
+    sse_frame_scan scan;
+    if (!sse_frames_begin(&argument->decoder->pending, argument->bytes, argument->length, ends, &scan)) {
         return SPISOR_OUT_OF_MEMORY;
     }
     void *storage = NULL;
-    anthropic_reader reader = {&storage, 0};
+    wire_reader reader = {&storage, 0};
     forebay_anthropic_events_answer decoded = {0};
     if (!decode_frames(&reader, &scan, &decoded)) {
         forebay_storage_release(storage);
         return SPISOR_OUT_OF_MEMORY;
     }
-    anthropic_frames_commit(argument->decoder, &scan);
+    sse_frames_commit(&argument->decoder->pending, &scan);
     answer->events = decoded.events;
     answer->event_count = decoded.event_count;
     answer->storage = storage;
@@ -122,7 +127,7 @@ ANTHROPIC_RELEASE_ANSWER(anthropic_release_events, forebay_anthropic_events_answ
 void anthropic_release_stream_decoder(void *context, forebay_anthropic_stream_decoder *decoder) {
     (void)context;
     if (decoder != NULL) {
-        spisor_memory_release(decoder->pending.bytes);
+        spisor_memory_release(decoder->pending.text.bytes);
         spisor_memory_release(decoder);
     }
 }

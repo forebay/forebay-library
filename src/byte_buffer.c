@@ -1,10 +1,10 @@
-#include "anthropic_byte_buffer.h"
+#include "byte_buffer.h"
 
 #include <string.h>
 
 #include "spisor/allocation.h"
 
-int anthropic_byte_buffer_reserve(anthropic_byte_buffer *buffer, size_t needed) {
+int byte_buffer_reserve(byte_buffer *buffer, size_t needed) {
     if (needed <= buffer->capacity) {
         return 1;
     }
@@ -19,8 +19,8 @@ int anthropic_byte_buffer_reserve(anthropic_byte_buffer *buffer, size_t needed) 
     return 1;
 }
 
-int anthropic_byte_buffer_append(anthropic_byte_buffer *buffer, const void *bytes, size_t length) {
-    if (length > SIZE_MAX - buffer->length || !anthropic_byte_buffer_reserve(buffer, buffer->length + length)) {
+int byte_buffer_append(byte_buffer *buffer, const void *bytes, size_t length) {
+    if (length > SIZE_MAX - buffer->length || !byte_buffer_reserve(buffer, buffer->length + length)) {
         return 0;
     }
     if (length > 0) {

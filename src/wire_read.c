@@ -1,26 +1,26 @@
-#include "anthropic_wire.h"
+#include "wire_read.h"
 
 #include <math.h>
 
 #include "definition_support.h"
 
-const cJSON *anthropic_wire_member(const cJSON *object, const char *key) {
+const cJSON *wire_member(const cJSON *object, const char *key) {
     return cJSON_GetObjectItemCaseSensitive(object, key);
 }
 
-const char *anthropic_wire_string(const cJSON *item) {
+const char *wire_string(const cJSON *item) {
     return cJSON_IsString(item) ? item->valuestring : NULL;
 }
 
-const cJSON *anthropic_wire_map(const cJSON *item) {
+const cJSON *wire_map(const cJSON *item) {
     return cJSON_IsObject(item) ? item : NULL;
 }
 
-const cJSON *anthropic_wire_list(const cJSON *item) {
+const cJSON *wire_list(const cJSON *item) {
     return cJSON_IsArray(item) ? item : NULL;
 }
 
-int anthropic_wire_boolean(const cJSON *item, uint32_t *value) {
+int wire_boolean(const cJSON *item, uint32_t *value) {
     if (!cJSON_IsBool(item)) {
         return 0;
     }
@@ -28,7 +28,7 @@ int anthropic_wire_boolean(const cJSON *item, uint32_t *value) {
     return 1;
 }
 
-int anthropic_wire_integer(const cJSON *item, uint64_t *value) {
+int wire_integer(const cJSON *item, uint64_t *value) {
     if (!cJSON_IsNumber(item)) {
         return 0;
     }
@@ -40,7 +40,7 @@ int anthropic_wire_integer(const cJSON *item, uint64_t *value) {
     return 1;
 }
 
-int anthropic_wire_number(const cJSON *item, double *value) {
+int wire_number(const cJSON *item, double *value) {
     if (!cJSON_IsNumber(item)) {
         return 0;
     }
@@ -48,7 +48,7 @@ int anthropic_wire_number(const cJSON *item, double *value) {
     return 1;
 }
 
-size_t anthropic_wire_map_count(const cJSON *list) {
+size_t wire_map_count(const cJSON *list) {
     size_t count = 0;
     const cJSON *item = NULL;
     cJSON_ArrayForEach(item, list) {
@@ -57,7 +57,7 @@ size_t anthropic_wire_map_count(const cJSON *list) {
     return count;
 }
 
-const cJSON *anthropic_wire_next_map(const cJSON *list, const cJSON *previous) {
+const cJSON *wire_next_map(const cJSON *list, const cJSON *previous) {
     const cJSON *item = previous == NULL ? (list == NULL ? NULL : list->child) : previous->next;
     while (item != NULL && !cJSON_IsObject(item)) {
         item = item->next;
@@ -65,7 +65,7 @@ const cJSON *anthropic_wire_next_map(const cJSON *list, const cJSON *previous) {
     return item;
 }
 
-const char *anthropic_wire_string_or_empty(const cJSON *item) {
-    const char *text = anthropic_wire_string(item);
+const char *wire_string_or_empty(const cJSON *item) {
+    const char *text = wire_string(item);
     return text == NULL ? "" : text;
 }
