@@ -1,0 +1,42 @@
+{
+  "direction": "decodeResponse",
+  "input": {
+    "id": "chatcmpl-2",
+    "model": "gpt-4o",
+    "choices": [
+      {
+        "index": 0,
+        "finish_reason": "content_filter",
+        "message": {
+          "role": "assistant",
+          "content": "..."
+        }
+      }
+    ],
+    "usage": {
+      "prompt_tokens": 10,
+      "completion_tokens": 5
+    }
+  },
+  "output": {
+    "id": "chatcmpl-2",
+    "model": "gpt-4o",
+    "stopReason": "error",
+    "content": [
+      {
+        "kind": "text",
+        "text": "..."
+      }
+    ],
+    "usage": {
+      "inputTokens": 10,
+      "outputTokens": 5
+    },
+    "extensions": {
+      "$choiceIndexRaw": 0,
+      "$finishReasonRaw": "content_filter",
+      "$messageRoleRaw": "assistant",
+      "$contentIsString": true
+    }
+  }
+}

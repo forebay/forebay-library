@@ -1,0 +1,33 @@
+{
+  "direction": "decodeStream",
+  "input": [
+    "data: {\"id\":\"chatcmpl-e1\",\"model\":\"gpt-4o\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"Hi\"}}]}\n\ndata: {\"error\":{\"message\":\"The server had an error while processing your request.\",\"type\":\"server_error\",\"param\":null,\"code\":\"internal\"}}\n\n"
+  ],
+  "output": [
+    {
+      "event": "message_start",
+      "id": "chatcmpl-e1",
+      "model": "gpt-4o",
+      "role": "assistant"
+    },
+    {
+      "event": "content_block_start",
+      "index": 0,
+      "blockKind": "text"
+    },
+    {
+      "event": "text_delta",
+      "index": 0,
+      "text": "Hi"
+    },
+    {
+      "event": "error",
+      "errorType": "server_error",
+      "message": "The server had an error while processing your request.",
+      "extensions": {
+        "param": null,
+        "code": "internal"
+      }
+    }
+  ]
+}

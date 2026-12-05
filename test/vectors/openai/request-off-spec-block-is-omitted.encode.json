@@ -1,0 +1,43 @@
+{
+  "direction": "encodeRequest",
+  "input": {
+    "model": "gpt-4o",
+    "stream": false,
+    "messages": [
+      {
+        "role": "user",
+        "content": [
+          {
+            "kind": "text",
+            "text": "hi"
+          },
+          {
+            "kind": "tool_result",
+            "toolUseId": "call_1",
+            "content": [
+              {
+                "kind": "text",
+                "text": "5"
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "output": {
+    "model": "gpt-4o",
+    "messages": [
+      {
+        "role": "user",
+        "content": [
+          {
+            "type": "text",
+            "text": "hi"
+          }
+        ]
+      }
+    ],
+    "stream": false
+  }
+}

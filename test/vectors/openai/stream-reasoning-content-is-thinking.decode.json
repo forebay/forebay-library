@@ -1,0 +1,54 @@
+{
+  "direction": "decodeStream",
+  "input": [
+    "data: {\"id\":\"chatcmpl-r2\",\"model\":\"deepseek-reasoner\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"reasoning_content\":\"Two and \"}}]}\n\ndata: {\"id\":\"chatcmpl-r2\",\"model\":\"deepseek-reasoner\",\"choices\":[{\"index\":0,\"delta\":{\"reasoning_content\":\"two.\"}}]}\n\ndata: {\"id\":\"chatcmpl-r2\",\"model\":\"deepseek-reasoner\",\"choices\":[{\"index\":0,\"delta\":{\"content\":\"4\"}}]}\n\ndata: {\"id\":\"chatcmpl-r2\",\"model\":\"deepseek-reasoner\",\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n"
+  ],
+  "output": [
+    {
+      "event": "message_start",
+      "id": "chatcmpl-r2",
+      "model": "deepseek-reasoner",
+      "role": "assistant"
+    },
+    {
+      "event": "content_block_start",
+      "index": 0,
+      "blockKind": "thinking"
+    },
+    {
+      "event": "thinking_delta",
+      "index": 0,
+      "text": "Two and "
+    },
+    {
+      "event": "thinking_delta",
+      "index": 0,
+      "text": "two."
+    },
+    {
+      "event": "content_block_start",
+      "index": 1,
+      "blockKind": "text"
+    },
+    {
+      "event": "text_delta",
+      "index": 1,
+      "text": "4"
+    },
+    {
+      "event": "content_block_stop",
+      "index": 0
+    },
+    {
+      "event": "content_block_stop",
+      "index": 1
+    },
+    {
+      "event": "message_delta",
+      "stopReason": "end_turn"
+    },
+    {
+      "event": "message_stop"
+    }
+  ]
+}

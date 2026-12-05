@@ -1,0 +1,37 @@
+{
+  "direction": "decodeRequest",
+  "input": {
+    "model": "gpt-4o",
+    "messages": [
+      {
+        "role": "user",
+        "content": "hi"
+      }
+    ],
+    "stream": false,
+    "seed": 42,
+    "user": "user-123"
+  },
+  "output": {
+    "model": "gpt-4o",
+    "messages": [
+      {
+        "role": "user",
+        "content": [
+          {
+            "kind": "text",
+            "text": "hi"
+          }
+        ],
+        "extensions": {
+          "$contentIsString": true
+        }
+      }
+    ],
+    "stream": false,
+    "extensions": {
+      "seed": 42,
+      "user": "user-123"
+    }
+  }
+}

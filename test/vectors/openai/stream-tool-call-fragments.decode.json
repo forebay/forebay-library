@@ -1,0 +1,40 @@
+{
+  "direction": "decodeStream",
+  "input": [
+    "data: {\"choices\":[{\"delta\":{\"role\":\"assistant\",\"tool_calls\":[{\"index\":0,\"id\":\"call_1\",\"type\":\"function\",\"function\":{\"name\":\"add\",\"arguments\":\"{\\\"a\\\":\"}}]}}]}\n\ndata: {\"choices\":[{\"delta\":{\"tool_calls\":[{\"index\":0,\"function\":{\"arguments\":\"1,\\\"b\\\":2}\"}}]}}]}\n\ndata: {\"choices\":[{\"delta\":{},\"finish_reason\":\"tool_calls\"}]}\n\ndata: [DONE]\n\n"
+  ],
+  "output": [
+    {
+      "event": "message_start",
+      "role": "assistant"
+    },
+    {
+      "event": "content_block_start",
+      "index": 0,
+      "blockKind": "tool_use",
+      "toolUseId": "call_1",
+      "toolName": "add"
+    },
+    {
+      "event": "tool_input_delta",
+      "index": 0,
+      "partialJson": "{\"a\":"
+    },
+    {
+      "event": "tool_input_delta",
+      "index": 0,
+      "partialJson": "1,\"b\":2}"
+    },
+    {
+      "event": "content_block_stop",
+      "index": 0
+    },
+    {
+      "event": "message_delta",
+      "stopReason": "tool_use"
+    },
+    {
+      "event": "message_stop"
+    }
+  ]
+}

@@ -1,0 +1,42 @@
+{
+  "direction": "decodeResponse",
+  "input": {
+    "id": "chatcmpl-3",
+    "model": "gpt-4o",
+    "choices": [
+      {
+        "index": 0,
+        "finish_reason": "stop",
+        "message": {
+          "role": "assistant",
+          "content": "hi"
+        }
+      }
+    ],
+    "usage": {
+      "prompt_tokens": 1,
+      "completion_tokens": 1
+    }
+  },
+  "output": {
+    "id": "chatcmpl-3",
+    "model": "gpt-4o",
+    "stopReason": "end_turn",
+    "content": [
+      {
+        "kind": "text",
+        "text": "hi"
+      }
+    ],
+    "usage": {
+      "inputTokens": 1,
+      "outputTokens": 1
+    },
+    "extensions": {
+      "$choiceIndexRaw": 0,
+      "$finishReasonRaw": "stop",
+      "$messageRoleRaw": "assistant",
+      "$contentIsString": true
+    }
+  }
+}
