@@ -1,0 +1,45 @@
+{
+  "direction": "decodeRequest",
+  "input": {
+    "model": "m",
+    "stream": false,
+    "messages": [
+      {
+        "role": "system",
+        "content": 0
+      },
+      {
+        "role": "user",
+        "content": "hi"
+      }
+    ]
+  },
+  "output": {
+    "model": "m",
+    "stream": false,
+    "system": [],
+    "messages": [
+      {
+        "role": "user",
+        "content": [
+          {
+            "kind": "text",
+            "text": "hi"
+          }
+        ],
+        "extensions": {
+          "$openai.contentIsString": true
+        }
+      }
+    ],
+    "extensions": {
+      "$openai.systemLayout": [
+        {
+          "position": 0,
+          "blocks": 0,
+          "isString": false
+        }
+      ]
+    }
+  }
+}
