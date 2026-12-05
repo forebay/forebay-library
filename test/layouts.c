@@ -2,6 +2,7 @@
 
 #include "forebay/accounts.h"
 #include "forebay/anthropic.h"
+#include "forebay/gemini.h"
 #include "forebay/ir.h"
 #include "forebay/openai.h"
 #include "forebay/provider.h"
@@ -760,6 +761,67 @@ static void print_openai_layouts(void) {
     SIZE(forebay_openai_definition);
 }
 
+static void print_gemini_layouts(void) {
+    FIELD(forebay_gemini_body_argument, size);
+    FIELD(forebay_gemini_body_argument, bytes);
+    FIELD(forebay_gemini_body_argument, length);
+    SIZE(forebay_gemini_body_argument);
+    FIELD(forebay_gemini_request_answer, size);
+    FIELD(forebay_gemini_request_answer, request);
+    FIELD(forebay_gemini_request_answer, storage);
+    SIZE(forebay_gemini_request_answer);
+    FIELD(forebay_gemini_encode_request_argument, size);
+    FIELD(forebay_gemini_encode_request_argument, request);
+    SIZE(forebay_gemini_encode_request_argument);
+    FIELD(forebay_gemini_response_answer, size);
+    FIELD(forebay_gemini_response_answer, response);
+    FIELD(forebay_gemini_response_answer, storage);
+    SIZE(forebay_gemini_response_answer);
+    FIELD(forebay_gemini_encode_response_argument, size);
+    FIELD(forebay_gemini_encode_response_argument, response);
+    SIZE(forebay_gemini_encode_response_argument);
+    FIELD(forebay_gemini_body_answer, size);
+    FIELD(forebay_gemini_body_answer, bytes);
+    FIELD(forebay_gemini_body_answer, length);
+    FIELD(forebay_gemini_body_answer, storage);
+    SIZE(forebay_gemini_body_answer);
+    FIELD(forebay_gemini_stream_decode_argument, size);
+    FIELD(forebay_gemini_stream_decode_argument, decoder);
+    FIELD(forebay_gemini_stream_decode_argument, bytes);
+    FIELD(forebay_gemini_stream_decode_argument, length);
+    SIZE(forebay_gemini_stream_decode_argument);
+    FIELD(forebay_gemini_events_answer, size);
+    FIELD(forebay_gemini_events_answer, events);
+    FIELD(forebay_gemini_events_answer, event_count);
+    FIELD(forebay_gemini_events_answer, storage);
+    SIZE(forebay_gemini_events_answer);
+    FIELD(forebay_gemini_stream_encode_argument, size);
+    FIELD(forebay_gemini_stream_encode_argument, encoder);
+    FIELD(forebay_gemini_stream_encode_argument, events);
+    FIELD(forebay_gemini_stream_encode_argument, event_count);
+    SIZE(forebay_gemini_stream_encode_argument);
+    FIELD(forebay_gemini_definition, size);
+    FIELD(forebay_gemini_definition, context);
+    FIELD(forebay_gemini_definition, decode_request);
+    FIELD(forebay_gemini_definition, encode_request);
+    FIELD(forebay_gemini_definition, decode_response);
+    FIELD(forebay_gemini_definition, encode_response);
+    FIELD(forebay_gemini_definition, stream_decoder_open);
+    FIELD(forebay_gemini_definition, stream_decode);
+    FIELD(forebay_gemini_definition, stream_decode_finish);
+    FIELD(forebay_gemini_definition, stream_encoder_open);
+    FIELD(forebay_gemini_definition, stream_encode);
+    FIELD(forebay_gemini_definition, stream_encode_finish);
+    FIELD(forebay_gemini_definition, release_request);
+    FIELD(forebay_gemini_definition, release_body);
+    FIELD(forebay_gemini_definition, release_response);
+    FIELD(forebay_gemini_definition, release_events);
+    FIELD(forebay_gemini_definition, release_stream_decoder);
+    FIELD(forebay_gemini_definition, release_stream_encoder);
+    FIELD(forebay_gemini_definition, release_refusal);
+    SIZE(forebay_gemini_definition);
+}
+
 static void print_provider_layouts(void) {
     FIELD(forebay_provider_handle_argument, size);
     FIELD(forebay_provider_handle_argument, request);
@@ -805,6 +867,7 @@ int main(void) {
     print_ir_layouts();
     print_anthropic_layouts();
     print_openai_layouts();
+    print_gemini_layouts();
     print_provider_layouts();
     return 0;
 }

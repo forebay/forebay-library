@@ -60,6 +60,18 @@ add_library(forebay_objects OBJECT
     src/data_url.c
     src/definition_support.c
     src/event_feed.c
+    src/gemini_decode_parts.c
+    src/gemini_decode_request.c
+    src/gemini_decode_response.c
+    src/gemini_decode_stream.c
+    src/gemini_definition.c
+    src/gemini_encode_parts.c
+    src/gemini_encode_request.c
+    src/gemini_encode_response.c
+    src/gemini_encode_stream.c
+    src/gemini_stream_decoder.c
+    src/gemini_stream_encoder.c
+    src/gemini_tables.c
     src/index_map.c
     src/ir_check.c
     src/openai_decode_parts.c
@@ -141,6 +153,8 @@ weivel_describe(forebay_library
         ANSWERED_BY forebay_anthropic_definition_of
     SERVICE forebay_openai_definition SYMBOL forebay_openai_definition_description
         ANSWERED_BY forebay_openai_definition_of
+    SERVICE forebay_gemini_definition SYMBOL forebay_gemini_definition_description
+        ANSWERED_BY forebay_gemini_definition_of
     SERVICE forebay_provider_definition SYMBOL forebay_provider_definition_description)
 target_link_libraries(forebay_library PRIVATE weivel_standard)
 

@@ -1,0 +1,253 @@
+#include <string.h>
+
+#include "gemini_codec.h"
+#include "spisor/allocation.h"
+#include "spisor/json_kind.h"
+#include "spisor/json_write.h"
+#include "wire_read.h"
+
+/** The most notes a block gets: $idFromName or $nameRaw, $args or $response note, $partExtraRaw, $innerExtraRaw. */
+#define BLOCK_TRANSLATOR_KEYS 4
+
+static const char *const FUNCTION_CALL_PART[] = {"functionCall"};
+static const char *const FUNCTION_RESPONSE_PART[] = {"functionResponse"};
+static const char *const INLINE_DATA_PART[] = {"inlineData"};
+static const char *const FILE_DATA_PART[] = {"fileData"};
+static const char *const THOUGHT_PART[] = {"thought", "text", "thoughtSignature"};
+static const char *const TEXT_PART[] = {"text"};
+
+static const char *const FUNCTION_CALL_READ[] = {"id", "name", "args"};
+static const char *const FUNCTION_RESPONSE_READ[] = {"id", "name", "response"};
+static const char *const INLINE_DATA_READ[] = {"mimeType", "data"};
+static const char *const FILE_DATA_READ[] = {"mimeType", "fileUri"};
+
+gemini_part_kind gemini_part_kind_of(const cJSON *part) {
+    if (wire_map(wire_member(part, "functionCall")) != NULL) {
+        return GEMINI_PART_FUNCTION_CALL;
+    }
+    if (wire_map(wire_member(part, "functionResponse")) != NULL) {
+        return GEMINI_PART_FUNCTION_RESPONSE;
+    }
+    if (wire_map(wire_member(part, "inlineData")) != NULL) {
+        return GEMINI_PART_INLINE_DATA;
+    }
+    if (wire_map(wire_member(part, "fileData")) != NULL) {
+        return GEMINI_PART_FILE_DATA;
+    }
+    if (cJSON_IsTrue(wire_member(part, "thought"))) {
+        return GEMINI_PART_THOUGHT;
+    }
+    return wire_string(wire_member(part, "text")) != NULL ? GEMINI_PART_TEXT : GEMINI_PART_OTHER;
+}
+
+/** The members of `wire` not among `read`, as a record; NULL for none. */
+static const spisor_value *unread_of(wire_reader *reader, const cJSON *wire, const char *const *read,
+                                     size_t read_count) {
+    wire_extension_list unread;
+    wire_extensions_begin(reader, &unread, 0, (size_t)cJSON_GetArraySize(wire));
+    wire_extensions_put_unconsumed(reader, &unread, wire, read, read_count);
+    return wire_extensions_finish(reader, &unread);
+}
+
+const spisor_value *gemini_part_extra(wire_reader *reader, const cJSON *part, gemini_part_kind kind) {
+    switch (kind) {
+    case GEMINI_PART_FUNCTION_CALL:
+        return unread_of(reader, part, WIRE_KEYS_OF(FUNCTION_CALL_PART));
+    case GEMINI_PART_FUNCTION_RESPONSE:
+        return unread_of(reader, part, WIRE_KEYS_OF(FUNCTION_RESPONSE_PART));
+    case GEMINI_PART_INLINE_DATA:
+        return unread_of(reader, part, WIRE_KEYS_OF(INLINE_DATA_PART));
+    case GEMINI_PART_FILE_DATA:
+        return unread_of(reader, part, WIRE_KEYS_OF(FILE_DATA_PART));
+    case GEMINI_PART_THOUGHT:
+        return unread_of(reader, part, WIRE_KEYS_OF(THOUGHT_PART));
+    case GEMINI_PART_TEXT:
+        return unread_of(reader, part, WIRE_KEYS_OF(TEXT_PART));
+    default:
+        return NULL;
+    }
+}
+
+static void put_record(wire_reader *reader, wire_extension_list *extensions, const char *key,
+                       const spisor_value *record) {
+    if (record != NULL) {
+        wire_extensions_put_value(reader, extensions, key, record);
+    }
+}
+
+static void decode_function_call(wire_reader *reader, const cJSON *call, forebay_ir_block *block,
+                                 wire_extension_list *extensions) {
+    const char *id = wire_string(wire_member(call, "id"));
+    const cJSON *args = wire_member(call, "args");
+    block->kind = FOREBAY_IR_BLOCK_TOOL_USE;
+    block->name = wire_copy_text(reader, wire_string_or_empty(wire_member(call, "name")));
+    block->id = id != NULL ? wire_copy_text(reader, id) : block->name;
+    if (id == NULL) {
+        wire_extensions_put_flag(reader, extensions, GEMINI_EXTENSION_ID_FROM_NAME);
+    }
+    if (args == NULL || cJSON_IsNull(args)) {
+        block->input = wire_null_value();
+        wire_extensions_put_flag(reader, extensions,
+                                 args == NULL ? GEMINI_EXTENSION_ARGS_IS_ABSENT : GEMINI_EXTENSION_ARGS_IS_NULL);
+    } else {
+        block->input = wire_copy_value(reader, args);
+    }
+}
+
+/** Whether a response is `{"result": text}`, an `isError` boolean beside it allowed, and nothing else. */
+static int is_result_shape(const cJSON *response) {
+    if (wire_string(wire_member(response, "result")) == NULL) {
+        return 0;
+    }
+    const cJSON *member = NULL;
+    cJSON_ArrayForEach(member, response) {
+        int is_error_flag = strcmp(member->string, "isError") == 0 && cJSON_IsBool(member);
+        if (strcmp(member->string, "result") != 0 && !is_error_flag) {
+            return 0;
+        }
+    }
+    return 1;
+}
+
+/** A tool result's content: the text of a result shape, else the response written as JSON, kept in $responseRaw. */
+static void decode_response_content(wire_reader *reader, const cJSON *response, forebay_ir_block *block,
+                                    wire_extension_list *extensions) {
+    if (response == NULL) {
+        wire_wrap_text(reader, "", &block->content, &block->content_count);
+        wire_extensions_put_flag(reader, extensions, GEMINI_EXTENSION_RESPONSE_IS_ABSENT);
+        return;
+    }
+    if (is_result_shape(response)) {
+        wire_wrap_text(reader, wire_string(wire_member(response, "result")), &block->content, &block->content_count);
+        block->has_is_error = (uint32_t)wire_boolean(wire_member(response, "isError"), &block->is_error);
+        return;
+    }
+    char *text = spisor_json_stringify(response);
+    if (text == NULL) {
+        reader->out_of_memory = 1;
+        return;
+    }
+    wire_wrap_text(reader, text, &block->content, &block->content_count);
+    spisor_memory_release(text);
+    wire_extensions_put_json(reader, extensions, GEMINI_EXTENSION_RESPONSE_RAW, response);
+}
+
+/** A function response: its id, or its name noted `$idFromName`; a name its tool use does not give in `$nameRaw`. */
+static void decode_function_response(wire_reader *reader, const cJSON *response_part,
+                                     const gemini_tool_names *names, forebay_ir_block *block,
+                                     wire_extension_list *extensions) {
+    const char *id = wire_string(wire_member(response_part, "id"));
+    const char *name = wire_string(wire_member(response_part, "name"));
+    block->kind = FOREBAY_IR_BLOCK_TOOL_RESULT;
+    if (id == NULL) {
+        block->tool_use_id = wire_copy_text(reader, name == NULL ? "" : name);
+        wire_extensions_put_flag(reader, extensions, GEMINI_EXTENSION_ID_FROM_NAME);
+    } else {
+        const char *paired = gemini_tool_name_of(names, id);
+        block->tool_use_id = wire_copy_text(reader, id);
+        if (name != NULL && (paired == NULL || strcmp(paired, name) != 0)) {
+            wire_extensions_put_json(reader, extensions, GEMINI_EXTENSION_NAME_RAW, wire_member(response_part, "name"));
+        }
+    }
+    decode_response_content(reader, wire_member(response_part, "response"), block, extensions);
+}
+
+static void decode_image(wire_reader *reader, const cJSON *data, const char *location, forebay_ir_block *block) {
+    block->kind = FOREBAY_IR_BLOCK_IMAGE;
+    block->media_type = wire_copy_text(reader, wire_string_or_empty(wire_member(data, "mimeType")));
+    const char *where = wire_string(wire_member(data, location));
+    if (strcmp(location, "fileUri") == 0) {
+        block->url = wire_copy_text(reader, where);
+    } else {
+        block->data = wire_copy_text(reader, where);
+    }
+}
+
+static void decode_thought(wire_reader *reader, const cJSON *part, forebay_ir_block *block,
+                           wire_extension_list *extensions) {
+    const char *text = wire_string(wire_member(part, "text"));
+    block->kind = FOREBAY_IR_BLOCK_THINKING;
+    block->text = wire_copy_text(reader, text == NULL ? "" : text);
+    block->signature = wire_copy_text(reader, wire_string(wire_member(part, "thoughtSignature")));
+    if (text == NULL) {
+        wire_extensions_put_flag(reader, extensions, GEMINI_EXTENSION_TEXT_IS_ABSENT);
+    }
+}
+
+/** The inner object a part kind holds and the members a block reads of it; NULL for a kind with none. */
+static const cJSON *inner_of(const cJSON *part, gemini_part_kind kind, const char *const **read, size_t *count) {
+    switch (kind) {
+    case GEMINI_PART_FUNCTION_CALL:
+        *read = FUNCTION_CALL_READ;
+        *count = sizeof FUNCTION_CALL_READ / sizeof FUNCTION_CALL_READ[0];
+        return wire_member(part, "functionCall");
+    case GEMINI_PART_FUNCTION_RESPONSE:
+        *read = FUNCTION_RESPONSE_READ;
+        *count = sizeof FUNCTION_RESPONSE_READ / sizeof FUNCTION_RESPONSE_READ[0];
+        return wire_member(part, "functionResponse");
+    case GEMINI_PART_INLINE_DATA:
+        *read = INLINE_DATA_READ;
+        *count = sizeof INLINE_DATA_READ / sizeof INLINE_DATA_READ[0];
+        return wire_member(part, "inlineData");
+    case GEMINI_PART_FILE_DATA:
+        *read = FILE_DATA_READ;
+        *count = sizeof FILE_DATA_READ / sizeof FILE_DATA_READ[0];
+        return wire_member(part, "fileData");
+    default:
+        return NULL;
+    }
+}
+
+void gemini_decode_part(wire_reader *reader, const cJSON *part, const gemini_tool_names *names,
+                        forebay_ir_block *block) {
+    gemini_part_kind kind = gemini_part_kind_of(part);
+    if (kind == GEMINI_PART_OTHER) {
+        block->kind = FOREBAY_IR_BLOCK_UNKNOWN;
+        block->raw = wire_copy_value(reader, part);
+        return;
+    }
+    const char *const *read = NULL;
+    size_t read_count = 0;
+    const cJSON *inner = inner_of(part, kind, &read, &read_count);
+    wire_extension_list extensions;
+    wire_extensions_begin(reader, &extensions, BLOCK_TRANSLATOR_KEYS, 0);
+    if (kind == GEMINI_PART_FUNCTION_CALL) {
+        decode_function_call(reader, inner, block, &extensions);
+    } else if (kind == GEMINI_PART_FUNCTION_RESPONSE) {
+        decode_function_response(reader, inner, names, block, &extensions);
+    } else if (kind == GEMINI_PART_INLINE_DATA || kind == GEMINI_PART_FILE_DATA) {
+        decode_image(reader, inner, kind == GEMINI_PART_FILE_DATA ? "fileUri" : "data", block);
+    } else if (kind == GEMINI_PART_THOUGHT) {
+        decode_thought(reader, part, block, &extensions);
+    } else {
+        block->kind = FOREBAY_IR_BLOCK_TEXT;
+        block->text = wire_copy_text(reader, wire_string(wire_member(part, "text")));
+    }
+    put_record(reader, &extensions, GEMINI_EXTENSION_PART_EXTRA_RAW, gemini_part_extra(reader, part, kind));
+    if (inner != NULL) {
+        put_record(reader, &extensions, GEMINI_EXTENSION_INNER_EXTRA_RAW, unread_of(reader, inner, read, read_count));
+    }
+    block->extensions = wire_extensions_finish(reader, &extensions);
+}
+
+int gemini_decode_parts(wire_reader *reader, const cJSON *parts, const gemini_tool_names *names,
+                        const forebay_ir_block **blocks, size_t *count) {
+    *blocks = NULL;
+    *count = 0;
+    if (wire_list(parts) == NULL) {
+        return 0;
+    }
+    size_t size = wire_map_count(parts);
+    forebay_ir_block *decoded = wire_take(reader, size, sizeof *decoded);
+    if (size > 0 && decoded == NULL) {
+        return 1;
+    }
+    const cJSON *part = NULL;
+    for (size_t index = 0; index < size; index++) {
+        part = wire_next_map(parts, part);
+        gemini_decode_part(reader, part, names, &decoded[index]);
+    }
+    *blocks = decoded;
+    *count = size;
+    return 1;
+}

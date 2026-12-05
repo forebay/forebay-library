@@ -1,0 +1,241 @@
+#include <string.h>
+
+#include "gemini_codec.h"
+#include "spisor/allocation.h"
+
+static const spisor_value *recorded(const spisor_value *extensions, const char *key) {
+    return wire_extension_of(extensions, key);
+}
+
+/** The tool uses of every message, by id, which name the tool results; 0 when memory runs out. */
+static int collect_tool_names(const forebay_ir_request *request, gemini_tool_names *names) {
+    size_t count = 0;
+    for (size_t message = 0; message < request->message_count; message++) {
+        for (size_t block = 0; block < request->messages[message].content_count; block++) {
+            count += request->messages[message].content[block].kind == FOREBAY_IR_BLOCK_TOOL_USE ? 1u : 0u;
+        }
+    }
+    size_t room = count == 0 ? 1 : count;
+    names->ids = spisor_memory_allocate_zeroed(room, sizeof *names->ids);
+    names->names = spisor_memory_allocate_zeroed(room, sizeof *names->names);
+    names->from_name = spisor_memory_allocate_zeroed(room, sizeof *names->from_name);
+    if (names->ids == NULL || names->names == NULL || names->from_name == NULL) {
+        return 0;
+    }
+    for (size_t message = 0; message < request->message_count; message++) {
+        for (size_t index = 0; index < request->messages[message].content_count; index++) {
+            const forebay_ir_block *block = &request->messages[message].content[index];
+            if (block->kind == FOREBAY_IR_BLOCK_TOOL_USE) {
+                names->ids[names->count] = block->id;
+                names->names[names->count] = block->name;
+                names->from_name[names->count++] =
+                    (uint32_t)wire_extension_flag_is_set(block->extensions, GEMINI_EXTENSION_ID_FROM_NAME);
+            }
+        }
+    }
+    return 1;
+}
+
+static void release_tool_names(gemini_tool_names *names) {
+    spisor_memory_release((void *)names->ids);
+    spisor_memory_release((void *)names->names);
+    spisor_memory_release(names->from_name);
+}
+
+/** A message's role: `model` for the assistant; for any other, as its body had it, else `user`. */
+static void set_role(wire_writer *writer, cJSON *wire, const forebay_ir_message *message) {
+    if (strcmp(message->role, "assistant") == 0) {
+        wire_set_text(writer, wire, "role", "model");
+    } else if (recorded(message->extensions, GEMINI_EXTENSION_ROLE_RAW) != NULL) {
+        wire_set_value(writer, wire, "role", recorded(message->extensions, GEMINI_EXTENSION_ROLE_RAW),
+                       GEMINI_EXTENSION_ROLE_RAW);
+    } else if (!wire_extension_flag_is_set(message->extensions, GEMINI_EXTENSION_ROLE_IS_ABSENT)) {
+        wire_set_text(writer, wire, "role", "user");
+    }
+}
+
+static cJSON *encode_message(wire_writer *writer, const forebay_ir_message *message, const gemini_tool_names *names) {
+    cJSON *wire = wire_new_object(writer);
+    set_role(writer, wire, message);
+    if (message->content_count > 0 ||
+        !wire_extension_flag_is_set(message->extensions, GEMINI_EXTENSION_PARTS_IS_ABSENT)) {
+        wire_set(writer, wire, "parts", gemini_encode_parts(writer, message->content, message->content_count, names));
+    }
+    wire_set_extensions(writer, wire, message->extensions, 0);
+    return wire;
+}
+
+static cJSON *encode_contents(wire_writer *writer, const forebay_ir_request *request, const gemini_tool_names *names) {
+    cJSON *contents = wire_new_array(writer);
+    for (size_t index = 0; index < request->message_count; index++) {
+        wire_append(writer, contents, encode_message(writer, &request->messages[index], names));
+    }
+    return contents;
+}
+
+static void set_system(wire_writer *writer, cJSON *wire, const forebay_ir_request *request) {
+    if (!request->has_system) {
+        return;
+    }
+    cJSON *system = wire_new_object(writer);
+    wire_set(writer, system, "parts", gemini_encode_parts(writer, request->system, request->system_count, NULL));
+    wire_set_record(writer, system, recorded(request->extensions, GEMINI_EXTENSION_SYSTEM_INSTRUCTION_EXTRA),
+                    GEMINI_EXTENSION_SYSTEM_INSTRUCTION_EXTRA);
+    wire_set(writer, wire, "systemInstruction", system);
+}
+
+static cJSON *encode_declaration(wire_writer *writer, const forebay_ir_tool *tool) {
+    cJSON *declaration = wire_new_object(writer);
+    wire_set_text(writer, declaration, "name", tool->name);
+    if (tool->description != NULL) {
+        wire_set_text(writer, declaration, "description", tool->description);
+    }
+    wire_set_value(writer, declaration, "parameters", tool->input_schema, "a tool's input_schema");
+    wire_set_extensions(writer, declaration, tool->extensions, 0);
+    return declaration;
+}
+
+/** `tools`: the function declarations in one entry, then the other entries the body had. */
+static void set_tools(wire_writer *writer, cJSON *wire, const forebay_ir_request *request) {
+    const spisor_value *extra =
+        wire_value_of_kind(recorded(request->extensions, GEMINI_EXTENSION_TOOLS_EXTRA), SPISOR_VALUE_LIST);
+    size_t declared = request->has_tools ? request->tool_count : 0;
+    if (declared == 0 && (extra == NULL || extra->count == 0)) {
+        return;
+    }
+    cJSON *tools = wire_new_array(writer);
+    if (declared > 0) {
+        cJSON *declarations = wire_new_array(writer);
+        for (size_t index = 0; index < declared; index++) {
+            wire_append(writer, declarations, encode_declaration(writer, &request->tools[index]));
+        }
+        cJSON *entry = wire_new_object(writer);
+        wire_set(writer, entry, "functionDeclarations", declarations);
+        wire_append(writer, tools, entry);
+    }
+    for (size_t index = 0; extra != NULL && index < extra->count; index++) {
+        wire_append(writer, tools, wire_json_of(writer, &extra->items[index], GEMINI_EXTENSION_TOOLS_EXTRA));
+    }
+    wire_set(writer, wire, "tools", tools);
+}
+
+static void set_mode(wire_writer *writer, cJSON *config, const forebay_ir_tool_choice *choice) {
+    const spisor_value *raw = recorded(choice->extensions, GEMINI_EXTENSION_MODE_RAW);
+    if (raw != NULL) {
+        wire_set_value(writer, config, "mode", raw, GEMINI_EXTENSION_MODE_RAW);
+    } else if (wire_extension_flag_is_set(choice->extensions, GEMINI_EXTENSION_MODE_IS_ABSENT)) {
+        return;
+    } else if (strcmp(choice->type, "auto") == 0) {
+        wire_set_text(writer, config, "mode", "AUTO");
+    } else if (strcmp(choice->type, "none") == 0) {
+        wire_set_text(writer, config, "mode", "NONE");
+    } else if (strcmp(choice->type, "any") == 0) {
+        wire_set_text(writer, config, "mode", "ANY");
+        const spisor_value *allowed = recorded(choice->extensions, "allowedFunctionNames");
+        if (allowed != NULL) {
+            wire_set_value(writer, config, "allowedFunctionNames", allowed, "tool_choice's allowedFunctionNames");
+        }
+    } else if (strcmp(choice->type, "tool") == 0) {
+        cJSON *names = wire_new_array(writer);
+        wire_append(writer, names, writer->status == SPISOR_OK ? cJSON_CreateString(choice->name == NULL
+                                                                                        ? ""
+                                                                                        : choice->name)
+                                                               : NULL);
+        wire_set_text(writer, config, "mode", "ANY");
+        wire_set(writer, config, "allowedFunctionNames", names);
+    }
+}
+
+static void set_tool_config(wire_writer *writer, cJSON *wire, const forebay_ir_request *request) {
+    const spisor_value *extra = recorded(request->extensions, GEMINI_EXTENSION_TOOL_CONFIG_EXTRA);
+    if (request->tool_choice == NULL && extra == NULL) {
+        return;
+    }
+    cJSON *tool_config = wire_new_object(writer);
+    if (request->tool_choice != NULL) {
+        cJSON *config = wire_new_object(writer);
+        set_mode(writer, config, request->tool_choice);
+        wire_set_record(writer, config,
+                        recorded(request->tool_choice->extensions, GEMINI_EXTENSION_CALLING_CONFIG_EXTRA),
+                        GEMINI_EXTENSION_CALLING_CONFIG_EXTRA);
+        wire_set(writer, tool_config, "functionCallingConfig", config);
+    }
+    wire_set_record(writer, tool_config, extra, GEMINI_EXTENSION_TOOL_CONFIG_EXTRA);
+    wire_set(writer, wire, "toolConfig", tool_config);
+}
+
+static cJSON *encode_thinking(wire_writer *writer, const forebay_ir_request *request) {
+    cJSON *thinking = wire_new_object(writer);
+    const spisor_value *include = recorded(request->extensions, GEMINI_EXTENSION_INCLUDE_THOUGHTS);
+    if (include != NULL) {
+        wire_set_value(writer, thinking, "includeThoughts", include, GEMINI_EXTENSION_INCLUDE_THOUGHTS);
+    } else if (!wire_extension_flag_is_set(request->extensions, GEMINI_EXTENSION_INCLUDE_THOUGHTS_IS_ABSENT)) {
+        wire_set_flag(writer, thinking, "includeThoughts", 1);
+    }
+    if (request->thinking->has_budget_tokens) {
+        wire_set_count(writer, thinking, "thinkingBudget", request->thinking->budget_tokens);
+    }
+    wire_set_record(writer, thinking, recorded(request->extensions, GEMINI_EXTENSION_THINKING_CONFIG_EXTRA),
+                    GEMINI_EXTENSION_THINKING_CONFIG_EXTRA);
+    return thinking;
+}
+
+static void set_stop_sequences(wire_writer *writer, cJSON *config, const forebay_ir_request *request) {
+    cJSON *stop = wire_new_array(writer);
+    for (size_t index = 0; index < request->stop_sequence_count; index++) {
+        wire_append(writer, stop,
+                    writer->status == SPISOR_OK ? cJSON_CreateString(request->stop_sequences[index]) : NULL);
+    }
+    wire_set(writer, config, "stopSequences", stop);
+}
+
+static void set_generation_config(wire_writer *writer, cJSON *wire, const forebay_ir_request *request) {
+    cJSON *config = wire_new_object(writer);
+    if (request->has_max_tokens) {
+        wire_set_count(writer, config, "maxOutputTokens", request->max_tokens);
+    }
+    if (request->has_temperature) {
+        wire_set_number(writer, config, "temperature", request->temperature);
+    }
+    if (request->has_top_p) {
+        wire_set_number(writer, config, "topP", request->top_p);
+    }
+    if (request->has_top_k) {
+        wire_set_count(writer, config, "topK", request->top_k);
+    }
+    if (request->has_stop_sequences) {
+        set_stop_sequences(writer, config, request);
+    }
+    if (request->thinking != NULL) {
+        wire_set(writer, config, "thinkingConfig", encode_thinking(writer, request));
+    }
+    wire_set_record(writer, config, recorded(request->extensions, GEMINI_EXTENSION_GENERATION_CONFIG_EXTRA),
+                    GEMINI_EXTENSION_GENERATION_CONFIG_EXTRA);
+    if (cJSON_GetArraySize(config) > 0) {
+        wire_set(writer, wire, "generationConfig", config);
+    } else {
+        cJSON_Delete(config);
+    }
+}
+
+cJSON *gemini_encode_request_object(wire_writer *writer, const forebay_ir_request *request) {
+    gemini_tool_names names = {NULL, NULL, NULL, 0};
+    if (!collect_tool_names(request, &names)) {
+        release_tool_names(&names);
+        writer->status = SPISOR_OUT_OF_MEMORY;
+        return NULL;
+    }
+    cJSON *wire = wire_new_object(writer);
+    if (request->model[0] != '\0' ||
+        !wire_extension_flag_is_set(request->extensions, GEMINI_EXTENSION_MODEL_IS_ABSENT)) {
+        wire_set_text(writer, wire, "model", request->model);
+    }
+    wire_set(writer, wire, "contents", encode_contents(writer, request, &names));
+    set_system(writer, wire, request);
+    set_tools(writer, wire, request);
+    set_tool_config(writer, wire, request);
+    set_generation_config(writer, wire, request);
+    wire_set_extensions(writer, wire, request->extensions, 0);
+    release_tool_names(&names);
+    return wire;
+}
