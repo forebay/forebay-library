@@ -56,8 +56,22 @@ add_library(forebay_objects OBJECT
     src/anthropic_usage.c
     src/anthropic_wire_shapes.c
     src/byte_buffer.c
+    src/data_url.c
     src/definition_support.c
+    src/index_map.c
     src/ir_check.c
+    src/openai_decode_parts.c
+    src/openai_decode_request.c
+    src/openai_decode_response.c
+    src/openai_decode_stream.c
+    src/openai_definition.c
+    src/openai_encode_parts.c
+    src/openai_encode_request.c
+    src/openai_encode_response.c
+    src/openai_encode_stream.c
+    src/openai_stream_decoder.c
+    src/openai_stream_encoder.c
+    src/openai_tables.c
     src/routing_answers.c
     src/routing_arguments.c
     src/routing_arrival.c
@@ -83,6 +97,7 @@ add_library(forebay_objects OBJECT
     src/routing_upstream.c
     src/service_support.c
     src/sse_frames.c
+    src/stop_reason_map.c
     src/usage_map.c
     src/wire_body.c
     src/wire_read.c
@@ -122,6 +137,8 @@ weivel_describe(forebay_library
         ANSWERED_BY forebay_accounts_definition_of
     SERVICE forebay_anthropic_definition SYMBOL forebay_anthropic_definition_description
         ANSWERED_BY forebay_anthropic_definition_of
+    SERVICE forebay_openai_definition SYMBOL forebay_openai_definition_description
+        ANSWERED_BY forebay_openai_definition_of
     SERVICE forebay_provider_definition SYMBOL forebay_provider_definition_description)
 target_link_libraries(forebay_library PRIVATE weivel_standard)
 
