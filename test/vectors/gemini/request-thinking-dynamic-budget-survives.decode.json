@@ -1,0 +1,45 @@
+{
+  "direction": "decodeRequest",
+  "input": {
+    "contents": [
+      {
+        "role": "user",
+        "parts": [
+          {
+            "text": "hi"
+          }
+        ]
+      }
+    ],
+    "generationConfig": {
+      "thinkingConfig": {
+        "thinkingBudget": -1
+      }
+    }
+  },
+  "output": {
+    "model": "",
+    "messages": [
+      {
+        "role": "user",
+        "content": [
+          {
+            "kind": "text",
+            "text": "hi"
+          }
+        ]
+      }
+    ],
+    "thinking": {
+      "enabled": true
+    },
+    "stream": false,
+    "extensions": {
+      "$modelIsAbsent": true,
+      "$includeThoughtsIsAbsent": true,
+      "$thinkingConfigExtra": {
+        "thinkingBudget": -1
+      }
+    }
+  }
+}

@@ -1,0 +1,39 @@
+{
+  "direction": "encodeRequest",
+  "input": {
+    "model": "",
+    "messages": [
+      {
+        "role": "user",
+        "content": [
+          {
+            "kind": "image",
+            "mediaType": "",
+            "data": "AA",
+            "extensions": {
+              "$mimeTypeIsAbsent": true
+            }
+          }
+        ]
+      }
+    ],
+    "stream": false,
+    "extensions": {
+      "$modelIsAbsent": true
+    }
+  },
+  "output": {
+    "contents": [
+      {
+        "role": "user",
+        "parts": [
+          {
+            "inlineData": {
+              "data": "AA"
+            }
+          }
+        ]
+      }
+    ]
+  }
+}

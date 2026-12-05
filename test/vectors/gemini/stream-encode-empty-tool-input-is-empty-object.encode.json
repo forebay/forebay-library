@@ -1,0 +1,19 @@
+{
+  "direction": "encodeStream",
+  "input": [
+    {
+      "event": "content_block_start",
+      "index": 0,
+      "blockKind": "tool_use",
+      "toolUseId": "c1",
+      "toolName": "now"
+    },
+    {
+      "event": "content_block_stop",
+      "index": 0
+    }
+  ],
+  "output": [
+    "data: {\"candidates\":[{\"content\":{\"role\":\"model\",\"parts\":[{\"functionCall\":{\"id\":\"c1\",\"name\":\"now\",\"args\":{}}}]},\"index\":0}]}\n\n"
+  ]
+}
