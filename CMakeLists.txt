@@ -55,6 +55,7 @@ add_library(forebay_objects OBJECT
     src/anthropic_stream_encoder.c
     src/anthropic_usage.c
     src/anthropic_wire_shapes.c
+    src/body_read.c
     src/byte_buffer.c
     src/data_url.c
     src/definition_support.c

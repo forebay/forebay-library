@@ -3,6 +3,7 @@
 
 #include <stddef.h>
 
+#include "body_read.h"
 #include "cJSON.h"
 #include "forebay/ir.h"
 #include "openai_keys.h"
@@ -16,17 +17,11 @@ const wire_refusal_reason *openai_unreadable_arguments(void);
 /** The refusal of a usage whose cached tokens are more than its prompt tokens, which hold them. */
 const wire_refusal_reason *openai_cached_past_prompt(void);
 
-/** One read of a wire body into the reader's storage, and why the body is refused, NULL while it is not. */
-typedef struct openai_reading {
-    wire_reader reader;
-    const wire_refusal_reason *refused;
-} openai_reading;
-
 /** A wire request, which is a JSON object, as an IR request in the reader's storage; NULL once memory has run out. */
-const forebay_ir_request *openai_decode_request(openai_reading *reading, const cJSON *root);
+const forebay_ir_request *openai_decode_request(body_reading *reading, const cJSON *root);
 
 /** A wire response as an IR response in the reader's storage; NULL once memory has run out. */
-const forebay_ir_response *openai_decode_response(openai_reading *reading, const cJSON *root);
+const forebay_ir_response *openai_decode_response(body_reading *reading, const cJSON *root);
 
 /** How a message's `content` arrived, which writing restores. */
 typedef enum openai_content_shape {
@@ -53,7 +48,7 @@ openai_content_shape openai_decode_content(wire_reader *reader, const cJSON *con
  *
  * @return the content's shape.
  */
-openai_content_shape openai_decode_message_blocks(openai_reading *reading, const cJSON *message,
+openai_content_shape openai_decode_message_blocks(body_reading *reading, const cJSON *message,
                                                   const forebay_ir_block **blocks, size_t *count);
 
 /**

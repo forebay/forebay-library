@@ -93,7 +93,7 @@ openai_content_shape openai_decode_content(wire_reader *reader, const cJSON *con
  * The input of a tool call's arguments text, read as JSON, "" the empty object a tool called with no arguments gets;
  * NULL, the reading refused, for text that is no JSON this library can read.
  */
-static const spisor_value *decode_arguments(openai_reading *reading, const char *arguments) {
+static const spisor_value *decode_arguments(body_reading *reading, const char *arguments) {
     if (arguments[0] == '\0') {
         spisor_value *empty = wire_take(&reading->reader, 1, sizeof *empty);
         if (empty != NULL) {
@@ -115,7 +115,7 @@ static const spisor_value *decode_arguments(openai_reading *reading, const char 
     return input;
 }
 
-static void decode_tool_call(openai_reading *reading, const cJSON *call, forebay_ir_block *block) {
+static void decode_tool_call(body_reading *reading, const cJSON *call, forebay_ir_block *block) {
     wire_reader *reader = &reading->reader;
     const cJSON *function = wire_map(wire_member(call, "function"));
     const char *arguments = wire_string(wire_member(function, "arguments"));
@@ -125,7 +125,7 @@ static void decode_tool_call(openai_reading *reading, const cJSON *call, forebay
     block->input = arguments == NULL ? wire_null_value() : decode_arguments(reading, arguments);
 }
 
-openai_content_shape openai_decode_message_blocks(openai_reading *reading, const cJSON *message,
+openai_content_shape openai_decode_message_blocks(body_reading *reading, const cJSON *message,
                                                   const forebay_ir_block **blocks, size_t *count) {
     wire_reader *reader = &reading->reader;
     const char *reasoning = wire_string(wire_member(message, "reasoning_content"));
