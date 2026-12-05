@@ -7,24 +7,19 @@
 #include "forebay/ir.h"
 #include "openai_keys.h"
 #include "wire_reader.h"
+#include "wire_refusal.h"
 #include "wire_writer.h"
 
-/** Why a body that is JSON is refused, as its refusal says it, static text. */
-typedef struct openai_refusal {
-    const char *detail;
-    const char *fix;
-} openai_refusal;
-
 /** The refusal of a tool call's `function.arguments` that is neither "" nor JSON this library can read. */
-const openai_refusal *openai_unreadable_arguments(void);
+const wire_refusal_reason *openai_unreadable_arguments(void);
 
 /** The refusal of a usage whose cached tokens are more than its prompt tokens, which hold them. */
-const openai_refusal *openai_cached_past_prompt(void);
+const wire_refusal_reason *openai_cached_past_prompt(void);
 
 /** One read of a wire body into the reader's storage, and why the body is refused, NULL while it is not. */
 typedef struct openai_reading {
     wire_reader reader;
-    const openai_refusal *refused;
+    const wire_refusal_reason *refused;
 } openai_reading;
 
 /** A wire request, which is a JSON object, as an IR request in the reader's storage; NULL once memory has run out. */
@@ -66,7 +61,8 @@ openai_content_shape openai_decode_message_blocks(openai_reading *reading, const
  * once memory has run out. `*refused` is set to openai_cached_past_prompt when the cached tokens are more than the
  * prompt tokens.
  */
-const forebay_ir_usage *openai_decode_usage(wire_reader *reader, const cJSON *wire, const openai_refusal **refused);
+const forebay_ir_usage *openai_decode_usage(wire_reader *reader, const cJSON *wire,
+                                            const wire_refusal_reason **refused);
 
 /** The wire object of IR usage, its prompt tokens the input and the cache reads. NULL once the writer has failed. */
 cJSON *openai_encode_usage(wire_writer *writer, const forebay_ir_usage *usage);

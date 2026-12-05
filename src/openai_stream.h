@@ -5,6 +5,7 @@
 #include <stdint.h>
 
 #include "byte_buffer.h"
+#include "event_feed.h"
 #include "forebay/ir.h"
 #include "forebay/openai.h"
 #include "index_map.h"
@@ -43,17 +44,11 @@ struct forebay_openai_stream_decoder {
     openai_decode_state state;
 };
 
-/**
- * One feed of a stream being read: the events it completed so far, as forebay_ir_event structs in `events`, their
- * texts in the reader's storage, and a copy of the decoder's state that becomes the decoder's only when the feed
- * succeeds. Once memory has run out the reader says so and nothing more is added.
- */
+/** One feed of a stream being read, and a copy of the decoder's state that becomes its own only when the feed works. */
 typedef struct openai_decode_feed {
-    wire_reader reader;
-    byte_buffer events;
+    event_feed base;
     openai_decode_state state;
     const openai_decode_state *held;
-    const openai_refusal *refused;
 } openai_decode_feed;
 
 /** Adds the events of one frame's payload, `length` bytes of text, to the feed. */

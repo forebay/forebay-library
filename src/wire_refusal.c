@@ -19,6 +19,10 @@ void wire_writer_problem(const wire_writer *writer, ir_problem *problem) {
     problem->rule = "a well-formed spisor_value";
 }
 
+spisor_status wire_refuse_reason(spisor_refusal *refusal, const wire_refusal_reason *reason) {
+    return spisor_refuse_as(refusal, SPISOR_MALFORMED, reason->detail, reason->fix);
+}
+
 spisor_status wire_refuse_bytes(spisor_refusal *refusal) {
     return spisor_refuse_as(refusal, SPISOR_MALFORMED, "bytes is NULL beside a length that is not 0",
                             "set bytes to the bytes, or length to 0");
