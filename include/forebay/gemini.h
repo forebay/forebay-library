@@ -139,28 +139,36 @@ typedef struct forebay_gemini_definition {
     /**
      * A body to an IR request. `contents` are the messages, role `model` the IR's `assistant` and any other `user`, a
      * role that is neither kept in `$roleRaw` and an absent one noted; `systemInstruction`'s parts are `system`, its
-     * other members kept in `$systemInstructionExtra`. A part is a block: `functionCall` a tool use (its id the name,
-     * noted `$idFromName`, when it has none), `functionResponse` a tool result of its id or name, holding the text of a
-     * `{"result": text}` response, or the response written as JSON with the response kept in `$responseRaw`;
+     * other members kept in `$systemInstructionExtra`. A body whose members are spelled in snake_case
+     * (`system_instruction`, `inline_data`, ...) reads as the camelCase one, `$snakeCase` noted. A part is a block:
+     * `functionCall` a tool use (its id, when it has none, `<name>#<ordinal>`, the ordinal counting the calls of that
+     * name without an id in the body from 1, noted `$idFromName`), `functionResponse` a tool result of its id, or one
+     * from its name and ordinal as a call's, so the k-th response of a name answers the k-th call, holding the text of
+     * a `{"result": text}` response, or the response written as JSON with the response kept in `$responseRaw`;
      * `inlineData` and `fileData` an image, `thought` true a thinking block of its text and `thoughtSignature`, `text`
      * a text block, and any other an unknown block of the part as it is. A part's members its block does not read are
      * kept in `$partExtraRaw`, and those of its `functionCall`, `functionResponse`, `inlineData` or `fileData` in
-     * `$innerExtraRaw`. `tools`' function declarations are the tools, any other tool kept in `$toolsExtra`;
+     * `$innerExtraRaw`. `tools`' function declarations are the tools, any other tool kept in `$toolsExtra`; a present
+     * `tools` holding a declaring entry or nothing else is the IR's tools, an empty list among them;
      * `toolConfig.functionCallingConfig` is the tool choice (`AUTO`, `NONE`, `ANY`, and `ANY` of one allowed name the
-     * `tool` choice of that name, more names kept in `$allowedFunctionNames`; any other mode kept in `$modeRaw`);
-     * `generationConfig` gives the numbers, the stop sequences and, from `thinkingConfig`, the thinking, off for a
-     * `thinkingBudget` of 0; whatever of these the IR does not read is kept beside it, and how the tool entries group
-     * the declarations in `$toolsLayout` when one entry would not. `model` is read when the body has one. A JSON root
-     * that is not an object reads as a request with model "".
+     * `tool` choice of that name, any other list of names kept in `$allowedFunctionNames`; any other mode kept in
+     * `$modeRaw`); `generationConfig` gives the numbers, the stop sequences and, from `thinkingConfig`, the thinking,
+     * off for a `thinkingBudget` of 0, an empty one noted `$emptyGenerationConfig`; whatever of these the IR does not
+     * read is kept beside it, and how the tool entries group the declarations in `$toolsLayout` when one entry of some
+     * declarations would not. `model` is read when the body has one. A JSON root that is not an object reads as a
+     * request with model "".
      */
     spisor_status (*decode_request)(void *context, const forebay_gemini_body_argument *argument,
                                     forebay_gemini_request_answer *answer, spisor_refusal *refusal);
     /**
      * An IR request to a body: `model` when it was not absent, `contents`, `systemInstruction` when the request has a
-     * system or its body's had other members (its parts then empty), `tools` grouped as the body grouped them, else in
-     * one entry, `toolConfig`, `generationConfig` when it holds anything, thinking that is off as a `thinkingBudget` of
-     * 0, then the request's own extensions. A tool result is a `functionResponse` named as its body had it, else by the
-     * tool use of its id in the request, else by its id; an id read from a name is not written.
+     * system or its body's had other members (its parts then empty), `tools` when the request has tools or other tool
+     * entries, grouped as `$toolsLayout` grouped them when it places exactly the tools and the other entries (each item
+     * a record of `other` or of a whole count of `declarations` from 0 to 2^53), else in one entry, `toolConfig`,
+     * `generationConfig` when it holds anything or was empty, thinking that is off as a `thinkingBudget` of 0, then the
+     * request's own extensions, every member spelled in snake_case when `$snakeCase` is set. A tool result is a
+     * `functionResponse` named as its body had it, else by the tool use of its id in the request, else by its id (all
+     * before its `#<ordinal>` for one read from a name); an id read from a name is not written.
      */
     spisor_status (*encode_request)(void *context, const forebay_gemini_encode_request_argument *argument,
                                     forebay_gemini_body_answer *answer, spisor_refusal *refusal);

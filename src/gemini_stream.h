@@ -14,8 +14,9 @@
 
 /**
  * What a stream being read remembers between frames: whether the message started, a finish reason came and the
- * stream ended, whether a function call came, the open block and its kind and index, the next block index, and the
- * JSON text of the usage the frames gave, merged member by member, which the message delta reads.
+ * stream ended, whether a function call came, the open block and its kind and index, the next block index, the
+ * JSON text of the usage the frames gave, merged member by member, which the message delta reads, and the JSON text of
+ * the names of the function calls that came without an id, in order, which number the ids they are given.
  *
  * @implNote The usage is kept as text, not as IR, because an IR usage's extensions live in the storage of the feed
  * that read it, which its answer's release frees before a later feed writes the message delta.
@@ -30,6 +31,7 @@ typedef struct gemini_decode_state {
     uint64_t index;
     uint64_t next_index;
     char *usage;
+    char *idless_calls;
 } gemini_decode_state;
 
 struct forebay_gemini_stream_decoder {
@@ -51,8 +53,6 @@ void gemini_decode_payload(gemini_decode_feed *feed, const char *payload, size_t
 void gemini_decode_end(gemini_decode_feed *feed);
 
 /**
- * What a stream being written remembers between events: the message start's `id` and `model`, which each chunk
-/**
  * A tool use whose block is open: its block index, its id (NULL for one read from its name), its name, whether its args
  * were absent, the JSON text of the part's and the function call's other members, and its input deltas joined.
  */
@@ -66,6 +66,8 @@ typedef struct gemini_open_tool {
     byte_buffer input;
 } gemini_open_tool;
 
+/**
+ * What a stream being written remembers between events: the message start's `id` and `model`, which each chunk
  * carries, its usage counts, which the final usage carries where the message delta has none, and every open tool use,
  * so calls whose blocks are open at once each arrive whole.
  */

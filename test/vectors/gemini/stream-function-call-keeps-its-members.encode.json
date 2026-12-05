@@ -9,7 +9,7 @@
       "event": "content_block_start",
       "index": 0,
       "blockKind": "tool_use",
-      "toolUseId": "now",
+      "toolUseId": "now#1",
       "toolName": "now",
       "extensions": {
         "$gemini.idFromName": true,

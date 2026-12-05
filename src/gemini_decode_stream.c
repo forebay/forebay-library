@@ -104,6 +104,39 @@ static void add_thought(gemini_decode_feed *feed, const cJSON *part) {
 }
 
 /**
+ * Counts a function call without an id in the names kept, answering how many of its name came before; 0 when memory
+ * runs out, the reader then told.
+ */
+static uint64_t count_idless_call(gemini_decode_feed *feed, const char *name) {
+    int out_of_memory = 0;
+    const char *kept = feed->state.idless_calls;
+    cJSON *names = kept == NULL ? cJSON_CreateArray()
+                                : spisor_parse_json_reporting((const uint8_t *)kept, strlen(kept), &out_of_memory);
+    uint64_t before = 0;
+    const cJSON *item = NULL;
+    cJSON_ArrayForEach(item, names) {
+        before += strcmp(item->valuestring, name) == 0 ? 1u : 0u;
+    }
+    cJSON *added = names == NULL ? NULL : cJSON_CreateString(name);
+    int attached = added != NULL && cJSON_AddItemToArray(names, added);
+    char *text = attached ? spisor_json_stringify(names) : NULL;
+    if (text == NULL) {
+        if (!attached) {
+            cJSON_Delete(added);
+        }
+        cJSON_Delete(names);
+        reader_of(feed)->out_of_memory = 1;
+        return 0;
+    }
+    cJSON_Delete(names);
+    if (feed->state.idless_calls != feed->held->idless_calls) {
+        spisor_memory_release(feed->state.idless_calls);
+    }
+    feed->state.idless_calls = text;
+    return before;
+}
+
+/**
  * A function call: a whole tool use block, its arguments one delta (none for absent ones, which the start's
  * $argsIsAbsent says), its other members in the start's extensions.
  */
@@ -111,7 +144,13 @@ static void add_function_call(gemini_decode_feed *feed, const cJSON *part) {
     wire_reader *reader = reader_of(feed);
     forebay_ir_block call;
     memset(&call, 0, sizeof call);
-    gemini_decode_part(reader, part, NULL, &call);
+    const cJSON *function_call = wire_member(part, "functionCall");
+    const char *name = wire_string_or_empty(wire_member(function_call, "name"));
+    uint64_t before = wire_string(wire_member(function_call, "id")) == NULL ? count_idless_call(feed, name) : 0;
+    const char *names[] = {name};
+    uint64_t responses[] = {0};
+    gemini_ordinals ordinals = {names, &before, responses, 1, 1};
+    gemini_decode_part(reader, part, NULL, &ordinals, &call);
     const cJSON *args = wire_member(wire_member(part, "functionCall"), "args");
     char *arguments = args == NULL ? NULL : spisor_json_stringify(args);
     if (arguments == NULL && args != NULL) {
@@ -140,7 +179,7 @@ static void add_whole(gemini_decode_feed *feed, const cJSON *part, gemini_part_k
         return;
     }
     if (kind == GEMINI_PART_INLINE_DATA || kind == GEMINI_PART_FILE_DATA) {
-        gemini_decode_part(reader_of(feed), part, NULL, block);
+        gemini_decode_part(reader_of(feed), part, NULL, NULL, block);
     } else {
         block->kind = FOREBAY_IR_BLOCK_UNKNOWN;
         block->raw = wire_copy_value(reader_of(feed), part);

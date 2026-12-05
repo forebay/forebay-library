@@ -1,0 +1,102 @@
+{
+  "direction": "encodeRequest",
+  "input": {
+    "model": "",
+    "stream": false,
+    "system": [
+      {
+        "kind": "text",
+        "text": "s"
+      }
+    ],
+    "messages": [
+      {
+        "role": "user",
+        "content": [
+          {
+            "kind": "text",
+            "text": "hi"
+          },
+          {
+            "kind": "image",
+            "mediaType": "image/png",
+            "data": "AA"
+          }
+        ]
+      }
+    ],
+    "tools": [
+      {
+        "name": "f",
+        "inputSchema": {
+          "type": "object"
+        }
+      }
+    ],
+    "toolChoice": {
+      "type": "tool",
+      "name": "f"
+    },
+    "maxTokens": 5,
+    "thinking": {
+      "enabled": false,
+      "budgetTokens": 0
+    },
+    "extensions": {
+      "$gemini.modelIsAbsent": true,
+      "$gemini.includeThoughtsIsAbsent": true,
+      "$gemini.snakeCase": true
+    }
+  },
+  "output": {
+    "contents": [
+      {
+        "role": "user",
+        "parts": [
+          {
+            "text": "hi"
+          },
+          {
+            "inline_data": {
+              "mime_type": "image/png",
+              "data": "AA"
+            }
+          }
+        ]
+      }
+    ],
+    "system_instruction": {
+      "parts": [
+        {
+          "text": "s"
+        }
+      ]
+    },
+    "tools": [
+      {
+        "function_declarations": [
+          {
+            "name": "f",
+            "parameters": {
+              "type": "object"
+            }
+          }
+        ]
+      }
+    ],
+    "tool_config": {
+      "function_calling_config": {
+        "mode": "ANY",
+        "allowed_function_names": [
+          "f"
+        ]
+      }
+    },
+    "generation_config": {
+      "max_output_tokens": 5,
+      "thinking_config": {
+        "thinking_budget": 0
+      }
+    }
+  }
+}

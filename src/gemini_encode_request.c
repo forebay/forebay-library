@@ -1,6 +1,7 @@
 #include <string.h>
 
 #include "gemini_codec.h"
+#include "gemini_snake_case.h"
 #include "spisor/allocation.h"
 
 static const spisor_value *recorded(const spisor_value *extensions, const char *key) {
@@ -96,12 +97,12 @@ static cJSON *encode_declaration(wire_writer *writer, const forebay_ir_tool *too
     return declaration;
 }
 
-/** An entry holding `count` declarations from `first` on, then the members it had besides. */
-static cJSON *declaring_entry(wire_writer *writer, const forebay_ir_tool *first, size_t count,
+/** An entry holding `count` declarations of the request's tools from `first` on, then the members it had besides. */
+static cJSON *declaring_entry(wire_writer *writer, const forebay_ir_request *request, size_t first, size_t count,
                               const spisor_value *extra) {
     cJSON *declarations = wire_new_array(writer);
     for (size_t index = 0; index < count; index++) {
-        wire_append(writer, declarations, encode_declaration(writer, &first[index]));
+        wire_append(writer, declarations, encode_declaration(writer, &request->tools[first + index]));
     }
     cJSON *entry = wire_new_object(writer);
     wire_set(writer, entry, "functionDeclarations", declarations);
@@ -109,19 +110,38 @@ static cJSON *declaring_entry(wire_writer *writer, const forebay_ir_tool *first,
     return entry;
 }
 
-/** The declarations a layout item holds, 0 for another entry. */
+/** The declarations a layout item holds, 0 for another entry; 0 is also answered for an item that cannot be read. */
 static size_t declarations_in(const spisor_value *item) {
-    const spisor_value *count = wire_value_of_kind(wire_extension_of(item, "declarations"), SPISOR_VALUE_NUMBER);
-    return count == NULL ? 0 : (size_t)count->number;
+    uint64_t count = 0;
+    return wire_value_count(wire_extension_of(item, "declarations"), &count) ? (size_t)count : 0;
 }
 
-/** Whether a layout places exactly the request's tools and its other entries, so it can be followed. */
+static int is_readable_item(const spisor_value *item) {
+    uint64_t count = 0;
+    return wire_value_of_kind(item, SPISOR_VALUE_RECORD) != NULL &&
+           (wire_extension_flag_is_set(item, "other") || wire_value_count(wire_extension_of(item, "declarations"),
+                                                                           &count));
+}
+
+/**
+ * Whether a layout places exactly the request's tools and its other entries, each item a record naming another entry
+ * or a whole count of declarations, so it can be followed; one that does not is ignored and the tools merged.
+ */
 static int layout_fits(const spisor_value *layout, size_t declared, size_t others) {
     size_t declarations = 0;
     size_t other_entries = 0;
     for (size_t index = 0; layout != NULL && index < layout->count; index++) {
-        declarations += declarations_in(&layout->items[index]);
-        other_entries += wire_extension_flag_is_set(&layout->items[index], "other") ? 1u : 0u;
+        const spisor_value *item = &layout->items[index];
+        if (!is_readable_item(item)) {
+            return 0;
+        }
+        if (wire_extension_flag_is_set(item, "other")) {
+            other_entries++;
+        } else if (declarations_in(item) > declared - declarations) {
+            return 0;
+        } else {
+            declarations += declarations_in(item);
+        }
     }
     return layout != NULL && declarations == declared && other_entries == others;
 }
@@ -137,8 +157,7 @@ static void append_laid_out(wire_writer *writer, cJSON *tools, const forebay_ir_
             wire_append(writer, tools, wire_json_of(writer, &extra->items[other++], GEMINI_EXTENSION_TOOLS_EXTRA));
         } else {
             size_t count = declarations_in(item);
-            wire_append(writer, tools,
-                        declaring_entry(writer, request->tools + tool, count, wire_extension_of(item, "extra")));
+            wire_append(writer, tools, declaring_entry(writer, request, tool, count, wire_extension_of(item, "extra")));
             tool += count;
         }
     }
@@ -155,7 +174,7 @@ static void set_tools(wire_writer *writer, cJSON *wire, const forebay_ir_request
         wire_value_of_kind(recorded(request->extensions, GEMINI_EXTENSION_TOOLS_LAYOUT), SPISOR_VALUE_LIST);
     size_t declared = request->has_tools ? request->tool_count : 0;
     size_t others = extra == NULL ? 0 : extra->count;
-    if (declared == 0 && others == 0) {
+    if (!request->has_tools && others == 0) {
         return;
     }
     cJSON *tools = wire_new_array(writer);
@@ -163,7 +182,7 @@ static void set_tools(wire_writer *writer, cJSON *wire, const forebay_ir_request
         append_laid_out(writer, tools, request, layout, extra);
     } else {
         if (declared > 0) {
-            wire_append(writer, tools, declaring_entry(writer, request->tools, declared, NULL));
+            wire_append(writer, tools, declaring_entry(writer, request, 0, declared, NULL));
         }
         for (size_t index = 0; index < others; index++) {
             wire_append(writer, tools, wire_json_of(writer, &extra->items[index], GEMINI_EXTENSION_TOOLS_EXTRA));
@@ -272,7 +291,8 @@ static void set_generation_config(wire_writer *writer, cJSON *wire, const foreba
     }
     wire_set_record(writer, config, recorded(request->extensions, GEMINI_EXTENSION_GENERATION_CONFIG_EXTRA),
                     GEMINI_EXTENSION_GENERATION_CONFIG_EXTRA);
-    if (cJSON_GetArraySize(config) > 0) {
+    if (cJSON_GetArraySize(config) > 0 ||
+        wire_extension_flag_is_set(request->extensions, GEMINI_EXTENSION_EMPTY_GENERATION_CONFIG)) {
         wire_set(writer, wire, "generationConfig", config);
     } else {
         cJSON_Delete(config);
@@ -298,5 +318,9 @@ cJSON *gemini_encode_request_object(wire_writer *writer, const forebay_ir_reques
     set_generation_config(writer, wire, request);
     wire_set_extensions(writer, wire, request->extensions, GEMINI_EXTENSION_EXTRA);
     release_tool_names(&names);
+    if (writer->status == SPISOR_OK && wire_extension_flag_is_set(request->extensions, GEMINI_EXTENSION_SNAKE_CASE) &&
+        gemini_respell_to_snake_case(wire) == GEMINI_RESPELLING_OUT_OF_MEMORY) {
+        writer->status = SPISOR_OUT_OF_MEMORY;
+    }
     return wire;
 }

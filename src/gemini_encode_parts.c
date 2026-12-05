@@ -116,6 +116,22 @@ static void set_response(wire_writer *writer, cJSON *call, const forebay_ir_bloc
     wire_set(writer, call, "response", response);
 }
 
+/** The name an unpaired result's id gives: all of it, or for one read from a name all before its `#<ordinal>`. */
+static void set_name_of_id(wire_writer *writer, cJSON *call, const char *id, int id_from_name) {
+    const char *mark = id_from_name ? strrchr(id, '#') : NULL;
+    if (mark == NULL) {
+        wire_set_text(writer, call, "name", id);
+        return;
+    }
+    char *name = writer->status == SPISOR_OK ? spisor_memory_allocate((size_t)(mark - id) + 1) : NULL;
+    if (name != NULL) {
+        memcpy(name, id, (size_t)(mark - id));
+        name[mark - id] = '\0';
+    }
+    wire_set(writer, call, "name", name == NULL ? NULL : cJSON_CreateString(name));
+    spisor_memory_release(name);
+}
+
 /** A function response, named as its body had it, else by the tool use of its id, else by its id. */
 static void set_function_response(wire_writer *writer, cJSON *part, const forebay_ir_block *result,
                                   const gemini_tool_names *names) {
@@ -129,8 +145,10 @@ static void set_function_response(wire_writer *writer, cJSON *part, const foreba
     const char *paired = gemini_tool_name_of(names, result->tool_use_id);
     if (raw_name != NULL) {
         wire_set_value(writer, call, "name", raw_name, GEMINI_EXTENSION_NAME_RAW);
+    } else if (paired != NULL) {
+        wire_set_text(writer, call, "name", paired);
     } else {
-        wire_set_text(writer, call, "name", paired != NULL ? paired : result->tool_use_id);
+        set_name_of_id(writer, call, result->tool_use_id, id_from_name);
     }
     set_response(writer, call, result);
     set_inner(writer, part, "functionResponse", call, result);

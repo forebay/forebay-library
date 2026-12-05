@@ -1,15 +1,16 @@
 #include <string.h>
 
 #include "gemini_codec.h"
+#include "gemini_snake_case.h"
 #include "spisor/allocation.h"
 #include "spisor/javascript.h"
 #include "wire_read.h"
 
 /**
  * $modelIsAbsent, $systemInstructionExtra, $toolsExtra, $toolsLayout, $toolConfigExtra, $includeThoughts or its
- * absence, $thinkingConfigExtra and $generationConfigExtra.
+ * absence, $thinkingConfigExtra, $generationConfigExtra, $emptyGenerationConfig and $snakeCase.
  */
-#define REQUEST_TRANSLATOR_KEYS 8
+#define REQUEST_TRANSLATOR_KEYS 10
 /** $roleIsAbsent or $roleRaw, and $partsIsAbsent. */
 #define MESSAGE_TRANSLATOR_KEYS 2
 /** $modeRaw or its absence, $allowedFunctionNames and $functionCallingConfigExtra. */
@@ -79,14 +80,14 @@ static void decode_role(wire_reader *reader, const cJSON *wire, forebay_ir_messa
 }
 
 static void decode_message(wire_reader *reader, const cJSON *wire, const gemini_tool_names *names,
-                           forebay_ir_message *message) {
+                           gemini_ordinals *ordinals, forebay_ir_message *message) {
     static const char *const read_with_parts[] = {"role", "parts"};
     static const char *const read_without_parts[] = {"role"};
     wire_extension_list extensions;
     wire_extensions_begin(reader, &extensions, MESSAGE_TRANSLATOR_KEYS, (size_t)cJSON_GetArraySize(wire));
     decode_role(reader, wire, message, &extensions);
     const cJSON *parts = wire_member(wire, "parts");
-    int listed = gemini_decode_parts(reader, parts, names, &message->content, &message->content_count);
+    int listed = gemini_decode_parts(reader, parts, names, ordinals, &message->content, &message->content_count);
     if (parts == NULL) {
         wire_extensions_put_flag(reader, &extensions, GEMINI_EXTENSION_PARTS_IS_ABSENT);
     }
@@ -101,6 +102,8 @@ static void decode_message(wire_reader *reader, const cJSON *wire, const gemini_
 static void decode_contents(wire_reader *reader, const cJSON *contents, forebay_ir_request *request) {
     gemini_tool_names names = {NULL, NULL, NULL, 0};
     collect_tool_names(reader, contents, &names);
+    gemini_ordinals ordinals;
+    gemini_ordinals_begin(reader, &ordinals, gemini_part_total(contents));
     size_t count = wire_map_count(contents);
     forebay_ir_message *messages = wire_take(reader, count, sizeof *messages);
     if (count > 0 && messages == NULL) {
@@ -109,7 +112,7 @@ static void decode_contents(wire_reader *reader, const cJSON *contents, forebay_
     const cJSON *item = NULL;
     for (size_t index = 0; index < count; index++) {
         item = wire_next_map(contents, item);
-        decode_message(reader, item, &names, &messages[index]);
+        decode_message(reader, item, &names, &ordinals, &messages[index]);
     }
     request->messages = messages;
     request->message_count = count;
@@ -120,8 +123,8 @@ static void decode_system(wire_reader *reader, const cJSON *system, forebay_ir_r
     if (system == NULL) {
         return;
     }
-    request->has_system = (uint32_t)gemini_decode_parts(reader, wire_member(system, "parts"), NULL, &request->system,
-                                                        &request->system_count);
+    request->has_system = (uint32_t)gemini_decode_parts(reader, wire_member(system, "parts"), NULL, NULL,
+                                                        &request->system, &request->system_count);
     put_record(reader, extensions, GEMINI_EXTENSION_SYSTEM_INSTRUCTION_EXTRA,
                unread_of(reader, system, WIRE_KEYS_OF(SYSTEM_READ)));
 }
@@ -139,7 +142,7 @@ static const cJSON *declarations_of(const cJSON *entry) {
     return wire_list(wire_member(wire_map(entry), "functionDeclarations"));
 }
 
-/** Whether the entries are as a body is written by default: one entry of declarations, first, of nothing else. */
+/** Whether the entries are as a body is written by default: one entry of some declarations, first, of nothing else. */
 static int is_default_layout(const cJSON *tools) {
     size_t declaring = 0;
     int other_seen = 0;
@@ -147,7 +150,8 @@ static int is_default_layout(const cJSON *tools) {
     cJSON_ArrayForEach(entry, tools) {
         if (declarations_of(entry) == NULL) {
             other_seen = 1;
-        } else if (other_seen || declaring++ > 0 || cJSON_GetArraySize(entry) > 1) {
+        } else if (other_seen || declaring++ > 0 || cJSON_GetArraySize(entry) > 1 ||
+                   wire_map_count(declarations_of(entry)) == 0) {
             return 0;
         }
     }
@@ -222,7 +226,7 @@ static void decode_tools(wire_reader *reader, const cJSON *tools, forebay_ir_req
             }
         }
     }
-    request->has_tools = declared > 0;
+    request->has_tools = others == 0 || cJSON_GetArraySize(tools) > (int)others;
     request->tools = decoded;
     request->tool_count = declared;
     if (others > 0) {
@@ -247,7 +251,7 @@ static void decode_any(wire_reader *reader, const cJSON *allowed, forebay_ir_too
         return;
     }
     choice->type = "any";
-    if (cJSON_GetArraySize(allowed) > 0) {
+    if (allowed != NULL) {
         wire_extensions_put_json(reader, extensions, GEMINI_EXTENSION_ALLOWED_FUNCTION_NAMES, allowed);
     }
 }
@@ -345,6 +349,9 @@ static void decode_generation_config(wire_reader *reader, const cJSON *config, f
     if (config == NULL) {
         return;
     }
+    if (cJSON_GetArraySize(config) == 0) {
+        wire_extensions_put_flag(reader, extensions, GEMINI_EXTENSION_EMPTY_GENERATION_CONFIG);
+    }
     request->has_max_tokens = (uint32_t)wire_integer(wire_member(config, "maxOutputTokens"), &request->max_tokens);
     request->has_temperature = (uint32_t)wire_number(wire_member(config, "temperature"), &request->temperature);
     request->has_top_p = (uint32_t)wire_number(wire_member(config, "topP"), &request->top_p);
@@ -361,9 +368,12 @@ static void decode_generation_config(wire_reader *reader, const cJSON *config, f
                unread_of(reader, config, WIRE_KEYS_OF(GENERATION_READ)));
 }
 
-static void decode_members(wire_reader *reader, const cJSON *root, forebay_ir_request *request) {
+static void decode_members(wire_reader *reader, const cJSON *root, int snake_case, forebay_ir_request *request) {
     wire_extension_list extensions;
     wire_extensions_begin(reader, &extensions, REQUEST_TRANSLATOR_KEYS, (size_t)cJSON_GetArraySize(root));
+    if (snake_case) {
+        wire_extensions_put_flag(reader, &extensions, GEMINI_EXTENSION_SNAKE_CASE);
+    }
     const char *model = wire_string(wire_member(root, "model"));
     request->model = wire_copy_text(reader, model == NULL ? "" : model);
     if (model == NULL) {
@@ -388,8 +398,19 @@ const forebay_ir_request *gemini_decode_request(body_reading *reading, const cJS
     }
     request->size = (uint32_t)sizeof *request;
     request->model = "";
-    if (wire_map(root) != NULL) {
-        decode_members(&reading->reader, root, request);
+    if (wire_map(root) == NULL) {
+        return request;
     }
+    cJSON *camel_case = cJSON_Duplicate(root, 1);
+    gemini_respelling respelling =
+        camel_case == NULL ? GEMINI_RESPELLING_OUT_OF_MEMORY : gemini_respell_to_camel_case(camel_case);
+    if (respelling == GEMINI_RESPELLING_OUT_OF_MEMORY) {
+        reading->reader.out_of_memory = 1;
+    } else if (respelling == GEMINI_RESPELLED) {
+        decode_members(&reading->reader, camel_case, 1, request);
+    } else {
+        decode_members(&reading->reader, root, 0, request);
+    }
+    cJSON_Delete(camel_case);
     return reading->reader.out_of_memory ? NULL : request;
 }

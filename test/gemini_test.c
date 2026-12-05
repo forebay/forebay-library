@@ -9,7 +9,7 @@
  * that breaks its header, and misused arguments and handles.
  */
 
-#define VECTOR_COUNT 68
+#define VECTOR_COUNT 79
 
 static void run_vector(const char *path) {
     cJSON *vector = spisor_vector_read(path);

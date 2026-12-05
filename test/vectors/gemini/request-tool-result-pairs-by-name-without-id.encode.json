@@ -8,7 +8,7 @@
         "content": [
           {
             "kind": "tool_use",
-            "id": "get_weather",
+            "id": "get_weather#1",
             "name": "get_weather",
             "input": {
               "city": "Berlin"
@@ -24,7 +24,7 @@
         "content": [
           {
             "kind": "tool_result",
-            "toolUseId": "get_weather",
+            "toolUseId": "get_weather#1",
             "content": [
               {
                 "kind": "text",
