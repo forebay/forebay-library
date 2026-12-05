@@ -15,11 +15,11 @@ typedef struct openai_refusal {
     const char *fix;
 } openai_refusal;
 
-/** A tool call's `function.arguments` that is neither "" nor JSON this library can read. */
-extern const openai_refusal OPENAI_UNREADABLE_ARGUMENTS;
+/** The refusal of a tool call's `function.arguments` that is neither "" nor JSON this library can read. */
+const openai_refusal *openai_unreadable_arguments(void);
 
-/** A usage whose cached tokens are more than its prompt tokens, which hold them. */
-extern const openai_refusal OPENAI_CACHED_PAST_PROMPT;
+/** The refusal of a usage whose cached tokens are more than its prompt tokens, which hold them. */
+const openai_refusal *openai_cached_past_prompt(void);
 
 /** One read of a wire body into the reader's storage, and why the body is refused, NULL while it is not. */
 typedef struct openai_reading {
@@ -63,7 +63,7 @@ openai_content_shape openai_decode_message_blocks(openai_reading *reading, const
 
 /**
  * The usage of a wire `usage` member, its input the prompt tokens less the cached ones; NULL when it is no object, and
- * once memory has run out. `*refused` is set to OPENAI_CACHED_PAST_PROMPT when the cached tokens are more than the
+ * once memory has run out. `*refused` is set to openai_cached_past_prompt when the cached tokens are more than the
  * prompt tokens.
  */
 const forebay_ir_usage *openai_decode_usage(wire_reader *reader, const cJSON *wire, const openai_refusal **refused);

@@ -106,7 +106,7 @@ static const spisor_value *decode_arguments(openai_reading *reading, const char 
     if (parsed == NULL) {
         reading->reader.out_of_memory |= out_of_memory;
         if (!out_of_memory) {
-            reading->refused = &OPENAI_UNREADABLE_ARGUMENTS;
+            reading->refused = openai_unreadable_arguments();
         }
         return NULL;
     }
