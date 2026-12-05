@@ -1,0 +1,116 @@
+{
+  "direction": "decodeRequest",
+  "input": {
+    "contents": [
+      {
+        "role": "model",
+        "parts": [
+          {
+            "thought": true,
+            "thoughtSignature": "sig-1"
+          },
+          {
+            "functionCall": {
+              "id": "c1",
+              "name": "now"
+            },
+            "thoughtSignature": "sig-2"
+          }
+        ]
+      },
+      {
+        "role": "user",
+        "parts": [
+          {
+            "functionResponse": {
+              "id": "c1",
+              "name": "clock",
+              "response": {
+                "time": "noon"
+              },
+              "willContinue": false
+            }
+          },
+          {
+            "functionResponse": {
+              "name": "lookup",
+              "response": "plain"
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "output": {
+    "model": "",
+    "messages": [
+      {
+        "role": "assistant",
+        "content": [
+          {
+            "kind": "thinking",
+            "text": "",
+            "signature": "sig-1",
+            "extensions": {
+              "$textIsAbsent": true
+            }
+          },
+          {
+            "kind": "tool_use",
+            "id": "c1",
+            "name": "now",
+            "input": null,
+            "extensions": {
+              "$argsIsAbsent": true,
+              "$partExtraRaw": {
+                "thoughtSignature": "sig-2"
+              }
+            }
+          }
+        ]
+      },
+      {
+        "role": "user",
+        "content": [
+          {
+            "kind": "tool_result",
+            "toolUseId": "c1",
+            "content": [
+              {
+                "kind": "text",
+                "text": "{\"time\":\"noon\"}"
+              }
+            ],
+            "extensions": {
+              "$nameRaw": "clock",
+              "$responseRaw": {
+                "time": "noon"
+              },
+              "$innerExtraRaw": {
+                "willContinue": false
+              }
+            }
+          },
+          {
+            "kind": "tool_result",
+            "toolUseId": "lookup",
+            "content": [
+              {
+                "kind": "text",
+                "text": "\"plain\""
+              }
+            ],
+            "extensions": {
+              "$idFromName": true,
+              "$responseRaw": "plain"
+            }
+          }
+        ]
+      }
+    ],
+    "stream": false,
+    "extensions": {
+      "$modelIsAbsent": true
+    }
+  }
+}

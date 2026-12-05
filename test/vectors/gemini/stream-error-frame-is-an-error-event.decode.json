@@ -1,0 +1,35 @@
+{
+  "direction": "decodeStream",
+  "input": [
+    "data: {\"candidates\":[{\"content\":{\"role\":\"model\",\"parts\":[{\"text\":\"Hi\"}]}}]}\n\ndata: {\"error\":{\"code\":429,\"message\":\"Resource has been exhausted\",\"status\":\"RESOURCE_EXHAUSTED\"}}\n\n"
+  ],
+  "output": [
+    {
+      "event": "message_start",
+      "role": "assistant"
+    },
+    {
+      "event": "content_block_start",
+      "index": 0,
+      "blockKind": "text"
+    },
+    {
+      "event": "text_delta",
+      "index": 0,
+      "text": "Hi"
+    },
+    {
+      "event": "error",
+      "errorType": "RESOURCE_EXHAUSTED",
+      "message": "Resource has been exhausted",
+      "extensions": {
+        "code": 429
+      }
+    },
+    {
+      "event": "error",
+      "errorType": "invalid_stream",
+      "message": "the stream ended before its finish reason"
+    }
+  ]
+}

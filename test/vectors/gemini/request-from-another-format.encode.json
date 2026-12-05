@@ -1,0 +1,144 @@
+{
+  "direction": "encodeRequest",
+  "input": {
+    "model": "claude-opus-4-8",
+    "system": [
+      {
+        "kind": "text",
+        "text": "You are a helpful assistant."
+      }
+    ],
+    "messages": [
+      {
+        "role": "user",
+        "content": [
+          {
+            "kind": "text",
+            "text": "What is the weather in Berlin?"
+          }
+        ]
+      },
+      {
+        "role": "assistant",
+        "content": [
+          {
+            "kind": "tool_use",
+            "id": "toolu_01",
+            "name": "get_weather",
+            "input": {
+              "city": "Berlin"
+            }
+          }
+        ]
+      },
+      {
+        "role": "user",
+        "content": [
+          {
+            "kind": "tool_result",
+            "toolUseId": "toolu_01",
+            "content": [
+              {
+                "kind": "text",
+                "text": "18C, cloudy"
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "tools": [
+      {
+        "name": "get_weather",
+        "description": "Get the current weather for a city",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "city": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "city"
+          ]
+        }
+      }
+    ],
+    "maxTokens": 1024,
+    "temperature": 0.5,
+    "stream": false
+  },
+  "output": {
+    "model": "claude-opus-4-8",
+    "contents": [
+      {
+        "role": "user",
+        "parts": [
+          {
+            "text": "What is the weather in Berlin?"
+          }
+        ]
+      },
+      {
+        "role": "model",
+        "parts": [
+          {
+            "functionCall": {
+              "id": "toolu_01",
+              "name": "get_weather",
+              "args": {
+                "city": "Berlin"
+              }
+            }
+          }
+        ]
+      },
+      {
+        "role": "user",
+        "parts": [
+          {
+            "functionResponse": {
+              "id": "toolu_01",
+              "name": "get_weather",
+              "response": {
+                "result": "18C, cloudy"
+              }
+            }
+          }
+        ]
+      }
+    ],
+    "systemInstruction": {
+      "parts": [
+        {
+          "text": "You are a helpful assistant."
+        }
+      ]
+    },
+    "tools": [
+      {
+        "functionDeclarations": [
+          {
+            "name": "get_weather",
+            "description": "Get the current weather for a city",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "city": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "city"
+              ]
+            }
+          }
+        ]
+      }
+    ],
+    "generationConfig": {
+      "maxOutputTokens": 1024,
+      "temperature": 0.5
+    }
+  }
+}

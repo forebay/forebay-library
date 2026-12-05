@@ -94,6 +94,13 @@ forebay_definition_test(openai_out_of_memory_test spisor_allocator_counting ${fo
 target_link_libraries(openai_test PRIVATE forebay_ir_json)
 target_link_libraries(openai_out_of_memory_test PRIVATE forebay_ir_json)
 
+forebay_vector_list(gemini)
+set(forebay_gemini_vectors GEMINI_VECTOR_LIST="${CMAKE_CURRENT_BINARY_DIR}/gemini_vectors.txt")
+forebay_definition_test(gemini_test spisor_allocator ${forebay_gemini_vectors})
+forebay_definition_test(gemini_out_of_memory_test spisor_allocator_counting ${forebay_gemini_vectors})
+target_link_libraries(gemini_test PRIVATE forebay_ir_json)
+target_link_libraries(gemini_out_of_memory_test PRIVATE forebay_ir_json)
+
 add_executable(accounts_concurrent_test accounts_concurrent_test.c)
 target_link_libraries(accounts_concurrent_test PRIVATE forebay_library spisor_library spisor_allocator)
 target_include_directories(accounts_concurrent_test PRIVATE ${PROJECT_SOURCE_DIR}/include)

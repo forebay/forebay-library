@@ -1,0 +1,211 @@
+{
+  "direction": "decodeRequest",
+  "input": {
+    "contents": [
+      {
+        "role": "user",
+        "parts": [
+          {
+            "text": "What is the weather in Berlin? Here is a photo:"
+          },
+          {
+            "inlineData": {
+              "mimeType": "image/png",
+              "data": "aGVsbG8="
+            }
+          }
+        ]
+      },
+      {
+        "role": "model",
+        "parts": [
+          {
+            "thought": true,
+            "text": "Let me check the weather.",
+            "thoughtSignature": "sig-abc123"
+          },
+          {
+            "functionCall": {
+              "id": "call_01",
+              "name": "get_weather",
+              "args": {
+                "city": "Berlin"
+              }
+            }
+          }
+        ]
+      },
+      {
+        "role": "user",
+        "parts": [
+          {
+            "functionResponse": {
+              "id": "call_01",
+              "name": "get_weather",
+              "response": {
+                "result": "18C, cloudy"
+              }
+            }
+          }
+        ]
+      },
+      {
+        "role": "model",
+        "parts": [
+          {
+            "text": "It's 18C and cloudy in Berlin."
+          }
+        ]
+      }
+    ],
+    "systemInstruction": {
+      "parts": [
+        {
+          "text": "You are a helpful assistant."
+        }
+      ]
+    },
+    "tools": [
+      {
+        "functionDeclarations": [
+          {
+            "name": "get_weather",
+            "description": "Get the current weather for a city",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "city": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "city"
+              ]
+            }
+          }
+        ]
+      }
+    ],
+    "toolConfig": {
+      "functionCallingConfig": {
+        "mode": "AUTO"
+      }
+    },
+    "generationConfig": {
+      "maxOutputTokens": 4096,
+      "temperature": 0.7,
+      "topP": 0.9,
+      "topK": 40,
+      "stopSequences": [
+        "STOP"
+      ],
+      "thinkingConfig": {
+        "thinkingBudget": 2048,
+        "includeThoughts": true
+      }
+    }
+  },
+  "output": {
+    "model": "",
+    "system": [
+      {
+        "kind": "text",
+        "text": "You are a helpful assistant."
+      }
+    ],
+    "messages": [
+      {
+        "role": "user",
+        "content": [
+          {
+            "kind": "text",
+            "text": "What is the weather in Berlin? Here is a photo:"
+          },
+          {
+            "kind": "image",
+            "mediaType": "image/png",
+            "data": "aGVsbG8="
+          }
+        ]
+      },
+      {
+        "role": "assistant",
+        "content": [
+          {
+            "kind": "thinking",
+            "text": "Let me check the weather.",
+            "signature": "sig-abc123"
+          },
+          {
+            "kind": "tool_use",
+            "id": "call_01",
+            "name": "get_weather",
+            "input": {
+              "city": "Berlin"
+            }
+          }
+        ]
+      },
+      {
+        "role": "user",
+        "content": [
+          {
+            "kind": "tool_result",
+            "toolUseId": "call_01",
+            "content": [
+              {
+                "kind": "text",
+                "text": "18C, cloudy"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "role": "assistant",
+        "content": [
+          {
+            "kind": "text",
+            "text": "It's 18C and cloudy in Berlin."
+          }
+        ]
+      }
+    ],
+    "tools": [
+      {
+        "name": "get_weather",
+        "description": "Get the current weather for a city",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "city": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "city"
+          ]
+        }
+      }
+    ],
+    "toolChoice": {
+      "type": "auto"
+    },
+    "maxTokens": 4096,
+    "temperature": 0.7,
+    "topP": 0.9,
+    "topK": 40,
+    "stopSequences": [
+      "STOP"
+    ],
+    "thinking": {
+      "enabled": true,
+      "budgetTokens": 2048
+    },
+    "stream": false,
+    "extensions": {
+      "$modelIsAbsent": true,
+      "$includeThoughts": true
+    }
+  }
+}

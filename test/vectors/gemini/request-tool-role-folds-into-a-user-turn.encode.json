@@ -1,0 +1,68 @@
+{
+  "direction": "encodeRequest",
+  "input": {
+    "model": "",
+    "messages": [
+      {
+        "role": "assistant",
+        "content": [
+          {
+            "kind": "tool_use",
+            "id": "call_09",
+            "name": "get_weather",
+            "input": {}
+          }
+        ]
+      },
+      {
+        "role": "tool",
+        "content": [
+          {
+            "kind": "tool_result",
+            "toolUseId": "call_09",
+            "content": [
+              {
+                "kind": "text",
+                "text": "18C"
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "stream": false,
+    "extensions": {
+      "$modelIsAbsent": true
+    }
+  },
+  "output": {
+    "contents": [
+      {
+        "role": "model",
+        "parts": [
+          {
+            "functionCall": {
+              "id": "call_09",
+              "name": "get_weather",
+              "args": {}
+            }
+          }
+        ]
+      },
+      {
+        "role": "user",
+        "parts": [
+          {
+            "functionResponse": {
+              "id": "call_09",
+              "name": "get_weather",
+              "response": {
+                "result": "18C"
+              }
+            }
+          }
+        ]
+      }
+    ]
+  }
+}

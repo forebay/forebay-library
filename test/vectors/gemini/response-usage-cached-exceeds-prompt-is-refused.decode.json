@@ -1,0 +1,26 @@
+{
+  "direction": "decodeResponse",
+  "input": {
+    "candidates": [
+      {
+        "content": {
+          "role": "model",
+          "parts": [
+            {
+              "text": "ok"
+            }
+          ]
+        },
+        "finishReason": "STOP",
+        "index": 0
+      }
+    ],
+    "usageMetadata": {
+      "promptTokenCount": 5,
+      "cachedContentTokenCount": 6
+    },
+    "modelVersion": "gemini-2.5-pro",
+    "responseId": "r3"
+  },
+  "refused": true
+}

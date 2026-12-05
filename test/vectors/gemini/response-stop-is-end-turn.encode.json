@@ -1,0 +1,43 @@
+{
+  "direction": "encodeResponse",
+  "input": {
+    "id": "",
+    "model": "",
+    "stopReason": "end_turn",
+    "content": [
+      {
+        "kind": "text",
+        "text": "hi"
+      }
+    ],
+    "usage": {
+      "inputTokens": 10,
+      "outputTokens": 2
+    },
+    "extensions": {
+      "$finishReasonRaw": "STOP",
+      "$responseIdIsAbsent": true,
+      "$modelVersionIsAbsent": true
+    }
+  },
+  "output": {
+    "candidates": [
+      {
+        "content": {
+          "role": "model",
+          "parts": [
+            {
+              "text": "hi"
+            }
+          ]
+        },
+        "finishReason": "STOP",
+        "index": 0
+      }
+    ],
+    "usageMetadata": {
+      "promptTokenCount": 10,
+      "candidatesTokenCount": 2
+    }
+  }
+}

@@ -1,0 +1,45 @@
+{
+  "direction": "decodeResponse",
+  "input": {
+    "candidates": [
+      {
+        "content": {
+          "role": "model",
+          "parts": [
+            {
+              "text": "ok"
+            }
+          ]
+        },
+        "finishReason": "STOP",
+        "index": 0
+      }
+    ],
+    "usageMetadata": {
+      "promptTokenCount": 1000,
+      "candidatesTokenCount": 10,
+      "cachedContentTokenCount": 800
+    },
+    "modelVersion": "gemini-2.5-pro",
+    "responseId": "r2"
+  },
+  "output": {
+    "id": "r2",
+    "model": "gemini-2.5-pro",
+    "stopReason": "end_turn",
+    "content": [
+      {
+        "kind": "text",
+        "text": "ok"
+      }
+    ],
+    "usage": {
+      "inputTokens": 200,
+      "outputTokens": 10,
+      "cacheReadInputTokens": 800
+    },
+    "extensions": {
+      "$finishReasonRaw": "STOP"
+    }
+  }
+}
