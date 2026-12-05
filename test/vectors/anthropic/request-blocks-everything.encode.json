@@ -19,7 +19,7 @@
             "mediaType": "image/png",
             "data": "AAAA",
             "extensions": {
-              "$cacheControlExtra": {
+              "$anthropic.cacheControlExtra": {
                 "ttl": "5m"
               }
             }
@@ -33,7 +33,7 @@
             "kind": "image",
             "mediaType": null,
             "extensions": {
-              "$imageSourceRaw": {
+              "$anthropic.imageSourceRaw": {
                 "type": "file",
                 "file_id": "file_1"
               }
@@ -43,17 +43,21 @@
             "kind": "text",
             "text": "t",
             "extensions": {
-              "citations": [
-                {
-                  "k": 1
-                }
-              ]
+              "$anthropic.extra": {
+                "citations": [
+                  {
+                    "k": 1
+                  }
+                ]
+              }
             }
           }
         ],
         "extensions": {
-          "extra_message_key": {
-            "a": 1
+          "$anthropic.extra": {
+            "extra_message_key": {
+              "a": 1
+            }
           }
         }
       },
@@ -64,8 +68,8 @@
             "kind": "thinking",
             "text": null,
             "extensions": {
-              "$redacted": true,
-              "$redactedThinkingData": "ENC"
+              "$anthropic.redacted": true,
+              "$anthropic.redactedThinkingData": "ENC"
             }
           },
           {
@@ -96,7 +100,7 @@
             ],
             "isError": true,
             "extensions": {
-              "$cacheControlExtra": {
+              "$anthropic.cacheControlExtra": {
                 "ttl": "1h"
               }
             }
@@ -125,7 +129,7 @@
       "enabled": false
     },
     "extensions": {
-      "$thinkingType": "disabled"
+      "$anthropic.thinkingType": "disabled"
     }
   },
   "output": {

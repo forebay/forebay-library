@@ -33,10 +33,10 @@
       "outputTokens": 1
     },
     "extensions": {
-      "$choiceIndexRaw": 0,
-      "$finishReasonRaw": "stop",
-      "$messageRoleRaw": "assistant",
-      "$contentIsString": true
+      "$openai.choiceIndexRaw": 0,
+      "$openai.finishReasonRaw": "stop",
+      "$openai.messageRoleRaw": "assistant",
+      "$openai.contentIsString": true
     }
   }
 }

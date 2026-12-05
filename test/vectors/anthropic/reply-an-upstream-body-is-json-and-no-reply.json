@@ -13,7 +13,7 @@
           }
         ],
         "extensions": {
-          "$contentIsString": true
+          "$anthropic.contentIsString": true
         }
       }
     ],

@@ -12,8 +12,8 @@
       "toolUseId": "now",
       "toolName": "now",
       "extensions": {
-        "$idFromName": true,
-        "$partExtraRaw": {
+        "$gemini.idFromName": true,
+        "$gemini.partExtraRaw": {
           "thoughtSignature": "sig-3"
         }
       }
@@ -31,7 +31,7 @@
       "event": "message_delta",
       "stopReason": "tool_use",
       "extensions": {
-        "$finishReasonRaw": "STOP"
+        "$gemini.finishReasonRaw": "STOP"
       }
     },
     {

@@ -15,18 +15,20 @@
       "outputTokens": 5,
       "totalTokens": 35,
       "extensions": {
-        "promptTokensDetails": [
-          {
-            "modality": "TEXT",
-            "tokenCount": 30
-          }
-        ],
-        "toolUsePromptTokenCount": 3,
-        "trafficType": "ON_DEMAND"
+        "$gemini.extra": {
+          "promptTokensDetails": [
+            {
+              "modality": "TEXT",
+              "tokenCount": 30
+            }
+          ],
+          "toolUsePromptTokenCount": 3,
+          "trafficType": "ON_DEMAND"
+        }
       }
     },
     "extensions": {
-      "$finishReasonRaw": "STOP"
+      "$gemini.finishReasonRaw": "STOP"
     }
   },
   "output": {

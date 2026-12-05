@@ -76,6 +76,6 @@ cJSON *gemini_encode_response_object(wire_writer *writer, const forebay_ir_respo
     }
     set_unless_absent(writer, wire, "modelVersion", response->model, response,
                       GEMINI_EXTENSION_MODEL_VERSION_IS_ABSENT);
-    wire_set_extensions(writer, wire, response->extensions, 0);
+    wire_set_extensions(writer, wire, response->extensions, GEMINI_EXTENSION_EXTRA);
     return wire;
 }

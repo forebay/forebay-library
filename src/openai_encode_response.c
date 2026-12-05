@@ -62,6 +62,6 @@ cJSON *openai_encode_response_object(wire_writer *writer, const forebay_ir_respo
     if (response->usage != NULL) {
         wire_set(writer, wire, "usage", openai_encode_usage(writer, response->usage));
     }
-    wire_set_extensions(writer, wire, response->extensions, 0);
+    wire_set_extensions(writer, wire, response->extensions, OPENAI_EXTENSION_EXTRA);
     return wire;
 }

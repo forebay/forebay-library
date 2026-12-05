@@ -34,10 +34,8 @@ static void decode_image(wire_reader *reader, const cJSON *part, forebay_ir_bloc
         return;
     }
     decode_image_url(reader, image_url, block);
-    wire_extension_list extra;
-    wire_extensions_begin(reader, &extra, 0, (size_t)cJSON_GetArraySize(image_url));
-    wire_extensions_put_unconsumed(reader, &extra, image_url, WIRE_KEYS_OF(IMAGE_URL_CONSUMED));
-    const spisor_value *extra_record = wire_extensions_finish(reader, &extra);
+    const spisor_value *extra_record =
+        wire_record_of_unconsumed(reader, image_url, WIRE_KEYS_OF(IMAGE_URL_CONSUMED));
     if (extra_record == NULL) {
         return;
     }

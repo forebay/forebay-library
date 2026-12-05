@@ -20,7 +20,7 @@ static const usage_field OPENAI_USAGE_FIELDS[] = {
 };
 
 static const usage_map OPENAI_USAGE = {OPENAI_USAGE_FIELDS, sizeof OPENAI_USAGE_FIELDS / sizeof OPENAI_USAGE_FIELDS[0],
-                                       1, 1};
+                                       1, 1, OPENAI_EXTENSION_EXTRA};
 
 static const wire_refusal_reason UNREADABLE_ARGUMENTS = {
     "a tool call's function.arguments is neither empty nor JSON this library can read, so its input cannot be read",

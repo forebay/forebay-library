@@ -28,7 +28,7 @@
           }
         ],
         "extensions": {
-          "$contentIsString": true
+          "$openai.contentIsString": true
         }
       }
     ],

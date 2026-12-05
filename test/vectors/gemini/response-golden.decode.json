@@ -60,7 +60,7 @@
       "reasoningTokens": 12
     },
     "extensions": {
-      "$finishReasonRaw": "STOP"
+      "$gemini.finishReasonRaw": "STOP"
     }
   }
 }

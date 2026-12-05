@@ -15,7 +15,7 @@
     ],
     "stream": false,
     "extensions": {
-      "$modelIsAbsent": true
+      "$gemini.modelIsAbsent": true
     },
     "tools": [
       {
@@ -24,8 +24,10 @@
           "type": "object"
         },
         "extensions": {
-          "$fromAnotherFormat": true,
-          "behavior": "BLOCKING"
+          "$gemini.fromAnotherFormat": true,
+          "$gemini.extra": {
+            "behavior": "BLOCKING"
+          }
         }
       }
     ]

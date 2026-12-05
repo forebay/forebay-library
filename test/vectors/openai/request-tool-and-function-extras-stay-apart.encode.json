@@ -12,7 +12,7 @@
           }
         ],
         "extensions": {
-          "$contentIsString": true
+          "$openai.contentIsString": true
         }
       }
     ],
@@ -23,9 +23,11 @@
           "type": "object"
         },
         "extensions": {
-          "x_vendor": "a",
-          "$functionExtraRaw": {
+          "$openai.functionExtraRaw": {
             "strict": true
+          },
+          "$openai.extra": {
+            "x_vendor": "a"
           }
         }
       }
@@ -34,9 +36,11 @@
       "type": "tool",
       "name": "add",
       "extensions": {
-        "x_vendor": "b",
-        "$functionExtraRaw": {
+        "$openai.functionExtraRaw": {
           "x_hint": 1
+        },
+        "$openai.extra": {
+          "x_vendor": "b"
         }
       }
     },

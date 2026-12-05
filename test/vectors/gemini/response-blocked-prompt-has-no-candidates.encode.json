@@ -10,9 +10,11 @@
       "totalTokens": 5
     },
     "extensions": {
-      "$candidatesIsAbsent": true,
-      "promptFeedback": {
-        "blockReason": "SAFETY"
+      "$gemini.candidatesIsAbsent": true,
+      "$gemini.extra": {
+        "promptFeedback": {
+          "blockReason": "SAFETY"
+        }
       }
     }
   },

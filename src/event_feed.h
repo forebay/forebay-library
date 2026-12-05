@@ -29,8 +29,11 @@ typedef struct event_feed {
     const wire_refusal_reason *refused;
 } event_feed;
 
-/** An empty feed, its reader filling its storage; the feed must not move afterwards. */
-void event_feed_begin(event_feed *feed);
+/**
+ * An empty feed, its reader filling its storage and keeping unconsumed wire members under `extra_key`; the feed must
+ * not move afterwards.
+ */
+void event_feed_begin(event_feed *feed, const char *extra_key);
 
 /** The next event of the feed, zeroed, of `kind`, valid until the next one is added; NULL once memory has run out. */
 forebay_ir_event *event_feed_add(event_feed *feed, uint32_t kind);

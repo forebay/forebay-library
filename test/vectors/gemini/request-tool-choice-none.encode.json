@@ -18,7 +18,7 @@
     },
     "stream": false,
     "extensions": {
-      "$modelIsAbsent": true
+      "$gemini.modelIsAbsent": true
     }
   },
   "output": {

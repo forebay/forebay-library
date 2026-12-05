@@ -31,10 +31,10 @@
     "stopReason": "error",
     "content": [],
     "extensions": {
-      "$contentIsAbsent": true,
-      "$finishReasonRaw": "SAFETY",
-      "$candidateIndexIsAbsent": true,
-      "$candidateExtra": {
+      "$gemini.contentIsAbsent": true,
+      "$gemini.finishReasonRaw": "SAFETY",
+      "$gemini.candidateIndexIsAbsent": true,
+      "$gemini.candidateExtra": {
         "safetyRatings": [
           {
             "category": "HARM_CATEGORY_HARASSMENT",
@@ -42,7 +42,7 @@
           }
         ]
       },
-      "$candidatesExtra": [
+      "$gemini.candidatesExtra": [
         {
           "content": {
             "parts": [

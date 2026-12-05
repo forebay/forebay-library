@@ -11,8 +11,8 @@ static spisor_status refuse_not_json(spisor_refusal *refusal) {
     return spisor_refuse_as(refusal, SPISOR_MALFORMED, detail, "send a JSON body without a NUL in any string");
 }
 
-spisor_status body_read(const uint8_t *bytes, size_t length, body_reader read, const void **result, void **storage,
-                        spisor_refusal *refusal) {
+spisor_status body_read(const uint8_t *bytes, size_t length, body_reader read, const char *extra_key,
+                        const void **result, void **storage, spisor_refusal *refusal) {
     if (bytes == NULL && length > 0) {
         return wire_refuse_bytes(refusal);
     }
@@ -23,7 +23,7 @@ spisor_status body_read(const uint8_t *bytes, size_t length, body_reader read, c
         return out_of_memory ? SPISOR_OUT_OF_MEMORY : refuse_not_json(refusal);
     }
     void *chain = NULL;
-    body_reading reading = {{&chain, 0}, NULL};
+    body_reading reading = {{&chain, 0, extra_key}, NULL};
     const void *decoded = read(&reading, root);
     cJSON_Delete(root);
     if (decoded == NULL || reading.refused != NULL) {

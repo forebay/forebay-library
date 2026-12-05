@@ -15,12 +15,12 @@
     ],
     "stream": false,
     "extensions": {
-      "$modelIsAbsent": true
+      "$gemini.modelIsAbsent": true
     },
     "toolChoice": {
       "type": "any",
       "extensions": {
-        "$allowedFunctionNames": [
+        "$gemini.allowedFunctionNames": [
           "a",
           "b"
         ]

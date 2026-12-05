@@ -31,7 +31,7 @@ static cJSON *encode_message_start(wire_writer *writer, const forebay_ir_event *
     wire_set_text_or_null(writer, message, "stop_reason", NULL);
     wire_set_text_or_null(writer, message, "stop_sequence", NULL);
     wire_set(writer, message, "usage", usage_or_default(writer, event->usage, 1));
-    wire_set_extensions(writer, message, event->extensions, 0);
+    wire_set_extensions(writer, message, event->extensions, ANTHROPIC_EXTENSION_EXTRA);
     cJSON *data = typed_object(writer, "message_start");
     wire_set(writer, data, "message", message);
     return data;
@@ -99,7 +99,7 @@ static cJSON *encode_message_delta(wire_writer *writer, const forebay_ir_event *
     } else {
         wire_set_value(writer, delta, "stop_sequence", stop_sequence, ANTHROPIC_EXTENSION_STOP_SEQUENCE_RAW);
     }
-    wire_set_extensions(writer, delta, event->extensions, 0);
+    wire_set_extensions(writer, delta, event->extensions, ANTHROPIC_EXTENSION_EXTRA);
     cJSON *data = typed_object(writer, "message_delta");
     wire_set(writer, data, "delta", delta);
     wire_set(writer, data, "usage", usage_or_default(writer, event->usage, 0));

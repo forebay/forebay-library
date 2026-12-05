@@ -18,10 +18,7 @@ static const char *const CONTENT_READ[] = {"parts"};
 
 static const spisor_value *unread_of(wire_reader *reader, const cJSON *wire, const char *const *read,
                                      size_t read_count) {
-    wire_extension_list unread;
-    wire_extensions_begin(reader, &unread, 0, (size_t)cJSON_GetArraySize(wire));
-    wire_extensions_put_unconsumed(reader, &unread, wire, read, read_count);
-    return wire_extensions_finish(reader, &unread);
+    return wire_record_of_unconsumed(reader, wire, read, read_count);
 }
 
 static void put_record(wire_reader *reader, wire_extension_list *extensions, const char *key,

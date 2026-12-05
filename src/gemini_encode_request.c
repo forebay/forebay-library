@@ -61,7 +61,7 @@ static cJSON *encode_message(wire_writer *writer, const forebay_ir_message *mess
         !wire_extension_flag_is_set(message->extensions, GEMINI_EXTENSION_PARTS_IS_ABSENT)) {
         wire_set(writer, wire, "parts", gemini_encode_parts(writer, message->content, message->content_count, names));
     }
-    wire_set_extensions(writer, wire, message->extensions, 0);
+    wire_set_extensions(writer, wire, message->extensions, GEMINI_EXTENSION_EXTRA);
     return wire;
 }
 
@@ -92,7 +92,7 @@ static cJSON *encode_declaration(wire_writer *writer, const forebay_ir_tool *too
         wire_set_text(writer, declaration, "description", tool->description);
     }
     wire_set_value(writer, declaration, "parameters", tool->input_schema, "a tool's input_schema");
-    wire_set_extensions(writer, declaration, tool->extensions, 0);
+    wire_set_extensions(writer, declaration, tool->extensions, GEMINI_EXTENSION_EXTRA);
     return declaration;
 }
 
@@ -296,7 +296,7 @@ cJSON *gemini_encode_request_object(wire_writer *writer, const forebay_ir_reques
     set_tools(writer, wire, request);
     set_tool_config(writer, wire, request);
     set_generation_config(writer, wire, request);
-    wire_set_extensions(writer, wire, request->extensions, 0);
+    wire_set_extensions(writer, wire, request->extensions, GEMINI_EXTENSION_EXTRA);
     release_tool_names(&names);
     return wire;
 }

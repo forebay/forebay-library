@@ -24,8 +24,10 @@
       "event": "message_delta",
       "stopReason": "refusal",
       "extensions": {
-        "$stopSequenceRaw": "S",
-        "container": 1
+        "$anthropic.stopSequenceRaw": "S",
+        "$anthropic.extra": {
+          "container": 1
+        }
       }
     },
     {
@@ -40,8 +42,10 @@
         "inputTokens": 1
       },
       "extensions": {
-        "container": 2,
-        "$x": 3
+        "$anthropic.x": 3,
+        "$anthropic.extra": {
+          "container": 2
+        }
       }
     },
     {

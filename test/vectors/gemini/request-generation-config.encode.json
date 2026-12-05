@@ -17,7 +17,7 @@
     "temperature": 0.5,
     "stream": false,
     "extensions": {
-      "$modelIsAbsent": true
+      "$gemini.modelIsAbsent": true
     }
   },
   "output": {

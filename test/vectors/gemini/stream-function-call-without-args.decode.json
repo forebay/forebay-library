@@ -15,7 +15,7 @@
       "toolUseId": "c1",
       "toolName": "now",
       "extensions": {
-        "$argsIsAbsent": true
+        "$gemini.argsIsAbsent": true
       }
     },
     {
@@ -26,7 +26,7 @@
       "event": "message_delta",
       "stopReason": "tool_use",
       "extensions": {
-        "$finishReasonRaw": "STOP"
+        "$gemini.finishReasonRaw": "STOP"
       }
     },
     {

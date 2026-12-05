@@ -27,7 +27,7 @@
           }
         ],
         "extensions": {
-          "$contentIsString": true
+          "$openai.contentIsString": true
         }
       },
       {
@@ -43,7 +43,7 @@
           }
         ],
         "extensions": {
-          "$contentIsString": true
+          "$openai.contentIsString": true
         }
       }
     ],

@@ -16,8 +16,10 @@
         "cacheCreationInputTokens": 2
       },
       "extensions": {
-        "container": {
-          "id": "c"
+        "$anthropic.extra": {
+          "container": {
+            "id": "c"
+          }
         }
       }
     },
@@ -39,8 +41,10 @@
       "event": "message_delta",
       "stopReason": "end_turn",
       "extensions": {
-        "$stopSequenceRaw": "S",
-        "container": null
+        "$anthropic.stopSequenceRaw": "S",
+        "$anthropic.extra": {
+          "container": null
+        }
       }
     },
     {
@@ -54,7 +58,7 @@
       "event": "message_delta",
       "stopReason": "error",
       "extensions": {
-        "$stopSequenceRaw": null
+        "$anthropic.stopSequenceRaw": null
       }
     },
     {

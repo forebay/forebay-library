@@ -43,7 +43,7 @@
           }
         ],
         "extensions": {
-          "$roleIsAbsent": true
+          "$gemini.roleIsAbsent": true
         }
       },
       {
@@ -55,15 +55,15 @@
           }
         ],
         "extensions": {
-          "$roleRaw": "function"
+          "$gemini.roleRaw": "function"
         }
       }
     ],
     "toolChoice": {
       "type": "auto",
       "extensions": {
-        "$modeIsAbsent": true,
-        "$functionCallingConfigExtra": {
+        "$gemini.modeIsAbsent": true,
+        "$gemini.functionCallingConfigExtra": {
           "allowedFunctionNames": [
             "get_weather"
           ]
@@ -76,8 +76,8 @@
     },
     "stream": false,
     "extensions": {
-      "$modelIsAbsent": true,
-      "$includeThoughtsIsAbsent": true
+      "$gemini.modelIsAbsent": true,
+      "$gemini.includeThoughtsIsAbsent": true
     }
   }
 }

@@ -16,10 +16,10 @@
       "outputTokens": 5
     },
     "extensions": {
-      "$stopReasonRaw": "refusal",
-      "$stopSequenceRaw": null,
-      "$typeRaw": "message",
-      "$roleRaw": "assistant"
+      "$anthropic.stopReasonRaw": "refusal",
+      "$anthropic.stopSequenceRaw": null,
+      "$anthropic.typeRaw": "message",
+      "$anthropic.roleRaw": "assistant"
     }
   },
   "output": {

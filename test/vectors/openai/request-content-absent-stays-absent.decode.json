@@ -56,7 +56,7 @@
           }
         ],
         "extensions": {
-          "$contentIsAbsent": true
+          "$openai.contentIsAbsent": true
         }
       },
       {
@@ -67,7 +67,7 @@
             "toolUseId": "call_1",
             "content": [],
             "extensions": {
-              "$contentIsAbsent": true
+              "$openai.contentIsAbsent": true
             }
           }
         ]
@@ -83,7 +83,7 @@
           }
         ],
         "extensions": {
-          "$contentIsNull": true
+          "$openai.contentIsNull": true
         }
       },
       {
@@ -94,7 +94,7 @@
             "toolUseId": "call_1",
             "content": [],
             "extensions": {
-              "$contentIsNull": true
+              "$openai.contentIsNull": true
             }
           }
         ]

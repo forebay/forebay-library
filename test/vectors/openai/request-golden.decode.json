@@ -93,7 +93,7 @@
           }
         ],
         "extensions": {
-          "$contentIsString": true
+          "$openai.contentIsString": true
         }
       },
       {
@@ -110,7 +110,7 @@
           }
         ],
         "extensions": {
-          "$contentIsNull": true
+          "$openai.contentIsNull": true
         }
       },
       {
@@ -126,7 +126,7 @@
               }
             ],
             "extensions": {
-              "$contentIsString": true
+              "$openai.contentIsString": true
             }
           }
         ]
@@ -174,7 +174,7 @@
     ],
     "stream": false,
     "extensions": {
-      "$systemIsString": true
+      "$openai.systemIsString": true
     }
   }
 }

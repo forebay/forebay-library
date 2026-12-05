@@ -15,18 +15,20 @@
     ],
     "stream": false,
     "extensions": {
-      "$modelIsAbsent": true,
-      "$toolsExtra": [
+      "$gemini.modelIsAbsent": true,
+      "$gemini.toolsExtra": [
         {
           "googleSearch": {}
         }
       ],
-      "safetySettings": [
-        {
-          "category": "HARM_CATEGORY_HARASSMENT",
-          "threshold": "BLOCK_NONE"
-        }
-      ]
+      "$gemini.extra": {
+        "safetySettings": [
+          {
+            "category": "HARM_CATEGORY_HARASSMENT",
+            "threshold": "BLOCK_NONE"
+          }
+        ]
+      }
     }
   },
   "output": {

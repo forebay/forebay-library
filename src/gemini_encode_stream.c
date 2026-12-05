@@ -252,7 +252,7 @@ static spisor_status encode_error(gemini_encode_feed *feed, wire_writer *writer,
     cJSON *error = wire_new_object(writer);
     wire_set_text_or_null(writer, error, "message", event->message);
     wire_set_text_or_null(writer, error, "status", event->error_type);
-    wire_set_extensions(writer, error, event->extensions, 0);
+    wire_set_extensions(writer, error, event->extensions, GEMINI_EXTENSION_EXTRA);
     cJSON *data = wire_new_object(writer);
     wire_set(writer, data, "error", error);
     return append_frame(feed, writer, data);

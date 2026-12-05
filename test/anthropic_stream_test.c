@@ -137,10 +137,11 @@ static const stream_case DECODE_CASES[] = {
      "data: {\"type\":\"content_block_delta\",\"index\":1,\"delta\":\"x\"}\n\n"
      "data: {\"type\":\"content_block_delta\",\"delta\":{\"type\":\"input_json_delta\",\"partial_json\":\"{\"}}\n\n",
      "[{\"event\":\"text_delta\",\"index\":1},{\"event\":\"tool_input_delta\",\"index\":0,\"partialJson\":\"{\"}]"},
-    {"a message delta keeps a wire key named like the translator's",
-     "data: {\"type\":\"message_delta\",\"delta\":{\"stop_reason\":\"tool_use\",\"$stopSequenceRaw\":1,"
+    {"a message delta keeps a wire key named like a note as a wire member",
+     "data: {\"type\":\"message_delta\",\"delta\":{\"stop_reason\":\"tool_use\",\"$anthropic.stopSequenceRaw\":1,"
      "\"stop_sequence\":\"s\"},\"usage\":[]}\n\n",
-     "[{\"event\":\"message_delta\",\"stopReason\":\"tool_use\",\"extensions\":{\"$stopSequenceRaw\":1}}]"},
+     "[{\"event\":\"message_delta\",\"stopReason\":\"tool_use\",\"extensions\":{\"$anthropic.stopSequenceRaw\":\"s\","
+     "\"$anthropic.extra\":{\"$anthropic.stopSequenceRaw\":1}}}]"},
     {"a text delta holding a 2-byte and a 4-byte character is whole however it is split",
      "data: {\"type\":\"content_block_delta\",\"index\":0,\"delta\":{\"type\":\"text_delta\",\"text\":\"x"
      "\xc3\xa9" "\xf0\x9f\x98\x80" "y\"}}\n\n",

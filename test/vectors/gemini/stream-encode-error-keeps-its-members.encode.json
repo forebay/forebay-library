@@ -6,7 +6,9 @@
       "errorType": "RESOURCE_EXHAUSTED",
       "message": "Resource has been exhausted",
       "extensions": {
-        "code": 429
+        "$gemini.extra": {
+          "code": 429
+        }
       }
     }
   ],

@@ -14,7 +14,7 @@
           }
         ],
         "extensions": {
-          "$contentIsNull": true
+          "$openai.contentIsNull": true
         }
       }
     ],

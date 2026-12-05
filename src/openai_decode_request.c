@@ -136,10 +136,7 @@ static void decode_messages(body_reading *reading, const cJSON *messages, foreba
 /** Puts the members of a `function` besides `consumed` under $functionExtraRaw, as one record, when there is any. */
 static void put_function_extra(wire_reader *reader, wire_extension_list *extensions, const cJSON *function,
                                const char *const *consumed, size_t consumed_count) {
-    wire_extension_list extra;
-    wire_extensions_begin(reader, &extra, 0, (size_t)cJSON_GetArraySize(function));
-    wire_extensions_put_unconsumed(reader, &extra, function, consumed, consumed_count);
-    const spisor_value *record = wire_extensions_finish(reader, &extra);
+    const spisor_value *record = wire_record_of_unconsumed(reader, function, consumed, consumed_count);
     if (record != NULL) {
         wire_extensions_put_value(reader, extensions, OPENAI_EXTENSION_FUNCTION_EXTRA_RAW, record);
     }

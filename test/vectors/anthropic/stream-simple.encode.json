@@ -38,7 +38,7 @@
         "outputTokens": 5
       },
       "extensions": {
-        "$stopSequenceRaw": null
+        "$anthropic.stopSequenceRaw": null
       }
     },
     {

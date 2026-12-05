@@ -44,7 +44,7 @@
               "city": "Berlin"
             },
             "extensions": {
-              "$idFromName": true
+              "$gemini.idFromName": true
             }
           }
         ]
@@ -62,7 +62,7 @@
               }
             ],
             "extensions": {
-              "$idFromName": true
+              "$gemini.idFromName": true
             }
           }
         ]
@@ -70,7 +70,7 @@
     ],
     "stream": false,
     "extensions": {
-      "$modelIsAbsent": true
+      "$gemini.modelIsAbsent": true
     }
   }
 }
