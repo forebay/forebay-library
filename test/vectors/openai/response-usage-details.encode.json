@@ -1,0 +1,52 @@
+{
+  "direction": "encodeResponse",
+  "input": {
+    "id": "chatcmpl-u1",
+    "model": "gpt-4o",
+    "stopReason": "end_turn",
+    "content": [
+      {
+        "kind": "text",
+        "text": "ok"
+      }
+    ],
+    "usage": {
+      "inputTokens": 120,
+      "outputTokens": 40,
+      "totalTokens": 160,
+      "cacheReadInputTokens": 100,
+      "reasoningTokens": 32
+    },
+    "extensions": {
+      "$choiceIndexRaw": 0,
+      "$finishReasonRaw": "stop",
+      "$messageRoleRaw": "assistant",
+      "$contentIsString": true
+    }
+  },
+  "output": {
+    "id": "chatcmpl-u1",
+    "model": "gpt-4o",
+    "choices": [
+      {
+        "index": 0,
+        "finish_reason": "stop",
+        "message": {
+          "role": "assistant",
+          "content": "ok"
+        }
+      }
+    ],
+    "usage": {
+      "prompt_tokens": 120,
+      "completion_tokens": 40,
+      "total_tokens": 160,
+      "prompt_tokens_details": {
+        "cached_tokens": 100
+      },
+      "completion_tokens_details": {
+        "reasoning_tokens": 32
+      }
+    }
+  }
+}

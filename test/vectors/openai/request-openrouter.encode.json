@@ -1,0 +1,135 @@
+{
+  "direction": "encodeRequest",
+  "input": {
+    "model": "anthropic/claude-3-opus",
+    "system": [
+      {
+        "kind": "text",
+        "text": "Respond in one word."
+      }
+    ],
+    "messages": [
+      {
+        "role": "user",
+        "content": [
+          {
+            "kind": "text",
+            "text": "What is the capital of France?"
+          }
+        ],
+        "extensions": {
+          "$contentIsString": true
+        }
+      },
+      {
+        "role": "assistant",
+        "content": [
+          {
+            "kind": "tool_use",
+            "id": "call_lookup",
+            "name": "lookup",
+            "input": {
+              "query": "capital of France"
+            }
+          }
+        ],
+        "extensions": {
+          "$contentIsNull": true
+        }
+      },
+      {
+        "role": "tool",
+        "content": [
+          {
+            "kind": "tool_result",
+            "toolUseId": "call_lookup",
+            "content": [
+              {
+                "kind": "text",
+                "text": "Paris"
+              }
+            ],
+            "extensions": {
+              "$contentIsString": true
+            }
+          }
+        ]
+      }
+    ],
+    "tools": [
+      {
+        "name": "lookup",
+        "description": "look up a fact",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "query": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    ],
+    "maxTokens": 16,
+    "stopSequences": [
+      "STOP"
+    ],
+    "stream": false,
+    "extensions": {
+      "$stopIsString": true,
+      "$systemIsString": true
+    }
+  },
+  "output": {
+    "model": "anthropic/claude-3-opus",
+    "messages": [
+      {
+        "role": "system",
+        "content": "Respond in one word."
+      },
+      {
+        "role": "user",
+        "content": "What is the capital of France?"
+      },
+      {
+        "role": "assistant",
+        "content": null,
+        "tool_calls": [
+          {
+            "id": "call_lookup",
+            "type": "function",
+            "function": {
+              "name": "lookup",
+              "arguments": "{\"query\":\"capital of France\"}"
+            }
+          }
+        ]
+      },
+      {
+        "role": "tool",
+        "tool_call_id": "call_lookup",
+        "content": "Paris"
+      }
+    ],
+    "tools": [
+      {
+        "type": "function",
+        "function": {
+          "name": "lookup",
+          "description": "look up a fact",
+          "parameters": {
+            "type": "object",
+            "properties": {
+              "query": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    ],
+    "max_tokens": 16,
+    "stop": "STOP",
+    "stream": false
+  }
+}

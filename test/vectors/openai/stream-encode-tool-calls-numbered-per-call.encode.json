@@ -1,0 +1,74 @@
+{
+  "direction": "encodeStream",
+  "input": [
+    {
+      "event": "message_start",
+      "id": "chatcmpl-t1",
+      "model": "gpt-4o",
+      "role": "assistant"
+    },
+    {
+      "event": "content_block_start",
+      "index": 0,
+      "blockKind": "text"
+    },
+    {
+      "event": "text_delta",
+      "index": 0,
+      "text": "Adding."
+    },
+    {
+      "event": "content_block_stop",
+      "index": 0
+    },
+    {
+      "event": "content_block_start",
+      "index": 1,
+      "blockKind": "tool_use",
+      "toolUseId": "call_a",
+      "toolName": "add"
+    },
+    {
+      "event": "tool_input_delta",
+      "index": 1,
+      "partialJson": "{}"
+    },
+    {
+      "event": "content_block_stop",
+      "index": 1
+    },
+    {
+      "event": "content_block_start",
+      "index": 2,
+      "blockKind": "tool_use",
+      "toolUseId": "call_b",
+      "toolName": "mul"
+    },
+    {
+      "event": "tool_input_delta",
+      "index": 2,
+      "partialJson": "{}"
+    },
+    {
+      "event": "content_block_stop",
+      "index": 2
+    },
+    {
+      "event": "message_delta",
+      "stopReason": "tool_use"
+    },
+    {
+      "event": "message_stop"
+    }
+  ],
+  "output": [
+    "data: {\"id\":\"chatcmpl-t1\",\"model\":\"gpt-4o\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\"},\"finish_reason\":null}]}\n\n",
+    "data: {\"id\":\"chatcmpl-t1\",\"model\":\"gpt-4o\",\"choices\":[{\"index\":0,\"delta\":{\"content\":\"Adding.\"},\"finish_reason\":null}]}\n\n",
+    "data: {\"id\":\"chatcmpl-t1\",\"model\":\"gpt-4o\",\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"call_a\",\"type\":\"function\",\"function\":{\"name\":\"add\",\"arguments\":\"\"}}]},\"finish_reason\":null}]}\n\n",
+    "data: {\"id\":\"chatcmpl-t1\",\"model\":\"gpt-4o\",\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"function\":{\"arguments\":\"{}\"}}]},\"finish_reason\":null}]}\n\n",
+    "data: {\"id\":\"chatcmpl-t1\",\"model\":\"gpt-4o\",\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":1,\"id\":\"call_b\",\"type\":\"function\",\"function\":{\"name\":\"mul\",\"arguments\":\"\"}}]},\"finish_reason\":null}]}\n\n",
+    "data: {\"id\":\"chatcmpl-t1\",\"model\":\"gpt-4o\",\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":1,\"function\":{\"arguments\":\"{}\"}}]},\"finish_reason\":null}]}\n\n",
+    "data: {\"id\":\"chatcmpl-t1\",\"model\":\"gpt-4o\",\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"tool_calls\"}]}\n\n",
+    "data: [DONE]\n\n"
+  ]
+}
