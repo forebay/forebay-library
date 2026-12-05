@@ -23,6 +23,24 @@ typedef struct gemini_tool_names {
     size_t count;
 } gemini_tool_names;
 
+/**
+ * How many function calls and function responses without an id of each name a reading has met, which number the ids
+ * it gives them, `<name>#<ordinal>` from 1, so the k-th response of a name answers the k-th call of it.
+ */
+typedef struct gemini_ordinals {
+    const char **names;
+    uint64_t *calls;
+    uint64_t *responses;
+    size_t count;
+    size_t capacity;
+} gemini_ordinals;
+
+/** Room for `capacity` names in the reader's storage, none met yet; memory running out leaves no room. */
+void gemini_ordinals_begin(wire_reader *reader, gemini_ordinals *ordinals, size_t capacity);
+
+/** How many parts every content of `contents` lists, the most names their function parts can bring. */
+size_t gemini_part_total(const cJSON *contents);
+
 /** The name of the tool use whose id is `id`, NULL for none. */
 const char *gemini_tool_name_of(const gemini_tool_names *names, const char *id);
 
@@ -37,12 +55,12 @@ const forebay_ir_response *gemini_decode_response(body_reading *reading, const c
 
 /**
  * The blocks of a `parts` list, the objects in it, each read with `names` (NULL for none) naming a tool result whose
- * name its tool use does not give.
+ * name its tool use does not give, and `ordinals` (NULL for none, every ordinal then 1) numbering ids read from names.
  *
  * @return 1 when `parts` is a list, else 0 with no blocks.
  */
 int gemini_decode_parts(wire_reader *reader, const cJSON *parts, const gemini_tool_names *names,
-                        const forebay_ir_block **blocks, size_t *count);
+                        gemini_ordinals *ordinals, const forebay_ir_block **blocks, size_t *count);
 
 /** What a part is, by the member that says so, in the order the members are tried. */
 typedef enum gemini_part_kind {
@@ -57,9 +75,9 @@ typedef enum gemini_part_kind {
 
 gemini_part_kind gemini_part_kind_of(const cJSON *part);
 
-/** One part, an object, as a block. */
+/** One part, an object, as a block, as gemini_decode_parts reads each. */
 void gemini_decode_part(wire_reader *reader, const cJSON *part, const gemini_tool_names *names,
-                        forebay_ir_block *block);
+                        gemini_ordinals *ordinals, forebay_ir_block *block);
 
 /** The members of a part of `kind` its block does not read, as a record; NULL for none. */
 const spisor_value *gemini_part_extra(wire_reader *reader, const cJSON *part, gemini_part_kind kind);

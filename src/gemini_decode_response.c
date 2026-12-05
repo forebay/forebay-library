@@ -55,7 +55,9 @@ static void decode_content(wire_reader *reader, const cJSON *content, forebay_ir
         return;
     }
     const cJSON *parts = wire_member(content, "parts");
-    gemini_decode_parts(reader, parts, NULL, &response->content, &response->content_count);
+    gemini_ordinals ordinals;
+    gemini_ordinals_begin(reader, &ordinals, (size_t)cJSON_GetArraySize(wire_list(parts)));
+    gemini_decode_parts(reader, parts, NULL, &ordinals, &response->content, &response->content_count);
     if (parts == NULL) {
         wire_extensions_put_flag(reader, extensions, GEMINI_EXTENSION_PARTS_IS_ABSENT);
     }

@@ -18,6 +18,8 @@
 #define GEMINI_EXTENSION_INCLUDE_THOUGHTS_IS_ABSENT "$gemini.includeThoughtsIsAbsent"
 #define GEMINI_EXTENSION_THINKING_CONFIG_EXTRA "$gemini.thinkingConfigExtra"
 #define GEMINI_EXTENSION_GENERATION_CONFIG_EXTRA "$gemini.generationConfigExtra"
+#define GEMINI_EXTENSION_EMPTY_GENERATION_CONFIG "$gemini.emptyGenerationConfig"
+#define GEMINI_EXTENSION_SNAKE_CASE "$gemini.snakeCase"
 
 #define GEMINI_EXTENSION_ID_FROM_NAME "$gemini.idFromName"
 #define GEMINI_EXTENSION_NAME_RAW "$gemini.nameRaw"

@@ -93,7 +93,7 @@
           },
           {
             "kind": "tool_result",
-            "toolUseId": "lookup",
+            "toolUseId": "lookup#1",
             "content": [
               {
                 "kind": "text",

@@ -1,0 +1,60 @@
+{
+  "direction": "encodeRequest",
+  "input": {
+    "model": "",
+    "messages": [
+      {
+        "role": "user",
+        "content": [
+          {
+            "kind": "text",
+            "text": "hi"
+          }
+        ]
+      }
+    ],
+    "stream": false,
+    "tools": [
+      {
+        "name": "f",
+        "inputSchema": {}
+      }
+    ],
+    "extensions": {
+      "$gemini.modelIsAbsent": true,
+      "$gemini.toolsLayout": [
+        {
+          "declarations": 9223372036854775808
+        },
+        {
+          "declarations": 9223372036854775808
+        },
+        {
+          "declarations": 1
+        }
+      ]
+    }
+  },
+  "output": {
+    "contents": [
+      {
+        "role": "user",
+        "parts": [
+          {
+            "text": "hi"
+          }
+        ]
+      }
+    ],
+    "tools": [
+      {
+        "functionDeclarations": [
+          {
+            "name": "f",
+            "parameters": {}
+          }
+        ]
+      }
+    ]
+  }
+}
