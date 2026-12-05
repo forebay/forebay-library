@@ -15,7 +15,7 @@
  * breaks its header, and the byte form of a body.
  */
 
-#define REQUEST_VECTOR_COUNT 18
+#define REQUEST_VECTOR_COUNT 20
 #define RESPONSE_VECTOR_COUNT 16
 #define RATE_LIMIT_VECTOR_COUNT 21
 #define DECODE_VECTOR_COUNT 41
@@ -461,13 +461,13 @@ static const encode_case ENCODE_CASES[] = {
      "{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"b\"}]},{\"role\":\"user\",\"content\":\"c\"},"
      "{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"d\"}]},{\"role\":\"user\",\"content\":"
      "[{\"type\":\"text\",\"text\":\"e\"},{\"type\":\"text\",\"text\":\"f\"}]}]}"},
-    {"a thinking type is the recorded one when it is text, else what enabled says",
-     "{\"model\":\"m\",\"stream\":false,\"messages\":[],\"thinking\":{\"enabled\":false,\"budgetTokens\":5}}",
-     "{\"model\":\"m\",\"messages\":[],\"stream\":false,\"thinking\":{\"type\":\"disabled\",\"budget_tokens\":5}}"},
+    {"a thinking type is the recorded one when it is text, else what enabled and the budget say",
+     "{\"model\":\"m\",\"stream\":false,\"messages\":[],\"thinking\":{\"enabled\":true,\"budgetTokens\":5}}",
+     "{\"model\":\"m\",\"messages\":[],\"stream\":false,\"thinking\":{\"type\":\"enabled\",\"budget_tokens\":5}}"},
     {"a recorded thinking type of another kind is ignored",
-     "{\"model\":\"m\",\"stream\":false,\"messages\":[],\"thinking\":{\"enabled\":true},"
+     "{\"model\":\"m\",\"stream\":false,\"messages\":[],\"thinking\":{\"enabled\":true,\"budgetTokens\":2048},"
      "\"extensions\":{\"$anthropic.thinkingType\":5}}",
-     "{\"model\":\"m\",\"messages\":[],\"stream\":false,\"thinking\":{\"type\":\"enabled\"}}"},
+     "{\"model\":\"m\",\"messages\":[],\"stream\":false,\"thinking\":{\"type\":\"enabled\",\"budget_tokens\":2048}}"},
     {"a recorded thinking type is written",
      "{\"model\":\"m\",\"stream\":false,\"messages\":[],\"thinking\":{\"enabled\":true},"
      "\"extensions\":{\"$anthropic.thinkingType\":\"adaptive\"}}",
