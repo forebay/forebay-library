@@ -7,18 +7,40 @@
 
 /** $stopIsString and $systemIsString. */
 #define REQUEST_TRANSLATOR_KEYS 2
-/** $contentIsString and $contentIsNull. */
-#define MESSAGE_TRANSLATOR_KEYS 2
-/** $contentIsString. */
-#define RESULT_TRANSLATOR_KEYS 1
+/** $contentIsString, $contentIsNull or $contentIsAbsent. */
+#define CONTENT_TRANSLATOR_KEYS 1
+/** $functionExtraRaw. */
+#define FUNCTION_TRANSLATOR_KEYS 1
 
 static const char *const REQUEST_CONSUMED[] = {"model",       "messages", "tools", "tool_choice", "max_tokens",
                                                "temperature", "top_p",    "stop",  "stream"};
 static const char *const MESSAGE_CONSUMED[] = {"role", "content", "tool_calls", "reasoning_content"};
 static const char *const TOOL_MESSAGE_CONSUMED[] = {"role", "content", "tool_call_id"};
 static const char *const FUNCTION_CONSUMED[] = {"name", "description", "parameters"};
-static const char *const TOOL_CONSUMED[] = {"type", "function"};
+static const char *const FUNCTION_TOOL_CONSUMED[] = {"type", "function"};
+static const char *const OTHER_TOOL_CONSUMED[] = {"function"};
 static const char *const CHOICE_FUNCTION_CONSUMED[] = {"name"};
+
+/** The flag that says how a content arrived, NULL for parts, which need none. */
+static const char *shape_flag_of(openai_content_shape shape) {
+    switch (shape) {
+    case OPENAI_CONTENT_STRING:
+        return OPENAI_EXTENSION_CONTENT_IS_STRING;
+    case OPENAI_CONTENT_NULL:
+        return OPENAI_EXTENSION_CONTENT_IS_NULL;
+    case OPENAI_CONTENT_ABSENT:
+        return OPENAI_EXTENSION_CONTENT_IS_ABSENT;
+    default:
+        return NULL;
+    }
+}
+
+static void put_shape(wire_reader *reader, wire_extension_list *extensions, openai_content_shape shape) {
+    const char *flag = shape_flag_of(shape);
+    if (flag != NULL) {
+        wire_extensions_put_flag(reader, extensions, flag);
+    }
+}
 
 static int is_role(const cJSON *message, const char *role) {
     const char *text = wire_string(wire_member(message, "role"));
@@ -37,10 +59,8 @@ static void decode_tool_result(wire_reader *reader, const cJSON *wire, forebay_i
     result->kind = FOREBAY_IR_BLOCK_TOOL_RESULT;
     result->tool_use_id = wire_copy_text(reader, wire_string_or_empty(wire_member(wire, "tool_call_id")));
     wire_extension_list extensions;
-    wire_extensions_begin(reader, &extensions, RESULT_TRANSLATOR_KEYS, 0);
-    if (openai_decode_content(reader, content, blocks) == OPENAI_CONTENT_STRING) {
-        wire_extensions_put_flag(reader, &extensions, OPENAI_EXTENSION_CONTENT_IS_STRING);
-    }
+    wire_extensions_begin(reader, &extensions, CONTENT_TRANSLATOR_KEYS, 0);
+    put_shape(reader, &extensions, openai_decode_content(reader, content, blocks));
     result->content = blocks;
     result->content_count = count;
     result->extensions = wire_extensions_finish(reader, &extensions);
@@ -51,19 +71,14 @@ static void decode_tool_result(wire_reader *reader, const cJSON *wire, forebay_i
 static void decode_message(openai_reading *reading, const cJSON *wire, forebay_ir_message *message) {
     wire_reader *reader = &reading->reader;
     wire_extension_list extensions;
-    wire_extensions_begin(reader, &extensions, MESSAGE_TRANSLATOR_KEYS, (size_t)cJSON_GetArraySize(wire));
+    wire_extensions_begin(reader, &extensions, CONTENT_TRANSLATOR_KEYS, (size_t)cJSON_GetArraySize(wire));
     message->role = wire_copy_text(reader, wire_string_or_empty(wire_member(wire, "role")));
     if (is_role(wire, "tool")) {
         decode_tool_result(reader, wire, message);
         wire_extensions_put_unconsumed(reader, &extensions, wire, WIRE_KEYS_OF(TOOL_MESSAGE_CONSUMED));
     } else {
-        openai_content_shape shape =
-            openai_decode_message_blocks(reading, wire, &message->content, &message->content_count);
-        if (shape == OPENAI_CONTENT_STRING) {
-            wire_extensions_put_flag(reader, &extensions, OPENAI_EXTENSION_CONTENT_IS_STRING);
-        } else if (shape == OPENAI_CONTENT_NULL) {
-            wire_extensions_put_flag(reader, &extensions, OPENAI_EXTENSION_CONTENT_IS_NULL);
-        }
+        put_shape(reader, &extensions,
+                  openai_decode_message_blocks(reading, wire, &message->content, &message->content_count));
         wire_extensions_put_unconsumed(reader, &extensions, wire, WIRE_KEYS_OF(MESSAGE_CONSUMED));
     }
     message->extensions = wire_extensions_finish(reader, &extensions);
@@ -118,18 +133,39 @@ static void decode_messages(openai_reading *reading, const cJSON *messages, fore
     request->message_count = count;
 }
 
+/** Puts the members of a `function` besides `consumed` under $functionExtraRaw, as one record, when there is any. */
+static void put_function_extra(wire_reader *reader, wire_extension_list *extensions, const cJSON *function,
+                               const char *const *consumed, size_t consumed_count) {
+    wire_extension_list extra;
+    wire_extensions_begin(reader, &extra, 0, (size_t)cJSON_GetArraySize(function));
+    wire_extensions_put_unconsumed(reader, &extra, function, consumed, consumed_count);
+    const spisor_value *record = wire_extensions_finish(reader, &extra);
+    if (record != NULL) {
+        wire_extensions_put_value(reader, extensions, OPENAI_EXTENSION_FUNCTION_EXTRA_RAW, record);
+    }
+}
+
+static int is_function_tool(const cJSON *wire) {
+    const char *type = wire_string(wire_member(wire, "type"));
+    return type != NULL && strcmp(type, "function") == 0;
+}
+
+/** A tool; a `type` other than function is kept in its extensions with its other members, so writing restores it. */
 static void decode_tool(wire_reader *reader, const cJSON *wire, forebay_ir_tool *tool) {
     const cJSON *function = wire_map(wire_member(wire, "function"));
     const cJSON *parameters = wire_member(function, "parameters");
     wire_extension_list extensions;
-    wire_extensions_begin(reader, &extensions, 0,
-                          (size_t)cJSON_GetArraySize(function) + (size_t)cJSON_GetArraySize(wire));
+    wire_extensions_begin(reader, &extensions, FUNCTION_TRANSLATOR_KEYS, (size_t)cJSON_GetArraySize(wire));
     tool->name = wire_copy_text(reader, wire_string_or_empty(wire_member(function, "name")));
     tool->description = wire_copy_text(reader, wire_string(wire_member(function, "description")));
     tool->input_schema = parameters == NULL || cJSON_IsNull(parameters) ? wire_null_value()
                                                                          : wire_copy_value(reader, parameters);
-    wire_extensions_put_unconsumed(reader, &extensions, function, WIRE_KEYS_OF(FUNCTION_CONSUMED));
-    wire_extensions_put_unconsumed(reader, &extensions, wire, WIRE_KEYS_OF(TOOL_CONSUMED));
+    put_function_extra(reader, &extensions, function, WIRE_KEYS_OF(FUNCTION_CONSUMED));
+    if (is_function_tool(wire)) {
+        wire_extensions_put_unconsumed(reader, &extensions, wire, WIRE_KEYS_OF(FUNCTION_TOOL_CONSUMED));
+    } else {
+        wire_extensions_put_unconsumed(reader, &extensions, wire, WIRE_KEYS_OF(OTHER_TOOL_CONSUMED));
+    }
     tool->extensions = wire_extensions_finish(reader, &extensions);
 }
 
@@ -169,12 +205,11 @@ static const forebay_ir_tool_choice *decode_tool_choice(wire_reader *reader, con
     }
     const cJSON *function = wire_map(wire_member(named, "function"));
     wire_extension_list extensions;
-    wire_extensions_begin(reader, &extensions, 0,
-                          (size_t)cJSON_GetArraySize(function) + (size_t)cJSON_GetArraySize(named));
+    wire_extensions_begin(reader, &extensions, FUNCTION_TRANSLATOR_KEYS, (size_t)cJSON_GetArraySize(named));
     choice->type = "tool";
     choice->name = wire_copy_text(reader, wire_string(wire_member(function, "name")));
-    wire_extensions_put_unconsumed(reader, &extensions, function, WIRE_KEYS_OF(CHOICE_FUNCTION_CONSUMED));
-    wire_extensions_put_unconsumed(reader, &extensions, named, WIRE_KEYS_OF(TOOL_CONSUMED));
+    put_function_extra(reader, &extensions, function, WIRE_KEYS_OF(CHOICE_FUNCTION_CONSUMED));
+    wire_extensions_put_unconsumed(reader, &extensions, named, WIRE_KEYS_OF(FUNCTION_TOOL_CONSUMED));
     choice->extensions = wire_extensions_finish(reader, &extensions);
     return choice;
 }

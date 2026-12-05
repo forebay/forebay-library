@@ -73,7 +73,10 @@ openai_content_shape openai_decode_content(wire_reader *reader, const cJSON *con
         blocks[0].text = wire_copy_text(reader, content->valuestring);
         return OPENAI_CONTENT_STRING;
     }
-    if (content == NULL || cJSON_IsNull(content)) {
+    if (content == NULL) {
+        return OPENAI_CONTENT_ABSENT;
+    }
+    if (cJSON_IsNull(content)) {
         return OPENAI_CONTENT_NULL;
     }
     const cJSON *parts = wire_list(content);
@@ -86,13 +89,25 @@ openai_content_shape openai_decode_content(wire_reader *reader, const cJSON *con
     return OPENAI_CONTENT_PARTS;
 }
 
-/** The input of a tool call's arguments text, read as JSON; NULL when it is no JSON this library can read. */
+/**
+ * The input of a tool call's arguments text, read as JSON, "" the empty object a tool called with no arguments gets;
+ * NULL, the reading refused, for text that is no JSON this library can read.
+ */
 static const spisor_value *decode_arguments(openai_reading *reading, const char *arguments) {
+    if (arguments[0] == '\0') {
+        spisor_value *empty = wire_take(&reading->reader, 1, sizeof *empty);
+        if (empty != NULL) {
+            empty->kind = SPISOR_VALUE_RECORD;
+        }
+        return empty;
+    }
     int out_of_memory = 0;
     cJSON *parsed = spisor_parse_json_reporting((const uint8_t *)arguments, strlen(arguments), &out_of_memory);
     if (parsed == NULL) {
         reading->reader.out_of_memory |= out_of_memory;
-        reading->unreadable_arguments |= !out_of_memory;
+        if (!out_of_memory) {
+            reading->refused = &OPENAI_UNREADABLE_ARGUMENTS;
+        }
         return NULL;
     }
     const spisor_value *input = wire_copy_value(&reading->reader, parsed);
@@ -123,7 +138,7 @@ openai_content_shape openai_decode_message_blocks(openai_reading *reading, const
     *blocks = taken;
     *count = taken == NULL ? 0 : total;
     if (taken == NULL) {
-        return content == NULL || cJSON_IsNull(content) ? OPENAI_CONTENT_NULL : OPENAI_CONTENT_PARTS;
+        return OPENAI_CONTENT_PARTS;
     }
     if (reasoning != NULL) {
         taken[0].kind = FOREBAY_IR_BLOCK_THINKING;

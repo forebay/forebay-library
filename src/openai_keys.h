@@ -6,6 +6,8 @@
 #define OPENAI_EXTENSION_STOP_IS_STRING "$stopIsString"
 #define OPENAI_EXTENSION_CONTENT_IS_STRING "$contentIsString"
 #define OPENAI_EXTENSION_CONTENT_IS_NULL "$contentIsNull"
+#define OPENAI_EXTENSION_CONTENT_IS_ABSENT "$contentIsAbsent"
+#define OPENAI_EXTENSION_FUNCTION_EXTRA_RAW "$functionExtraRaw"
 #define OPENAI_EXTENSION_IMAGE_URL_RAW "$imageUrlRaw"
 
 #define OPENAI_EXTENSION_CHOICE_INDEX_RAW "$choiceIndexRaw"

@@ -8,8 +8,9 @@
  * @file
  * Fails every allocation of each openai vector's call, one at a time and from that one on, and requires each failure to
  * answer OUT_OF_MEMORY with every block released and the answer empty, or, where the failed allocation was not one the
- * call needed, the answer it gives without one. A stream feed that answers OUT_OF_MEMORY is fed again, since the header
- * says it leaves its handle as it was, so a single failure must still give the whole stream.
+ * call needed, the answer it gives without one; a vector the service refuses answers its refusal instead. A stream
+ * feed that answers OUT_OF_MEMORY is fed again, since the header says it leaves its handle as it was, so a single
+ * failure must still give the whole stream.
  */
 
 #define ATTEMPT_LIMIT 100000
@@ -25,8 +26,10 @@ static int fail_once(const openai_direction *direction, const openai_input *inpu
     spisor_status status = direction->call(input, &answer, &refusal);
     int failed = spisor_memory_failed();
     spisor_memory_fail_at(0);
+    int refused = expected == NULL && status == SPISOR_MALFORMED && refusal.detail != NULL &&
+                  openai_answer_is_blank(&answer, direction->answer_size);
     int answered = empty_unless_answered(status, &answer, direction->answer_size) == SPISOR_OUT_OF_MEMORY ||
-                   (status == SPISOR_OK && direction->matches(&answer, expected));
+                   refused || (expected != NULL && status == SPISOR_OK && direction->matches(&answer, expected));
     direction->release(&answer);
     openai_definition()->release_refusal(NULL, &refusal);
     int64_t leaked = spisor_memory_live_blocks() - baseline;
@@ -46,7 +49,7 @@ static void every_failure_of_vector(const char *path, allocation_failure_mode mo
     char label[1100];
     snprintf(label, sizeof label, "%s%s", path, allocation_failure_mode_name(mode));
     openai_input input = {0};
-    if (input_json == NULL || output == NULL || direction == NULL) {
+    if (input_json == NULL || (output == NULL && !openai_vector_is_refused(vector)) || direction == NULL) {
         support_fail(path, "not a vector with an input, an output and a direction this service has");
     } else if (!direction->read_input(input_json, &input)) {
         support_fail(label, "the input is not one the test reads");

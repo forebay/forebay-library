@@ -16,7 +16,8 @@
  * the IR and its `output` the wire body, compared as parsed JSON. A stream decode vector's `input` is the text chunks,
  * fed one per feed and then finished, and its `output` every event in order; a stream encode vector's `input` is the
  * events, written one per feed and then finished, and its `output` text chunks whose join is the whole text written,
- * compared byte for byte.
+ * compared byte for byte. A vector the service refuses has `refused` true in place of an `output`: its call answers
+ * MALFORMED, a refusal saying why, and an answer left empty.
  */
 
 static inline const forebay_openai_definition *openai_definition(void) {
@@ -448,6 +449,38 @@ static inline const openai_direction *openai_direction_named(const char *name) {
 
 static inline const openai_direction *openai_direction_of(const cJSON *vector) {
     return openai_direction_named(cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(vector, "direction")));
+}
+
+/** Whether every byte of an answer of `bytes` past its `size` is zero. */
+static inline int openai_answer_is_blank(const openai_answer *answer, size_t bytes) {
+    const unsigned char *byte = (const unsigned char *)answer;
+    for (size_t index = sizeof(uint32_t); index < bytes; index++) {
+        if (byte[index] != 0) {
+            return 0;
+        }
+    }
+    return 1;
+}
+
+/** Whether a vector is one the service refuses. */
+static inline int openai_vector_is_refused(const cJSON *vector) {
+    return cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(vector, "refused"));
+}
+
+/** Calls the direction on the input and requires MALFORMED, a refusal with a detail, and the answer left empty. */
+static inline void openai_check_refused(const openai_direction *direction, const char *label,
+                                        const openai_input *input) {
+    openai_answer answer;
+    spisor_refusal refusal = SPISOR_INIT(spisor_refusal);
+    openai_start_answer(direction, &answer);
+    spisor_status status = direction->call(input, &answer, &refusal);
+    if (status != SPISOR_MALFORMED || refusal.detail == NULL ||
+        !openai_answer_is_blank(&answer, direction->answer_size)) {
+        support_failf(label, "%s answered %d, not a MALFORMED refusal with the answer empty", direction->name,
+                      (int)status);
+    }
+    direction->release(&answer);
+    openai_definition()->release_refusal(NULL, &refusal);
 }
 
 /** Calls the direction on the input and requires OK with an answer that matches `expected`. */

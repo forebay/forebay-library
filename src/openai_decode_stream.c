@@ -2,10 +2,15 @@
 
 #include "openai_codec.h"
 #include "openai_stream.h"
+#include "spisor/allocation.h"
 #include "spisor/json_kind.h"
+#include "spisor/json_write.h"
 #include "wire_read.h"
 
 static const char DONE_PAYLOAD[] = "[DONE]";
+static const char INVALID_STREAM[] = "invalid_stream";
+static const char CONTENT_AFTER_FINISH[] = "the stream sent content after its finish reason";
+static const char ENDED_BEFORE_FINISH[] = "the stream ended before its finish reason";
 
 static const char *const ERROR_CONSUMED[] = {"type", "message"};
 
@@ -140,6 +145,47 @@ static void add_error(openai_decode_feed *feed, const cJSON *error) {
     event->extensions = wire_extensions_finish(&feed->reader, &extensions);
 }
 
+static void add_stream_error(openai_decode_feed *feed, const char *message) {
+    forebay_ir_event *event = add_event(feed, FOREBAY_IR_EVENT_ERROR);
+    if (event != NULL) {
+        event->error_type = INVALID_STREAM;
+        event->message = message;
+    }
+}
+
+/** Whether a delta carries content: reasoning, text or a tool call. */
+static int has_content(const cJSON *delta) {
+    return wire_string(wire_member(delta, "reasoning_content")) != NULL ||
+           wire_string(wire_member(delta, "content")) != NULL ||
+           wire_map_count(wire_list(wire_member(delta, "tool_calls"))) > 0;
+}
+
+/** Keeps the JSON text of a usage the message delta will carry, in place of one kept before; 0 out of memory. */
+static int keep_usage(openai_decode_feed *feed, const cJSON *usage) {
+    char *text = spisor_json_stringify(usage);
+    if (text == NULL) {
+        return 0;
+    }
+    if (feed->state.pending_usage != feed->held->pending_usage) {
+        spisor_memory_release(feed->state.pending_usage);
+    }
+    feed->state.pending_usage = text;
+    return 1;
+}
+
+static void read_usage(openai_decode_feed *feed, const cJSON *frame) {
+    const cJSON *wire = wire_member(frame, "usage");
+    if (openai_decode_usage(&feed->reader, wire, &feed->refused) != NULL && !keep_usage(feed, wire)) {
+        feed->reader.out_of_memory = 1;
+    }
+}
+
+/**
+ * A frame's events.
+ *
+ * @implNote Content after the finish reason is an error rather than a new block or a delta to the closed one: a
+ * finished choice has nothing more to say, so whatever follows is a broken stream, and is not guessed at.
+ */
 static void decode_frame(openai_decode_feed *feed, const cJSON *frame) {
     const cJSON *error = wire_map(wire_member(frame, "error"));
     if (error != NULL) {
@@ -149,19 +195,33 @@ static void decode_frame(openai_decode_feed *feed, const cJSON *frame) {
     const cJSON *choice = wire_map(cJSON_GetArrayItem(wire_list(wire_member(frame, "choices")), 0));
     const cJSON *delta = wire_map(wire_member(choice, "delta"));
     start_message(feed, frame, delta);
-    if (delta != NULL) {
+    if (feed->state.finished && has_content(delta)) {
+        add_stream_error(feed, CONTENT_AFTER_FINISH);
+    } else if (delta != NULL) {
         decode_delta(feed, delta);
     }
     const char *finish_reason = wire_string(wire_member(choice, "finish_reason"));
     if (finish_reason != NULL) {
         close_open_blocks(feed);
+        feed->state.finished = 1;
         feed->state.pending_stop_reason = openai_stop_reason_to_ir(finish_reason);
     }
-    const forebay_ir_usage *usage = openai_decode_usage(&feed->reader, wire_member(frame, "usage"));
-    if (usage != NULL) {
-        feed->state.pending_usage = *usage;
-        feed->state.has_pending_usage = 1;
+    read_usage(feed, frame);
+}
+
+/** The usage the message delta carries, read again from its kept text into this feed's storage; NULL for none. */
+static const forebay_ir_usage *pending_usage(openai_decode_feed *feed) {
+    const char *text = feed->state.pending_usage;
+    if (text == NULL) {
+        return NULL;
     }
+    int out_of_memory = 0;
+    cJSON *wire = spisor_parse_json_reporting((const uint8_t *)text, strlen(text), &out_of_memory);
+    const openai_refusal *refused = NULL;
+    const forebay_ir_usage *usage = openai_decode_usage(&feed->reader, wire, &refused);
+    feed->reader.out_of_memory |= out_of_memory;
+    cJSON_Delete(wire);
+    return usage;
 }
 
 /**
@@ -174,12 +234,8 @@ static void finish_message(openai_decode_feed *feed) {
     if (!feed->state.message_delta_sent) {
         feed->state.message_delta_sent = 1;
         close_open_blocks(feed);
+        const forebay_ir_usage *usage = pending_usage(feed);
         forebay_ir_event *delta = add_event(feed, FOREBAY_IR_EVENT_MESSAGE_DELTA);
-        forebay_ir_usage *usage =
-            feed->state.has_pending_usage ? wire_take(&feed->reader, 1, sizeof *usage) : NULL;
-        if (usage != NULL) {
-            *usage = feed->state.pending_usage;
-        }
         if (delta != NULL) {
             delta->stop_reason = feed->state.pending_stop_reason;
             delta->usage = usage;
@@ -191,6 +247,7 @@ static void finish_message(openai_decode_feed *feed) {
 void openai_decode_payload(openai_decode_feed *feed, const char *payload, size_t length) {
     if (length == sizeof DONE_PAYLOAD - 1 && memcmp(payload, DONE_PAYLOAD, length) == 0) {
         finish_message(feed);
+        feed->state.ended = 1;
         return;
     }
     int out_of_memory = 0;
@@ -200,4 +257,16 @@ void openai_decode_payload(openai_decode_feed *feed, const char *payload, size_t
         decode_frame(feed, frame);
     }
     cJSON_Delete(frame);
+}
+
+void openai_decode_end(openai_decode_feed *feed) {
+    if (feed->state.ended) {
+        return;
+    }
+    feed->state.ended = 1;
+    if (feed->state.finished) {
+        finish_message(feed);
+    } else {
+        add_stream_error(feed, ENDED_BEFORE_FINISH);
+    }
 }

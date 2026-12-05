@@ -1,0 +1,53 @@
+{
+  "direction": "encodeRequest",
+  "input": {
+    "model": "gpt-4o",
+    "messages": [
+      {
+        "role": "user",
+        "content": [
+          {
+            "kind": "text",
+            "text": "hi"
+          }
+        ],
+        "extensions": {
+          "$contentIsString": true
+        }
+      }
+    ],
+    "tools": [
+      {
+        "name": "",
+        "inputSchema": null,
+        "extensions": {
+          "type": "custom",
+          "custom": {
+            "name": "code_exec",
+            "description": "runs code"
+          }
+        }
+      }
+    ],
+    "stream": false
+  },
+  "output": {
+    "model": "gpt-4o",
+    "messages": [
+      {
+        "role": "user",
+        "content": "hi"
+      }
+    ],
+    "tools": [
+      {
+        "type": "custom",
+        "custom": {
+          "name": "code_exec",
+          "description": "runs code"
+        }
+      }
+    ],
+    "stream": false
+  }
+}

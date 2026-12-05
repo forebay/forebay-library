@@ -3,8 +3,8 @@
 #include "wire_read.h"
 
 /**
- * $choiceIndexRaw, $finishReasonRaw, $messageRoleRaw, $contentIsString, $messageExtraRaw, $choiceExtraRaw and
- * $extraChoicesRaw.
+ * $choiceIndexRaw, $finishReasonRaw, $messageRoleRaw, $contentIsString or $contentIsAbsent, $messageExtraRaw,
+ * $choiceExtraRaw and $extraChoicesRaw.
  */
 #define RESPONSE_TRANSLATOR_KEYS 7
 
@@ -28,9 +28,12 @@ static void decode_message(openai_reading *reading, const cJSON *message, foreba
                            wire_extension_list *extensions) {
     wire_reader *reader = &reading->reader;
     wire_extensions_put_json(reader, extensions, OPENAI_EXTENSION_MESSAGE_ROLE_RAW, wire_member(message, "role"));
-    if (openai_decode_message_blocks(reading, message, &response->content, &response->content_count) ==
-        OPENAI_CONTENT_STRING) {
+    openai_content_shape shape =
+        openai_decode_message_blocks(reading, message, &response->content, &response->content_count);
+    if (shape == OPENAI_CONTENT_STRING) {
         wire_extensions_put_flag(reader, extensions, OPENAI_EXTENSION_CONTENT_IS_STRING);
+    } else if (shape == OPENAI_CONTENT_ABSENT) {
+        wire_extensions_put_flag(reader, extensions, OPENAI_EXTENSION_CONTENT_IS_ABSENT);
     }
     put_leftovers(reader, extensions, OPENAI_EXTENSION_MESSAGE_EXTRA_RAW, message, WIRE_KEYS_OF(MESSAGE_CONSUMED));
 }
@@ -72,7 +75,7 @@ static void decode_members(openai_reading *reading, const cJSON *root, forebay_i
     wire_extensions_begin(reader, &extensions, RESPONSE_TRANSLATOR_KEYS, (size_t)cJSON_GetArraySize(root));
     response->id = wire_copy_text(reader, wire_string_or_empty(wire_member(root, "id")));
     response->model = wire_copy_text(reader, wire_string_or_empty(wire_member(root, "model")));
-    response->usage = openai_decode_usage(reader, wire_member(root, "usage"));
+    response->usage = openai_decode_usage(reader, wire_member(root, "usage"), &reading->refused);
     const cJSON *choices = wire_list(wire_member(root, "choices"));
     const cJSON *first = wire_map(cJSON_GetArrayItem(choices, 0));
     if (first != NULL) {

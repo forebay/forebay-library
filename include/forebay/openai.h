@@ -14,14 +14,16 @@
  * 0 to 2^53 reads as absent where a count is read, an item of a list that is no object is skipped, and every member
  * nothing consumed is kept in the `extensions` of its owner, so writing the IR back restores it. A key beginning with
  * `$` in `extensions` is the service's own note, such as `$contentIsString` or `$finishReasonRaw`, and never reaches a
- * written body, except on a tool and a named tool choice, whose extensions are written whole into its `function`.
+ * written body.
  *
  * A finish reason reads as an IR stop reason: `stop` as `end_turn`, `length` as `max_tokens`, `tool_calls` as
  * `tool_use`, any other and none as `error`; and is written back the other way, any other IR reason as `stop`. Usage
- * reads `prompt_tokens` as input, `completion_tokens` as output, `total_tokens` as the total,
- * `prompt_tokens_details.cached_tokens` as cache read input and `completion_tokens_details.reasoning_tokens` as
- * reasoning, and is written back the same way, each count only when present. An image part's URL that is a
- * `data:<media type>;base64,<data>` URL reads as the image's media type and data, any other as its `url`.
+ * reads `completion_tokens` as output, `total_tokens` as the total, `prompt_tokens_details.cached_tokens` as cache read
+ * input, `prompt_tokens` less the cached tokens as input, since the IR's input counts no cache read, and
+ * `completion_tokens_details.reasoning_tokens` as reasoning; every other member is kept in the usage's `extensions`, a
+ * `*_details` member's under a record of that name. It is written back the same way, `prompt_tokens` the input and the
+ * cache reads together, each count only when present. An image part's URL that is a `data:<media type>;base64,<data>`
+ * URL reads as the image's media type and data, any other as its `url`.
  */
 
 #include <stddef.h>
@@ -124,10 +126,11 @@ typedef struct forebay_openai_stream_encode_argument {
  * The openai service. Every operation answers MALFORMED, before it allocates, for an argument or an answer absent or
  * short of its first shape, an answer that is not empty and `bytes` NULL beside a nonzero `length`; MALFORMED, with the
  * refusal saying what to repair, for a body that is not JSON this library can read (a string holding a NUL, `\u0000`,
- * among it), for a tool call whose `function.arguments` is not such JSON, and for an IR that breaks the rule its header
- * states (a required text NULL, an array NULL beside a nonzero count, a block or event kind the header does not name, a
- * value tree spisor_value_check refuses); and OUT_OF_MEMORY, with the answer empty. A number that is not finite
- * (`1e400`) reads as null. First shape ends at `release_refusal`.
+ * among it), for a tool call whose `function.arguments` is neither "" nor such JSON, for a usage whose cached tokens
+ * are more than its prompt tokens, and for an IR that breaks the rule its header states (a required text NULL, an array
+ * NULL beside a nonzero count, a block or event kind the header does not name, a value tree spisor_value_check
+ * refuses); and OUT_OF_MEMORY, with the answer empty. A number that is not finite (`1e400`) reads as null. First shape
+ * ends at `release_refusal`.
  */
 typedef struct forebay_openai_definition {
     uint32_t size;
@@ -135,15 +138,18 @@ typedef struct forebay_openai_definition {
     /**
      * A body to an IR request. Each `system` message is lifted out of `messages` into `system`, its blocks appended in
      * order, and `$systemIsString` set on the request when one's content was a string. A message's string `content` is
-     * one text block with `$contentIsString` set, and a `content` that is null or absent sets `$contentIsNull`; an
-     * array is its parts, `text` a text block, `image_url` an image block whose other `image_url` members are kept in
-     * `$imageUrlRaw`, any other an unknown block. A `tool` message is one tool result block of its `tool_call_id`,
-     * holding the content. An assistant's `reasoning_content` is a thinking block before the content and each of its
-     * `tool_calls` a tool use block after it, the input the `function.arguments` text read as JSON (null when absent).
-     * A string `stop` is one stop sequence with `$stopIsString` set, a list each item as JavaScript's String writes it.
-     * `tool_choice` `auto` and `none` are as they are, `required` is `any`, an object naming a function is `tool` with
-     * that name, and any other string is kept as the type. A JSON root that is not an object reads as a request with
-     * model "" and nothing else.
+     * one text block with `$contentIsString` set, a null one sets `$contentIsNull` and an absent one
+     * `$contentIsAbsent`; an array is its parts, `text` a text block, `image_url` an image block whose other
+     * `image_url` members are kept in `$imageUrlRaw`, any other an unknown block. A `tool` message is one tool result
+     * block of its `tool_call_id`, holding the content, its shape flagged on the block as a message's is. An
+     * assistant's `reasoning_content` is a thinking block before the content and each of its `tool_calls` a tool use
+     * block after it, the input the `function.arguments` text read as JSON (null when absent, the empty object when
+     * ""). A tool's `function` gives its name, description and parameters, the function's other members kept in
+     * `$functionExtraRaw` and the tool's own in its extensions, a `type` other than `function` among them; a named
+     * `tool_choice` keeps its members apart alike. A string `stop` is one stop sequence with `$stopIsString` set, a
+     * list each item as JavaScript's String writes it. `tool_choice` `auto` and `none` are as they are, `required` is
+     * `any`, an object naming a function is `tool` with that name, and any other string is kept as the type. A JSON
+     * root that is not an object reads as a request with model "" and nothing else.
      */
     spisor_status (*decode_request)(void *context, const forebay_openai_body_argument *argument,
                                     forebay_openai_request_answer *answer, spisor_refusal *refusal);
@@ -152,7 +158,9 @@ typedef struct forebay_openai_definition {
      * each message, a thinking block's text as `reasoning_content` and tool use blocks as `tool_calls`, blocks with no
      * content part shape left out), `tools`, `tool_choice`, `max_tokens`, `temperature`, `top_p`, `stop`, `stream`,
      * then the request's own extensions. A content is written as a string where it was read from one and is still one
-     * plain text block, and as null where it was read null and nothing remains.
+     * plain text block, as null where it was read null and nothing remains, and left out where it was absent and
+     * nothing remains. A tool whose extensions name a `type` is written as its extensions alone; any other is a
+     * `function` with its `$functionExtraRaw` members, its own extensions beside.
      */
     spisor_status (*encode_request)(void *context, const forebay_openai_encode_request_argument *argument,
                                     forebay_openai_body_answer *answer, spisor_refusal *refusal);
@@ -161,8 +169,9 @@ typedef struct forebay_openai_definition {
      * content and its tool calls as a request's assistant message reads them, and the finish reason the stop reason.
      * The choice's `index` (`$choiceIndexRaw`), its finish reason as the wire wrote it (`$finishReasonRaw`), the
      * message's `role` (`$messageRoleRaw`), the choice's and the message's other members (`$choiceExtraRaw`,
-     * `$messageExtraRaw`) and every later choice (`$extraChoicesRaw`) are kept so writing restores them. A JSON root
-     * that is not an object reads as a response with id and model "", stop reason "error" and nothing else.
+     * `$messageExtraRaw`) and every later choice (`$extraChoicesRaw`) are kept so writing restores them, and an absent
+     * content sets `$contentIsAbsent`, which writing leaves out where a null one is null. A JSON root that is not an
+     * object reads as a response with id and model "", stop reason "error" and nothing else.
      */
     spisor_status (*decode_response)(void *context, const forebay_openai_body_argument *argument,
                                      forebay_openai_response_answer *answer, spisor_refusal *refusal);
@@ -185,16 +194,19 @@ typedef struct forebay_openai_definition {
      * `reasoning_content` streams into a thinking block, `content` into a text block, and each tool call into a tool
      * use block per its `index` (0 when absent), its first fragment carrying the id and name; each block opens on its
      * first fragment, numbered in the order they open. A `finish_reason` closes every open block in that order and is
-     * the stop reason, and the last `usage` any frame carries is the usage. A frame holding an `error` object is an
-     * error event of its `type` and `message`, its other members kept in `extensions`. `[DONE]` closes what is open,
-     * writes the message delta once and the message stop. MALFORMED when `decoder` is NULL.
+     * the stop reason, and the last `usage` any frame carries is the usage. A delta carrying content after the finish
+     * reason is an error event of type `invalid_stream`, never a delta to a closed block. A frame holding an `error`
+     * object is an error event of its `type` and `message`, its other members kept in `extensions`. `[DONE]` closes
+     * what is open, writes the message delta once and the message stop. MALFORMED when `decoder` is NULL, and, the
+     * decoder left as it was, for a usage refused as a body's is.
      */
     spisor_status (*stream_decode)(void *context, const forebay_openai_stream_decode_argument *argument,
                                    forebay_openai_events_answer *answer, spisor_refusal *refusal);
     /**
      * Feeds a last piece, possibly empty, then ends the stream: an unterminated last line and a frame with no blank
-     * line after it yield their events as a complete one would. The decoder is left as it was after the last frame, so
-     * a stream with no `[DONE]` writes no message stop.
+     * line after it yield their events as a complete one would. A stream that had no `[DONE]` then writes the message
+     * delta and stop when it had a finish reason, and an error event of type `invalid_stream` naming the truncation
+     * when it had none; a stream that ended yields nothing more.
      */
     spisor_status (*stream_decode_finish)(void *context, const forebay_openai_stream_decode_argument *argument,
                                           forebay_openai_events_answer *answer, spisor_refusal *refusal);

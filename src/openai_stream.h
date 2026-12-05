@@ -8,21 +8,27 @@
 #include "forebay/ir.h"
 #include "forebay/openai.h"
 #include "index_map.h"
+#include "openai_codec.h"
 #include "sse_frames.h"
 #include "wire_reader.h"
 #include "wire_writer.h"
 
 /**
- * What a stream being read remembers between frames: whether the message started and its delta was written, the stop
- * reason and usage the message delta will carry, the next block index, the open text and thinking blocks, the block of
- * each tool call index, and the open blocks in the order they opened.
+ * What a stream being read remembers between frames: whether the message started, a finish reason came, its delta was
+ * written and the stream ended, the stop reason the message delta will carry and the JSON text of the usage it will,
+ * read again in the feed that writes it, the next block index, the open text and thinking blocks, the block of each
+ * tool call index, and the open blocks in the order they opened.
+ *
+ * @implNote The usage is kept as text, not as IR, because an IR usage's extensions live in the storage of the feed that
+ * read it, which its answer's release frees before a later feed writes the message delta.
  */
 typedef struct openai_decode_state {
     uint32_t message_started;
+    uint32_t finished;
     uint32_t message_delta_sent;
+    uint32_t ended;
     const char *pending_stop_reason;
-    uint32_t has_pending_usage;
-    forebay_ir_usage pending_usage;
+    char *pending_usage;
     uint64_t next_block_index;
     uint32_t has_text_block;
     uint64_t text_block_index;
@@ -47,10 +53,17 @@ typedef struct openai_decode_feed {
     byte_buffer events;
     openai_decode_state state;
     const openai_decode_state *held;
+    const openai_refusal *refused;
 } openai_decode_feed;
 
 /** Adds the events of one frame's payload, `length` bytes of text, to the feed. */
 void openai_decode_payload(openai_decode_feed *feed, const char *payload, size_t length);
+
+/**
+ * Adds what the end of the stream yields when no `[DONE]` came: the message delta and stop after a finish reason, else
+ * an error naming the truncation; nothing once the stream ended.
+ */
+void openai_decode_end(openai_decode_feed *feed);
 
 /**
  * What a stream being written remembers between events: the message start's `id` and `model`, each chunk carries,

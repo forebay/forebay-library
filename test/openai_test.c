@@ -5,22 +5,25 @@
 /**
  * @file
  * The openai service through its definition: every vector in its direction, a stream decode vector's text also fed
- * split in two at every byte and one byte at a time, then the cases no vector writes: bodies that are no JSON, a tool
- * call's arguments that are no JSON, an IR that breaks its header, and misused arguments and handles.
+ * split in two at every byte and one byte at a time, then the cases no vector writes: bodies that are no JSON, an IR
+ * that breaks its header, and misused arguments and handles.
  */
 
-#define VECTOR_COUNT 38
+#define VECTOR_COUNT 59
 
 static void run_vector(const char *path) {
     cJSON *vector = spisor_vector_read(path);
     const cJSON *input_json = cJSON_GetObjectItemCaseSensitive(vector, "input");
     const cJSON *output = cJSON_GetObjectItemCaseSensitive(vector, "output");
     const openai_direction *direction = openai_direction_of(vector);
+    int refused = openai_vector_is_refused(vector);
     openai_input input = {0};
-    if (vector == NULL || input_json == NULL || output == NULL || direction == NULL) {
-        support_fail(path, "not a vector with an input, an output and a direction this service has");
+    if (vector == NULL || input_json == NULL || (output == NULL && !refused) || direction == NULL) {
+        support_fail(path, "not a vector with an input, an output or a refusal, and a direction this service has");
     } else if (!direction->read_input(input_json, &input)) {
         support_fail(path, "the input is not one the test reads");
+    } else if (refused) {
+        openai_check_refused(direction, path, &input);
     } else {
         openai_check_direction(direction, path, &input, output);
         if (strcmp(direction->name, "decodeStream") == 0) {
@@ -86,11 +89,6 @@ static void bodies_that_cannot_be_read_are_refused(void) {
     refused_body("text that is not JSON", "{\"model\":");
     refused_body("an empty body", "");
     refused_body("a string holding a NUL", "{\"model\":\"a\\u0000b\"}");
-    refused_body("a request whose tool call arguments are not JSON",
-                 "{\"messages\":[{\"role\":\"assistant\",\"tool_calls\":[{\"id\":\"c\",\"function\":{\"name\":\"f\","
-                 "\"arguments\":\"{\\\"a\\\":\"}}]}],"
-                 "\"choices\":[{\"message\":{\"role\":\"assistant\",\"tool_calls\":[{\"id\":\"c\",\"function\":{"
-                 "\"name\":\"f\",\"arguments\":\"\"}}]}}]}");
 }
 
 static void an_ir_breaking_its_header_is_refused(void) {
