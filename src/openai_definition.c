@@ -1,8 +1,8 @@
 #include "forebay/openai.h"
+#include "body_read.h"
 #include "ir_check.h"
 #include "openai_codec.h"
 #include "openai_operations.h"
-#include "spisor/json_kind.h"
 #include "wire_body.h"
 #include "wire_refusal.h"
 
@@ -12,49 +12,12 @@
 #define ENCODE_REQUEST_SHAPE SPISOR_SHAPE_THROUGH(forebay_openai_encode_request_argument, request)
 #define ENCODE_RESPONSE_SHAPE SPISOR_SHAPE_THROUGH(forebay_openai_encode_response_argument, response)
 
-static spisor_status refuse_not_json(spisor_refusal *refusal) {
-    static const char detail[] =
-        "the body is not JSON this library can read: it must be UTF-8 JSON text "
-        "in which no string holds a NUL (\\u0000)";
-    return spisor_refuse_as(refusal, SPISOR_MALFORMED, detail, "send a JSON body without a NUL in any string");
-}
-
-
-typedef const void *(*body_reader)(openai_reading *reading, const cJSON *root);
-
-static const void *read_request(openai_reading *reading, const cJSON *root) {
+static const void *read_request(body_reading *reading, const cJSON *root) {
     return openai_decode_request(reading, root);
 }
 
-static const void *read_response(openai_reading *reading, const cJSON *root) {
+static const void *read_response(body_reading *reading, const cJSON *root) {
     return openai_decode_response(reading, root);
-}
-
-/** Reads a body with `read`; `*result` and `*storage` are set only when the status is OK. */
-static spisor_status decode_body(const forebay_openai_body_argument *argument, body_reader read, const void **result,
-                                 void **storage, spisor_refusal *refusal) {
-    if (argument->bytes == NULL && argument->length > 0) {
-        return wire_refuse_bytes(refusal);
-    }
-    static const uint8_t no_bytes[1] = {0};
-    int out_of_memory = 0;
-    cJSON *root = spisor_parse_json_reporting(argument->bytes == NULL ? no_bytes : argument->bytes, argument->length,
-                                              &out_of_memory);
-    if (root == NULL) {
-        return out_of_memory ? SPISOR_OUT_OF_MEMORY : refuse_not_json(refusal);
-    }
-    void *chain = NULL;
-    openai_reading reading = {{&chain, 0}, NULL};
-    const void *decoded = read(&reading, root);
-    cJSON_Delete(root);
-    if (decoded == NULL || reading.refused != NULL) {
-        forebay_storage_release(chain);
-        return decoded == NULL ? SPISOR_OUT_OF_MEMORY
-                               : wire_refuse_reason(refusal, reading.refused);
-    }
-    *result = decoded;
-    *storage = chain;
-    return SPISOR_OK;
 }
 
 static spisor_status decode_request(void *context, const forebay_openai_body_argument *argument,
@@ -65,7 +28,8 @@ static spisor_status decode_request(void *context, const forebay_openai_body_arg
         return spisor_refuse_shape(refusal, "openai's decode_request");
     }
     const void *request = NULL;
-    spisor_status status = decode_body(argument, read_request, &request, &answer->storage, refusal);
+    spisor_status status =
+        body_read(argument->bytes, argument->length, read_request, &request, &answer->storage, refusal);
     answer->request = status == SPISOR_OK ? request : NULL;
     return status;
 }
@@ -78,7 +42,8 @@ static spisor_status decode_response(void *context, const forebay_openai_body_ar
         return spisor_refuse_shape(refusal, "openai's decode_response");
     }
     const void *response = NULL;
-    spisor_status status = decode_body(argument, read_response, &response, &answer->storage, refusal);
+    spisor_status status =
+        body_read(argument->bytes, argument->length, read_response, &response, &answer->storage, refusal);
     answer->response = status == SPISOR_OK ? response : NULL;
     return status;
 }

@@ -68,7 +68,7 @@ static void decode_tool_result(wire_reader *reader, const cJSON *wire, forebay_i
     message->content_count = 1;
 }
 
-static void decode_message(openai_reading *reading, const cJSON *wire, forebay_ir_message *message) {
+static void decode_message(body_reading *reading, const cJSON *wire, forebay_ir_message *message) {
     wire_reader *reader = &reading->reader;
     wire_extension_list extensions;
     wire_extensions_begin(reader, &extensions, CONTENT_TRANSLATOR_KEYS, (size_t)cJSON_GetArraySize(wire));
@@ -113,7 +113,7 @@ static void decode_system(wire_reader *reader, const cJSON *messages, forebay_ir
     request->system_count = count;
 }
 
-static void decode_messages(openai_reading *reading, const cJSON *messages, forebay_ir_request *request) {
+static void decode_messages(body_reading *reading, const cJSON *messages, forebay_ir_request *request) {
     size_t count = 0;
     const cJSON *item = NULL;
     cJSON_ArrayForEach(item, messages) {
@@ -252,7 +252,7 @@ static void decode_stop(wire_reader *reader, const cJSON *stop, forebay_ir_reque
     }
 }
 
-static void decode_members(openai_reading *reading, const cJSON *root, forebay_ir_request *request) {
+static void decode_members(body_reading *reading, const cJSON *root, forebay_ir_request *request) {
     wire_reader *reader = &reading->reader;
     wire_extension_list extensions;
     wire_extensions_begin(reader, &extensions, REQUEST_TRANSLATOR_KEYS, (size_t)cJSON_GetArraySize(root));
@@ -274,7 +274,7 @@ static void decode_members(openai_reading *reading, const cJSON *root, forebay_i
     request->extensions = wire_extensions_finish(reader, &extensions);
 }
 
-const forebay_ir_request *openai_decode_request(openai_reading *reading, const cJSON *root) {
+const forebay_ir_request *openai_decode_request(body_reading *reading, const cJSON *root) {
     forebay_ir_request *request = wire_take(&reading->reader, 1, sizeof *request);
     if (request == NULL) {
         return NULL;

@@ -24,7 +24,7 @@ static void put_leftovers(wire_reader *reader, wire_extension_list *extensions, 
     }
 }
 
-static void decode_message(openai_reading *reading, const cJSON *message, forebay_ir_response *response,
+static void decode_message(body_reading *reading, const cJSON *message, forebay_ir_response *response,
                            wire_extension_list *extensions) {
     wire_reader *reader = &reading->reader;
     wire_extensions_put_json(reader, extensions, OPENAI_EXTENSION_MESSAGE_ROLE_RAW, wire_member(message, "role"));
@@ -38,7 +38,7 @@ static void decode_message(openai_reading *reading, const cJSON *message, foreba
     put_leftovers(reader, extensions, OPENAI_EXTENSION_MESSAGE_EXTRA_RAW, message, WIRE_KEYS_OF(MESSAGE_CONSUMED));
 }
 
-static void decode_choice(openai_reading *reading, const cJSON *choice, forebay_ir_response *response,
+static void decode_choice(body_reading *reading, const cJSON *choice, forebay_ir_response *response,
                           wire_extension_list *extensions) {
     wire_reader *reader = &reading->reader;
     const cJSON *finish_reason = wire_member(choice, "finish_reason");
@@ -69,7 +69,7 @@ static void put_extra_choices(wire_reader *reader, const cJSON *choices, wire_ex
     wire_extensions_put_value(reader, extensions, OPENAI_EXTENSION_EXTRA_CHOICES_RAW, &rest);
 }
 
-static void decode_members(openai_reading *reading, const cJSON *root, forebay_ir_response *response) {
+static void decode_members(body_reading *reading, const cJSON *root, forebay_ir_response *response) {
     wire_reader *reader = &reading->reader;
     wire_extension_list extensions;
     wire_extensions_begin(reader, &extensions, RESPONSE_TRANSLATOR_KEYS, (size_t)cJSON_GetArraySize(root));
@@ -86,7 +86,7 @@ static void decode_members(openai_reading *reading, const cJSON *root, forebay_i
     response->extensions = wire_extensions_finish(reader, &extensions);
 }
 
-const forebay_ir_response *openai_decode_response(openai_reading *reading, const cJSON *root) {
+const forebay_ir_response *openai_decode_response(body_reading *reading, const cJSON *root) {
     forebay_ir_response *response = wire_take(&reading->reader, 1, sizeof *response);
     if (response == NULL) {
         return NULL;
