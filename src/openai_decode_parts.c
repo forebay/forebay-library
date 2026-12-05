@@ -1,0 +1,139 @@
+#include <string.h>
+
+#include "data_url.h"
+#include "openai_codec.h"
+#include "spisor/json_kind.h"
+#include "wire_read.h"
+
+/** $imageUrlRaw. */
+#define IMAGE_TRANSLATOR_KEYS 1
+
+static const char *const IMAGE_URL_CONSUMED[] = {"url"};
+
+static void decode_image_url(wire_reader *reader, const cJSON *image_url, forebay_ir_block *block) {
+    const char *url = wire_string(wire_member(image_url, "url"));
+    size_t media_type_length = 0;
+    const char *data = NULL;
+    if (data_url_split(url, &media_type_length, &data)) {
+        char *media_type = wire_take(reader, media_type_length + 1, 1);
+        if (media_type != NULL) {
+            memcpy(media_type, url + strlen("data:"), media_type_length);
+            block->media_type = media_type;
+        }
+        block->data = wire_copy_text(reader, data);
+    } else {
+        block->url = wire_copy_text(reader, url);
+    }
+}
+
+static void decode_image(wire_reader *reader, const cJSON *part, forebay_ir_block *block) {
+    block->kind = FOREBAY_IR_BLOCK_IMAGE;
+    block->media_type = "";
+    const cJSON *image_url = wire_map(wire_member(part, "image_url"));
+    if (image_url == NULL) {
+        return;
+    }
+    decode_image_url(reader, image_url, block);
+    wire_extension_list extra;
+    wire_extensions_begin(reader, &extra, 0, (size_t)cJSON_GetArraySize(image_url));
+    wire_extensions_put_unconsumed(reader, &extra, image_url, WIRE_KEYS_OF(IMAGE_URL_CONSUMED));
+    const spisor_value *extra_record = wire_extensions_finish(reader, &extra);
+    if (extra_record == NULL) {
+        return;
+    }
+    wire_extension_list extensions;
+    wire_extensions_begin(reader, &extensions, IMAGE_TRANSLATOR_KEYS, 0);
+    wire_extensions_put_value(reader, &extensions, OPENAI_EXTENSION_IMAGE_URL_RAW, extra_record);
+    block->extensions = wire_extensions_finish(reader, &extensions);
+}
+
+static void decode_part(wire_reader *reader, const cJSON *part, forebay_ir_block *block) {
+    const char *type = wire_string(wire_member(part, "type"));
+    if (type != NULL && strcmp(type, "text") == 0) {
+        block->kind = FOREBAY_IR_BLOCK_TEXT;
+        block->text = wire_copy_text(reader, wire_string_or_empty(wire_member(part, "text")));
+    } else if (type != NULL && strcmp(type, "image_url") == 0) {
+        decode_image(reader, part, block);
+    } else {
+        block->kind = FOREBAY_IR_BLOCK_UNKNOWN;
+        block->raw = wire_copy_value(reader, part);
+    }
+}
+
+size_t openai_content_block_count(const cJSON *content) {
+    if (cJSON_IsString(content)) {
+        return 1;
+    }
+    return wire_map_count(wire_list(content));
+}
+
+openai_content_shape openai_decode_content(wire_reader *reader, const cJSON *content, forebay_ir_block *blocks) {
+    if (cJSON_IsString(content)) {
+        blocks[0].kind = FOREBAY_IR_BLOCK_TEXT;
+        blocks[0].text = wire_copy_text(reader, content->valuestring);
+        return OPENAI_CONTENT_STRING;
+    }
+    if (content == NULL || cJSON_IsNull(content)) {
+        return OPENAI_CONTENT_NULL;
+    }
+    const cJSON *parts = wire_list(content);
+    size_t count = wire_map_count(parts);
+    const cJSON *part = NULL;
+    for (size_t index = 0; index < count; index++) {
+        part = wire_next_map(parts, part);
+        decode_part(reader, part, &blocks[index]);
+    }
+    return OPENAI_CONTENT_PARTS;
+}
+
+/** The input of a tool call's arguments text, read as JSON; NULL when it is no JSON this library can read. */
+static const spisor_value *decode_arguments(openai_reading *reading, const char *arguments) {
+    int out_of_memory = 0;
+    cJSON *parsed = spisor_parse_json_reporting((const uint8_t *)arguments, strlen(arguments), &out_of_memory);
+    if (parsed == NULL) {
+        reading->reader.out_of_memory |= out_of_memory;
+        reading->unreadable_arguments |= !out_of_memory;
+        return NULL;
+    }
+    const spisor_value *input = wire_copy_value(&reading->reader, parsed);
+    cJSON_Delete(parsed);
+    return input;
+}
+
+static void decode_tool_call(openai_reading *reading, const cJSON *call, forebay_ir_block *block) {
+    wire_reader *reader = &reading->reader;
+    const cJSON *function = wire_map(wire_member(call, "function"));
+    const char *arguments = wire_string(wire_member(function, "arguments"));
+    block->kind = FOREBAY_IR_BLOCK_TOOL_USE;
+    block->id = wire_copy_text(reader, wire_string_or_empty(wire_member(call, "id")));
+    block->name = wire_copy_text(reader, wire_string_or_empty(wire_member(function, "name")));
+    block->input = arguments == NULL ? wire_null_value() : decode_arguments(reading, arguments);
+}
+
+openai_content_shape openai_decode_message_blocks(openai_reading *reading, const cJSON *message,
+                                                  const forebay_ir_block **blocks, size_t *count) {
+    wire_reader *reader = &reading->reader;
+    const char *reasoning = wire_string(wire_member(message, "reasoning_content"));
+    const cJSON *content = wire_member(message, "content");
+    const cJSON *tool_calls = wire_list(wire_member(message, "tool_calls"));
+    size_t thinking_count = reasoning == NULL ? 0 : 1;
+    size_t content_count = openai_content_block_count(content);
+    size_t total = thinking_count + content_count + wire_map_count(tool_calls);
+    forebay_ir_block *taken = wire_take(reader, total, sizeof *taken);
+    *blocks = taken;
+    *count = taken == NULL ? 0 : total;
+    if (taken == NULL) {
+        return content == NULL || cJSON_IsNull(content) ? OPENAI_CONTENT_NULL : OPENAI_CONTENT_PARTS;
+    }
+    if (reasoning != NULL) {
+        taken[0].kind = FOREBAY_IR_BLOCK_THINKING;
+        taken[0].text = wire_copy_text(reader, reasoning);
+    }
+    openai_content_shape shape = openai_decode_content(reader, content, taken + thinking_count);
+    const cJSON *call = NULL;
+    for (size_t index = thinking_count + content_count; index < total; index++) {
+        call = wire_next_map(tool_calls, call);
+        decode_tool_call(reading, call, &taken[index]);
+    }
+    return shape;
+}
