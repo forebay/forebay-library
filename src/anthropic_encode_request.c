@@ -7,7 +7,7 @@ static cJSON *encode_message(wire_writer *writer, const forebay_ir_message *mess
     wire_set_text(writer, wire, "role", message->role);
     anthropic_set_content(writer, wire, "content", message->extensions, ANTHROPIC_EXTENSION_CONTENT_IS_STRING,
                           message->content, message->content_count);
-    wire_set_extensions(writer, wire, message->extensions, 0);
+    wire_set_extensions(writer, wire, message->extensions, ANTHROPIC_EXTENSION_EXTRA);
     return wire;
 }
 
@@ -26,7 +26,7 @@ static cJSON *encode_tool(wire_writer *writer, const forebay_ir_tool *tool) {
         wire_set_text(writer, wire, "description", tool->description);
     }
     wire_set_value(writer, wire, "input_schema", tool->input_schema, "a tool's input_schema");
-    wire_set_extensions(writer, wire, tool->extensions, 1);
+    wire_set_extensions(writer, wire, tool->extensions, ANTHROPIC_EXTENSION_EXTRA);
     return wire;
 }
 
@@ -44,7 +44,7 @@ static cJSON *encode_tool_choice(wire_writer *writer, const forebay_ir_tool_choi
     if (choice->name != NULL) {
         wire_set_text(writer, wire, "name", choice->name);
     }
-    wire_set_extensions(writer, wire, choice->extensions, 1);
+    wire_set_extensions(writer, wire, choice->extensions, ANTHROPIC_EXTENSION_EXTRA);
     return wire;
 }
 
@@ -111,6 +111,6 @@ cJSON *anthropic_encode_request_object(wire_writer *writer, const forebay_ir_req
     if (request->metadata != NULL && request->metadata->kind != SPISOR_VALUE_NULL) {
         wire_set_value(writer, wire, "metadata", request->metadata, "metadata");
     }
-    wire_set_extensions(writer, wire, request->extensions, 0);
+    wire_set_extensions(writer, wire, request->extensions, ANTHROPIC_EXTENSION_EXTRA);
     return wire;
 }

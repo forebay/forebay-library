@@ -113,7 +113,7 @@ static cJSON *error_data(wire_writer *writer, const forebay_ir_event *event) {
     cJSON *error = wire_new_object(writer);
     wire_set_text_or_null(writer, error, "message", event->message);
     wire_set_text_or_null(writer, error, "type", event->error_type);
-    wire_set_extensions(writer, error, event->extensions, 0);
+    wire_set_extensions(writer, error, event->extensions, OPENAI_EXTENSION_EXTRA);
     cJSON *data = wire_new_object(writer);
     wire_set(writer, data, "error", error);
     return data;

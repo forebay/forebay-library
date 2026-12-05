@@ -12,15 +12,17 @@
           }
         ],
         "extensions": {
-          "$contentIsString": true
+          "$anthropic.contentIsString": true
         }
       }
     ],
     "maxTokens": 256,
     "stream": false,
     "extensions": {
-      "container": "container_abc",
-      "service_tier": "priority"
+      "$anthropic.extra": {
+        "container": "container_abc",
+        "service_tier": "priority"
+      }
     }
   },
   "output": {

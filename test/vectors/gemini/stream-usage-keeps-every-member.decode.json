@@ -30,16 +30,18 @@
         "outputTokens": 7,
         "cacheReadInputTokens": 60,
         "extensions": {
-          "promptTokensDetails": [
-            {
-              "modality": "TEXT",
-              "tokenCount": 30
-            }
-          ]
+          "$gemini.extra": {
+            "promptTokensDetails": [
+              {
+                "modality": "TEXT",
+                "tokenCount": 30
+              }
+            ]
+          }
         }
       },
       "extensions": {
-        "$finishReasonRaw": "STOP"
+        "$gemini.finishReasonRaw": "STOP"
       }
     },
     {

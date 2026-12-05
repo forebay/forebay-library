@@ -130,15 +130,18 @@ static int is_translator_key(const char *key) {
 }
 
 void wire_set_extensions(wire_writer *writer, cJSON *object, const spisor_value *extensions,
-                         int include_translator_keys) {
+                         const char *own_extra_key) {
     if (wire_value_of_kind(extensions, SPISOR_VALUE_RECORD) == NULL) {
         return;
     }
     for (size_t index = 0; index < extensions->count; index++) {
         const spisor_entry *entry = &extensions->entries[index];
-        if (include_translator_keys || !is_translator_key(entry->key)) {
+        if (!is_translator_key(entry->key)) {
             wire_set_value(writer, object, entry->key, &entry->value, "extensions");
         }
+    }
+    if (own_extra_key != NULL) {
+        wire_set_record(writer, object, wire_extension_of(extensions, own_extra_key), "extensions");
     }
 }
 

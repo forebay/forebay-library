@@ -29,7 +29,7 @@
       "enabled": true
     },
     "extensions": {
-      "$thinkingType": "adaptive"
+      "$anthropic.thinkingType": "adaptive"
     }
   }
 }

@@ -37,8 +37,8 @@
     },
     "stream": false,
     "extensions": {
-      "$modelIsAbsent": true,
-      "$includeThoughts": false
+      "$gemini.modelIsAbsent": true,
+      "$gemini.includeThoughts": false
     }
   }
 }

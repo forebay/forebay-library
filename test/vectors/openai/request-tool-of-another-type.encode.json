@@ -12,7 +12,7 @@
           }
         ],
         "extensions": {
-          "$contentIsString": true
+          "$openai.contentIsString": true
         }
       }
     ],
@@ -21,10 +21,12 @@
         "name": "",
         "inputSchema": null,
         "extensions": {
-          "type": "custom",
-          "custom": {
-            "name": "code_exec",
-            "description": "runs code"
+          "$openai.extra": {
+            "type": "custom",
+            "custom": {
+              "name": "code_exec",
+              "description": "runs code"
+            }
           }
         }
       }

@@ -15,10 +15,10 @@
       "outputTokens": 16
     },
     "extensions": {
-      "$choiceIndexRaw": 0,
-      "$finishReasonRaw": "length",
-      "$messageRoleRaw": "assistant",
-      "$contentIsString": true
+      "$openai.choiceIndexRaw": 0,
+      "$openai.finishReasonRaw": "length",
+      "$openai.messageRoleRaw": "assistant",
+      "$openai.contentIsString": true
     }
   },
   "output": {

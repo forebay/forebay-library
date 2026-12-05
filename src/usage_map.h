@@ -25,14 +25,16 @@ typedef struct usage_field {
 
 /**
  * A wire format's usage counts, in the order they are written; whether the members no field reads are kept in the
- * usage's `extensions`, a member of a `within` object by itself inside a record of that name, any other whole; and
- * whether the wire's input count holds the cache reads, which the IR's does not.
+ * usage's `extensions` under the service's own note `extra_key`, a member of a `within` object by itself inside a
+ * record of that name, any other whole; and whether the wire's input count holds the cache reads, which the IR's does
+ * not.
  */
 typedef struct usage_map {
     const usage_field *fields;
     size_t count;
     int keeps_unread;
     int input_holds_cache_reads;
+    const char *extra_key;
 } usage_map;
 
 /**

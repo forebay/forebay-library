@@ -24,10 +24,10 @@
       "outputTokens": 7
     },
     "extensions": {
-      "$choiceIndexRaw": 0,
-      "$finishReasonRaw": "tool_calls",
-      "$messageRoleRaw": "assistant",
-      "$contentIsString": true
+      "$openai.choiceIndexRaw": 0,
+      "$openai.finishReasonRaw": "tool_calls",
+      "$openai.messageRoleRaw": "assistant",
+      "$openai.contentIsString": true
     }
   },
   "output": {

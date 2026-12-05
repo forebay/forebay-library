@@ -18,9 +18,9 @@
     },
     "stream": false,
     "extensions": {
-      "$modelIsAbsent": true,
-      "$includeThoughtsIsAbsent": true,
-      "$thinkingConfigExtra": {
+      "$gemini.modelIsAbsent": true,
+      "$gemini.includeThoughtsIsAbsent": true,
+      "$gemini.thinkingConfigExtra": {
         "thinkingBudget": -1
       }
     }

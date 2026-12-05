@@ -29,13 +29,13 @@
       }
     ],
     "extensions": {
-      "$modelIsAbsent": true,
-      "$toolsExtra": [
+      "$gemini.modelIsAbsent": true,
+      "$gemini.toolsExtra": [
         {
           "googleSearch": {}
         }
       ],
-      "$toolsLayout": [
+      "$gemini.toolsLayout": [
         {
           "other": true
         },

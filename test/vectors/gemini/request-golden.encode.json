@@ -99,8 +99,8 @@
     },
     "stream": false,
     "extensions": {
-      "$modelIsAbsent": true,
-      "$includeThoughts": true
+      "$gemini.modelIsAbsent": true,
+      "$gemini.includeThoughts": true
     }
   },
   "output": {

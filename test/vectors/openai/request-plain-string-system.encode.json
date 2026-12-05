@@ -18,13 +18,13 @@
           }
         ],
         "extensions": {
-          "$contentIsString": true
+          "$openai.contentIsString": true
         }
       }
     ],
     "stream": false,
     "extensions": {
-      "$systemIsString": true
+      "$openai.systemIsString": true
     }
   },
   "output": {

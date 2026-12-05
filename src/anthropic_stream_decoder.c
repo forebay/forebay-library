@@ -97,7 +97,7 @@ static spisor_status decode_piece(const forebay_anthropic_stream_decode_argument
         return SPISOR_OUT_OF_MEMORY;
     }
     void *storage = NULL;
-    wire_reader reader = {&storage, 0};
+    wire_reader reader = {&storage, 0, ANTHROPIC_EXTENSION_EXTRA};
     forebay_anthropic_events_answer decoded = {0};
     if (!decode_frames(&reader, &scan, &decoded)) {
         forebay_storage_release(storage);

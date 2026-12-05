@@ -21,7 +21,7 @@ static const usage_field GEMINI_USAGE_FIELDS[] = {
 };
 
 static const usage_map GEMINI_USAGE = {GEMINI_USAGE_FIELDS, sizeof GEMINI_USAGE_FIELDS / sizeof GEMINI_USAGE_FIELDS[0],
-                                       1, 1};
+                                       1, 1, GEMINI_EXTENSION_EXTRA};
 
 static const wire_refusal_reason CACHED_PAST_PROMPT = {
     "a usageMetadata's cachedContentTokenCount is more than its promptTokenCount, which counts them",

@@ -12,10 +12,13 @@
  *
  * Reading is lenient as the wire format is: a member of the wrong type reads as absent, a number that is no count from
  * 0 to 2^53 reads as absent where a count is read, an item of a list that is no object is skipped, and every member
- * nothing consumed is kept in the `extensions` of its owner, so writing the IR back restores it. A key beginning with
- * `$` in `extensions` is the service's own note, such as `$finishReasonRaw` or `$partExtraRaw`, and never reaches a
- * written body. A member the wire left out is left out again: a note such as `$roleIsAbsent` says so where the IR has
- * to hold a value.
+ * nothing consumed is kept, so writing the IR back restores it. Every key of an owner's `extensions` that begins with
+ * `$` is a service's own note, this service's named `$gemini.<name>` (below, a note is called by its name, such as
+ * `$partExtraRaw`), and only this service reads its notes. The wire members a reading does not consume, a member whose
+ * key begins with `$` among them, are kept under the note `$gemini.extra`, which only this service writes back, so a
+ * body another format reads never carries them. A written body holds no note, and every key a consumer put in
+ * `extensions` without a `$` as it is. A member the wire left out is left out again: a note such as `$roleIsAbsent`
+ * says so where the IR has to hold a value.
  *
  * A finish reason reads as an IR stop reason: `STOP` as `end_turn`, `MAX_TOKENS` as `max_tokens`, any other and none as
  * `error`, and a function call anywhere in the content as `tool_use` whatever the finish reason; it is written back the

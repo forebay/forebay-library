@@ -10,7 +10,8 @@ static const usage_field ANTHROPIC_USAGE_FIELDS[] = {
 };
 
 static const usage_map ANTHROPIC_USAGE = {ANTHROPIC_USAGE_FIELDS,
-                                          sizeof ANTHROPIC_USAGE_FIELDS / sizeof ANTHROPIC_USAGE_FIELDS[0], 0, 0};
+                                          sizeof ANTHROPIC_USAGE_FIELDS / sizeof ANTHROPIC_USAGE_FIELDS[0], 0, 0,
+                                          ANTHROPIC_EXTENSION_EXTRA};
 
 const forebay_ir_usage *anthropic_decode_usage(wire_reader *reader, const cJSON *wire) {
     int cache_reads_past_input = 0;

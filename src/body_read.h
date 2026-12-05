@@ -19,12 +19,13 @@ typedef struct body_reading {
 typedef const void *(*body_reader)(body_reading *reading, const cJSON *root);
 
 /**
- * Parses `length` bytes and reads them with `read`; `*result` and `*storage` are set only when the answer is OK.
+ * Parses `length` bytes and reads them with `read`, keeping unconsumed wire members under `extra_key`; `*result`
+ * and `*storage` are set only when the answer is OK.
  *
  * @return OK; MALFORMED for bytes NULL beside a length, for bytes that are not JSON this library can read, and with
  * the refusal of the reason the reader gave; OUT_OF_MEMORY.
  */
-spisor_status body_read(const uint8_t *bytes, size_t length, body_reader read, const void **result, void **storage,
-                        spisor_refusal *refusal);
+spisor_status body_read(const uint8_t *bytes, size_t length, body_reader read, const char *extra_key,
+                        const void **result, void **storage, spisor_refusal *refusal);
 
 #endif

@@ -105,7 +105,7 @@ static cJSON *encode_block(wire_writer *writer, const forebay_ir_block *block) {
     }
     cJSON *wire = encode_block_body(writer, block);
     encode_cache_control(writer, block, wire);
-    wire_set_extensions(writer, wire, block->extensions, 0);
+    wire_set_extensions(writer, wire, block->extensions, ANTHROPIC_EXTENSION_EXTRA);
     return wire;
 }
 

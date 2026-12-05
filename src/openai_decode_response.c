@@ -15,10 +15,7 @@ static const char *const MESSAGE_CONSUMED[] = {"role", "content", "tool_calls", 
 /** Puts the members of `wire` no key of `consumed` names under `key`, as one record, when there is any. */
 static void put_leftovers(wire_reader *reader, wire_extension_list *extensions, const char *key, const cJSON *wire,
                           const char *const *consumed, size_t consumed_count) {
-    wire_extension_list leftovers;
-    wire_extensions_begin(reader, &leftovers, 0, (size_t)cJSON_GetArraySize(wire));
-    wire_extensions_put_unconsumed(reader, &leftovers, wire, consumed, consumed_count);
-    const spisor_value *record = wire_extensions_finish(reader, &leftovers);
+    const spisor_value *record = wire_record_of_unconsumed(reader, wire, consumed, consumed_count);
     if (record != NULL) {
         wire_extensions_put_value(reader, extensions, key, record);
     }

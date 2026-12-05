@@ -15,9 +15,9 @@
       "outputTokens": 2
     },
     "extensions": {
-      "$finishReasonRaw": "SAFETY",
-      "$responseIdIsAbsent": true,
-      "$modelVersionIsAbsent": true
+      "$gemini.finishReasonRaw": "SAFETY",
+      "$gemini.responseIdIsAbsent": true,
+      "$gemini.modelVersionIsAbsent": true
     }
   },
   "output": {

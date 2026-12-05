@@ -11,7 +11,7 @@
             "mediaType": "",
             "data": "AA",
             "extensions": {
-              "$mimeTypeIsAbsent": true
+              "$gemini.mimeTypeIsAbsent": true
             }
           }
         ]
@@ -19,7 +19,7 @@
     ],
     "stream": false,
     "extensions": {
-      "$modelIsAbsent": true
+      "$gemini.modelIsAbsent": true
     }
   },
   "output": {

@@ -16,7 +16,7 @@
       "cacheReadInputTokens": 800
     },
     "extensions": {
-      "$finishReasonRaw": "STOP"
+      "$gemini.finishReasonRaw": "STOP"
     }
   },
   "output": {

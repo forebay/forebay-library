@@ -12,14 +12,16 @@
           }
         ],
         "extensions": {
-          "$contentIsString": true
+          "$openai.contentIsString": true
         }
       }
     ],
     "stream": false,
     "extensions": {
-      "seed": 42,
-      "user": "user-123"
+      "$openai.extra": {
+        "seed": 42,
+        "user": "user-123"
+      }
     }
   },
   "output": {

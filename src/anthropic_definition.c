@@ -43,7 +43,7 @@ static spisor_status parse_body(const forebay_anthropic_body_argument *argument,
 /** Reads a parsed request body; `*result` and `*storage` are set only when the status is OK. */
 static spisor_status read_parsed(const cJSON *root, const void **result, void **storage) {
     void *chain = NULL;
-    wire_reader reader = {&chain, 0};
+    wire_reader reader = {&chain, 0, ANTHROPIC_EXTENSION_EXTRA};
     const void *decoded = anthropic_decode_request(&reader, root);
     if (decoded == NULL) {
         forebay_storage_release(chain);
@@ -98,7 +98,8 @@ static spisor_status decode_response(void *context, const forebay_anthropic_body
     }
     const void *response = NULL;
     spisor_status status =
-        body_read(argument->bytes, argument->length, read_response_body, &response, &answer->storage, refusal);
+        body_read(argument->bytes, argument->length, read_response_body, ANTHROPIC_EXTENSION_EXTRA, &response,
+                  &answer->storage, refusal);
     answer->response = status == SPISOR_OK ? response : NULL;
     return status;
 }

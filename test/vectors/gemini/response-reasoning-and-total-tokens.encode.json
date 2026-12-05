@@ -17,9 +17,9 @@
       "reasoningTokens": 3
     },
     "extensions": {
-      "$finishReasonRaw": "STOP",
-      "$responseIdIsAbsent": true,
-      "$modelVersionIsAbsent": true
+      "$gemini.finishReasonRaw": "STOP",
+      "$gemini.responseIdIsAbsent": true,
+      "$gemini.modelVersionIsAbsent": true
     }
   },
   "output": {

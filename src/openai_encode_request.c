@@ -48,7 +48,7 @@ static cJSON *encode_message(wire_writer *writer, const forebay_ir_message *mess
             wire_extension_flag_is_set(message->extensions, OPENAI_EXTENSION_CONTENT_IS_STRING),
             openai_empty_content_of(message->extensions, OPENAI_EMPTY_AS_PARTS));
     }
-    wire_set_extensions(writer, wire, message->extensions, 0);
+    wire_set_extensions(writer, wire, message->extensions, OPENAI_EXTENSION_EXTRA);
     return wire;
 }
 
@@ -79,11 +79,11 @@ static cJSON *encode_function(wire_writer *writer, const forebay_ir_tool *tool) 
 /** A tool, a function unless its extensions name another `type`, which they then hold whole. */
 static cJSON *encode_tool(wire_writer *writer, const forebay_ir_tool *tool) {
     cJSON *wire = wire_new_object(writer);
-    if (wire_extension_of(tool->extensions, "type") == NULL) {
+    if (wire_extension_of(wire_extension_of(tool->extensions, OPENAI_EXTENSION_EXTRA), "type") == NULL) {
         wire_set_text(writer, wire, "type", "function");
         wire_set(writer, wire, "function", encode_function(writer, tool));
     }
-    wire_set_extensions(writer, wire, tool->extensions, 0);
+    wire_set_extensions(writer, wire, tool->extensions, OPENAI_EXTENSION_EXTRA);
     return wire;
 }
 
@@ -107,7 +107,7 @@ static cJSON *encode_tool_choice(wire_writer *writer, const forebay_ir_tool_choi
     cJSON *wire = wire_new_object(writer);
     wire_set_text(writer, wire, "type", "function");
     wire_set(writer, wire, "function", function);
-    wire_set_extensions(writer, wire, choice->extensions, 0);
+    wire_set_extensions(writer, wire, choice->extensions, OPENAI_EXTENSION_EXTRA);
     return wire;
 }
 
@@ -149,6 +149,6 @@ cJSON *openai_encode_request_object(wire_writer *writer, const forebay_ir_reques
     }
     set_stop(writer, wire, request);
     wire_set_flag(writer, wire, "stream", request->stream);
-    wire_set_extensions(writer, wire, request->extensions, 0);
+    wire_set_extensions(writer, wire, request->extensions, OPENAI_EXTENSION_EXTRA);
     return wire;
 }

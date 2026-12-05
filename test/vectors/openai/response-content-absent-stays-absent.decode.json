@@ -36,10 +36,10 @@
       }
     ],
     "extensions": {
-      "$choiceIndexRaw": 0,
-      "$finishReasonRaw": "tool_calls",
-      "$messageRoleRaw": "assistant",
-      "$contentIsAbsent": true
+      "$openai.choiceIndexRaw": 0,
+      "$openai.finishReasonRaw": "tool_calls",
+      "$openai.messageRoleRaw": "assistant",
+      "$openai.contentIsAbsent": true
     }
   }
 }

@@ -29,7 +29,8 @@ static spisor_status decode_request(void *context, const forebay_openai_body_arg
     }
     const void *request = NULL;
     spisor_status status =
-        body_read(argument->bytes, argument->length, read_request, &request, &answer->storage, refusal);
+        body_read(argument->bytes, argument->length, read_request, OPENAI_EXTENSION_EXTRA, &request, &answer->storage,
+                  refusal);
     answer->request = status == SPISOR_OK ? request : NULL;
     return status;
 }
@@ -43,7 +44,8 @@ static spisor_status decode_response(void *context, const forebay_openai_body_ar
     }
     const void *response = NULL;
     spisor_status status =
-        body_read(argument->bytes, argument->length, read_response, &response, &answer->storage, refusal);
+        body_read(argument->bytes, argument->length, read_response, OPENAI_EXTENSION_EXTRA, &response, &answer->storage,
+                  refusal);
     answer->response = status == SPISOR_OK ? response : NULL;
     return status;
 }

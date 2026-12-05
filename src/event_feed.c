@@ -5,10 +5,11 @@
 #include "answer_storage.h"
 #include "spisor/allocation.h"
 
-void event_feed_begin(event_feed *feed) {
+void event_feed_begin(event_feed *feed, const char *extra_key) {
     feed->storage = NULL;
     feed->reader.storage = &feed->storage;
     feed->reader.out_of_memory = 0;
+    feed->reader.extra_key = extra_key;
     feed->events = (byte_buffer){NULL, 0, 0};
     feed->refused = NULL;
 }

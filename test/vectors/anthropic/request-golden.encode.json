@@ -8,7 +8,7 @@
         "cacheControl": "ephemeral",
         "text": "You are a helpful assistant.",
         "extensions": {
-          "$cacheControlExtra": {
+          "$anthropic.cacheControlExtra": {
             "ttl": "1h"
           }
         }
@@ -24,7 +24,7 @@
           }
         ],
         "extensions": {
-          "$contentIsString": true
+          "$anthropic.contentIsString": true
         }
       },
       {
@@ -57,7 +57,7 @@
               }
             ],
             "extensions": {
-              "$contentIsString": true
+              "$anthropic.contentIsString": true
             }
           }
         ]
@@ -93,8 +93,10 @@
           ]
         },
         "extensions": {
-          "cache_control": {
-            "type": "ephemeral"
+          "$anthropic.extra": {
+            "cache_control": {
+              "type": "ephemeral"
+            }
           }
         }
       }
@@ -118,7 +120,7 @@
       "user_id": "user-123"
     },
     "extensions": {
-      "$thinkingType": "enabled"
+      "$anthropic.thinkingType": "enabled"
     }
   },
   "output": {

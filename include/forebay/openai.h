@@ -12,9 +12,12 @@
  *
  * Reading is lenient as the wire format is: a member of the wrong type reads as absent, a number that is no count from
  * 0 to 2^53 reads as absent where a count is read, an item of a list that is no object is skipped, and every member
- * nothing consumed is kept in the `extensions` of its owner, so writing the IR back restores it. A key beginning with
- * `$` in `extensions` is the service's own note, such as `$contentIsString` or `$finishReasonRaw`, and never reaches a
- * written body.
+ * nothing consumed is kept, so writing the IR back restores it. Every key of an owner's `extensions` that begins with
+ * `$` is a service's own note, this service's named `$openai.<name>` (below, a note is called by its name, such as
+ * `$finishReasonRaw`), and only this service reads its notes. The wire members a reading does not consume, a member
+ * whose key begins with `$` among them, are kept under the note `$openai.extra`, which only this service writes back,
+ * so a body another format reads never carries them. A written body holds no note, and every key a consumer put in
+ * `extensions` without a `$` as it is.
  *
  * A finish reason reads as an IR stop reason: `stop` as `end_turn`, `length` as `max_tokens`, `tool_calls` as
  * `tool_use`, any other and none as `error`; and is written back the other way, any other IR reason as `stop`. Usage

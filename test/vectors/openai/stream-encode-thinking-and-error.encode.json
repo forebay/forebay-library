@@ -31,7 +31,9 @@
       "errorType": "overloaded_error",
       "message": "try again",
       "extensions": {
-        "code": "overloaded"
+        "$openai.extra": {
+          "code": "overloaded"
+        }
       }
     }
   ],

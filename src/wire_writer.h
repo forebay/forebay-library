@@ -63,13 +63,12 @@ const spisor_value *wire_extension_of(const spisor_value *extensions, const char
 int wire_extension_flag_is_set(const spisor_value *extensions, const char *key);
 
 /**
- * Sets the members of an extensions record that are the wire's own, those whose key does not begin with `$`.
- *
- * @implNote A wire format that writes an owner's extensions whole, `$` keys included, as Anthropic's does for a tool
- * and a tool choice, passes `include_translator_keys` 1.
+ * Sets the members of an extensions record a consumer gave, those whose key does not begin with `$`, then the wire
+ * members the service whose note is `own_extra_key` kept when it read the owner, `$` keys among them as the wire had
+ * them. No other note, and no other service's kept members, ever reaches the wire.
  */
 void wire_set_extensions(wire_writer *writer, cJSON *object, const spisor_value *extensions,
-                         int include_translator_keys);
+                         const char *own_extra_key);
 
 /** Whether a block is a text block with no cache control and no extensions, as one read from a string is. */
 int wire_is_plain_text(const forebay_ir_block *block);

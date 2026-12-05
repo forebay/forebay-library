@@ -47,22 +47,24 @@
       "cacheReadInputTokens": 10,
       "reasoningTokens": 5,
       "extensions": {
-        "prompt_tokens_details": {
-          "audio_tokens": 0
-        },
-        "completion_tokens_details": {
-          "audio_tokens": 0,
-          "accepted_prediction_tokens": 2,
-          "rejected_prediction_tokens": 1
-        },
-        "cost": 0.25
+        "$openai.extra": {
+          "prompt_tokens_details": {
+            "audio_tokens": 0
+          },
+          "completion_tokens_details": {
+            "audio_tokens": 0,
+            "accepted_prediction_tokens": 2,
+            "rejected_prediction_tokens": 1
+          },
+          "cost": 0.25
+        }
       }
     },
     "extensions": {
-      "$choiceIndexRaw": 0,
-      "$finishReasonRaw": "stop",
-      "$messageRoleRaw": "assistant",
-      "$contentIsString": true
+      "$openai.choiceIndexRaw": 0,
+      "$openai.finishReasonRaw": "stop",
+      "$openai.messageRoleRaw": "assistant",
+      "$openai.contentIsString": true
     }
   }
 }

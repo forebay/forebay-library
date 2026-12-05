@@ -67,7 +67,7 @@ static spisor_status decode_piece(const forebay_openai_stream_decode_argument *a
         return SPISOR_OUT_OF_MEMORY;
     }
     openai_decode_feed feed;
-    event_feed_begin(&feed.base);
+    event_feed_begin(&feed.base, OPENAI_EXTENSION_EXTRA);
     feed.state = decoder->state;
     feed.held = &decoder->state;
     spisor_status status = event_feed_run(&feed.base, &scan, ends, read_payload, read_end, &answer->events,
