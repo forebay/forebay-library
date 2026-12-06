@@ -75,8 +75,8 @@ static void append_systems_up_to(wire_writer *writer, cJSON *messages, system_cu
         if (!all && position > (uint64_t)cJSON_GetArraySize(messages)) {
             return;
         }
-        wire_append(writer, messages,
-                    encode_laid_out_system(writer, item, cursor->blocks + cursor->next_block, (size_t)blocks));
+        const forebay_ir_block *first = blocks == 0 ? NULL : cursor->blocks + cursor->next_block;
+        wire_append(writer, messages, encode_laid_out_system(writer, item, first, (size_t)blocks));
         cursor->next_block += (size_t)blocks;
         cursor->next_item++;
     }
