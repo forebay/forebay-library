@@ -1,0 +1,80 @@
+{
+  "direction": "decodeRequest",
+  "input": {
+    "model": "gpt-4o",
+    "messages": [
+      {
+        "role": "user",
+        "content": "hi"
+      }
+    ],
+    "tools": [
+      {
+        "type": "function",
+        "x_vendor": "a",
+        "function": {
+          "name": "add",
+          "parameters": {
+            "type": "object"
+          },
+          "strict": true
+        }
+      }
+    ],
+    "tool_choice": {
+      "type": "function",
+      "x_vendor": "b",
+      "function": {
+        "name": "add",
+        "x_hint": 1
+      }
+    },
+    "stream": false
+  },
+  "output": {
+    "model": "gpt-4o",
+    "messages": [
+      {
+        "role": "user",
+        "content": [
+          {
+            "kind": "text",
+            "text": "hi"
+          }
+        ],
+        "extensions": {
+          "$openai.contentIsString": true
+        }
+      }
+    ],
+    "tools": [
+      {
+        "name": "add",
+        "inputSchema": {
+          "type": "object"
+        },
+        "extensions": {
+          "$openai.functionExtraRaw": {
+            "strict": true
+          },
+          "$openai.extra": {
+            "x_vendor": "a"
+          }
+        }
+      }
+    ],
+    "toolChoice": {
+      "type": "tool",
+      "name": "add",
+      "extensions": {
+        "$openai.functionExtraRaw": {
+          "x_hint": 1
+        },
+        "$openai.extra": {
+          "x_vendor": "b"
+        }
+      }
+    },
+    "stream": false
+  }
+}

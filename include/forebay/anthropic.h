@@ -5,15 +5,17 @@
  * @file
  * forebay-library's `anthropic` service: the Anthropic Messages wire format to and from the IR of forebay/ir.h. It
  * keeps no state but a stream's, held by the handle the caller opens and releases. A size-prefixed struct is read only
- * up to its `size`; an array element has no size, and changes only with the declaration's version.
- * Bytes the caller hands in are borrowed for the call; what an answer or a refusal points at is the provider's until
- * the release for its kind. An answer the caller never filled, zeroed, is a release that does nothing.
+ * up to its `size`; an array element has no size, and changes only with the declaration's version. Bytes the caller
+ * hands in are borrowed for the call; what an answer or a refusal points at is the provider's until the release for its
+ * kind. An answer the caller never filled, zeroed, is a release that does nothing.
  *
- * Reading is lenient as the wire format is: a member of the wrong type reads as absent, a number past what a count
- * can hold reads as absent, and every member nothing consumed is kept in the `extensions` of its owner, so writing the
- * IR back restores it. A key beginning with `$` in `extensions` is the translator's own note, such as
- * `$contentIsString` or `$thinkingType`, and never reaches a written body, except on a tool and a tool choice, whose
- * extensions are written whole.
+ * Reading is lenient as the wire format is: a member of the wrong type reads as absent, a number past what a count can
+ * hold reads as absent, and every member nothing consumed is kept, so writing the IR back restores it. Every key of an
+ * owner's `extensions` that begins with `$` is a service's own note, this service's named `$anthropic.<name>` (below, a
+ * note is called by its name, such as `$contentIsString`), and only this service reads its notes. The wire members a
+ * reading does not consume, a member whose key begins with `$` among them, are kept under the note `$anthropic.extra`,
+ * which only this service writes back, so a body another format reads never carries them. A written body holds no note,
+ * and every key a consumer put in `extensions` without a `$` as it is.
  */
 
 #include <stddef.h>
@@ -44,10 +46,10 @@ typedef struct forebay_anthropic_body_argument {
 } forebay_anthropic_body_argument;
 
 /**
- * The request a body held, the provider's until release_request, and the client's `forwarded_headers`, each name
- * lower cased and once. A body that is no JSON object, or no JSON this library can read, holds no `request`:
- * `reply_kind` is FOREBAY_REPLY_INVALID_REQUEST, and `status` and `message` are the reply to answer with, static
- * text. First shape ends at `storage`.
+ * The request a body held, the provider's until release_request, and the client's `forwarded_headers`, each name lower
+ * cased and once. A body that is no JSON object, or no JSON this library can read, holds no `request`: `reply_kind` is
+ * FOREBAY_REPLY_INVALID_REQUEST, and `status` and `message` are the reply to answer with, static text. First shape ends
+ * at `storage`.
  */
 typedef struct forebay_anthropic_request_answer {
     uint32_t size;
@@ -82,11 +84,11 @@ typedef struct forebay_anthropic_encode_response_argument {
 
 /**
  * Bytes the service wrote, a body of UTF-8 JSON or a stream's SSE text, `bytes` of `length` with a NUL after them, the
- * provider's until release_body. Every operation that writes bytes answers this, so one release serves them all.
- * The reply the bytes go out in follows them: `status` the HTTP status, 0 when another decision names it (an error
- * body's is the one the reply it writes came with) or the bytes are no reply (a request body); `content_type` the
- * bytes' media type; and `headers` the reply's headers, `content-type` among them, each name once. They are static
- * text, and an answer short of `header_count` gets none of them. First shape ends at `storage`.
+ * provider's until release_body. Every operation that writes bytes answers this, so one release serves them all. The
+ * reply the bytes go out in follows them: `status` the HTTP status, 0 when another decision names it (an error body's
+ * is the one the reply it writes came with) or the bytes are no reply (a request body); `content_type` the bytes' media
+ * type; and `headers` the reply's headers, `content-type` among them, each name once. They are static text, and an
+ * answer short of `header_count` gets none of them. First shape ends at `storage`.
  */
 typedef struct forebay_anthropic_body_answer {
     uint32_t size;
@@ -100,16 +102,15 @@ typedef struct forebay_anthropic_body_answer {
 } forebay_anthropic_body_answer;
 
 /**
- * A stream being read, SSE text to IR events, the provider's from stream_decoder_open until release_stream_decoder.
- * It is used by one thread at a time. A feed that answers anything but OK leaves it as it was before that feed, so
- * the same piece may be fed again; stream_decode_finish leaves it empty, ready for a new stream.
+ * A stream being read, SSE text to IR events, the provider's from stream_decoder_open until release_stream_decoder. It
+ * is used by one thread at a time. A feed that answers anything but OK leaves it as it was before that feed, so the
+ * same piece may be fed again; stream_decode_finish leaves it empty, ready for a new stream.
  */
 typedef struct forebay_anthropic_stream_decoder forebay_anthropic_stream_decoder;
 
 /**
- * A stream being written, IR events to SSE text, the provider's from stream_encoder_open until
- * release_stream_encoder. It is used by one thread at a time, and a feed that answers anything but OK leaves it as it
- * was.
+ * A stream being written, IR events to SSE text, the provider's from stream_encoder_open until release_stream_encoder.
+ * It is used by one thread at a time, and a feed that answers anything but OK leaves it as it was.
  */
 typedef struct forebay_anthropic_stream_encoder forebay_anthropic_stream_encoder;
 
@@ -193,13 +194,12 @@ typedef struct forebay_anthropic_model_lookup_answer {
 /**
  * An upstream's own 429 to answer the client: its response `upstream_headers`, a later pair with a name already given
  * replacing the earlier one, names compared ignoring case; `reset_at`, epoch milliseconds, when `has_reset_at` is 1;
- * `now`, epoch milliseconds, which both numbers must hold exactly (at most 2^53 in size); and the zone the caller
- * names the reset in, which it reads because C does no zone lookup: `offset_minutes` the zone's offset from UTC at
- * the reset instant, within 1440 either way, and its short names at that instant, `zone_en_us` as the en-US locale
- * writes it and `zone_en_gb` as the en-GB locale does, each required and not empty. The reply names the zone by its
- * en-US name, unless that is an offset (`GMT+` or `GMT-` and more) and the en-GB name is not, which then names it;
- * an argument short of `zone_en_gb` names it by `zone_en_us` as given. Borrowed for the call. First shape ends at
- * `zone_en_us`.
+ * `now`, epoch milliseconds, which both numbers must hold exactly (at most 2^53 in size); and the zone the caller names
+ * the reset in, which it reads because C does no zone lookup: `offset_minutes` the zone's offset from UTC at the reset
+ * instant, within 1440 either way, and its short names at that instant, `zone_en_us` as the en-US locale writes it and
+ * `zone_en_gb` as the en-GB locale does, each required and not empty. The reply names the zone by its en-US name,
+ * unless that is an offset (`GMT+` or `GMT-` and more) and the en-GB name is not, which then names it; an argument
+ * short of `zone_en_gb` names it by `zone_en_us` as given. Borrowed for the call. First shape ends at `zone_en_us`.
  */
 typedef struct forebay_anthropic_rate_limit_argument {
     uint32_t size;
@@ -244,9 +244,9 @@ typedef struct forebay_anthropic_route_argument {
 /**
  * What the request is; for a lookup `model_id` is the text after `/v1/models/`, not URL-decoded, the provider's until
  * release_route. For every kind, `key_headers` names the headers Anthropic's API carries a key in, `x-api-key`, for
- * routing's pass_through to drop when they carry the placeholder, since routing may pass any request through. An
- * answer whose `size` ends before `key_header_count` is answered without them. The names are static and outlive the
- * answer. First shape ends at `storage`.
+ * routing's pass_through to drop when they carry the placeholder, since routing may pass any request through. An answer
+ * whose `size` ends before `key_header_count` is answered without them. The names are static and outlive the answer.
+ * First shape ends at `storage`.
  */
 typedef struct forebay_anthropic_route_answer {
     uint32_t size;
@@ -271,8 +271,8 @@ typedef struct forebay_anthropic_reset_argument {
 } forebay_anthropic_reset_argument;
 
 /**
- * When the upstream's limit resets, `reset_at` epoch milliseconds, when `has_reset_at` is 1. It owns nothing, so it
- * has no release. First shape ends at `reset_at`.
+ * When the upstream's limit resets, `reset_at` epoch milliseconds, when `has_reset_at` is 1. It owns nothing, so it has
+ * no release. First shape ends at `reset_at`.
  */
 typedef struct forebay_anthropic_reset_answer {
     uint32_t size;
@@ -281,21 +281,22 @@ typedef struct forebay_anthropic_reset_answer {
 } forebay_anthropic_reset_answer;
 
 /**
- * The anthropic service. Every operation answers MALFORMED, before it allocates, for an argument or an answer absent
- * or short of its first shape, an answer that is not empty and `bytes` NULL beside a nonzero `length`; MALFORMED,
- * with the refusal saying what to repair, for a body `decode_response` is given that is not JSON and for an IR that
- * breaks the rule its header states (a required text NULL, an array NULL beside a nonzero count, a block kind the
- * header does not name, a value tree spisor_value_check refuses, which includes every `extensions` record and an
- * unknown block's `raw`); and OUT_OF_MEMORY, with the answer empty. JSON this library cannot read, a string holding a
- * NUL (`\u0000`), is refused by `decode_response` as a body that is not JSON, and a number that is not finite
- * (`1e400`) reads as null, as JSON.stringify writes it. First shape ends at `release_refusal`.
+ * The anthropic service. Every operation answers MALFORMED, before it allocates, for an argument or an answer absent or
+ * short of its first shape, an answer that is not empty and `bytes` NULL beside a nonzero `length`; MALFORMED, with the
+ * refusal saying what to repair, for a body `decode_response` is given that is not JSON and for an IR that breaks the
+ * rule its header states (a required text NULL, an array NULL beside a nonzero count, a block kind the header does not
+ * name, a value tree spisor_value_check refuses, which includes every `extensions` record and an unknown block's
+ * `raw`); and OUT_OF_MEMORY, with the answer empty. JSON this library cannot read, a string holding a NUL (`\u0000`),
+ * is refused by `decode_response` as a body that is not JSON, and a number that is not finite (`1e400`) reads as null,
+ * as JSON.stringify writes it. First shape ends at `release_refusal`.
  */
 typedef struct forebay_anthropic_definition {
     uint32_t size;
     void *context;
     /**
      * A body to an IR request, as `anthropic-translator`'s decodeRequest does. A string `content` or `system` becomes
-     * one text block with `$contentIsString` or `$systemIsString` set. A body that is not JSON, holds a NUL in a
+     * one text block with `$contentIsString` or `$systemIsString` set, and a body with no `max_tokens` sets
+     * `$maxTokensIsAbsent`. A body that is not JSON, holds a NUL in a
      * string, or whose root is not an object is answered OK with the invalid-request reply of the answer, not
      * MALFORMED, which stays for a misused argument or answer, among them an answer short of the one that holds the
      * reply. The argument's headers are answered as the client's `forwarded_headers`, without `authorization`,
@@ -306,15 +307,18 @@ typedef struct forebay_anthropic_definition {
                                     forebay_anthropic_request_answer *answer, spisor_refusal *refusal);
     /**
      * An IR request to a body, as encodeRequest does, the members in the order it builds them: `application/json`,
-     * status 0, since a request body is sent upstream and never answered.
+     * status 0, since a request body is sent upstream and never answered. A message of a role Anthropic does not take
+     * (OpenAI's `tool`) joins the user turn before it, or opens a user turn the next user message joins, as `user`.
+     * MALFORMED, naming `max_tokens`, for a request with no maximum that no Anthropic body left out
+     * (`$maxTokensIsAbsent`): Anthropic requires one, and none is invented.
      */
     spisor_status (*encode_request)(void *context, const forebay_anthropic_encode_request_argument *argument,
                                     forebay_anthropic_body_answer *answer, spisor_refusal *refusal);
     /**
      * A body to an IR response, as decodeResponse does. The stop reason is a known one as it is, any other or none
      * "error", and the wire's own is kept in `$stopReasonRaw`, with `$stopSequenceRaw`, `$typeRaw` and `$roleRaw`
-     * beside it, so writing restores them. A JSON root that is not an object reads as a response with id and model
-     * "", stop reason "error", no blocks, no usage and no extensions.
+     * beside it, so writing restores them. A JSON root that is not an object reads as a response with id and model "",
+     * stop reason "error", no blocks, no usage and no extensions.
      */
     spisor_status (*decode_response)(void *context, const forebay_anthropic_body_argument *argument,
                                      forebay_anthropic_response_answer *answer, spisor_refusal *refusal);
@@ -335,12 +339,12 @@ typedef struct forebay_anthropic_definition {
     /**
      * Feeds a piece of SSE text and answers the IR events of the frames it completed, as `anthropic-translator`'s
      * stream decoder does: a line ends at LF, one CR before it dropped (a lone CR ends no line); a frame ends at a
-     * blank line and is its `data:` lines joined with LF; a comment, any other field, a `ping`, a frame of another
-     * type or of no JSON (JSON that cannot be parsed, holds a NUL in a string or is not valid UTF-8, is no JSON here,
-     * where a body is refused, and where a TypeScript TextDecoder would read U+FFFD instead), and a delta of another
-     * type yield nothing. A message delta keeps its stop sequence in `$stopSequenceRaw`, and a message start's and a
-     * message delta's other members are kept in `extensions`. An index that is no count from 0 to 2^53 reads as 0.
-     * MALFORMED when `decoder` is NULL.
+     * blank line and is its `data:` lines joined with LF; a comment, any other field, a `ping`, a frame of another type
+     * or of no JSON (JSON that cannot be parsed, holds a NUL in a string or is not valid UTF-8, is no JSON here, where
+     * a body is refused, and where a TypeScript TextDecoder would read U+FFFD instead), and a delta of another type
+     * yield nothing. A message delta keeps its stop sequence in `$stopSequenceRaw`, and a message start's and a message
+     * delta's other members are kept in `extensions`. An index that is no count from 0 to 2^53 reads as 0. MALFORMED
+     * when `decoder` is NULL.
      */
     spisor_status (*stream_decode)(void *context, const forebay_anthropic_stream_decode_argument *argument,
                                    forebay_anthropic_events_answer *answer, spisor_refusal *refusal);
@@ -361,9 +365,10 @@ typedef struct forebay_anthropic_definition {
     /**
      * The SSE text of the events, one `event:` and one `data:` line and a blank line per event, as the translator's
      * stream encoder writes them, with its defaults for what an event leaves NULL. Every feed answers the reply the
-     * stream's first bytes begin: 200, `text/event-stream`, and `cache-control: no-cache` among its headers.
-     * MALFORMED when `encoder` is NULL, for an event of a kind the header does not name, and a content block start
-     * whose `block_kind` is not text, tool use or thinking.
+     * stream's first bytes begin: 200, `text/event-stream`, and `cache-control: no-cache` among its headers. A content
+     * block start of a block that arrives whole, an image or an unknown one, writes that block as a message's content
+     * does. MALFORMED when `encoder` is NULL, for an event of a kind the header does not name, and a content block
+     * start that breaks ir.h's rule for one.
      */
     spisor_status (*stream_encode)(void *context, const forebay_anthropic_stream_encode_argument *argument,
                                    forebay_anthropic_body_answer *answer, spisor_refusal *refusal);
@@ -377,8 +382,8 @@ typedef struct forebay_anthropic_definition {
      * The body of an Anthropic error, `{"type":"error","error":{"type":<type>,"message":<message>}}`, with the message
      * escaped as JSON text and the type the reply kind's: `loader_proxy_error` for a proxy error, `api_error` for an
      * API error and a provider failure, `invalid_request_error` for an invalid request and `rate_limit_error` for a
-     * rate limit. The reply is `application/json` and status 0: its status is the one the decision that chose the
-     * reply named. MALFORMED, naming the member, for a reply kind the header does not name and a NULL `message`.
+     * rate limit. The reply is `application/json` and status 0: its status is the one the decision that chose the reply
+     * named. MALFORMED, naming the member, for a reply kind the header does not name and a NULL `message`.
      */
     spisor_status (*error_envelope)(void *context, const forebay_anthropic_error_argument *argument,
                                     forebay_anthropic_body_answer *answer, spisor_refusal *refusal);
@@ -393,10 +398,9 @@ typedef struct forebay_anthropic_definition {
     /**
      * One model of `/v1/models/<id>`: the first entry `id` names, written as the listing writes it, with `found` 1, or
      * `{"type":"error","error":{"type":"not_found_error","message":"model not found: <id>"}}` with `found` 0, answered
-     * as a 200 or a 404 `application/json` reply. MALFORMED, naming the member, as `model_listing` for the entries
-     * and for a NULL `id`.
-     * An empty `id` is not a lookup: `/v1/models/` belongs to `model_listing`, as the TypeScript routes it, and
-     * `model_lookup` answers not found for it.
+     * as a 200 or a 404 `application/json` reply. MALFORMED, naming the member, as `model_listing` for the entries and
+     * for a NULL `id`. An empty `id` is not a lookup: `/v1/models/` belongs to `model_listing`, as the TypeScript
+     * routes it, and `model_lookup` answers not found for it.
      */
     spisor_status (*model_lookup)(void *context, const forebay_anthropic_model_lookup_argument *argument,
                                   forebay_anthropic_model_lookup_answer *answer, spisor_refusal *refusal);
@@ -407,12 +411,12 @@ typedef struct forebay_anthropic_definition {
      * `now`; `content-type` set to `application/json` and `retry-after` to the seconds from `now` to the reset,
      * rounded, or 60 when the reset is not after `now`; `anthropic-ratelimit-unified-status` set to `rejected` and
      * `anthropic-ratelimit-unified-reset` to the reset in whole seconds (`now` when there is none) only when the
-     * upstream sent none. A header set again keeps its position and one added follows the others. The body is `{"type":"error","error":{"type":
-     * "rate_limit_error","message":...}}`, the message "You've hit your usage limit", a middle dot (U+00B7), then
-     * " resets at <h:mm AM> <zone>", the time the reset plus `offset_minutes` read as a clock, or " try again later"
-     * when the reset is not after `now`. MALFORMED, naming the member, for a NULL `upstream_headers` beside a count, a
-     * pair with no name or no value, a `reset_at` or `now` that is not an exact number, an `offset_minutes` out of
-     * range and a NULL or empty zone name the argument reaches.
+     * upstream sent none. A header set again keeps its position and one added follows the others. The body is
+     * `{"type":"error","error":{"type": "rate_limit_error","message":...}}`, the message "You've hit your usage limit",
+     * a middle dot (U+00B7), then " resets at <h:mm AM> <zone>", the time the reset plus `offset_minutes` read as a
+     * clock, or " try again later" when the reset is not after `now`. MALFORMED, naming the member, for a NULL
+     * `upstream_headers` beside a count, a pair with no name or no value, a `reset_at` or `now` that is not an exact
+     * number, an `offset_minutes` out of range and a NULL or empty zone name the argument reaches.
      */
     spisor_status (*rate_limit_reply)(void *context, const forebay_anthropic_rate_limit_argument *argument,
                                       forebay_anthropic_reply_answer *answer, spisor_refusal *refusal);
@@ -444,9 +448,9 @@ typedef struct forebay_anthropic_definition {
      * When an upstream reply's limit resets, the one reading of it every consumer shares. A header value, after
      * trimming ASCII whitespace, matching `+?[0-9]+(.[0-9]+)?` (the dot a literal one) and above zero is that many
      * seconds; anything else, an exponent, a sign `-` and an empty value among it, is no value. The reset is the latest
-     * of `anthropic-ratelimit-unified-5h-reset` and `anthropic-ratelimit-unified-reset`, each epoch seconds, times
-     * 1000 and truncated; with neither, `now` plus `retry-after` times 1000 and truncated; with none, `has_reset_at`
-     * 0. A fraction is read in decimal, exactly, so its milliseconds are its first three digits. A header whose
+     * of `anthropic-ratelimit-unified-5h-reset` and `anthropic-ratelimit-unified-reset`, each epoch seconds, times 1000
+     * and truncated; with neither, `now` plus `retry-after` times 1000 and truncated; with none, `has_reset_at` 0. A
+     * fraction is read in decimal, exactly, so its milliseconds are its first three digits. A header whose
      * milliseconds, or a `retry-after` whose sum with `now`, is past 2^53 is no value. MALFORMED, naming the member,
      * for a NULL `headers` beside a count, a pair with no name or no value and a `now` that is not an exact number.
      */

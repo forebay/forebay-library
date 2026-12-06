@@ -1,0 +1,82 @@
+{
+  "direction": "decodeStream",
+  "input": [
+    "data: {\"candidates\":[{\"content\":{\"role\":\"model\",\"parts\":[{\"text\":\"Here:\"}]}}]}\n\ndata: {\"candidates\":[{\"content\":{\"role\":\"model\",\"parts\":[{\"inlineData\":{\"mimeType\":\"image/png\",\"data\":\"iVBORw0KGgo=\"}},{\"executableCode\":{\"language\":\"PYTHON\",\"code\":\"print(1)\"}}]}}]}\n\ndata: {\"candidates\":[{\"content\":{\"role\":\"model\",\"parts\":[{\"text\":\"Done.\"}]},\"finishReason\":\"STOP\"}]}\n\n"
+  ],
+  "output": [
+    {
+      "event": "message_start",
+      "role": "assistant"
+    },
+    {
+      "event": "content_block_start",
+      "index": 0,
+      "blockKind": "text"
+    },
+    {
+      "event": "text_delta",
+      "index": 0,
+      "text": "Here:"
+    },
+    {
+      "event": "content_block_stop",
+      "index": 0
+    },
+    {
+      "event": "content_block_start",
+      "index": 1,
+      "blockKind": "image",
+      "block": {
+        "kind": "image",
+        "mediaType": "image/png",
+        "data": "iVBORw0KGgo="
+      }
+    },
+    {
+      "event": "content_block_stop",
+      "index": 1
+    },
+    {
+      "event": "content_block_start",
+      "index": 2,
+      "blockKind": "unknown",
+      "block": {
+        "kind": "unknown",
+        "raw": {
+          "executableCode": {
+            "language": "PYTHON",
+            "code": "print(1)"
+          }
+        }
+      }
+    },
+    {
+      "event": "content_block_stop",
+      "index": 2
+    },
+    {
+      "event": "content_block_start",
+      "index": 3,
+      "blockKind": "text"
+    },
+    {
+      "event": "text_delta",
+      "index": 3,
+      "text": "Done."
+    },
+    {
+      "event": "content_block_stop",
+      "index": 3
+    },
+    {
+      "event": "message_delta",
+      "stopReason": "end_turn",
+      "extensions": {
+        "$gemini.finishReasonRaw": "STOP"
+      }
+    },
+    {
+      "event": "message_stop"
+    }
+  ]
+}

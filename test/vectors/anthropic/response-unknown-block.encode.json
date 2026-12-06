@@ -19,10 +19,10 @@
       "outputTokens": 1
     },
     "extensions": {
-      "$stopReasonRaw": "end_turn",
-      "$stopSequenceRaw": null,
-      "$typeRaw": "message",
-      "$roleRaw": "assistant"
+      "$anthropic.stopReasonRaw": "end_turn",
+      "$anthropic.stopSequenceRaw": null,
+      "$anthropic.typeRaw": "message",
+      "$anthropic.roleRaw": "assistant"
     }
   },
   "output": {

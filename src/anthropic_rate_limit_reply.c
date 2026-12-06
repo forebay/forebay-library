@@ -131,7 +131,7 @@ static char *limit_message(double reset, const forebay_anthropic_rate_limit_argu
 }
 
 static spisor_status write_body(const char *message, forebay_anthropic_body_answer *body, spisor_refusal *refusal) {
-    anthropic_writer writer = {SPISOR_OK, NULL};
+    wire_writer writer = {SPISOR_OK, NULL};
     cJSON *wire = anthropic_error_object(&writer, "rate_limit_error", message);
     return anthropic_finish_body(&writer, wire, body, refusal);
 }

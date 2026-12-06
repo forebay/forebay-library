@@ -1,0 +1,9 @@
+{
+  "definition": "IrStreamEvent",
+  "valid": false,
+  "value": {
+    "event": "content_block_start",
+    "index": 0,
+    "blockKind": "image"
+  }
+}

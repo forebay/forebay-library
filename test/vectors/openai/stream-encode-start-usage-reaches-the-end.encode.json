@@ -1,0 +1,30 @@
+{
+  "direction": "encodeStream",
+  "input": [
+    {
+      "event": "message_start",
+      "id": "a",
+      "model": "m",
+      "role": "assistant",
+      "usage": {
+        "inputTokens": 10,
+        "outputTokens": 1
+      }
+    },
+    {
+      "event": "message_delta",
+      "stopReason": "end_turn",
+      "usage": {
+        "outputTokens": 7
+      }
+    },
+    {
+      "event": "message_stop"
+    }
+  ],
+  "output": [
+    "data: {\"id\":\"a\",\"model\":\"m\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\"},\"finish_reason\":null}]}\n\n",
+    "data: {\"id\":\"a\",\"model\":\"m\",\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"stop\"}],\"usage\":{\"prompt_tokens\":10,\"completion_tokens\":7}}\n\n",
+    "data: [DONE]\n\n"
+  ]
+}

@@ -17,6 +17,9 @@
         "content": []
       }
     ],
-    "stream": false
+    "stream": false,
+    "extensions": {
+      "$anthropic.maxTokensIsAbsent": true
+    }
   }
 }

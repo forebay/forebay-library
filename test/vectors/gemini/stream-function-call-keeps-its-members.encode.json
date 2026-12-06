@@ -1,0 +1,45 @@
+{
+  "direction": "encodeStream",
+  "input": [
+    {
+      "event": "message_start",
+      "role": "assistant"
+    },
+    {
+      "event": "content_block_start",
+      "index": 0,
+      "blockKind": "tool_use",
+      "toolUseId": "now#1",
+      "toolName": "now",
+      "extensions": {
+        "$gemini.idFromName": true,
+        "$gemini.partExtraRaw": {
+          "thoughtSignature": "sig-3"
+        }
+      }
+    },
+    {
+      "event": "tool_input_delta",
+      "index": 0,
+      "partialJson": "{}"
+    },
+    {
+      "event": "content_block_stop",
+      "index": 0
+    },
+    {
+      "event": "message_delta",
+      "stopReason": "tool_use",
+      "extensions": {
+        "$gemini.finishReasonRaw": "STOP"
+      }
+    },
+    {
+      "event": "message_stop"
+    }
+  ],
+  "output": [
+    "data: {\"candidates\":[{\"content\":{\"role\":\"model\",\"parts\":[{\"functionCall\":{\"name\":\"now\",\"args\":{}},\"thoughtSignature\":\"sig-3\"}]},\"index\":0}]}\n\n",
+    "data: {\"candidates\":[{\"content\":{\"role\":\"model\",\"parts\":[]},\"finishReason\":\"STOP\",\"index\":0}]}\n\n"
+  ]
+}

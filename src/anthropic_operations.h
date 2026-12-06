@@ -1,12 +1,13 @@
 #ifndef ANTHROPIC_OPERATIONS_H
 #define ANTHROPIC_OPERATIONS_H
 
-#include "anthropic_check.h"
-#include "anthropic_writer.h"
 #include "answer_storage.h"
 #include "anthropic_reply_head.h"
 #include "forebay/anthropic.h"
+#include "ir_check.h"
 #include "spisor/definition.h"
+#include "wire_refusal.h"
+#include "wire_writer.h"
 
 /** The operations of the anthropic definition, and what they share: shapes, refusals and releases. */
 
@@ -23,27 +24,18 @@
     }
 
 /** The wire object of an Anthropic error, NULL once the writer has failed. */
-cJSON *anthropic_error_object(anthropic_writer *writer, const char *error_type, const char *message);
-
-/** The MALFORMED refusal of the first rule an IR value breaks. */
-spisor_status anthropic_refuse_problem(spisor_refusal *refusal, const anthropic_problem *problem);
-
-/** The problem of a writer that failed MALFORMED: the value tree it names is not well formed. */
-void anthropic_writer_problem(const anthropic_writer *writer, anthropic_problem *problem);
-
-/** The MALFORMED refusal of bytes NULL beside a length that is not 0. */
-spisor_status anthropic_refuse_bytes(spisor_refusal *refusal);
+cJSON *anthropic_error_object(wire_writer *writer, const char *error_type, const char *message);
 
 /**
  * Fills the answer with the JSON of a wire object the writer built, which it deletes, or answers what the writer
  * failed with: MALFORMED with the refusal of the problem it found, or OUT_OF_MEMORY. The answer is left empty unless
  * OK.
  */
-spisor_status anthropic_finish_body(const anthropic_writer *writer, cJSON *wire, forebay_anthropic_body_answer *answer,
+spisor_status anthropic_finish_body(const wire_writer *writer, cJSON *wire, forebay_anthropic_body_answer *answer,
                                     spisor_refusal *refusal);
 
 /** anthropic_finish_body, then on OK the JSON reply of `status` the body goes out in. */
-spisor_status anthropic_finish_reply(const anthropic_writer *writer, cJSON *wire, uint32_t status,
+spisor_status anthropic_finish_reply(const wire_writer *writer, cJSON *wire, uint32_t status,
                                      forebay_anthropic_body_answer *answer, spisor_refusal *refusal);
 
 spisor_status anthropic_stream_decoder_open(void *context, forebay_anthropic_stream_decoder **decoder,

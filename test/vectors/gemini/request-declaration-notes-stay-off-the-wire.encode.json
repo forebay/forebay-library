@@ -1,0 +1,60 @@
+{
+  "direction": "encodeRequest",
+  "input": {
+    "model": "",
+    "messages": [
+      {
+        "role": "user",
+        "content": [
+          {
+            "kind": "text",
+            "text": "hi"
+          }
+        ]
+      }
+    ],
+    "stream": false,
+    "extensions": {
+      "$gemini.modelIsAbsent": true
+    },
+    "tools": [
+      {
+        "name": "now",
+        "inputSchema": {
+          "type": "object"
+        },
+        "extensions": {
+          "$gemini.fromAnotherFormat": true,
+          "$gemini.extra": {
+            "behavior": "BLOCKING"
+          }
+        }
+      }
+    ]
+  },
+  "output": {
+    "contents": [
+      {
+        "role": "user",
+        "parts": [
+          {
+            "text": "hi"
+          }
+        ]
+      }
+    ],
+    "tools": [
+      {
+        "functionDeclarations": [
+          {
+            "name": "now",
+            "parameters": {
+              "type": "object"
+            },
+            "behavior": "BLOCKING"
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,76 @@
+{
+  "direction": "encodeRequest",
+  "input": {
+    "model": "",
+    "messages": [
+      {
+        "role": "assistant",
+        "content": [
+          {
+            "kind": "tool_use",
+            "id": "get_weather#1",
+            "name": "get_weather",
+            "input": {
+              "city": "Berlin"
+            },
+            "extensions": {
+              "$gemini.idFromName": true
+            }
+          }
+        ]
+      },
+      {
+        "role": "user",
+        "content": [
+          {
+            "kind": "tool_result",
+            "toolUseId": "get_weather#1",
+            "content": [
+              {
+                "kind": "text",
+                "text": "18C"
+              }
+            ],
+            "extensions": {
+              "$gemini.idFromName": true
+            }
+          }
+        ]
+      }
+    ],
+    "stream": false,
+    "extensions": {
+      "$gemini.modelIsAbsent": true
+    }
+  },
+  "output": {
+    "contents": [
+      {
+        "role": "model",
+        "parts": [
+          {
+            "functionCall": {
+              "name": "get_weather",
+              "args": {
+                "city": "Berlin"
+              }
+            }
+          }
+        ]
+      },
+      {
+        "role": "user",
+        "parts": [
+          {
+            "functionResponse": {
+              "name": "get_weather",
+              "response": {
+                "result": "18C"
+              }
+            }
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -53,10 +53,10 @@
       "cacheCreationInputTokens": 100
     },
     "extensions": {
-      "$stopReasonRaw": "tool_use",
-      "$stopSequenceRaw": null,
-      "$typeRaw": "message",
-      "$roleRaw": "assistant"
+      "$anthropic.stopReasonRaw": "tool_use",
+      "$anthropic.stopSequenceRaw": null,
+      "$anthropic.typeRaw": "message",
+      "$anthropic.roleRaw": "assistant"
     }
   }
 }

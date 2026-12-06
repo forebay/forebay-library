@@ -1,0 +1,41 @@
+{
+  "direction": "encodeResponse",
+  "input": {
+    "id": "r",
+    "model": "m",
+    "stopReason": "end_turn",
+    "content": [
+      {
+        "kind": "text",
+        "text": "ok"
+      }
+    ],
+    "usage": {
+      "inputTokens": 10,
+      "cacheCreationInputTokens": 5000,
+      "cacheReadInputTokens": 200,
+      "outputTokens": 7
+    }
+  },
+  "output": {
+    "id": "r",
+    "model": "m",
+    "choices": [
+      {
+        "index": 0,
+        "finish_reason": "stop",
+        "message": {
+          "role": "assistant",
+          "content": "ok"
+        }
+      }
+    ],
+    "usage": {
+      "prompt_tokens": 5210,
+      "completion_tokens": 7,
+      "prompt_tokens_details": {
+        "cached_tokens": 200
+      }
+    }
+  }
+}

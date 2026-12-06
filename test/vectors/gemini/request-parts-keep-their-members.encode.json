@@ -1,0 +1,116 @@
+{
+  "direction": "encodeRequest",
+  "input": {
+    "model": "",
+    "messages": [
+      {
+        "role": "assistant",
+        "content": [
+          {
+            "kind": "thinking",
+            "text": "",
+            "signature": "sig-1",
+            "extensions": {
+              "$gemini.textIsAbsent": true
+            }
+          },
+          {
+            "kind": "tool_use",
+            "id": "c1",
+            "name": "now",
+            "input": null,
+            "extensions": {
+              "$gemini.argsIsAbsent": true,
+              "$gemini.partExtraRaw": {
+                "thoughtSignature": "sig-2"
+              }
+            }
+          }
+        ]
+      },
+      {
+        "role": "user",
+        "content": [
+          {
+            "kind": "tool_result",
+            "toolUseId": "c1",
+            "content": [
+              {
+                "kind": "text",
+                "text": "{\"time\":\"noon\"}"
+              }
+            ],
+            "extensions": {
+              "$gemini.nameRaw": "clock",
+              "$gemini.responseRaw": {
+                "time": "noon"
+              },
+              "$gemini.innerExtraRaw": {
+                "willContinue": false
+              }
+            }
+          },
+          {
+            "kind": "tool_result",
+            "toolUseId": "lookup#1",
+            "content": [
+              {
+                "kind": "text",
+                "text": "\"plain\""
+              }
+            ],
+            "extensions": {
+              "$gemini.idFromName": true,
+              "$gemini.responseRaw": "plain"
+            }
+          }
+        ]
+      }
+    ],
+    "stream": false,
+    "extensions": {
+      "$gemini.modelIsAbsent": true
+    }
+  },
+  "output": {
+    "contents": [
+      {
+        "role": "model",
+        "parts": [
+          {
+            "thought": true,
+            "thoughtSignature": "sig-1"
+          },
+          {
+            "functionCall": {
+              "id": "c1",
+              "name": "now"
+            },
+            "thoughtSignature": "sig-2"
+          }
+        ]
+      },
+      {
+        "role": "user",
+        "parts": [
+          {
+            "functionResponse": {
+              "id": "c1",
+              "name": "clock",
+              "response": {
+                "time": "noon"
+              },
+              "willContinue": false
+            }
+          },
+          {
+            "functionResponse": {
+              "name": "lookup",
+              "response": "plain"
+            }
+          }
+        ]
+      }
+    ]
+  }
+}

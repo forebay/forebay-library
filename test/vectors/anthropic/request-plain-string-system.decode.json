@@ -30,14 +30,14 @@
           }
         ],
         "extensions": {
-          "$contentIsString": true
+          "$anthropic.contentIsString": true
         }
       }
     ],
     "maxTokens": 256,
     "stream": false,
     "extensions": {
-      "$systemIsString": true
+      "$anthropic.systemIsString": true
     }
   }
 }

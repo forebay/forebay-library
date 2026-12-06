@@ -1,0 +1,14 @@
+{
+  "definition": "IrStreamEvent",
+  "valid": true,
+  "value": {
+    "event": "content_block_start",
+    "index": 2,
+    "blockKind": "image",
+    "block": {
+      "kind": "image",
+      "mediaType": "image/png",
+      "data": "iVBORw0KGgo="
+    }
+  }
+}

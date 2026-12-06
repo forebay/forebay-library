@@ -1,0 +1,51 @@
+{
+  "direction": "encodeRequest",
+  "input": {
+    "model": "",
+    "messages": [
+      {
+        "role": "user",
+        "content": [
+          {
+            "kind": "text",
+            "text": "hi"
+          }
+        ]
+      }
+    ],
+    "stream": false,
+    "extensions": {
+      "$gemini.modelIsAbsent": true
+    },
+    "toolChoice": {
+      "type": "any",
+      "extensions": {
+        "$gemini.allowedFunctionNames": [
+          "a",
+          "b"
+        ]
+      }
+    }
+  },
+  "output": {
+    "contents": [
+      {
+        "role": "user",
+        "parts": [
+          {
+            "text": "hi"
+          }
+        ]
+      }
+    ],
+    "toolConfig": {
+      "functionCallingConfig": {
+        "mode": "ANY",
+        "allowedFunctionNames": [
+          "a",
+          "b"
+        ]
+      }
+    }
+  }
+}

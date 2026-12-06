@@ -1,0 +1,46 @@
+{
+  "direction": "decodeResponse",
+  "input": {
+    "id": "chatcmpl-r1",
+    "model": "deepseek-reasoner",
+    "choices": [
+      {
+        "index": 0,
+        "finish_reason": "stop",
+        "message": {
+          "role": "assistant",
+          "reasoning_content": "Two and two make four.",
+          "content": "4"
+        }
+      }
+    ],
+    "usage": {
+      "prompt_tokens": 9,
+      "completion_tokens": 12
+    }
+  },
+  "output": {
+    "id": "chatcmpl-r1",
+    "model": "deepseek-reasoner",
+    "stopReason": "end_turn",
+    "content": [
+      {
+        "kind": "thinking",
+        "text": "Two and two make four."
+      },
+      {
+        "kind": "text",
+        "text": "4"
+      }
+    ],
+    "usage": {
+      "inputTokens": 9,
+      "outputTokens": 12
+    },
+    "extensions": {
+      "$openai.choiceIndexRaw": 0,
+      "$openai.finishReasonRaw": "stop",
+      "$openai.messageRoleRaw": "assistant"
+    }
+  }
+}

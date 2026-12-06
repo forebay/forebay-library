@@ -1,0 +1,39 @@
+{
+  "direction": "encodeRequest",
+  "input": {
+    "model": "",
+    "messages": [
+      {
+        "role": "user",
+        "content": [
+          {
+            "kind": "text",
+            "text": "What is the weather in Berlin?"
+          }
+        ]
+      }
+    ],
+    "maxTokens": 256,
+    "temperature": 0.5,
+    "stream": false,
+    "extensions": {
+      "$gemini.modelIsAbsent": true
+    }
+  },
+  "output": {
+    "contents": [
+      {
+        "role": "user",
+        "parts": [
+          {
+            "text": "What is the weather in Berlin?"
+          }
+        ]
+      }
+    ],
+    "generationConfig": {
+      "maxOutputTokens": 256,
+      "temperature": 0.5
+    }
+  }
+}

@@ -1,0 +1,37 @@
+{
+  "direction": "encodeStream",
+  "input": [
+    {
+      "event": "message_start",
+      "role": "assistant"
+    },
+    {
+      "event": "content_block_start",
+      "index": 0,
+      "blockKind": "tool_use",
+      "toolUseId": "c1",
+      "toolName": "now",
+      "extensions": {
+        "$gemini.argsIsAbsent": true
+      }
+    },
+    {
+      "event": "content_block_stop",
+      "index": 0
+    },
+    {
+      "event": "message_delta",
+      "stopReason": "tool_use",
+      "extensions": {
+        "$gemini.finishReasonRaw": "STOP"
+      }
+    },
+    {
+      "event": "message_stop"
+    }
+  ],
+  "output": [
+    "data: {\"candidates\":[{\"content\":{\"role\":\"model\",\"parts\":[{\"functionCall\":{\"id\":\"c1\",\"name\":\"now\"}}]},\"index\":0}]}\n\n",
+    "data: {\"candidates\":[{\"content\":{\"role\":\"model\",\"parts\":[]},\"finishReason\":\"STOP\",\"index\":0}]}\n\n"
+  ]
+}

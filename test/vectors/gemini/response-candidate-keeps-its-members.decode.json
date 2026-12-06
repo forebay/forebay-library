@@ -1,0 +1,59 @@
+{
+  "direction": "decodeResponse",
+  "input": {
+    "candidates": [
+      {
+        "finishReason": "SAFETY",
+        "safetyRatings": [
+          {
+            "category": "HARM_CATEGORY_HARASSMENT",
+            "probability": "HIGH"
+          }
+        ]
+      },
+      {
+        "content": {
+          "parts": [
+            {
+              "text": "second"
+            }
+          ]
+        },
+        "index": 1
+      }
+    ],
+    "responseId": "r6",
+    "modelVersion": "gemini-2.5-pro"
+  },
+  "output": {
+    "id": "r6",
+    "model": "gemini-2.5-pro",
+    "stopReason": "error",
+    "content": [],
+    "extensions": {
+      "$gemini.contentIsAbsent": true,
+      "$gemini.finishReasonRaw": "SAFETY",
+      "$gemini.candidateIndexIsAbsent": true,
+      "$gemini.candidateExtra": {
+        "safetyRatings": [
+          {
+            "category": "HARM_CATEGORY_HARASSMENT",
+            "probability": "HIGH"
+          }
+        ]
+      },
+      "$gemini.candidatesExtra": [
+        {
+          "content": {
+            "parts": [
+              {
+                "text": "second"
+              }
+            ]
+          },
+          "index": 1
+        }
+      ]
+    }
+  }
+}

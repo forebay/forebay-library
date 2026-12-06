@@ -27,14 +27,16 @@
           }
         ],
         "extensions": {
-          "$contentIsString": true
+          "$anthropic.contentIsString": true
         }
       }
     ],
     "toolChoice": {
       "type": "any",
       "extensions": {
-        "disable_parallel_tool_use": true
+        "$anthropic.extra": {
+          "disable_parallel_tool_use": true
+        }
       }
     },
     "maxTokens": 256,

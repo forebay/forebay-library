@@ -6,10 +6,10 @@
     "content": [],
     "stopReason": "error",
     "extensions": {
-      "$stopReasonRaw": null,
-      "$stopSequenceRaw": null,
-      "$typeRaw": null,
-      "$roleRaw": null
+      "$anthropic.stopReasonRaw": null,
+      "$anthropic.stopSequenceRaw": null,
+      "$anthropic.typeRaw": null,
+      "$anthropic.roleRaw": null
     }
   },
   "output": {

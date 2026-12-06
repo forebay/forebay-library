@@ -1,0 +1,43 @@
+{
+  "direction": "decodeRequest",
+  "input": {
+    "model": "m",
+    "stream": false,
+    "messages": [
+      {
+        "role": "user",
+        "content": [
+          {
+            "type": "text",
+            "text": "big doc",
+            "cache_control": {
+              "type": "ephemeral"
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "output": {
+    "model": "m",
+    "stream": false,
+    "messages": [
+      {
+        "role": "user",
+        "content": [
+          {
+            "kind": "text",
+            "text": "big doc",
+            "extensions": {
+              "$openai.extra": {
+                "cache_control": {
+                  "type": "ephemeral"
+                }
+              }
+            }
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,180 @@
+{
+  "direction": "encodeRequest",
+  "input": {
+    "model": "gpt-4o",
+    "system": [
+      {
+        "kind": "text",
+        "text": "You are terse."
+      }
+    ],
+    "messages": [
+      {
+        "role": "user",
+        "content": [
+          {
+            "kind": "text",
+            "text": "Add 2 and 3."
+          }
+        ],
+        "extensions": {
+          "$openai.contentIsString": true
+        }
+      },
+      {
+        "role": "assistant",
+        "content": [
+          {
+            "kind": "tool_use",
+            "id": "call_1",
+            "name": "add",
+            "input": {
+              "a": 2,
+              "b": 3
+            }
+          }
+        ],
+        "extensions": {
+          "$openai.contentIsNull": true
+        }
+      },
+      {
+        "role": "tool",
+        "content": [
+          {
+            "kind": "tool_result",
+            "toolUseId": "call_1",
+            "content": [
+              {
+                "kind": "text",
+                "text": "5"
+              }
+            ],
+            "extensions": {
+              "$openai.contentIsString": true
+            }
+          }
+        ]
+      },
+      {
+        "role": "user",
+        "content": [
+          {
+            "kind": "text",
+            "text": "and describe this"
+          },
+          {
+            "kind": "image",
+            "mediaType": "image/png",
+            "data": "AAAA"
+          }
+        ]
+      }
+    ],
+    "tools": [
+      {
+        "name": "add",
+        "description": "add two numbers",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "a": {
+              "type": "number"
+            },
+            "b": {
+              "type": "number"
+            }
+          }
+        }
+      }
+    ],
+    "toolChoice": {
+      "type": "auto"
+    },
+    "maxTokens": 256,
+    "temperature": 0.2,
+    "topP": 0.9,
+    "stopSequences": [
+      "\n\n"
+    ],
+    "stream": false,
+    "extensions": {
+      "$openai.systemIsString": true
+    }
+  },
+  "output": {
+    "model": "gpt-4o",
+    "messages": [
+      {
+        "role": "system",
+        "content": "You are terse."
+      },
+      {
+        "role": "user",
+        "content": "Add 2 and 3."
+      },
+      {
+        "role": "assistant",
+        "content": null,
+        "tool_calls": [
+          {
+            "id": "call_1",
+            "type": "function",
+            "function": {
+              "name": "add",
+              "arguments": "{\"a\":2,\"b\":3}"
+            }
+          }
+        ]
+      },
+      {
+        "role": "tool",
+        "tool_call_id": "call_1",
+        "content": "5"
+      },
+      {
+        "role": "user",
+        "content": [
+          {
+            "type": "text",
+            "text": "and describe this"
+          },
+          {
+            "type": "image_url",
+            "image_url": {
+              "url": "data:image/png;base64,AAAA"
+            }
+          }
+        ]
+      }
+    ],
+    "tools": [
+      {
+        "type": "function",
+        "function": {
+          "name": "add",
+          "description": "add two numbers",
+          "parameters": {
+            "type": "object",
+            "properties": {
+              "a": {
+                "type": "number"
+              },
+              "b": {
+                "type": "number"
+              }
+            }
+          }
+        }
+      }
+    ],
+    "tool_choice": "auto",
+    "max_tokens": 256,
+    "temperature": 0.2,
+    "top_p": 0.9,
+    "stop": [
+      "\n\n"
+    ],
+    "stream": false
+  }
+}

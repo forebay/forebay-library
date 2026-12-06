@@ -1,0 +1,87 @@
+{
+  "direction": "encodeStream",
+  "input": [
+    {
+      "event": "message_start",
+      "role": "assistant"
+    },
+    {
+      "event": "content_block_start",
+      "index": 0,
+      "blockKind": "thinking"
+    },
+    {
+      "event": "thinking_delta",
+      "index": 0,
+      "text": "Let me check the weather"
+    },
+    {
+      "event": "thinking_signature",
+      "index": 0,
+      "signature": "sig-xyz789"
+    },
+    {
+      "event": "content_block_stop",
+      "index": 0
+    },
+    {
+      "event": "content_block_start",
+      "index": 1,
+      "blockKind": "text"
+    },
+    {
+      "event": "text_delta",
+      "index": 1,
+      "text": "It's "
+    },
+    {
+      "event": "text_delta",
+      "index": 1,
+      "text": "18C and cloudy."
+    },
+    {
+      "event": "content_block_stop",
+      "index": 1
+    },
+    {
+      "event": "content_block_start",
+      "index": 2,
+      "blockKind": "tool_use",
+      "toolUseId": "call_03",
+      "toolName": "get_weather"
+    },
+    {
+      "event": "tool_input_delta",
+      "index": 2,
+      "partialJson": "{\"city\":\"Berlin\"}"
+    },
+    {
+      "event": "content_block_stop",
+      "index": 2
+    },
+    {
+      "event": "message_delta",
+      "stopReason": "tool_use",
+      "usage": {
+        "inputTokens": 30,
+        "outputTokens": 42,
+        "totalTokens": 72,
+        "reasoningTokens": 8
+      },
+      "extensions": {
+        "$gemini.finishReasonRaw": "STOP"
+      }
+    },
+    {
+      "event": "message_stop"
+    }
+  ],
+  "output": [
+    "data: {\"candidates\":[{\"content\":{\"role\":\"model\",\"parts\":[{\"thought\":true,\"text\":\"Let me check the weather\"}]},\"index\":0}]}\n\n",
+    "data: {\"candidates\":[{\"content\":{\"role\":\"model\",\"parts\":[{\"thought\":true,\"text\":\"\",\"thoughtSignature\":\"sig-xyz789\"}]},\"index\":0}]}\n\n",
+    "data: {\"candidates\":[{\"content\":{\"role\":\"model\",\"parts\":[{\"text\":\"It's \"}]},\"index\":0}]}\n\n",
+    "data: {\"candidates\":[{\"content\":{\"role\":\"model\",\"parts\":[{\"text\":\"18C and cloudy.\"}]},\"index\":0}]}\n\n",
+    "data: {\"candidates\":[{\"content\":{\"role\":\"model\",\"parts\":[{\"functionCall\":{\"id\":\"call_03\",\"name\":\"get_weather\",\"args\":{\"city\":\"Berlin\"}}}]},\"index\":0}]}\n\n",
+    "data: {\"candidates\":[{\"content\":{\"role\":\"model\",\"parts\":[]},\"finishReason\":\"STOP\",\"index\":0}],\"usageMetadata\":{\"promptTokenCount\":30,\"candidatesTokenCount\":42,\"thoughtsTokenCount\":8,\"totalTokenCount\":72}}\n\n"
+  ]
+}

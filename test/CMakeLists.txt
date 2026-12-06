@@ -87,6 +87,26 @@ target_link_libraries(anthropic_test PRIVATE forebay_ir_json)
 target_link_libraries(anthropic_stream_test PRIVATE forebay_ir_json)
 target_link_libraries(anthropic_out_of_memory_test PRIVATE forebay_ir_json)
 
+forebay_vector_list(openai)
+set(forebay_openai_vectors OPENAI_VECTOR_LIST="${CMAKE_CURRENT_BINARY_DIR}/openai_vectors.txt")
+forebay_definition_test(openai_test spisor_allocator ${forebay_openai_vectors})
+forebay_definition_test(openai_out_of_memory_test spisor_allocator_counting ${forebay_openai_vectors})
+target_link_libraries(openai_test PRIVATE forebay_ir_json)
+target_link_libraries(openai_out_of_memory_test PRIVATE forebay_ir_json)
+
+forebay_vector_list(gemini)
+set(forebay_gemini_vectors GEMINI_VECTOR_LIST="${CMAKE_CURRENT_BINARY_DIR}/gemini_vectors.txt")
+forebay_definition_test(gemini_test spisor_allocator ${forebay_gemini_vectors})
+forebay_definition_test(gemini_out_of_memory_test spisor_allocator_counting ${forebay_gemini_vectors})
+target_link_libraries(gemini_test PRIVATE forebay_ir_json)
+target_link_libraries(gemini_out_of_memory_test PRIVATE forebay_ir_json)
+
+forebay_definition_test(ir_schema_test spisor_allocator IR_VECTOR_LIST="${CMAKE_CURRENT_BINARY_DIR}/ir_vectors.txt"
+    IR_SCHEMA_PATH="${PROJECT_SOURCE_DIR}/contracts/ir.schema.json")
+
+forebay_definition_test(cross_format_test spisor_allocator ${forebay_anthropic_vectors} ${forebay_openai_vectors}
+    ${forebay_gemini_vectors})
+
 add_executable(accounts_concurrent_test accounts_concurrent_test.c)
 target_link_libraries(accounts_concurrent_test PRIVATE forebay_library spisor_library spisor_allocator)
 target_include_directories(accounts_concurrent_test PRIVATE ${PROJECT_SOURCE_DIR}/include)

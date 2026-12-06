@@ -161,5 +161,6 @@ const forebay_ir_usage *ir_read_usage(ir_reader *reader, const cJSON *object, co
     ir_read_count(reader, json, "reasoningTokens", IR_OPTIONAL, &usage->has_reasoning_tokens,
                   &usage->reasoning_tokens);
     ir_read_count(reader, json, "totalTokens", IR_OPTIONAL, &usage->has_total_tokens, &usage->total_tokens);
+    usage->extensions = ir_read_record_opaque(reader, json, "extensions");
     return usage;
 }

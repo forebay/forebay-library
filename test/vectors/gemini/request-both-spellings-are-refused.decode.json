@@ -1,0 +1,22 @@
+{
+  "direction": "decodeRequest",
+  "input": {
+    "contents": [
+      {
+        "role": "user",
+        "parts": [
+          {
+            "text": "hi"
+          }
+        ]
+      }
+    ],
+    "generationConfig": {
+      "maxOutputTokens": 7
+    },
+    "generation_config": {
+      "max_output_tokens": 9
+    }
+  },
+  "refused": true
+}

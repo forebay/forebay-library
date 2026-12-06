@@ -26,6 +26,7 @@
       "properties": {
         "cacheCreationInputTokens": { "$ref": "#/definitions/NullableCount" },
         "cacheReadInputTokens": { "$ref": "#/definitions/NullableCount" },
+        "extensions": { "$ref": "#/definitions/Extensions" },
         "inputTokens": { "$ref": "#/definitions/NullableCount" },
         "outputTokens": { "$ref": "#/definitions/NullableCount" },
         "reasoningTokens": { "$ref": "#/definitions/NullableCount" },
@@ -206,8 +207,11 @@
       "type": "object",
       "additionalProperties": false,
       "required": ["event", "index", "blockKind"],
+      "if": { "properties": { "blockKind": { "enum": ["image", "unknown"] } } },
+      "then": { "required": ["block"] },
       "properties": {
-        "blockKind": { "enum": ["text", "tool_use", "thinking"] },
+        "block": { "$ref": "#/definitions/IrBlock" },
+        "blockKind": { "enum": ["text", "tool_use", "thinking", "image", "unknown"] },
         "event": { "const": "content_block_start" },
         "extensions": { "$ref": "#/definitions/Extensions" },
         "index": { "$ref": "#/definitions/BlockIndex" },

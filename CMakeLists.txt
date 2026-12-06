@@ -35,8 +35,6 @@ add_library(forebay_objects OBJECT
     src/accounts_token.c
     src/answer_storage.c
     src/anthropic_body.c
-    src/anthropic_byte_buffer.c
-    src/anthropic_check.c
     src/anthropic_decode_blocks.c
     src/anthropic_decode_request.c
     src/anthropic_decode_response.c
@@ -47,10 +45,7 @@ add_library(forebay_objects OBJECT
     src/anthropic_encode_response.c
     src/anthropic_encode_stream.c
     src/anthropic_forwarded_headers.c
-    src/anthropic_frames.c
     src/anthropic_rate_limit_reply.c
-    src/anthropic_reader.c
-    src/anthropic_refusal.c
     src/anthropic_reply_head.c
     src/anthropic_request_answer.c
     src/anthropic_reset_time.c
@@ -59,10 +54,40 @@ add_library(forebay_objects OBJECT
     src/anthropic_stream_decoder.c
     src/anthropic_stream_encoder.c
     src/anthropic_usage.c
-    src/anthropic_wire.c
     src/anthropic_wire_shapes.c
-    src/anthropic_writer.c
+    src/body_read.c
+    src/byte_buffer.c
+    src/data_url.c
     src/definition_support.c
+    src/event_feed.c
+    src/gemini_decode_parts.c
+    src/gemini_decode_request.c
+    src/gemini_decode_response.c
+    src/gemini_decode_stream.c
+    src/gemini_definition.c
+    src/gemini_encode_parts.c
+    src/gemini_encode_request.c
+    src/gemini_encode_response.c
+    src/gemini_encode_stream.c
+    src/gemini_id_plan.c
+    src/gemini_snake_case.c
+    src/gemini_stream_decoder.c
+    src/gemini_stream_encoder.c
+    src/gemini_tables.c
+    src/index_map.c
+    src/ir_check.c
+    src/openai_decode_parts.c
+    src/openai_decode_request.c
+    src/openai_decode_response.c
+    src/openai_decode_stream.c
+    src/openai_definition.c
+    src/openai_encode_parts.c
+    src/openai_encode_request.c
+    src/openai_encode_response.c
+    src/openai_encode_stream.c
+    src/openai_stream_decoder.c
+    src/openai_stream_encoder.c
+    src/openai_tables.c
     src/routing_answers.c
     src/routing_arguments.c
     src/routing_arrival.c
@@ -86,7 +111,15 @@ add_library(forebay_objects OBJECT
     src/routing_support.c
     src/routing_tiers.c
     src/routing_upstream.c
-    src/service_support.c)
+    src/service_support.c
+    src/sse_frames.c
+    src/stop_reason_map.c
+    src/usage_map.c
+    src/wire_body.c
+    src/wire_read.c
+    src/wire_reader.c
+    src/wire_refusal.c
+    src/wire_writer.c)
 target_include_directories(forebay_objects PUBLIC include PRIVATE src)
 target_link_libraries(forebay_objects PUBLIC spisor_library)
 target_compile_definitions(forebay_objects PRIVATE FOREBAY_LIBRARY_BUILDING)
@@ -120,6 +153,10 @@ weivel_describe(forebay_library
         ANSWERED_BY forebay_accounts_definition_of
     SERVICE forebay_anthropic_definition SYMBOL forebay_anthropic_definition_description
         ANSWERED_BY forebay_anthropic_definition_of
+    SERVICE forebay_openai_definition SYMBOL forebay_openai_definition_description
+        ANSWERED_BY forebay_openai_definition_of
+    SERVICE forebay_gemini_definition SYMBOL forebay_gemini_definition_description
+        ANSWERED_BY forebay_gemini_definition_of
     SERVICE forebay_provider_definition SYMBOL forebay_provider_definition_description)
 target_link_libraries(forebay_library PRIVATE weivel_standard)
 

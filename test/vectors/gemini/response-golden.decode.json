@@ -1,0 +1,66 @@
+{
+  "direction": "decodeResponse",
+  "input": {
+    "candidates": [
+      {
+        "content": {
+          "role": "model",
+          "parts": [
+            {
+              "text": "It's 18C and cloudy in Berlin."
+            },
+            {
+              "functionCall": {
+                "id": "call_02",
+                "name": "get_weather",
+                "args": {
+                  "city": "Berlin"
+                }
+              }
+            }
+          ]
+        },
+        "finishReason": "STOP",
+        "index": 0
+      }
+    ],
+    "usageMetadata": {
+      "promptTokenCount": 512,
+      "candidatesTokenCount": 128,
+      "totalTokenCount": 692,
+      "cachedContentTokenCount": 50,
+      "thoughtsTokenCount": 12
+    },
+    "modelVersion": "gemini-2.5-pro",
+    "responseId": "resp_01XYZ"
+  },
+  "output": {
+    "id": "resp_01XYZ",
+    "model": "gemini-2.5-pro",
+    "stopReason": "tool_use",
+    "content": [
+      {
+        "kind": "text",
+        "text": "It's 18C and cloudy in Berlin."
+      },
+      {
+        "kind": "tool_use",
+        "id": "call_02",
+        "name": "get_weather",
+        "input": {
+          "city": "Berlin"
+        }
+      }
+    ],
+    "usage": {
+      "inputTokens": 462,
+      "outputTokens": 128,
+      "totalTokens": 692,
+      "cacheReadInputTokens": 50,
+      "reasoningTokens": 12
+    },
+    "extensions": {
+      "$gemini.finishReasonRaw": "STOP"
+    }
+  }
+}

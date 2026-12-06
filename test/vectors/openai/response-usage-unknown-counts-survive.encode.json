@@ -1,0 +1,69 @@
+{
+  "direction": "encodeResponse",
+  "input": {
+    "id": "chatcmpl-u2",
+    "model": "gpt-4o",
+    "stopReason": "end_turn",
+    "content": [
+      {
+        "kind": "text",
+        "text": "ok"
+      }
+    ],
+    "usage": {
+      "inputTokens": 40,
+      "outputTokens": 20,
+      "totalTokens": 70,
+      "cacheReadInputTokens": 10,
+      "reasoningTokens": 5,
+      "extensions": {
+        "$openai.extra": {
+          "prompt_tokens_details": {
+            "audio_tokens": 0
+          },
+          "completion_tokens_details": {
+            "audio_tokens": 0,
+            "accepted_prediction_tokens": 2,
+            "rejected_prediction_tokens": 1
+          },
+          "cost": 0.25
+        }
+      }
+    },
+    "extensions": {
+      "$openai.choiceIndexRaw": 0,
+      "$openai.finishReasonRaw": "stop",
+      "$openai.messageRoleRaw": "assistant"
+    }
+  },
+  "output": {
+    "id": "chatcmpl-u2",
+    "model": "gpt-4o",
+    "choices": [
+      {
+        "index": 0,
+        "finish_reason": "stop",
+        "message": {
+          "role": "assistant",
+          "content": "ok"
+        }
+      }
+    ],
+    "usage": {
+      "prompt_tokens": 50,
+      "completion_tokens": 20,
+      "total_tokens": 70,
+      "prompt_tokens_details": {
+        "cached_tokens": 10,
+        "audio_tokens": 0
+      },
+      "completion_tokens_details": {
+        "reasoning_tokens": 5,
+        "audio_tokens": 0,
+        "accepted_prediction_tokens": 2,
+        "rejected_prediction_tokens": 1
+      },
+      "cost": 0.25
+    }
+  }
+}

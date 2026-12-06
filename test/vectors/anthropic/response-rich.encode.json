@@ -8,8 +8,8 @@
         "kind": "thinking",
         "text": null,
         "extensions": {
-          "$redacted": true,
-          "$redactedThinkingData": "ENC"
+          "$anthropic.redacted": true,
+          "$anthropic.redactedThinkingData": "ENC"
         }
       },
       {
@@ -30,12 +30,14 @@
       "cacheReadInputTokens": 3
     },
     "extensions": {
-      "$stopReasonRaw": "max_tokens",
-      "$stopSequenceRaw": null,
-      "$typeRaw": "message",
-      "$roleRaw": "assistant",
-      "container": {
-        "id": "c"
+      "$anthropic.stopReasonRaw": "max_tokens",
+      "$anthropic.stopSequenceRaw": null,
+      "$anthropic.typeRaw": "message",
+      "$anthropic.roleRaw": "assistant",
+      "$anthropic.extra": {
+        "container": {
+          "id": "c"
+        }
       }
     }
   },

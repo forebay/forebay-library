@@ -1,0 +1,52 @@
+{
+  "direction": "decodeRequest",
+  "input": {
+    "model": "deepseek-chat",
+    "messages": [
+      {
+        "role": "user",
+        "content": "hi"
+      },
+      {
+        "role": "assistant",
+        "content": "hello",
+        "reasoning_content": "thinking it through"
+      }
+    ],
+    "stream": false
+  },
+  "output": {
+    "model": "deepseek-chat",
+    "messages": [
+      {
+        "role": "user",
+        "content": [
+          {
+            "kind": "text",
+            "text": "hi"
+          }
+        ],
+        "extensions": {
+          "$openai.contentIsString": true
+        }
+      },
+      {
+        "role": "assistant",
+        "content": [
+          {
+            "kind": "thinking",
+            "text": "thinking it through"
+          },
+          {
+            "kind": "text",
+            "text": "hello"
+          }
+        ],
+        "extensions": {
+          "$openai.contentIsString": true
+        }
+      }
+    ],
+    "stream": false
+  }
+}

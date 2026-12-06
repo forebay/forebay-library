@@ -4,21 +4,26 @@
 /**
  * @file
  * The intermediate representation every translator and provider speaks: a request, a response, their blocks and the
- * events of a stream, member for member as `contracts/ir.schema.json` defines them. An IR value an operation answers
- * is the provider's, held by that operation's answer until the release for its kind; an IR value the caller builds
- * and hands in is borrowed for the call. A size-prefixed struct is read only up to its `size`; every other struct
- * here is an element or a member of one, carries no size, and changes only with the declaration's version. Text is
+ * events of a stream, member for member as `contracts/ir.schema.json` defines them. An IR value an operation answers is
+ * the provider's, held by that operation's answer until the release for its kind; an IR value the caller builds and
+ * hands in is borrowed for the call. A size-prefixed struct is read only up to its `size`; every other struct here is
+ * an element or a member of one, carries no size, and changes only with the declaration's version. Text is
  * NUL-terminated UTF-8; text the caller builds that is not valid UTF-8 is written as it is, so the body it reaches is
  * not valid JSON. An array is `count` elements at its pointer, which may be NULL only when `count` is 0.
  *
- * The schema's shared definitions map the same way everywhere. A nullable text (NullableString) is NULL when it is
- * null or absent. A nullable count (NullableCount) and any other nullable number has a `has_` flag beside it, 1 when
- * it is present, since 0 is a real value. A count is written as a double, so one above 2^53 is not exact, and a
- * binding holds it in a double, as TypeScript's `number` does. A block index (BlockIndex) is a plain count. An
- * `extensions` record, an unknown block's `raw`, a tool use's `input`, a tool's `input_schema` and a request's
- * `metadata` are spisor_value trees, since their shape belongs to the client or the vendor: NULL when absent, and a
- * node of kind NULL when the member is present and null. A stop reason (IrStopReason) is text, never a closed enum,
- * so a reason a vendor adds later survives decoding and encoding unchanged.
+ * The schema's shared definitions map the same way everywhere. A nullable text (NullableString) is NULL when it is null
+ * or absent. A nullable count (NullableCount) and any other nullable number has a `has_` flag beside it, 1 when it is
+ * present, since 0 is a real value. A count is written as a double, so one above 2^53 is not exact, and a binding holds
+ * it in a double, as TypeScript's `number` does. A block index (BlockIndex) is a plain count. An `extensions` record,
+ * an unknown block's `raw`, a tool use's `input`, a tool's `input_schema` and a request's `metadata` are spisor_value
+ * trees, since their shape belongs to the client or the vendor: NULL when absent, and a node of kind NULL when the
+ * member is present and null. A stop reason (IrStopReason) is text, never a closed enum, so a reason a vendor adds
+ * later survives decoding and encoding unchanged.
+ *
+ * A key of an `extensions` record that begins with `$` is a service's own note, `$<service>.<name>`, which only that
+ * service reads and no encoder writes to a wire; a service keeps the wire members it did not consume under its own
+ * `$<service>.extra`, which only it writes back. Any other key is a consumer's member, which every encoder writes as it
+ * is.
  */
 
 #include <stddef.h>
@@ -31,13 +36,17 @@
 extern "C" {
 #endif
 
-/** Token counts, each present when its `has_` flag is 1. */
+/**
+ * Token counts, each present when its `has_` flag is 1, and `extensions`, the counts a wire format reports that no
+ * member here names, NULL for none.
+ */
 typedef struct forebay_ir_usage {
     uint32_t has_cache_creation_input_tokens;
     uint64_t cache_creation_input_tokens;
     uint32_t has_cache_read_input_tokens;
     uint64_t cache_read_input_tokens;
     uint32_t has_input_tokens;
+    /** The input tokens not read from a cache, as Anthropic counts them: a cache read is `cache_read_input_tokens`. */
     uint64_t input_tokens;
     uint32_t has_output_tokens;
     uint64_t output_tokens;
@@ -45,6 +54,7 @@ typedef struct forebay_ir_usage {
     uint64_t reasoning_tokens;
     uint32_t has_total_tokens;
     uint64_t total_tokens;
+    const spisor_value *extensions;
 } forebay_ir_usage;
 
 /** A tool the model may call: `name` and `input_schema` required, `description` NULL for none. */
@@ -118,8 +128,7 @@ typedef struct forebay_ir_message {
 /**
  * A request: `model` required, its messages, and `stream` 1 to stream the response. `system`, `tools` and
  * `stop_sequences` are present when their `has_` flag is 1, so an empty list stays apart from none; `tool_choice` and
- * `thinking` are NULL for none, and each number is present when its `has_` flag is 1. First shape ends at
- * `extensions`.
+ * `thinking` are NULL for none, and each number is present when its `has_` flag is 1. First shape ends at `extensions`.
  */
 typedef struct forebay_ir_request {
     uint32_t size;
@@ -151,8 +160,8 @@ typedef struct forebay_ir_request {
 } forebay_ir_request;
 
 /**
- * A whole response: `id`, `model` and `stop_reason` required, the stop reason as text, its blocks, and `usage` NULL
- * for none. First shape ends at `extensions`.
+ * A whole response: `id`, `model` and `stop_reason` required, the stop reason as text, its blocks, and `usage` NULL for
+ * none. First shape ends at `extensions`.
  */
 typedef struct forebay_ir_response {
     uint32_t size;
@@ -182,10 +191,11 @@ typedef enum forebay_ir_event_kind {
 /**
  * One stream event, carrying the members of every kind; those of other kinds are NULL or zero. Every kind has
  * `extensions`. Message start has `id`, `model`, `role` and `usage`. Content block start, the deltas, the signature and
- * content block stop have `index`, required. Content block start has `block_kind`, required and one of text, tool use
- * or thinking, and `tool_use_id` and `tool_name`. Text and thinking deltas have `text`, the signature `signature`, and
- * the tool input delta `partial_json`. Message delta has `stop_reason`, text, and `usage`. Error has `error_type` and
- * `message`. Every text and `usage` is NULL for none.
+ * content block stop have `index`, required. Content block start has `block_kind`, required, and `tool_use_id` and
+ * `tool_name`: text, tool use or thinking for a block whose content the deltas that follow carry, or image or unknown
+ * for a block that arrives whole, then held in `block`, required, a block of that kind, which no delta follows. Text
+ * and thinking deltas have `text`, the signature `signature`, and the tool input delta `partial_json`. Message delta
+ * has `stop_reason`, text, and `usage`. Error has `error_type` and `message`. Every text and `usage` is NULL for none.
  */
 typedef struct forebay_ir_event {
     /** A forebay_ir_event_kind. */
@@ -206,6 +216,7 @@ typedef struct forebay_ir_event {
     const char *stop_reason;
     const char *error_type;
     const char *message;
+    const forebay_ir_block *block;
 } forebay_ir_event;
 
 /**
