@@ -101,6 +101,7 @@ void ir_write_usage(ir_writer *writer, cJSON *object, const char *key, const for
     ir_write_count(writer, json, "outputTokens", usage->has_output_tokens, usage->output_tokens);
     ir_write_count(writer, json, "reasoningTokens", usage->has_reasoning_tokens, usage->reasoning_tokens);
     ir_write_count(writer, json, "totalTokens", usage->has_total_tokens, usage->total_tokens);
+    ir_write_opaque(writer, json, "extensions", usage->extensions);
     ir_write_item(writer, object, key, json);
 }
 

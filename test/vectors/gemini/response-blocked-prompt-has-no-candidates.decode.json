@@ -1,0 +1,32 @@
+{
+  "direction": "decodeResponse",
+  "input": {
+    "promptFeedback": {
+      "blockReason": "SAFETY"
+    },
+    "usageMetadata": {
+      "promptTokenCount": 5,
+      "totalTokenCount": 5
+    },
+    "modelVersion": "gemini-2.5-pro",
+    "responseId": "r5"
+  },
+  "output": {
+    "id": "r5",
+    "model": "gemini-2.5-pro",
+    "stopReason": "error",
+    "content": [],
+    "usage": {
+      "inputTokens": 5,
+      "totalTokens": 5
+    },
+    "extensions": {
+      "$gemini.candidatesIsAbsent": true,
+      "$gemini.extra": {
+        "promptFeedback": {
+          "blockReason": "SAFETY"
+        }
+      }
+    }
+  }
+}

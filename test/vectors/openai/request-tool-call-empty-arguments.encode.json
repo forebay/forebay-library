@@ -1,0 +1,43 @@
+{
+  "direction": "encodeRequest",
+  "input": {
+    "model": "gpt-4o",
+    "messages": [
+      {
+        "role": "assistant",
+        "content": [
+          {
+            "kind": "tool_use",
+            "id": "call_1",
+            "name": "now",
+            "input": {}
+          }
+        ],
+        "extensions": {
+          "$openai.contentIsNull": true
+        }
+      }
+    ],
+    "stream": false
+  },
+  "output": {
+    "model": "gpt-4o",
+    "messages": [
+      {
+        "role": "assistant",
+        "content": null,
+        "tool_calls": [
+          {
+            "id": "call_1",
+            "type": "function",
+            "function": {
+              "name": "now",
+              "arguments": "{}"
+            }
+          }
+        ]
+      }
+    ],
+    "stream": false
+  }
+}

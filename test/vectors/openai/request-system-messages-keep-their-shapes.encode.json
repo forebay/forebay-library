@@ -1,0 +1,52 @@
+{
+  "direction": "encodeRequest",
+  "input": {
+    "model": "m",
+    "stream": false,
+    "system": [
+      {
+        "kind": "text",
+        "text": "a"
+      },
+      {
+        "kind": "text",
+        "text": "b"
+      }
+    ],
+    "messages": [],
+    "extensions": {
+      "$openai.systemIsString": true,
+      "$openai.systemLayout": [
+        {
+          "position": 0,
+          "blocks": 1,
+          "isString": false
+        },
+        {
+          "position": 1,
+          "blocks": 1,
+          "isString": true
+        }
+      ]
+    }
+  },
+  "output": {
+    "model": "m",
+    "stream": false,
+    "messages": [
+      {
+        "role": "system",
+        "content": [
+          {
+            "type": "text",
+            "text": "a"
+          }
+        ]
+      },
+      {
+        "role": "system",
+        "content": "b"
+      }
+    ]
+  }
+}

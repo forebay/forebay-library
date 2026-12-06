@@ -15,7 +15,7 @@
  * breaks its header, and the byte form of a body.
  */
 
-#define REQUEST_VECTOR_COUNT 18
+#define REQUEST_VECTOR_COUNT 21
 #define RESPONSE_VECTOR_COUNT 16
 #define RATE_LIMIT_VECTOR_COUNT 21
 #define DECODE_VECTOR_COUNT 41
@@ -178,47 +178,58 @@ static const decode_case DECODE_CASES[] = {
     {"a member of the wrong type reads as absent",
      "{\"model\":5,\"messages\":\"x\",\"stream\":\"yes\",\"max_tokens\":\"8\",\"temperature\":\"hot\",\"tools\":{},"
      "\"tool_choice\":[],\"thinking\":\"on\",\"system\":7,\"stop_sequences\":\"a\",\"metadata\":[]}",
-     "{\"model\":\"\",\"messages\":[],\"stream\":false}"},
+     "{\"model\":\"\",\"messages\":[],\"stream\":false,\"extensions\":{\"$anthropic.maxTokensIsAbsent\":true}}"},
     {"a count outside the range reads as absent",
      "{\"model\":\"m\",\"messages\":[],\"max_tokens\":-5,\"top_k\":1e30,\"top_p\":0.5}",
-     "{\"model\":\"m\",\"messages\":[],\"stream\":false,\"topP\":0.5}"},
+     "{\"model\":\"m\",\"messages\":[],\"stream\":false,\"topP\":0.5,"
+     "\"extensions\":{\"$anthropic.maxTokensIsAbsent\":true}}"},
     {"stop sequences read as JavaScript's String does",
      "{\"model\":\"m\",\"messages\":[],\"stop_sequences\":[\"a\",1,null,true,[\"x\",null],{}]}",
-     "{\"model\":\"m\",\"messages\":[],\"stream\":false,"
-     "\"stopSequences\":[\"a\",\"1\",\"null\",\"true\",\"x,\",\"[object Object]\"]}"},
+     "{\"model\":\"m\",\"messages\":[],\"stream\":false,\"stopSequences\":[\"a\","
+     "\"1\",\"null\",\"true\",\"x,\",\"[object Object]\"],\"extensions\":{\"$anthropic.maxTokensIsAbsent\":tru"
+     "e}}"},
     {"a cache control keeps its other members",
      "{\"model\":\"m\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"t\","
      "\"cache_control\":{\"type\":\"ephemeral\",\"ttl\":\"1h\"}}]}]}",
-     "{\"model\":\"m\",\"stream\":false,\"messages\":[{\"role\":\"user\",\"content\":[{\"kind\":\"text\","
-     "\"text\":\"t\",\"cacheControl\":\"ephemeral\",\"extensions\":{\"$cacheControlExtra\":{\"ttl\":\"1h\"}}}]}]}"},
+     "{\"model\":\"m\",\"stream\":false,\"messages\":[{\"role\":\"user\","
+     "\"content\":[{\"kind\":\"text\",\"text\":\"t\",\"cacheControl\":\"ephemeral\","
+     "\"extensions\":{\"$anthropic.cacheControlExtra\":{\"ttl\":\"1h\"}}}]}],"
+     "\"extensions\":{\"$anthropic.maxTokensIsAbsent\":true}}"},
     {"a cache control whose type is no string has no type",
      "{\"model\":\"m\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"t\","
      "\"cache_control\":{\"type\":5}},{\"type\":\"text\",\"text\":\"u\",\"cache_control\":\"x\"}]}]}",
-     "{\"model\":\"m\",\"stream\":false,\"messages\":[{\"role\":\"user\",\"content\":[{\"kind\":\"text\","
-     "\"text\":\"t\"},{\"kind\":\"text\",\"text\":\"u\"}]}]}"},
-    {"a wire key named like a translator key takes its place",
-     "{\"model\":\"m\",\"messages\":[],\"system\":\"s\",\"$systemIsString\":\"nope\"}",
-     "{\"model\":\"m\",\"messages\":[],\"stream\":false,\"system\":[{\"kind\":\"text\",\"text\":\"s\"}],"
-     "\"extensions\":{\"$systemIsString\":\"nope\"}}"},
+     "{\"model\":\"m\",\"stream\":false,\"messages\":[{\"role\":\"user\","
+     "\"content\":[{\"kind\":\"text\",\"text\":\"t\"},{\"kind\":\"text\","
+     "\"text\":\"u\"}]}],\"extensions\":{\"$anthropic.maxTokensIsAbsent\":true}}"},
+    {"a wire key named like a note is kept as a wire member, never taken for the note",
+     "{\"model\":\"m\",\"messages\":[],\"system\":\"s\",\"$anthropic.systemIsString\":\"nope\"}",
+     "{\"model\":\"m\",\"messages\":[],\"stream\":false,\"system\":[{\"kind\":\"text\","
+     "\"text\":\"s\"}],\"extensions\":{\"$anthropic.systemIsString\":true,"
+     "\"$anthropic.extra\":{\"$anthropic.systemIsString\":\"nope\"},"
+     "\"$anthropic.maxTokensIsAbsent\":true}}"},
     {"every image source",
      "{\"model\":\"m\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"image\","
      "\"source\":{\"type\":\"base64\","
      "\"media_type\":\"image/png\",\"data\":\"AA\",\"extra\":1}},{\"type\":\"image\",\"source\":{\"type\":\"url\","
      "\"url\":\"u\"}},{\"type\":\"image\",\"source\":{\"type\":\"file\",\"id\":\"x\"}},{\"type\":\"image\"}]}]}",
-     "{\"model\":\"m\",\"stream\":false,\"messages\":[{\"role\":\"user\",\"content\":[{\"kind\":\"image\","
-     "\"mediaType\":\"image/png\",\"data\":\"AA\"},{\"kind\":\"image\",\"mediaType\":\"\",\"url\":\"u\"},"
-     "{\"kind\":\"image\",\"mediaType\":\"\",\"extensions\":{\"$imageSourceRaw\":{\"type\":\"file\",\"id\":\"x\"}}},"
-     "{\"kind\":\"image\",\"mediaType\":\"\"}]}]}"},
+     "{\"model\":\"m\",\"stream\":false,\"messages\":[{\"role\":\"user\","
+     "\"content\":[{\"kind\":\"image\",\"mediaType\":\"image/png\","
+     "\"data\":\"AA\"},{\"kind\":\"image\",\"mediaType\":\"\",\"url\":\"u\"},"
+     "{\"kind\":\"image\",\"mediaType\":\"\",\"extensions\":{\"$anthropic.imageSourceRaw\":{\"type\":\"file\","
+     "\"id\":\"x\"}}},{\"kind\":\"image\",\"mediaType\":\"\"}]}],\"extensions\":{\"$anthropic.maxTokensIsAbsen"
+     "t\":true}}"},
     {"a number that is not finite reads as null",
      "{\"model\":\"m\",\"messages\":[],\"x\":1e400,\"tools\":[{\"name\":\"n\",\"input_schema\":{\"a\":[-1e400]}}]}",
-     "{\"model\":\"m\",\"messages\":[],\"stream\":false,\"extensions\":{\"x\":null},\"tools\":[{\"name\":\"n\","
+     "{\"model\":\"m\",\"messages\":[],\"stream\":false,\"extensions\":{\"$anthropic.extra\":{\"x\":null},"
+     "\"$anthropic.maxTokensIsAbsent\":true},\"tools\":[{\"name\":\"n\","
      "\"inputSchema\":{\"a\":[null]}}]}"},
     {"items of a list that are no object are dropped",
      "{\"model\":\"m\",\"messages\":[1,{\"role\":\"user\",\"content\":[\"x\",{\"type\":\"text\","
      "\"text\":\"t\"},null]}],"
      "\"tools\":[3,{\"name\":\"n\"}]}",
-     "{\"model\":\"m\",\"stream\":false,\"tools\":[{\"name\":\"n\",\"inputSchema\":null}],\"messages\":[{\"role\":"
-     "\"user\",\"content\":[{\"kind\":\"text\",\"text\":\"t\"}]}]}"},
+     "{\"model\":\"m\",\"stream\":false,\"tools\":[{\"name\":\"n\","
+     "\"inputSchema\":null}],\"messages\":[{\"role\":\"user\",\"content\":[{\"kind\":\"text\","
+     "\"text\":\"t\"}]}],\"extensions\":{\"$anthropic.maxTokensIsAbsent\":true}}"},
 };
 
 static void run_decode_cases(void) {
@@ -428,45 +439,56 @@ typedef struct encode_case {
 } encode_case;
 
 static const encode_case ENCODE_CASES[] = {
-    {"a translator key never reaches the body, except on a tool and a tool choice",
-     "{\"model\":\"m\",\"stream\":false,\"extensions\":{\"$wireHeaders\":{\"a\":\"b\"},\"x\":1},"
-     "\"messages\":[{\"role\":\"user\",\"extensions\":{\"$k\":1,\"x\":1},\"content\":[{\"kind\":\"text\","
-     "\"text\":\"t\",\"extensions\":{\"$k\":1,\"x\":1}}]}],"
-     "\"tools\":[{\"name\":\"n\",\"inputSchema\":{},\"extensions\":{\"$k\":1,\"y\":2}}],"
-     "\"toolChoice\":{\"type\":\"tool\",\"name\":\"n\",\"extensions\":{\"$k\":1}}}",
-     "{\"model\":\"m\",\"stream\":false,\"x\":1,\"messages\":[{\"role\":\"user\",\"x\":1,\"content\":[{\"type\":"
-     "\"text\",\"text\":\"t\",\"x\":1}]}],\"tools\":[{\"name\":\"n\",\"input_schema\":{},\"$k\":1,\"y\":2}],"
-     "\"tool_choice\":{\"type\":\"tool\",\"name\":\"n\",\"$k\":1}}"},
+    {"a note never reaches the body, a consumer's key and the service's kept members do",
+     "{\"model\":\"m\",\"stream\":false,\"extensions\":{\"$anthropic.wireHeaders\":{\"a\":\"b\"},"
+     "\"x\":1},\"messages\":[{\"role\":\"user\",\"extensions\":{\"$anthropic.k\":1,"
+     "\"x\":1},\"content\":[{\"kind\":\"text\",\"text\":\"t\",\"extensions\":{\"$anthropic.k\":1,"
+     "\"x\":1}}]}],\"tools\":[{\"name\":\"n\",\"inputSchema\":{},\"extensions\":{\"$anthropic.k\":1,"
+     "\"y\":2}}],\"toolChoice\":{\"type\":\"tool\",\"name\":\"n\","
+     "\"extensions\":{\"$anthropic.k\":1}},\"maxTokens\":1}",
+     "{\"model\":\"m\",\"stream\":false,\"x\":1,\"messages\":[{\"role\":\"user\","
+     "\"x\":1,\"content\":[{\"type\":\"text\",\"text\":\"t\",\"x\":1}]}],"
+     "\"tools\":[{\"name\":\"n\",\"input_schema\":{},\"y\":2}],\"tool_choice\":{\"type\":\"tool\","
+     "\"name\":\"n\"},\"max_tokens\":1}"},
     {"a string content is restored only while it is one plain text block",
-     "{\"model\":\"m\",\"stream\":false,\"system\":[{\"kind\":\"text\",\"text\":\"s\",\"cacheControl\":\"c\"}],"
-     "\"extensions\":{\"$systemIsString\":true},\"messages\":["
-     "{\"role\":\"user\",\"extensions\":{\"$contentIsString\":true},\"content\":[{\"kind\":\"text\",\"text\":\"a\"}]},"
-     "{\"role\":\"user\",\"extensions\":{\"$contentIsString\":true},\"content\":[{\"kind\":\"text\",\"text\":\"b\","
-     "\"extensions\":{}}]},"
-     "{\"role\":\"user\",\"extensions\":{\"$contentIsString\":true},\"content\":[{\"kind\":\"text\",\"text\":\"c\","
-     "\"extensions\":null}]},"
-     "{\"role\":\"user\",\"extensions\":{\"$contentIsString\":1},\"content\":[{\"kind\":\"text\",\"text\":\"d\"}]},"
-     "{\"role\":\"user\",\"extensions\":{\"$contentIsString\":true},\"content\":[{\"kind\":\"text\",\"text\":\"e\"},"
-     "{\"kind\":\"text\",\"text\":\"f\"}]}]}",
-     "{\"model\":\"m\",\"stream\":false,\"system\":[{\"type\":\"text\",\"text\":\"s\",\"cache_control\":"
-     "{\"type\":\"c\"}}],\"messages\":[{\"role\":\"user\",\"content\":\"a\"},"
-     "{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"b\"}]},{\"role\":\"user\",\"content\":\"c\"},"
-     "{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"d\"}]},{\"role\":\"user\",\"content\":"
-     "[{\"type\":\"text\",\"text\":\"e\"},{\"type\":\"text\",\"text\":\"f\"}]}]}"},
-    {"a thinking type is the recorded one when it is text, else what enabled says",
-     "{\"model\":\"m\",\"stream\":false,\"messages\":[],\"thinking\":{\"enabled\":false,\"budgetTokens\":5}}",
-     "{\"model\":\"m\",\"messages\":[],\"stream\":false,\"thinking\":{\"type\":\"disabled\",\"budget_tokens\":5}}"},
+     "{\"model\":\"m\",\"stream\":false,\"system\":[{\"kind\":\"text\","
+     "\"text\":\"s\",\"cacheControl\":\"c\"}],\"extensions\":{\"$anthropic.systemIsString\":true},"
+     "\"messages\":[{\"role\":\"user\",\"extensions\":{\"$anthropic.contentIsString\":true},"
+     "\"content\":[{\"kind\":\"text\",\"text\":\"a\"}]},{\"role\":\"user\","
+     "\"extensions\":{\"$anthropic.contentIsString\":true},\"content\":[{\"kind\":\"text\","
+     "\"text\":\"b\",\"extensions\":{}}]},{\"role\":\"user\",\"extensions\":{\"$anthropic.contentIsString\":tr"
+     "ue},\"content\":[{\"kind\":\"text\",\"text\":\"c\",\"extensions\":null}]},"
+     "{\"role\":\"user\",\"extensions\":{\"$anthropic.contentIsString\":1},"
+     "\"content\":[{\"kind\":\"text\",\"text\":\"d\"}]},{\"role\":\"user\","
+     "\"extensions\":{\"$anthropic.contentIsString\":true},\"content\":[{\"kind\":\"text\","
+     "\"text\":\"e\"},{\"kind\":\"text\",\"text\":\"f\"}]}],\"maxTokens\":1}",
+     "{\"model\":\"m\",\"stream\":false,\"system\":[{\"type\":\"text\","
+     "\"text\":\"s\",\"cache_control\":{\"type\":\"c\"}}],\"messages\":[{\"role\":\"user\","
+     "\"content\":\"a\"},{\"role\":\"user\",\"content\":[{\"type\":\"text\","
+     "\"text\":\"b\"}]},{\"role\":\"user\",\"content\":\"c\"},{\"role\":\"user\","
+     "\"content\":[{\"type\":\"text\",\"text\":\"d\"}]},{\"role\":\"user\","
+     "\"content\":[{\"type\":\"text\",\"text\":\"e\"},{\"type\":\"text\","
+     "\"text\":\"f\"}]}],\"max_tokens\":1}"},
+    {"a thinking type is the recorded one when it is text, else what enabled and the budget say",
+     "{\"model\":\"m\",\"stream\":false,\"messages\":[],\"thinking\":{\"enabled\":true,"
+     "\"budgetTokens\":5},\"maxTokens\":1}",
+     "{\"model\":\"m\",\"messages\":[],\"stream\":false,\"thinking\":{\"type\":\"enabled\","
+     "\"budget_tokens\":5},\"max_tokens\":1}"},
     {"a recorded thinking type of another kind is ignored",
-     "{\"model\":\"m\",\"stream\":false,\"messages\":[],\"thinking\":{\"enabled\":true},"
-     "\"extensions\":{\"$thinkingType\":5}}",
-     "{\"model\":\"m\",\"messages\":[],\"stream\":false,\"thinking\":{\"type\":\"enabled\"}}"},
+     "{\"model\":\"m\",\"stream\":false,\"messages\":[],\"thinking\":{\"enabled\":true,"
+     "\"budgetTokens\":2048},\"extensions\":{\"$anthropic.thinkingType\":5},"
+     "\"maxTokens\":1}",
+     "{\"model\":\"m\",\"messages\":[],\"stream\":false,\"thinking\":{\"type\":\"enabled\","
+     "\"budget_tokens\":2048},\"max_tokens\":1}"},
     {"a recorded thinking type is written",
      "{\"model\":\"m\",\"stream\":false,\"messages\":[],\"thinking\":{\"enabled\":true},"
-     "\"extensions\":{\"$thinkingType\":\"adaptive\"}}",
-     "{\"model\":\"m\",\"messages\":[],\"stream\":false,\"thinking\":{\"type\":\"adaptive\"}}"},
+     "\"extensions\":{\"$anthropic.thinkingType\":\"adaptive\"},\"maxTokens\":1}",
+     "{\"model\":\"m\",\"messages\":[],\"stream\":false,\"thinking\":{\"type\":\"adaptive\"},"
+     "\"max_tokens\":1}"},
     {"a null metadata is not written",
-     "{\"model\":\"m\",\"stream\":false,\"messages\":[],\"metadata\":null}",
-     "{\"model\":\"m\",\"messages\":[],\"stream\":false}"},
+     "{\"model\":\"m\",\"stream\":false,\"messages\":[],\"metadata\":null,"
+     "\"maxTokens\":1}",
+     "{\"model\":\"m\",\"messages\":[],\"stream\":false,\"max_tokens\":1}"},
 };
 
 static void run_encode_cases(void) {
@@ -635,34 +657,43 @@ typedef struct response_case {
 static const response_case RESPONSE_DECODE_CASES[] = {
     {"an empty object keeps all four raw members, though the wire gives room for none",
      "{}",
-     "{\"id\":\"\",\"model\":\"\",\"content\":[],\"stopReason\":\"error\",\"extensions\":{\"$stopReasonRaw\":null,"
-     "\"$stopSequenceRaw\":null,\"$typeRaw\":null,\"$roleRaw\":null}}"},
+     "{\"id\":\"\",\"model\":\"\",\"content\":[],\"stopReason\":\"error\",\"extensions\":{\"$anthropic.stopReasonRaw\":"
+     "null,"
+     "\"$anthropic.stopSequenceRaw\":null,\"$anthropic.typeRaw\":null,\"$anthropic.roleRaw\":null}}"},
     {"a member of the wrong type reads as absent and is kept raw",
      "{\"id\":5,\"model\":null,\"content\":\"x\",\"stop_reason\":7,\"stop_sequence\":\"s\",\"type\":3,\"role\":[],"
      "\"usage\":\"u\"}",
-     "{\"id\":\"\",\"model\":\"\",\"content\":[],\"stopReason\":\"error\",\"extensions\":{\"$stopReasonRaw\":null,"
-     "\"$stopSequenceRaw\":\"s\",\"$typeRaw\":3,\"$roleRaw\":[]}}"},
+     "{\"id\":\"\",\"model\":\"\",\"content\":[],\"stopReason\":\"error\",\"extensions\":{\"$anthropic.stopReasonRaw\":"
+     "null,"
+     "\"$anthropic.stopSequenceRaw\":\"s\",\"$anthropic.typeRaw\":3,\"$anthropic.roleRaw\":[]}}"},
     {"a usage count outside the range reads as absent",
      "{\"id\":\"i\",\"model\":\"m\",\"usage\":{\"input_tokens\":-1,\"output_tokens\":\"2\","
      "\"cache_creation_input_tokens\":1e30,\"cache_read_input_tokens\":2.9,\"x\":1}}",
      "{\"id\":\"i\",\"model\":\"m\",\"content\":[],\"stopReason\":\"error\",\"usage\":{\"cacheReadInputTokens\":2},"
-     "\"extensions\":{\"$stopReasonRaw\":null,\"$stopSequenceRaw\":null,\"$typeRaw\":null,\"$roleRaw\":null}}"},
+     "\"extensions\":{\"$anthropic.stopReasonRaw\":null,\"$anthropic.stopSequenceRaw\":null,\"$anthropic.typeRaw\":null"
+     ",\"$anthropic.roleRaw\":null}}"},
     {"a stop reason is known only by its exact text",
      "{\"id\":\"i\",\"model\":\"m\",\"stop_reason\":\"End_Turn\"}",
-     "{\"id\":\"i\",\"model\":\"m\",\"content\":[],\"stopReason\":\"error\",\"extensions\":{\"$stopReasonRaw\":"
-     "\"End_Turn\",\"$stopSequenceRaw\":null,\"$typeRaw\":null,\"$roleRaw\":null}}"},
+     "{\"id\":\"i\",\"model\":\"m\",\"content\":[],\"stopReason\":\"error\",\"extensions\":{\"$anthropic.stopReasonRa"
+     "w\":"
+     "\"End_Turn\",\"$anthropic.stopSequenceRaw\":null,\"$anthropic.typeRaw\":null,\"$anthropic.roleRaw\":null}}"},
     {"a tool use stop reason is kept as it is",
      "{\"id\":\"i\",\"model\":\"m\",\"stop_reason\":\"tool_use\"}",
-     "{\"id\":\"i\",\"model\":\"m\",\"content\":[],\"stopReason\":\"tool_use\",\"extensions\":{\"$stopReasonRaw\":"
-     "\"tool_use\",\"$stopSequenceRaw\":null,\"$typeRaw\":null,\"$roleRaw\":null}}"},
-    {"a wire key named like a translator key takes its place",
-     "{\"id\":\"i\",\"model\":\"m\",\"$typeRaw\":\"x\",\"type\":\"message\",\"y\":1}",
-     "{\"id\":\"i\",\"model\":\"m\",\"content\":[],\"stopReason\":\"error\",\"extensions\":{\"$stopReasonRaw\":null,"
-     "\"$stopSequenceRaw\":null,\"$typeRaw\":\"x\",\"$roleRaw\":null,\"y\":1}}"},
+     "{\"id\":\"i\",\"model\":\"m\",\"content\":[],\"stopReason\":\"tool_use\",\"extensions\":{\"$anthropic.stopReasonR"
+     "aw\":"
+     "\"tool_use\",\"$anthropic.stopSequenceRaw\":null,\"$anthropic.typeRaw\":null,\"$anthropic.roleRaw\":null}}"},
+    {"a wire key named like a note is kept as a wire member, never taken for the note",
+     "{\"id\":\"i\",\"model\":\"m\",\"$anthropic.typeRaw\":\"x\",\"type\":\"message\",\"y\":1}",
+     "{\"id\":\"i\",\"model\":\"m\",\"content\":[],\"stopReason\":\"error\",\"extensions\":{\"$anthropic.stopReasonRa"
+     "w\":null,"
+     "\"$anthropic.stopSequenceRaw\":null,\"$anthropic.typeRaw\":\"message\",\"$anthropic.roleRaw\":null,"
+     "\"$anthropic.extra\":{\"$anthropic.typeRaw\":\"x\",\"y\":1}}}"},
     {"a number that is not finite reads as null",
      "{\"id\":\"i\",\"model\":\"m\",\"x\":1e400,\"stop_sequence\":-1e400}",
-     "{\"id\":\"i\",\"model\":\"m\",\"content\":[],\"stopReason\":\"error\",\"extensions\":{\"$stopReasonRaw\":null,"
-     "\"$stopSequenceRaw\":null,\"$typeRaw\":null,\"$roleRaw\":null,\"x\":null}}"},
+     "{\"id\":\"i\",\"model\":\"m\",\"content\":[],\"stopReason\":\"error\",\"extensions\":{\"$anthropic.stopReasonRa"
+     "w\":null,"
+     "\"$anthropic.stopSequenceRaw\":null,\"$anthropic.typeRaw\":null,\"$anthropic.roleRaw\":null,"
+     "\"$anthropic.extra\":{\"x\":null}}}"},
 };
 
 static void run_response_decode_cases(void) {
@@ -693,8 +724,10 @@ static const response_case RESPONSE_ENCODE_CASES[] = {
      "{\"id\":\"i\",\"type\":\"message\",\"role\":\"assistant\",\"content\":[],\"model\":\"m\","
      "\"stop_reason\":\"tool_use\",\"stop_sequence\":null}"},
     {"a raw extension of any kind is written, a null one is not",
-     "{\"id\":\"i\",\"model\":\"m\",\"content\":[],\"stopReason\":\"end_turn\",\"extensions\":{\"$stopReasonRaw\":null,"
-     "\"$stopSequenceRaw\":\"s\",\"$typeRaw\":5,\"$roleRaw\":{\"a\":1},\"$other\":1,\"x\":2}}",
+     "{\"id\":\"i\",\"model\":\"m\",\"content\":[],\"stopReason\":\"end_turn\",\"extensions\":{\"$anthropic.stopReasonR"
+     "aw\":null,"
+     "\"$anthropic.stopSequenceRaw\":\"s\",\"$anthropic.typeRaw\":5,\"$anthropic.roleRaw\":{\"a\":1},\"$anthropic.othe"
+     "r\":1,\"x\":2}}",
      "{\"id\":\"i\",\"type\":5,\"role\":{\"a\":1},\"content\":[],\"model\":\"m\",\"stop_reason\":\"end_turn\","
      "\"stop_sequence\":\"s\",\"x\":2}"},
     {"usage is written in the order of its counts and only those present",
@@ -1220,6 +1253,29 @@ static void an_answer_short_of_the_reply_gets_the_body_alone(void) {
     anthropic_definition()->release_refusal(NULL, &refusal);
 }
 
+/** A request with no max_tokens that no Anthropic body left out is refused, naming max_tokens, never given one. */
+static void a_request_without_max_tokens_is_refused(void) {
+    const char *label = "a request without max_tokens from another format";
+    cJSON *ir = cJSON_Parse("{\"model\":\"m\",\"messages\":[],\"stream\":false}");
+    ir_json_arena arena = {NULL};
+    forebay_ir_request request;
+    if (ir == NULL || !anthropic_read_ir(ir, &arena, &request)) {
+        support_fail(label, "the case is not IR");
+    } else {
+        forebay_anthropic_body_answer answer = SPISOR_INIT(forebay_anthropic_body_answer);
+        spisor_refusal refusal = SPISOR_INIT(spisor_refusal);
+        spisor_status status = anthropic_encode_request_of(&request, &answer, &refusal);
+        if (status != SPISOR_MALFORMED || answer.bytes != NULL || refusal.detail == NULL ||
+            strstr(refusal.detail, "max_tokens") == NULL) {
+            support_failf(label, "answered %d, %s", (int)status, refusal.detail == NULL ? "no detail" : refusal.detail);
+        }
+        anthropic_definition()->release_body(NULL, &answer);
+        anthropic_definition()->release_refusal(NULL, &refusal);
+    }
+    ir_json_arena_release(&arena);
+    cJSON_Delete(ir);
+}
+
 int main(void) {
     spisor_json_use_library_allocator();
     int vectors = run_vectors("request-");
@@ -1269,6 +1325,7 @@ int main(void) {
     a_number_that_is_not_finite_is_written_as_null();
     bytes_that_are_no_json_are_malformed_to_a_response_and_invalid_to_a_request();
     a_string_holding_nul_is_refused_as_unreadable_json();
+    a_request_without_max_tokens_is_refused();
     bytes_may_be_null_only_beside_a_length_of_zero();
     run_encode_cases();
     a_body_has_the_bytes_the_translator_writes();

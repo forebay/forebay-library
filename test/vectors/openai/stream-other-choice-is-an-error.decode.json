@@ -1,0 +1,50 @@
+{
+  "direction": "decodeStream",
+  "input": [
+    "data: {\"id\":\"a\",\"model\":\"m\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"zero\"}}]}\n\ndata: {\"id\":\"a\",\"model\":\"m\",\"choices\":[{\"index\":1,\"delta\":{\"role\":\"assistant\",\"content\":\"ONE\"}}]}\n\ndata: {\"id\":\"a\",\"model\":\"m\",\"choices\":[{\"index\":1,\"delta\":{},\"finish_reason\":\"length\"}]}\n\ndata: {\"id\":\"a\",\"model\":\"m\",\"choices\":[{\"index\":0,\"delta\":{\"content\":\" more\"},\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n"
+  ],
+  "output": [
+    {
+      "event": "message_start",
+      "id": "a",
+      "model": "m",
+      "role": "assistant"
+    },
+    {
+      "event": "content_block_start",
+      "index": 0,
+      "blockKind": "text"
+    },
+    {
+      "event": "text_delta",
+      "index": 0,
+      "text": "zero"
+    },
+    {
+      "event": "error",
+      "errorType": "invalid_stream",
+      "message": "more than one choice is not supported"
+    },
+    {
+      "event": "error",
+      "errorType": "invalid_stream",
+      "message": "more than one choice is not supported"
+    },
+    {
+      "event": "text_delta",
+      "index": 0,
+      "text": " more"
+    },
+    {
+      "event": "content_block_stop",
+      "index": 0
+    },
+    {
+      "event": "message_delta",
+      "stopReason": "end_turn"
+    },
+    {
+      "event": "message_stop"
+    }
+  ]
+}

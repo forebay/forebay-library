@@ -1,0 +1,66 @@
+{
+  "direction": "decodeResponse",
+  "input": {
+    "candidates": [
+      {
+        "content": {
+          "role": "model",
+          "parts": [
+            {
+              "functionCall": {
+                "name": "f",
+                "args": {
+                  "a": 1
+                }
+              }
+            },
+            {
+              "functionCall": {
+                "name": "f",
+                "args": {
+                  "a": 2
+                }
+              }
+            }
+          ]
+        },
+        "finishReason": "STOP"
+      }
+    ]
+  },
+  "output": {
+    "id": "",
+    "model": "",
+    "stopReason": "tool_use",
+    "content": [
+      {
+        "kind": "tool_use",
+        "id": "f#1",
+        "name": "f",
+        "input": {
+          "a": 1
+        },
+        "extensions": {
+          "$gemini.idFromName": true
+        }
+      },
+      {
+        "kind": "tool_use",
+        "id": "f#2",
+        "name": "f",
+        "input": {
+          "a": 2
+        },
+        "extensions": {
+          "$gemini.idFromName": true
+        }
+      }
+    ],
+    "extensions": {
+      "$gemini.responseIdIsAbsent": true,
+      "$gemini.modelVersionIsAbsent": true,
+      "$gemini.finishReasonRaw": "STOP",
+      "$gemini.candidateIndexIsAbsent": true
+    }
+  }
+}

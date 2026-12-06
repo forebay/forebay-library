@@ -1,0 +1,39 @@
+{
+  "direction": "decodeRequest",
+  "input": {
+    "contents": [
+      {
+        "role": "user",
+        "parts": [
+          {
+            "text": "hi"
+          }
+        ]
+      }
+    ],
+    "systemInstruction": {
+      "role": "system"
+    }
+  },
+  "output": {
+    "model": "",
+    "messages": [
+      {
+        "role": "user",
+        "content": [
+          {
+            "kind": "text",
+            "text": "hi"
+          }
+        ]
+      }
+    ],
+    "stream": false,
+    "extensions": {
+      "$gemini.modelIsAbsent": true,
+      "$gemini.systemInstructionExtra": {
+        "role": "system"
+      }
+    }
+  }
+}

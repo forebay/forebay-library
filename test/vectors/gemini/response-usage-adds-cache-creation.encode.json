@@ -1,0 +1,43 @@
+{
+  "direction": "encodeResponse",
+  "input": {
+    "id": "r",
+    "model": "m",
+    "stopReason": "end_turn",
+    "content": [
+      {
+        "kind": "text",
+        "text": "ok"
+      }
+    ],
+    "usage": {
+      "inputTokens": 10,
+      "cacheCreationInputTokens": 5000,
+      "cacheReadInputTokens": 200,
+      "outputTokens": 7
+    }
+  },
+  "output": {
+    "responseId": "r",
+    "candidates": [
+      {
+        "content": {
+          "role": "model",
+          "parts": [
+            {
+              "text": "ok"
+            }
+          ]
+        },
+        "finishReason": "STOP",
+        "index": 0
+      }
+    ],
+    "usageMetadata": {
+      "promptTokenCount": 5210,
+      "candidatesTokenCount": 7,
+      "cachedContentTokenCount": 200
+    },
+    "modelVersion": "m"
+  }
+}

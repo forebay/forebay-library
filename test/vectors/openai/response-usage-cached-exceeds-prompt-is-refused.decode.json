@@ -1,0 +1,25 @@
+{
+  "direction": "decodeResponse",
+  "input": {
+    "id": "chatcmpl-u4",
+    "model": "gpt-4o",
+    "choices": [
+      {
+        "index": 0,
+        "finish_reason": "stop",
+        "message": {
+          "role": "assistant",
+          "content": "ok"
+        }
+      }
+    ],
+    "usage": {
+      "prompt_tokens": 5,
+      "completion_tokens": 1,
+      "prompt_tokens_details": {
+        "cached_tokens": 6
+      }
+    }
+  },
+  "refused": true
+}

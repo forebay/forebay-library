@@ -1,0 +1,43 @@
+{
+  "direction": "decodeStream",
+  "input": [
+    "data: {\"choices\":[{\"delta\":{\"role\":\"assi",
+    "stant\",\"content\":\"Hel\"}}]}\n\ndata: {\"choices\":[{\"delta\":{\"content\":\"lo\"}}]}\n\ndata: {\"choices\":[{\"delta\":{},\"finish_reason\":\"stop\"}],\"usage\":{\"prompt_tokens\":3,\"completion_tokens\":2}}\n\ndata: [DONE]\n\n"
+  ],
+  "output": [
+    {
+      "event": "message_start",
+      "role": "assistant"
+    },
+    {
+      "event": "content_block_start",
+      "index": 0,
+      "blockKind": "text"
+    },
+    {
+      "event": "text_delta",
+      "index": 0,
+      "text": "Hel"
+    },
+    {
+      "event": "text_delta",
+      "index": 0,
+      "text": "lo"
+    },
+    {
+      "event": "content_block_stop",
+      "index": 0
+    },
+    {
+      "event": "message_delta",
+      "stopReason": "end_turn",
+      "usage": {
+        "inputTokens": 3,
+        "outputTokens": 2
+      }
+    },
+    {
+      "event": "message_stop"
+    }
+  ]
+}

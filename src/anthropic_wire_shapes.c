@@ -25,13 +25,13 @@ typedef struct listing_view {
 
 static const char LISTED_CREATED_AT[] = "2025-01-01T00:00:00Z";
 
-cJSON *anthropic_error_object(anthropic_writer *writer, const char *error_type, const char *message) {
-    cJSON *wire = anthropic_new_object(writer);
-    cJSON *error = anthropic_new_object(writer);
-    anthropic_set_text(writer, wire, "type", "error");
-    anthropic_set_text(writer, error, "type", error_type);
-    anthropic_set_text(writer, error, "message", message);
-    anthropic_set(writer, wire, "error", error);
+cJSON *anthropic_error_object(wire_writer *writer, const char *error_type, const char *message) {
+    cJSON *wire = wire_new_object(writer);
+    cJSON *error = wire_new_object(writer);
+    wire_set_text(writer, wire, "type", "error");
+    wire_set_text(writer, error, "type", error_type);
+    wire_set_text(writer, error, "message", message);
+    wire_set(writer, wire, "error", error);
     return wire;
 }
 
@@ -66,7 +66,7 @@ spisor_status anthropic_error_envelope(void *context, const forebay_anthropic_er
     if (argument->message == NULL) {
         return forebay_refuse_member(refusal, "message", "a text");
     }
-    anthropic_writer writer = {SPISOR_OK, NULL};
+    wire_writer writer = {SPISOR_OK, NULL};
     cJSON *wire = anthropic_error_object(&writer, error_type, argument->message);
     return anthropic_finish_reply(&writer, wire, NO_STATUS, answer, refusal);
 }
@@ -93,25 +93,25 @@ static spisor_status check_listing(const listing_view *view, spisor_refusal *ref
     return SPISOR_OK;
 }
 
-static cJSON *listed_model_object(anthropic_writer *writer, const forebay_catalog_model *model) {
-    cJSON *object = anthropic_new_object(writer);
-    anthropic_set_text(writer, object, "type", "model");
-    anthropic_set_text(writer, object, "id", model->id);
-    anthropic_set_text(writer, object, "display_name", model->name);
-    anthropic_set_text(writer, object, "created_at", LISTED_CREATED_AT);
+static cJSON *listed_model_object(wire_writer *writer, const forebay_catalog_model *model) {
+    cJSON *object = wire_new_object(writer);
+    wire_set_text(writer, object, "type", "model");
+    wire_set_text(writer, object, "id", model->id);
+    wire_set_text(writer, object, "display_name", model->name);
+    wire_set_text(writer, object, "created_at", LISTED_CREATED_AT);
     if (model->has_context) {
-        anthropic_set_count(writer, object, "max_input_tokens", model->context);
+        wire_set_count(writer, object, "max_input_tokens", model->context);
     }
     if (model->has_output) {
-        anthropic_set_count(writer, object, "max_tokens", model->output);
+        wire_set_count(writer, object, "max_tokens", model->output);
     }
     return object;
 }
 
-static cJSON *listed_models(anthropic_writer *writer, const listing_view *view) {
-    cJSON *listed = anthropic_new_array(writer);
+static cJSON *listed_models(wire_writer *writer, const listing_view *view) {
+    cJSON *listed = wire_new_array(writer);
     for (size_t index = 0; index < view->model_count; index++) {
-        anthropic_append(writer, listed, listed_model_object(writer, &view->models[index]));
+        wire_append(writer, listed, listed_model_object(writer, &view->models[index]));
     }
     return listed;
 }
@@ -134,13 +134,13 @@ spisor_status anthropic_model_listing(void *context, const forebay_anthropic_mod
     if (checked != SPISOR_OK) {
         return checked;
     }
-    anthropic_writer writer = {SPISOR_OK, NULL};
-    cJSON *wire = anthropic_new_object(&writer);
-    anthropic_set(&writer, wire, "data", listed_models(&writer, &view));
+    wire_writer writer = {SPISOR_OK, NULL};
+    cJSON *wire = wire_new_object(&writer);
+    wire_set(&writer, wire, "data", listed_models(&writer, &view));
     const cJSON *attached = cJSON_GetObjectItemCaseSensitive(wire, "data");
-    anthropic_set_text_or_null(&writer, wire, "first_id", edge_id(attached, 0));
-    anthropic_set_text_or_null(&writer, wire, "last_id", edge_id(attached, 1));
-    anthropic_set_flag(&writer, wire, "has_more", 0);
+    wire_set_text_or_null(&writer, wire, "first_id", edge_id(attached, 0));
+    wire_set_text_or_null(&writer, wire, "last_id", edge_id(attached, 1));
+    wire_set_flag(&writer, wire, "has_more", 0);
     return anthropic_finish_reply(&writer, wire, OK_STATUS, answer, refusal);
 }
 
@@ -155,7 +155,7 @@ static const forebay_catalog_model *entry_named(const listing_view *view, const 
 }
 
 /** The wire object of the not_found_error for `id`, NULL once the writer has failed. */
-static cJSON *not_found_object(anthropic_writer *writer, const char *id) {
+static cJSON *not_found_object(wire_writer *writer, const char *id) {
     static const char prefix[] = "model not found: ";
     size_t prefix_length = sizeof prefix - 1;
     size_t id_length = strlen(id);
@@ -192,7 +192,7 @@ spisor_status anthropic_model_lookup(void *context, const forebay_anthropic_mode
     if (checked != SPISOR_OK) {
         return checked;
     }
-    anthropic_writer writer = {SPISOR_OK, NULL};
+    wire_writer writer = {SPISOR_OK, NULL};
     const forebay_catalog_model *entry = entry_named(&view, argument->id);
     cJSON *wire = entry != NULL ? listed_model_object(&writer, entry) : not_found_object(&writer, argument->id);
     forebay_anthropic_body_answer body = SPISOR_INIT(forebay_anthropic_body_answer);

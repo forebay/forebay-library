@@ -1,0 +1,118 @@
+{
+  "direction": "decodeRequest",
+  "input": {
+    "contents": [
+      {
+        "role": "model",
+        "parts": [
+          {
+            "functionCall": {
+              "name": "f",
+              "args": {
+                "a": 1
+              }
+            }
+          },
+          {
+            "functionCall": {
+              "name": "f",
+              "args": {
+                "a": 2
+              }
+            }
+          }
+        ]
+      },
+      {
+        "role": "user",
+        "parts": [
+          {
+            "functionResponse": {
+              "name": "f",
+              "response": {
+                "result": "1"
+              }
+            }
+          },
+          {
+            "functionResponse": {
+              "name": "f",
+              "response": {
+                "result": "2"
+              }
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "output": {
+    "model": "",
+    "stream": false,
+    "extensions": {
+      "$gemini.modelIsAbsent": true
+    },
+    "messages": [
+      {
+        "role": "assistant",
+        "content": [
+          {
+            "kind": "tool_use",
+            "id": "f#1",
+            "name": "f",
+            "input": {
+              "a": 1
+            },
+            "extensions": {
+              "$gemini.idFromName": true
+            }
+          },
+          {
+            "kind": "tool_use",
+            "id": "f#2",
+            "name": "f",
+            "input": {
+              "a": 2
+            },
+            "extensions": {
+              "$gemini.idFromName": true
+            }
+          }
+        ]
+      },
+      {
+        "role": "user",
+        "content": [
+          {
+            "kind": "tool_result",
+            "toolUseId": "f#1",
+            "content": [
+              {
+                "kind": "text",
+                "text": "1"
+              }
+            ],
+            "extensions": {
+              "$gemini.idFromName": true,
+              "$gemini.nameRaw": "f"
+            }
+          },
+          {
+            "kind": "tool_result",
+            "toolUseId": "f#2",
+            "content": [
+              {
+                "kind": "text",
+                "text": "2"
+              }
+            ],
+            "extensions": {
+              "$gemini.idFromName": true,
+              "$gemini.nameRaw": "f"
+            }
+          }
+        ]
+      }
+    ]
+  }
+}

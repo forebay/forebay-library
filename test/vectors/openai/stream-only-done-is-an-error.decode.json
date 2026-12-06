@@ -1,0 +1,13 @@
+{
+  "direction": "decodeStream",
+  "input": [
+    "data: [DONE]\n\n"
+  ],
+  "output": [
+    {
+      "event": "error",
+      "errorType": "invalid_stream",
+      "message": "the stream sent [DONE] before any message"
+    }
+  ]
+}

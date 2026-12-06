@@ -1,6 +1,6 @@
 {
   "importName": "forebay-library",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "services": [
     {
       "id": "routing",
@@ -31,6 +31,28 @@
         {
           "name": "definition",
           "symbol": "forebay_anthropic_definition_of",
+          "kind": "definition"
+        }
+      ]
+    },
+    {
+      "id": "openai",
+      "description": "forebay_openai_definition_description",
+      "functions": [
+        {
+          "name": "definition",
+          "symbol": "forebay_openai_definition_of",
+          "kind": "definition"
+        }
+      ]
+    },
+    {
+      "id": "gemini",
+      "description": "forebay_gemini_definition_description",
+      "functions": [
+        {
+          "name": "definition",
+          "symbol": "forebay_gemini_definition_of",
           "kind": "definition"
         }
       ]

@@ -11,8 +11,16 @@ static void read_message_start(ir_reader *reader, const cJSON *json, forebay_ir_
 static void read_content_block_start(ir_reader *reader, const cJSON *json, forebay_ir_event *event) {
     const cJSON *block_kind = ir_read_member(reader, json, "blockKind", IR_REQUIRED);
     event->block_kind = ir_json_block_kind_of(cJSON_GetStringValue(block_kind));
-    if (block_kind != NULL && !ir_json_is_started_block_kind(event->block_kind)) {
-        ir_read_malformed(reader, "blockKind", "is not text, tool_use or thinking");
+    int whole = ir_json_is_whole_block_kind(event->block_kind);
+    if (block_kind != NULL && !ir_json_is_started_block_kind(event->block_kind) && !whole) {
+        ir_read_malformed(reader, "blockKind", "is not text, tool_use, thinking, image or unknown");
+    }
+    if (whole) {
+        forebay_ir_block *block = ir_read_take(reader, 1, sizeof *block);
+        if (block != NULL) {
+            ir_read_block_into(reader, ir_read_member(reader, json, "block", IR_REQUIRED), block);
+            event->block = block;
+        }
     }
     event->tool_use_id = ir_read_text(reader, json, "toolUseId", IR_OPTIONAL);
     event->tool_name = ir_read_text(reader, json, "toolName", IR_OPTIONAL);

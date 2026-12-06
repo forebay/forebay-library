@@ -1,0 +1,39 @@
+{
+  "direction": "decodeRequest",
+  "input": {
+    "contents": [
+      {
+        "role": "user",
+        "parts": [
+          {
+            "inlineData": {
+              "data": "AA"
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "output": {
+    "model": "",
+    "messages": [
+      {
+        "role": "user",
+        "content": [
+          {
+            "kind": "image",
+            "mediaType": "",
+            "data": "AA",
+            "extensions": {
+              "$gemini.mimeTypeIsAbsent": true
+            }
+          }
+        ]
+      }
+    ],
+    "stream": false,
+    "extensions": {
+      "$gemini.modelIsAbsent": true
+    }
+  }
+}

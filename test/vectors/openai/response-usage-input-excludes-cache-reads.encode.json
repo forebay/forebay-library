@@ -1,0 +1,45 @@
+{
+  "direction": "encodeResponse",
+  "input": {
+    "id": "chatcmpl-u3",
+    "model": "gpt-4o",
+    "stopReason": "end_turn",
+    "content": [
+      {
+        "kind": "text",
+        "text": "ok"
+      }
+    ],
+    "usage": {
+      "inputTokens": 200,
+      "outputTokens": 10,
+      "cacheReadInputTokens": 800
+    },
+    "extensions": {
+      "$openai.choiceIndexRaw": 0,
+      "$openai.finishReasonRaw": "stop",
+      "$openai.messageRoleRaw": "assistant"
+    }
+  },
+  "output": {
+    "id": "chatcmpl-u3",
+    "model": "gpt-4o",
+    "choices": [
+      {
+        "index": 0,
+        "finish_reason": "stop",
+        "message": {
+          "role": "assistant",
+          "content": "ok"
+        }
+      }
+    ],
+    "usage": {
+      "prompt_tokens": 1000,
+      "completion_tokens": 10,
+      "prompt_tokens_details": {
+        "cached_tokens": 800
+      }
+    }
+  }
+}

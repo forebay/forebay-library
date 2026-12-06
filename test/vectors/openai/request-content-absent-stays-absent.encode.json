@@ -1,0 +1,105 @@
+{
+  "direction": "encodeRequest",
+  "input": {
+    "model": "gpt-4o",
+    "messages": [
+      {
+        "role": "assistant",
+        "content": [
+          {
+            "kind": "tool_use",
+            "id": "call_1",
+            "name": "add",
+            "input": {}
+          }
+        ],
+        "extensions": {
+          "$openai.contentIsAbsent": true
+        }
+      },
+      {
+        "role": "tool",
+        "content": [
+          {
+            "kind": "tool_result",
+            "toolUseId": "call_1",
+            "content": [],
+            "extensions": {
+              "$openai.contentIsAbsent": true
+            }
+          }
+        ]
+      },
+      {
+        "role": "assistant",
+        "content": [
+          {
+            "kind": "tool_use",
+            "id": "call_1",
+            "name": "add",
+            "input": {}
+          }
+        ],
+        "extensions": {
+          "$openai.contentIsNull": true
+        }
+      },
+      {
+        "role": "tool",
+        "content": [
+          {
+            "kind": "tool_result",
+            "toolUseId": "call_1",
+            "content": [],
+            "extensions": {
+              "$openai.contentIsNull": true
+            }
+          }
+        ]
+      }
+    ],
+    "stream": false
+  },
+  "output": {
+    "model": "gpt-4o",
+    "messages": [
+      {
+        "role": "assistant",
+        "tool_calls": [
+          {
+            "id": "call_1",
+            "type": "function",
+            "function": {
+              "name": "add",
+              "arguments": "{}"
+            }
+          }
+        ]
+      },
+      {
+        "role": "tool",
+        "tool_call_id": "call_1"
+      },
+      {
+        "role": "assistant",
+        "content": null,
+        "tool_calls": [
+          {
+            "id": "call_1",
+            "type": "function",
+            "function": {
+              "name": "add",
+              "arguments": "{}"
+            }
+          }
+        ]
+      },
+      {
+        "role": "tool",
+        "tool_call_id": "call_1",
+        "content": null
+      }
+    ],
+    "stream": false
+  }
+}

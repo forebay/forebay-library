@@ -1,0 +1,65 @@
+{
+  "direction": "encodeResponse",
+  "input": {
+    "id": "r4",
+    "model": "gemini-2.5-pro",
+    "stopReason": "end_turn",
+    "content": [
+      {
+        "kind": "text",
+        "text": "ok"
+      }
+    ],
+    "usage": {
+      "inputTokens": 30,
+      "outputTokens": 5,
+      "totalTokens": 35,
+      "extensions": {
+        "$gemini.extra": {
+          "promptTokensDetails": [
+            {
+              "modality": "TEXT",
+              "tokenCount": 30
+            }
+          ],
+          "toolUsePromptTokenCount": 3,
+          "trafficType": "ON_DEMAND"
+        }
+      }
+    },
+    "extensions": {
+      "$gemini.finishReasonRaw": "STOP"
+    }
+  },
+  "output": {
+    "candidates": [
+      {
+        "content": {
+          "role": "model",
+          "parts": [
+            {
+              "text": "ok"
+            }
+          ]
+        },
+        "finishReason": "STOP",
+        "index": 0
+      }
+    ],
+    "usageMetadata": {
+      "promptTokenCount": 30,
+      "candidatesTokenCount": 5,
+      "totalTokenCount": 35,
+      "promptTokensDetails": [
+        {
+          "modality": "TEXT",
+          "tokenCount": 30
+        }
+      ],
+      "toolUsePromptTokenCount": 3,
+      "trafficType": "ON_DEMAND"
+    },
+    "modelVersion": "gemini-2.5-pro",
+    "responseId": "r4"
+  }
+}

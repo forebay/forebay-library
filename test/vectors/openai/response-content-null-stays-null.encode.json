@@ -1,0 +1,45 @@
+{
+  "direction": "encodeResponse",
+  "input": {
+    "id": "chatcmpl-c2",
+    "model": "gpt-4o",
+    "stopReason": "tool_use",
+    "content": [
+      {
+        "kind": "tool_use",
+        "id": "call_1",
+        "name": "add",
+        "input": {}
+      }
+    ],
+    "extensions": {
+      "$openai.choiceIndexRaw": 0,
+      "$openai.finishReasonRaw": "tool_calls",
+      "$openai.messageRoleRaw": "assistant"
+    }
+  },
+  "output": {
+    "id": "chatcmpl-c2",
+    "model": "gpt-4o",
+    "choices": [
+      {
+        "index": 0,
+        "finish_reason": "tool_calls",
+        "message": {
+          "role": "assistant",
+          "content": null,
+          "tool_calls": [
+            {
+              "id": "call_1",
+              "type": "function",
+              "function": {
+                "name": "add",
+                "arguments": "{}"
+              }
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

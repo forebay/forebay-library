@@ -1,0 +1,41 @@
+{
+  "direction": "encodeResponse",
+  "input": {
+    "id": "gen-openrouter-1",
+    "model": "anthropic/claude-3-opus",
+    "stopReason": "max_tokens",
+    "content": [
+      {
+        "kind": "text",
+        "text": "Paris is the capital of Fra"
+      }
+    ],
+    "usage": {
+      "inputTokens": 42,
+      "outputTokens": 16
+    },
+    "extensions": {
+      "$openai.choiceIndexRaw": 0,
+      "$openai.finishReasonRaw": "length",
+      "$openai.messageRoleRaw": "assistant"
+    }
+  },
+  "output": {
+    "id": "gen-openrouter-1",
+    "model": "anthropic/claude-3-opus",
+    "choices": [
+      {
+        "index": 0,
+        "finish_reason": "length",
+        "message": {
+          "role": "assistant",
+          "content": "Paris is the capital of Fra"
+        }
+      }
+    ],
+    "usage": {
+      "prompt_tokens": 42,
+      "completion_tokens": 16
+    }
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "direction": "encodeStream",
+  "input": [
+    {
+      "event": "content_block_start",
+      "index": 0,
+      "blockKind": "image",
+      "block": {
+        "kind": "image",
+        "mediaType": "image/png",
+        "data": "iVBORw0KGgo="
+      }
+    },
+    {
+      "event": "content_block_stop",
+      "index": 0
+    }
+  ],
+  "output": [
+    "event: content_block_start\ndata: {\"type\":\"content_block_start\",\"index\":0,\"content_block\":{\"type\":\"image\",\"source\":{\"type\":\"base64\",\"media_type\":\"image/png\",\"data\":\"iVBORw0KGgo=\"}}}\n\n",
+    "event: content_block_stop\ndata: {\"type\":\"content_block_stop\",\"index\":0}\n\n"
+  ]
+}

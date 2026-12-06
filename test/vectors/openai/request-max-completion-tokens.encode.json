@@ -1,0 +1,36 @@
+{
+  "direction": "encodeRequest",
+  "input": {
+    "model": "gpt-5",
+    "messages": [
+      {
+        "role": "user",
+        "content": [
+          {
+            "kind": "text",
+            "text": "hi"
+          }
+        ],
+        "extensions": {
+          "$openai.contentIsString": true
+        }
+      }
+    ],
+    "maxTokens": 100,
+    "stream": false,
+    "extensions": {
+      "$openai.maxTokensField": "max_completion_tokens",
+      "$openai.streamIsAbsent": true
+    }
+  },
+  "output": {
+    "model": "gpt-5",
+    "messages": [
+      {
+        "role": "user",
+        "content": "hi"
+      }
+    ],
+    "max_completion_tokens": 100
+  }
+}

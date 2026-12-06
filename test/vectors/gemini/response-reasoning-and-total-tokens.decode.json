@@ -1,0 +1,47 @@
+{
+  "direction": "decodeResponse",
+  "input": {
+    "candidates": [
+      {
+        "content": {
+          "role": "model",
+          "parts": [
+            {
+              "text": "18C, cloudy"
+            }
+          ]
+        },
+        "finishReason": "STOP",
+        "index": 0
+      }
+    ],
+    "usageMetadata": {
+      "promptTokenCount": 10,
+      "candidatesTokenCount": 4,
+      "totalTokenCount": 14,
+      "thoughtsTokenCount": 3
+    }
+  },
+  "output": {
+    "id": "",
+    "model": "",
+    "stopReason": "end_turn",
+    "content": [
+      {
+        "kind": "text",
+        "text": "18C, cloudy"
+      }
+    ],
+    "usage": {
+      "inputTokens": 10,
+      "outputTokens": 4,
+      "totalTokens": 14,
+      "reasoningTokens": 3
+    },
+    "extensions": {
+      "$gemini.finishReasonRaw": "STOP",
+      "$gemini.responseIdIsAbsent": true,
+      "$gemini.modelVersionIsAbsent": true
+    }
+  }
+}
