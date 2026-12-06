@@ -23,6 +23,7 @@
 
 #define GEMINI_EXTENSION_ID_FROM_NAME "$gemini.idFromName"
 #define GEMINI_EXTENSION_NAME_RAW "$gemini.nameRaw"
+#define GEMINI_EXTENSION_NAME_IS_ABSENT "$gemini.nameIsAbsent"
 #define GEMINI_EXTENSION_RESPONSE_RAW "$gemini.responseRaw"
 #define GEMINI_EXTENSION_RESPONSE_IS_ABSENT "$gemini.responseIsAbsent"
 #define GEMINI_EXTENSION_ARGS_IS_ABSENT "$gemini.argsIsAbsent"

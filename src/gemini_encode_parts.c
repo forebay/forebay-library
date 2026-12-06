@@ -132,7 +132,26 @@ static void set_name_of_id(wire_writer *writer, cJSON *call, const char *id, int
     spisor_memory_release(name);
 }
 
-/** A function response, named as its body had it, else by the tool use of its id, else by its id. */
+/**
+ * A function response's name: its own, as `$nameRaw` keeps it, or none where `$nameIsAbsent` says the body had none;
+ * for a result of another format, the name of the tool use of its id in the request, else its id, all before the
+ * `#<ordinal>` of one read from a name.
+ */
+static void set_response_name(wire_writer *writer, cJSON *call, const forebay_ir_block *result,
+                              const gemini_tool_names *names, int id_from_name) {
+    const spisor_value *raw_name = recorded(result, GEMINI_EXTENSION_NAME_RAW);
+    const char *paired = gemini_tool_name_of(names, result->tool_use_id);
+    if (raw_name != NULL) {
+        wire_set_value(writer, call, "name", raw_name, GEMINI_EXTENSION_NAME_RAW);
+    } else if (has_flag(result, GEMINI_EXTENSION_NAME_IS_ABSENT)) {
+        return;
+    } else if (paired != NULL) {
+        wire_set_text(writer, call, "name", paired);
+    } else {
+        set_name_of_id(writer, call, result->tool_use_id, id_from_name);
+    }
+}
+
 static void set_function_response(wire_writer *writer, cJSON *part, const forebay_ir_block *result,
                                   const gemini_tool_names *names) {
     cJSON *call = wire_new_object(writer);
@@ -141,15 +160,7 @@ static void set_function_response(wire_writer *writer, cJSON *part, const foreba
     if (!id_from_name) {
         wire_set_text(writer, call, "id", result->tool_use_id);
     }
-    const spisor_value *raw_name = recorded(result, GEMINI_EXTENSION_NAME_RAW);
-    const char *paired = gemini_tool_name_of(names, result->tool_use_id);
-    if (raw_name != NULL) {
-        wire_set_value(writer, call, "name", raw_name, GEMINI_EXTENSION_NAME_RAW);
-    } else if (paired != NULL) {
-        wire_set_text(writer, call, "name", paired);
-    } else {
-        set_name_of_id(writer, call, result->tool_use_id, id_from_name);
-    }
+    set_response_name(writer, call, result, names, id_from_name);
     set_response(writer, call, result);
     set_inner(writer, part, "functionResponse", call, result);
 }

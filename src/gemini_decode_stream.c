@@ -1,3 +1,4 @@
+#include <stdio.h>
 #include <string.h>
 
 #include "gemini_stream.h"
@@ -103,37 +104,52 @@ static void add_thought(gemini_decode_feed *feed, const cJSON *part) {
     }
 }
 
-/**
- * Counts a function call without an id in the names kept, answering how many of its name came before; 0 when memory
- * runs out, the reader then told.
- */
-static uint64_t count_idless_call(gemini_decode_feed *feed, const char *name) {
-    int out_of_memory = 0;
-    const char *kept = feed->state.idless_calls;
-    cJSON *names = kept == NULL ? cJSON_CreateArray()
-                                : spisor_parse_json_reporting((const uint8_t *)kept, strlen(kept), &out_of_memory);
-    uint64_t before = 0;
+static int holds_text(const cJSON *list, const char *text) {
     const cJSON *item = NULL;
-    cJSON_ArrayForEach(item, names) {
-        before += strcmp(item->valuestring, name) == 0 ? 1u : 0u;
-    }
-    cJSON *added = names == NULL ? NULL : cJSON_CreateString(name);
-    int attached = added != NULL && cJSON_AddItemToArray(names, added);
-    char *text = attached ? spisor_json_stringify(names) : NULL;
-    if (text == NULL) {
-        if (!attached) {
-            cJSON_Delete(added);
+    cJSON_ArrayForEach(item, list) {
+        if (strcmp(item->valuestring, text) == 0) {
+            return 1;
         }
-        cJSON_Delete(names);
+    }
+    return 0;
+}
+
+/**
+ * Keeps a function call's id among the ids the stream used: its own, or, for one without, the first
+ * `<name>#<ordinal>` from 1 no earlier call used, as a body's calls get; that id in the reader's storage, or the own
+ * id, NULL when memory runs out, the reader then told.
+ */
+static const char *use_call_id(gemini_decode_feed *feed, const char *id, const char *name) {
+    int out_of_memory = 0;
+    const char *kept = feed->state.used_ids;
+    cJSON *used = kept == NULL ? cJSON_CreateArray()
+                               : spisor_parse_json_reporting((const uint8_t *)kept, strlen(kept), &out_of_memory);
+    size_t length = strlen(name) + 22;
+    char *given = id != NULL ? NULL : wire_take(reader_of(feed), length, 1);
+    unsigned long long ordinal = 0;
+    while (given != NULL && used != NULL) {
+        snprintf(given, length, "%s#%llu", name, ++ordinal);
+        if (!holds_text(used, given)) {
+            break;
+        }
+    }
+    const char *chosen = id != NULL ? id : given;
+    cJSON *added = used == NULL || chosen == NULL ? NULL : cJSON_CreateString(chosen);
+    int attached = added != NULL && cJSON_AddItemToArray(used, added);
+    char *text = attached ? spisor_json_stringify(used) : NULL;
+    if (!attached) {
+        cJSON_Delete(added);
+    }
+    cJSON_Delete(used);
+    if (text == NULL) {
         reader_of(feed)->out_of_memory = 1;
-        return 0;
+        return NULL;
     }
-    cJSON_Delete(names);
-    if (feed->state.idless_calls != feed->held->idless_calls) {
-        spisor_memory_release(feed->state.idless_calls);
+    if (feed->state.used_ids != feed->held->used_ids) {
+        spisor_memory_release(feed->state.used_ids);
     }
-    feed->state.idless_calls = text;
-    return before;
+    feed->state.used_ids = text;
+    return chosen;
 }
 
 /**
@@ -146,11 +162,11 @@ static void add_function_call(gemini_decode_feed *feed, const cJSON *part) {
     memset(&call, 0, sizeof call);
     const cJSON *function_call = wire_member(part, "functionCall");
     const char *name = wire_string_or_empty(wire_member(function_call, "name"));
-    uint64_t before = wire_string(wire_member(function_call, "id")) == NULL ? count_idless_call(feed, name) : 0;
-    const char *names[] = {name};
-    uint64_t responses[] = {0};
-    gemini_ordinals ordinals = {names, &before, responses, 1, 1};
-    gemini_decode_part(reader, part, NULL, &ordinals, &call);
+    const char *own_id = wire_string(wire_member(function_call, "id"));
+    const char *chosen = use_call_id(feed, own_id, name);
+    const char *planned[] = {chosen};
+    gemini_id_plan plan = {planned, own_id == NULL && chosen != NULL ? 1u : 0u, 0};
+    gemini_decode_part(reader, part, &plan, &call);
     const cJSON *args = wire_member(wire_member(part, "functionCall"), "args");
     char *arguments = args == NULL ? NULL : spisor_json_stringify(args);
     if (arguments == NULL && args != NULL) {
@@ -179,7 +195,7 @@ static void add_whole(gemini_decode_feed *feed, const cJSON *part, gemini_part_k
         return;
     }
     if (kind == GEMINI_PART_INLINE_DATA || kind == GEMINI_PART_FILE_DATA) {
-        gemini_decode_part(reader_of(feed), part, NULL, NULL, block);
+        gemini_decode_part(reader_of(feed), part, NULL, block);
     } else {
         block->kind = FOREBAY_IR_BLOCK_UNKNOWN;
         block->raw = wire_copy_value(reader_of(feed), part);

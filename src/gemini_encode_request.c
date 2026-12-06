@@ -318,8 +318,9 @@ cJSON *gemini_encode_request_object(wire_writer *writer, const forebay_ir_reques
     set_generation_config(writer, wire, request);
     wire_set_extensions(writer, wire, request->extensions, GEMINI_EXTENSION_EXTRA);
     release_tool_names(&names);
+    const wire_refusal_reason *both = NULL;
     if (writer->status == SPISOR_OK && wire_extension_flag_is_set(request->extensions, GEMINI_EXTENSION_SNAKE_CASE) &&
-        gemini_respell_to_snake_case(wire) == GEMINI_RESPELLING_OUT_OF_MEMORY) {
+        gemini_respell_to_snake_case(wire, &both) == GEMINI_RESPELLING_OUT_OF_MEMORY) {
         writer->status = SPISOR_OUT_OF_MEMORY;
     }
     return wire;

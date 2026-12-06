@@ -140,23 +140,24 @@ typedef struct forebay_gemini_definition {
      * A body to an IR request. `contents` are the messages, role `model` the IR's `assistant` and any other `user`, a
      * role that is neither kept in `$roleRaw` and an absent one noted; `systemInstruction`'s parts are `system`, its
      * other members kept in `$systemInstructionExtra`. A body whose members are spelled in snake_case
-     * (`system_instruction`, `inline_data`, ...) reads as the camelCase one, `$snakeCase` noted. A part is a block:
-     * `functionCall` a tool use (its id, when it has none, `<name>#<ordinal>`, the ordinal counting the calls of that
-     * name without an id in the body from 1, noted `$idFromName`), `functionResponse` a tool result of its id, or one
-     * from its name and ordinal as a call's, so the k-th response of a name answers the k-th call, holding the text of
-     * a `{"result": text}` response, or the response written as JSON with the response kept in `$responseRaw`;
-     * `inlineData` and `fileData` an image, `thought` true a thinking block of its text and `thoughtSignature`, `text`
-     * a text block, and any other an unknown block of the part as it is. A part's members its block does not read are
-     * kept in `$partExtraRaw`, and those of its `functionCall`, `functionResponse`, `inlineData` or `fileData` in
-     * `$innerExtraRaw`. `tools`' function declarations are the tools, any other tool kept in `$toolsExtra`; a present
-     * `tools` holding a declaring entry or nothing else is the IR's tools, an empty list among them;
-     * `toolConfig.functionCallingConfig` is the tool choice (`AUTO`, `NONE`, `ANY`, and `ANY` of one allowed name the
-     * `tool` choice of that name, any other list of names kept in `$allowedFunctionNames`; any other mode kept in
-     * `$modeRaw`); `generationConfig` gives the numbers, the stop sequences and, from `thinkingConfig`, the thinking,
-     * off for a `thinkingBudget` of 0, an empty one noted `$emptyGenerationConfig`; whatever of these the IR does not
-     * read is kept beside it, and how the tool entries group the declarations in `$toolsLayout` when one entry of some
-     * declarations would not. `model` is read when the body has one. A JSON root that is not an object reads as a
-     * request with model "".
+     * (`system_instruction`, `inline_data`, ...) reads as the camelCase one, `$snakeCase` noted; one holding a member
+     * in both spellings is MALFORMED, naming it. A part is a block: `functionCall` a tool use (its id, when it has
+     * none, the first `<name>#<ordinal>` from 1 that no id of the body and no id given before spells, noted
+     * `$idFromName`), `functionResponse` a tool result of its id, or, noted alike, the id of the first unanswered call
+     * of its name in the nearest model content before it, else a new one as a call's, its name kept in `$nameRaw` or
+     * its absence in `$nameIsAbsent`, holding the text of a `{"result": text}` response, or the response written as
+     * JSON with the response kept in `$responseRaw`; `inlineData` and `fileData` an image, `thought` true a thinking
+     * block of its text and `thoughtSignature`, `text` a text block, and any other an unknown block of the part as it
+     * is. A part's members its block does not read are kept in `$partExtraRaw`, and those of its `functionCall`,
+     * `functionResponse`, `inlineData` or `fileData` in `$innerExtraRaw`. `tools`' function declarations are the tools,
+     * any other tool kept in `$toolsExtra`; a present `tools` holding a declaring entry or nothing else is the IR's
+     * tools, an empty list among them; `toolConfig.functionCallingConfig` is the tool choice (`AUTO`, `NONE`, `ANY`,
+     * and `ANY` of one allowed name the `tool` choice of that name, any other list of names kept in
+     * `$allowedFunctionNames`; any other mode kept in `$modeRaw`); `generationConfig` gives the numbers, the stop
+     * sequences and, from `thinkingConfig`, the thinking, off for a `thinkingBudget` of 0, an empty one noted
+     * `$emptyGenerationConfig`; whatever of these the IR does not read is kept beside it, and how the tool entries
+     * group the declarations in `$toolsLayout` when one entry of some declarations would not. `model` is read when the
+     * body has one. A JSON root that is not an object reads as a request with model "".
      */
     spisor_status (*decode_request)(void *context, const forebay_gemini_body_argument *argument,
                                     forebay_gemini_request_answer *answer, spisor_refusal *refusal);
@@ -167,8 +168,9 @@ typedef struct forebay_gemini_definition {
      * a record of `other` or of a whole count of `declarations` from 0 to 2^53), else in one entry, `toolConfig`,
      * `generationConfig` when it holds anything or was empty, thinking that is off as a `thinkingBudget` of 0, then the
      * request's own extensions, every member spelled in snake_case when `$snakeCase` is set. A tool result is a
-     * `functionResponse` named as its body had it, else by the tool use of its id in the request, else by its id (all
-     * before its `#<ordinal>` for one read from a name); an id read from a name is not written.
+     * `functionResponse` named by its own `$nameRaw`, or with no name for `$nameIsAbsent`; one of another format is
+     * named by the tool use of its id in the request, else by its id (all before its `#<ordinal>` for one read from a
+     * name); an id read from a name is not written.
      */
     spisor_status (*encode_request)(void *context, const forebay_gemini_encode_request_argument *argument,
                                     forebay_gemini_body_answer *answer, spisor_refusal *refusal);
@@ -200,7 +202,8 @@ typedef struct forebay_gemini_definition {
      * the message (`message_start` of its `responseId` and `modelVersion`, role `assistant`). Each part of the first
      * candidate is read in order: text and thought text stream into a text or a thinking block, opened when the part's
      * kind changes, a thought signature into the thinking block; a function call is a whole tool use block, its
-     * arguments one tool input delta (none for absent arguments); an image or any other part is a block that arrives
+     * arguments one tool input delta (none for absent arguments), its id, when it has none, the first
+     * `<name>#<ordinal>` from 1 that no call of the stream used before, noted `$idFromName`; an image or any other part is a block that arrives
      * whole. A part's other members ride in its event's `$partExtraRaw`. The usage of every frame is merged, member by
      * member, and a finish reason closes the open block and writes the message delta, its stop reason `tool_use` after
      * any function call, and the message stop. A part after the finish reason is an error event of type

@@ -75,71 +75,29 @@ static void put_record(wire_reader *reader, wire_extension_list *extensions, con
     }
 }
 
-void gemini_ordinals_begin(wire_reader *reader, gemini_ordinals *ordinals, size_t capacity) {
-    memset(ordinals, 0, sizeof *ordinals);
-    ordinals->names = wire_take(reader, capacity, sizeof *ordinals->names);
-    ordinals->calls = wire_take(reader, capacity, sizeof *ordinals->calls);
-    ordinals->responses = wire_take(reader, capacity, sizeof *ordinals->responses);
-    if (ordinals->names != NULL && ordinals->calls != NULL && ordinals->responses != NULL) {
-        ordinals->capacity = capacity;
+/** The planned id of a call or response without one; for none planned, its name and ordinal 1. */
+static const char *id_from_name(wire_reader *reader, gemini_id_plan *plan, const char *name) {
+    const char *planned = gemini_planned_id(plan);
+    if (planned != NULL) {
+        return planned;
     }
-}
-
-size_t gemini_part_total(const cJSON *contents) {
-    size_t total = 0;
-    const cJSON *content = NULL;
-    cJSON_ArrayForEach(content, contents) {
-        total += (size_t)cJSON_GetArraySize(wire_list(wire_member(content, "parts")));
-    }
-    return total;
-}
-
-/** The counter of `name` among the calls or the responses, a new one at 0 on its first sight; NULL without room. */
-static uint64_t *ordinal_counter(gemini_ordinals *ordinals, const char *name, int is_call) {
-    if (ordinals == NULL) {
-        return NULL;
-    }
-    size_t at = 0;
-    while (at < ordinals->count && strcmp(ordinals->names[at], name) != 0) {
-        at++;
-    }
-    if (at == ordinals->count) {
-        if (ordinals->count == ordinals->capacity) {
-            return NULL;
-        }
-        ordinals->names[ordinals->count++] = name;
-    }
-    return is_call ? &ordinals->calls[at] : &ordinals->responses[at];
-}
-
-/** The id `<name>#<ordinal>` of the next call or response of `name` that has none, in the reader's storage. */
-static const char *id_from_name(wire_reader *reader, gemini_ordinals *ordinals, const char *name, int is_call) {
-    uint64_t *counter = ordinal_counter(ordinals, name, is_call);
-    uint64_t ordinal = counter == NULL ? 1 : ++*counter;
-    char suffix[24];
-    size_t suffix_length = 0;
-    do {
-        suffix[sizeof suffix - 1 - suffix_length++] = (char)('0' + ordinal % 10);
-        ordinal /= 10;
-    } while (ordinal > 0);
-    size_t name_length = strlen(name);
-    char *id = wire_take(reader, name_length + suffix_length + 2, 1);
+    size_t length = strlen(name);
+    char *id = wire_take(reader, length + 3, 1);
     if (id != NULL) {
-        memcpy(id, name, name_length);
-        id[name_length] = '#';
-        memcpy(id + name_length + 1, suffix + sizeof suffix - suffix_length, suffix_length);
+        memcpy(id, name, length);
+        memcpy(id + length, "#1", 3);
     }
     return id;
 }
 
-static void decode_function_call(wire_reader *reader, const cJSON *call, gemini_ordinals *ordinals,
+static void decode_function_call(wire_reader *reader, const cJSON *call, gemini_id_plan *plan,
                                  forebay_ir_block *block, wire_extension_list *extensions) {
     const char *id = wire_string(wire_member(call, "id"));
     const char *name = wire_string_or_empty(wire_member(call, "name"));
     const cJSON *args = wire_member(call, "args");
     block->kind = FOREBAY_IR_BLOCK_TOOL_USE;
     block->name = wire_copy_text(reader, name);
-    block->id = id != NULL ? wire_copy_text(reader, id) : id_from_name(reader, ordinals, name, 1);
+    block->id = id != NULL ? wire_copy_text(reader, id) : id_from_name(reader, plan, name);
     if (id == NULL) {
         wire_extensions_put_flag(reader, extensions, GEMINI_EXTENSION_ID_FROM_NAME);
     }
@@ -191,24 +149,24 @@ static void decode_response_content(wire_reader *reader, const cJSON *response, 
 }
 
 /**
- * A function response: its id, or one from its name and ordinal noted `$idFromName`; a name its tool use does not give
- * in `$nameRaw`.
+ * A function response: its id, or the planned one noted `$idFromName`; its name kept in `$nameRaw`, or its absence in
+ * `$nameIsAbsent`, so writing restores it from the block itself and never through an id another block may share.
  */
-static void decode_function_response(wire_reader *reader, const cJSON *response_part,
-                                     const gemini_tool_names *names, gemini_ordinals *ordinals,
+static void decode_function_response(wire_reader *reader, const cJSON *response_part, gemini_id_plan *plan,
                                      forebay_ir_block *block, wire_extension_list *extensions) {
     const char *id = wire_string(wire_member(response_part, "id"));
     const char *name = wire_string(wire_member(response_part, "name"));
     block->kind = FOREBAY_IR_BLOCK_TOOL_RESULT;
     if (id == NULL) {
-        block->tool_use_id = id_from_name(reader, ordinals, name == NULL ? "" : name, 0);
+        block->tool_use_id = id_from_name(reader, plan, name == NULL ? "" : name);
         wire_extensions_put_flag(reader, extensions, GEMINI_EXTENSION_ID_FROM_NAME);
     } else {
-        const char *paired = gemini_tool_name_of(names, id);
         block->tool_use_id = wire_copy_text(reader, id);
-        if (name != NULL && (paired == NULL || strcmp(paired, name) != 0)) {
-            wire_extensions_put_json(reader, extensions, GEMINI_EXTENSION_NAME_RAW, wire_member(response_part, "name"));
-        }
+    }
+    if (wire_member(response_part, "name") == NULL) {
+        wire_extensions_put_flag(reader, extensions, GEMINI_EXTENSION_NAME_IS_ABSENT);
+    } else {
+        wire_extensions_put_json(reader, extensions, GEMINI_EXTENSION_NAME_RAW, wire_member(response_part, "name"));
     }
     decode_response_content(reader, wire_member(response_part, "response"), block, extensions);
 }
@@ -263,8 +221,7 @@ static const cJSON *inner_of(const cJSON *part, gemini_part_kind kind, const cha
     }
 }
 
-void gemini_decode_part(wire_reader *reader, const cJSON *part, const gemini_tool_names *names,
-                        gemini_ordinals *ordinals, forebay_ir_block *block) {
+void gemini_decode_part(wire_reader *reader, const cJSON *part, gemini_id_plan *plan, forebay_ir_block *block) {
     gemini_part_kind kind = gemini_part_kind_of(part);
     if (kind == GEMINI_PART_OTHER) {
         block->kind = FOREBAY_IR_BLOCK_UNKNOWN;
@@ -277,9 +234,9 @@ void gemini_decode_part(wire_reader *reader, const cJSON *part, const gemini_too
     wire_extension_list extensions;
     wire_extensions_begin(reader, &extensions, BLOCK_TRANSLATOR_KEYS, 0);
     if (kind == GEMINI_PART_FUNCTION_CALL) {
-        decode_function_call(reader, inner, ordinals, block, &extensions);
+        decode_function_call(reader, inner, plan, block, &extensions);
     } else if (kind == GEMINI_PART_FUNCTION_RESPONSE) {
-        decode_function_response(reader, inner, names, ordinals, block, &extensions);
+        decode_function_response(reader, inner, plan, block, &extensions);
     } else if (kind == GEMINI_PART_INLINE_DATA || kind == GEMINI_PART_FILE_DATA) {
         decode_image(reader, inner, kind == GEMINI_PART_FILE_DATA ? "fileUri" : "data", block, &extensions);
     } else if (kind == GEMINI_PART_THOUGHT) {
@@ -295,8 +252,8 @@ void gemini_decode_part(wire_reader *reader, const cJSON *part, const gemini_too
     block->extensions = wire_extensions_finish(reader, &extensions);
 }
 
-int gemini_decode_parts(wire_reader *reader, const cJSON *parts, const gemini_tool_names *names,
-                        gemini_ordinals *ordinals, const forebay_ir_block **blocks, size_t *count) {
+int gemini_decode_parts(wire_reader *reader, const cJSON *parts, gemini_id_plan *plan, const forebay_ir_block **blocks,
+                        size_t *count) {
     *blocks = NULL;
     *count = 0;
     if (wire_list(parts) == NULL) {
@@ -310,7 +267,7 @@ int gemini_decode_parts(wire_reader *reader, const cJSON *parts, const gemini_to
     const cJSON *part = NULL;
     for (size_t index = 0; index < size; index++) {
         part = wire_next_map(parts, part);
-        gemini_decode_part(reader, part, names, ordinals, &decoded[index]);
+        gemini_decode_part(reader, part, plan, &decoded[index]);
     }
     *blocks = decoded;
     *count = size;

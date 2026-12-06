@@ -40,32 +40,6 @@ static void put_record(wire_reader *reader, wire_extension_list *extensions, con
     }
 }
 
-/** The tool uses of every content, by id, that a function response is named after. */
-static void collect_tool_names(wire_reader *reader, const cJSON *contents, gemini_tool_names *names) {
-    size_t count = 0;
-    const cJSON *content = NULL;
-    const cJSON *part = NULL;
-    cJSON_ArrayForEach(content, contents) {
-        cJSON_ArrayForEach(part, wire_list(wire_member(content, "parts"))) {
-            count += gemini_part_kind_of(part) == GEMINI_PART_FUNCTION_CALL ? 1u : 0u;
-        }
-    }
-    names->ids = wire_take(reader, count, sizeof *names->ids);
-    names->names = wire_take(reader, count, sizeof *names->names);
-    if (names->ids == NULL || names->names == NULL) {
-        return;
-    }
-    cJSON_ArrayForEach(content, contents) {
-        cJSON_ArrayForEach(part, wire_list(wire_member(content, "parts"))) {
-            if (gemini_part_kind_of(part) == GEMINI_PART_FUNCTION_CALL) {
-                const cJSON *call = wire_member(part, "functionCall");
-                names->ids[names->count] = wire_string(wire_member(call, "id"));
-                names->names[names->count++] = wire_string(wire_member(call, "name"));
-            }
-        }
-    }
-}
-
 static void decode_role(wire_reader *reader, const cJSON *wire, forebay_ir_message *message,
                         wire_extension_list *extensions) {
     const cJSON *role = wire_member(wire, "role");
@@ -79,15 +53,15 @@ static void decode_role(wire_reader *reader, const cJSON *wire, forebay_ir_messa
     }
 }
 
-static void decode_message(wire_reader *reader, const cJSON *wire, const gemini_tool_names *names,
-                           gemini_ordinals *ordinals, forebay_ir_message *message) {
+static void decode_message(wire_reader *reader, const cJSON *wire, gemini_id_plan *plan,
+                           forebay_ir_message *message) {
     static const char *const read_with_parts[] = {"role", "parts"};
     static const char *const read_without_parts[] = {"role"};
     wire_extension_list extensions;
     wire_extensions_begin(reader, &extensions, MESSAGE_TRANSLATOR_KEYS, (size_t)cJSON_GetArraySize(wire));
     decode_role(reader, wire, message, &extensions);
     const cJSON *parts = wire_member(wire, "parts");
-    int listed = gemini_decode_parts(reader, parts, names, ordinals, &message->content, &message->content_count);
+    int listed = gemini_decode_parts(reader, parts, plan, &message->content, &message->content_count);
     if (parts == NULL) {
         wire_extensions_put_flag(reader, &extensions, GEMINI_EXTENSION_PARTS_IS_ABSENT);
     }
@@ -100,10 +74,8 @@ static void decode_message(wire_reader *reader, const cJSON *wire, const gemini_
 }
 
 static void decode_contents(wire_reader *reader, const cJSON *contents, forebay_ir_request *request) {
-    gemini_tool_names names = {NULL, NULL, NULL, 0};
-    collect_tool_names(reader, contents, &names);
-    gemini_ordinals ordinals;
-    gemini_ordinals_begin(reader, &ordinals, gemini_part_total(contents));
+    gemini_id_plan plan;
+    gemini_plan_request_ids(reader, contents, &plan);
     size_t count = wire_map_count(contents);
     forebay_ir_message *messages = wire_take(reader, count, sizeof *messages);
     if (count > 0 && messages == NULL) {
@@ -112,7 +84,7 @@ static void decode_contents(wire_reader *reader, const cJSON *contents, forebay_
     const cJSON *item = NULL;
     for (size_t index = 0; index < count; index++) {
         item = wire_next_map(contents, item);
-        decode_message(reader, item, &names, &ordinals, &messages[index]);
+        decode_message(reader, item, &plan, &messages[index]);
     }
     request->messages = messages;
     request->message_count = count;
@@ -123,7 +95,7 @@ static void decode_system(wire_reader *reader, const cJSON *system, forebay_ir_r
     if (system == NULL) {
         return;
     }
-    request->has_system = (uint32_t)gemini_decode_parts(reader, wire_member(system, "parts"), NULL, NULL,
+    request->has_system = (uint32_t)gemini_decode_parts(reader, wire_member(system, "parts"), NULL,
                                                         &request->system, &request->system_count);
     put_record(reader, extensions, GEMINI_EXTENSION_SYSTEM_INSTRUCTION_EXTRA,
                unread_of(reader, system, WIRE_KEYS_OF(SYSTEM_READ)));
@@ -402,10 +374,13 @@ const forebay_ir_request *gemini_decode_request(body_reading *reading, const cJS
         return request;
     }
     cJSON *camel_case = cJSON_Duplicate(root, 1);
+    const wire_refusal_reason *both = NULL;
     gemini_respelling respelling =
-        camel_case == NULL ? GEMINI_RESPELLING_OUT_OF_MEMORY : gemini_respell_to_camel_case(camel_case);
+        camel_case == NULL ? GEMINI_RESPELLING_OUT_OF_MEMORY : gemini_respell_to_camel_case(camel_case, &both);
     if (respelling == GEMINI_RESPELLING_OUT_OF_MEMORY) {
         reading->reader.out_of_memory = 1;
+    } else if (respelling == GEMINI_RESPELLING_BOTH_SPELLINGS) {
+        reading->refused = both;
     } else if (respelling == GEMINI_RESPELLED) {
         decode_members(&reading->reader, camel_case, 1, request);
     } else {

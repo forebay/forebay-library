@@ -62,7 +62,8 @@
               }
             ],
             "extensions": {
-              "$gemini.idFromName": true
+              "$gemini.idFromName": true,
+              "$gemini.nameRaw": "get_weather"
             }
           }
         ]
