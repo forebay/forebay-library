@@ -36,8 +36,8 @@ static void settle(forebay_gemini_stream_decoder *decoder, gemini_decode_feed *f
     if (feed->state.usage != decoder->state.usage) {
         spisor_memory_release(keep ? decoder->state.usage : feed->state.usage);
     }
-    if (feed->state.idless_calls != decoder->state.idless_calls) {
-        spisor_memory_release(keep ? decoder->state.idless_calls : feed->state.idless_calls);
+    if (feed->state.used_ids != decoder->state.used_ids) {
+        spisor_memory_release(keep ? decoder->state.used_ids : feed->state.used_ids);
     }
     if (keep) {
         decoder->state = feed->state;
@@ -95,7 +95,7 @@ void gemini_release_stream_decoder(void *context, forebay_gemini_stream_decoder 
     if (decoder != NULL) {
         spisor_memory_release(decoder->pending.text.bytes);
         spisor_memory_release(decoder->state.usage);
-        spisor_memory_release(decoder->state.idless_calls);
+        spisor_memory_release(decoder->state.used_ids);
         spisor_memory_release(decoder);
     }
 }

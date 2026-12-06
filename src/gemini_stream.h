@@ -16,7 +16,7 @@
  * What a stream being read remembers between frames: whether the message started, a finish reason came and the
  * stream ended, whether a function call came, the open block and its kind and index, the next block index, the
  * JSON text of the usage the frames gave, merged member by member, which the message delta reads, and the JSON text of
- * the names of the function calls that came without an id, in order, which number the ids they are given.
+ * every function call id the stream used, its own or one given, so a given id never repeats one.
  *
  * @implNote The usage is kept as text, not as IR, because an IR usage's extensions live in the storage of the feed
  * that read it, which its answer's release frees before a later feed writes the message delta.
@@ -31,7 +31,7 @@ typedef struct gemini_decode_state {
     uint64_t index;
     uint64_t next_index;
     char *usage;
-    char *idless_calls;
+    char *used_ids;
 } gemini_decode_state;
 
 struct forebay_gemini_stream_decoder {

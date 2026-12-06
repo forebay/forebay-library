@@ -24,22 +24,24 @@ typedef struct gemini_tool_names {
 } gemini_tool_names;
 
 /**
- * How many function calls and function responses without an id of each name a reading has met, which number the ids
- * it gives them, `<name>#<ordinal>` from 1, so the k-th response of a name answers the k-th call of it.
+ * The ids a body's function calls and responses without one are given, in body order. A call gets the first
+ * `<name>#<ordinal>` from 1 that no id of the body and no id given before spells; a response gets the id of the first
+ * unanswered call of its name in the nearest model content before it, else a new one as a call does.
  */
-typedef struct gemini_ordinals {
-    const char **names;
-    uint64_t *calls;
-    uint64_t *responses;
+typedef struct gemini_id_plan {
+    const char **ids;
     size_t count;
-    size_t capacity;
-} gemini_ordinals;
+    size_t next;
+} gemini_id_plan;
 
-/** Room for `capacity` names in the reader's storage, none met yet; memory running out leaves no room. */
-void gemini_ordinals_begin(wire_reader *reader, gemini_ordinals *ordinals, size_t capacity);
+/** The plan of every content of a request's `contents`, in the reader's storage; empty once memory has run out. */
+void gemini_plan_request_ids(wire_reader *reader, const cJSON *contents, gemini_id_plan *plan);
 
-/** How many parts every content of `contents` lists, the most names their function parts can bring. */
-size_t gemini_part_total(const cJSON *contents);
+/** The plan of one content, as a response's candidate holds. */
+void gemini_plan_content_ids(wire_reader *reader, const cJSON *content, gemini_id_plan *plan);
+
+/** The next planned id, NULL when the plan holds no more. */
+const char *gemini_planned_id(gemini_id_plan *plan);
 
 /** The name of the tool use whose id is `id`, NULL for none. */
 const char *gemini_tool_name_of(const gemini_tool_names *names, const char *id);
@@ -54,13 +56,13 @@ const forebay_ir_request *gemini_decode_request(body_reading *reading, const cJS
 const forebay_ir_response *gemini_decode_response(body_reading *reading, const cJSON *root);
 
 /**
- * The blocks of a `parts` list, the objects in it, each read with `names` (NULL for none) naming a tool result whose
- * name its tool use does not give, and `ordinals` (NULL for none, every ordinal then 1) numbering ids read from names.
+ * The blocks of a `parts` list, the objects in it, `plan` (NULL for none) giving the ids of calls and responses without
+ * one.
  *
  * @return 1 when `parts` is a list, else 0 with no blocks.
  */
-int gemini_decode_parts(wire_reader *reader, const cJSON *parts, const gemini_tool_names *names,
-                        gemini_ordinals *ordinals, const forebay_ir_block **blocks, size_t *count);
+int gemini_decode_parts(wire_reader *reader, const cJSON *parts, gemini_id_plan *plan, const forebay_ir_block **blocks,
+                        size_t *count);
 
 /** What a part is, by the member that says so, in the order the members are tried. */
 typedef enum gemini_part_kind {
@@ -76,8 +78,7 @@ typedef enum gemini_part_kind {
 gemini_part_kind gemini_part_kind_of(const cJSON *part);
 
 /** One part, an object, as a block, as gemini_decode_parts reads each. */
-void gemini_decode_part(wire_reader *reader, const cJSON *part, const gemini_tool_names *names,
-                        gemini_ordinals *ordinals, forebay_ir_block *block);
+void gemini_decode_part(wire_reader *reader, const cJSON *part, gemini_id_plan *plan, forebay_ir_block *block);
 
 /** The members of a part of `kind` its block does not read, as a record; NULL for none. */
 const spisor_value *gemini_part_extra(wire_reader *reader, const cJSON *part, gemini_part_kind kind);

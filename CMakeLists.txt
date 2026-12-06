@@ -69,6 +69,7 @@ add_library(forebay_objects OBJECT
     src/gemini_encode_request.c
     src/gemini_encode_response.c
     src/gemini_encode_stream.c
+    src/gemini_id_plan.c
     src/gemini_snake_case.c
     src/gemini_stream_decoder.c
     src/gemini_stream_encoder.c

@@ -157,7 +157,10 @@
                 "kind": "text",
                 "text": "18C, cloudy"
               }
-            ]
+            ],
+            "extensions": {
+              "$gemini.nameRaw": "get_weather"
+            }
           }
         ]
       },
