@@ -328,6 +328,36 @@ static cJSON *allowed_notes(const service *source, const service *target, const 
     return keys;
 }
 
+/** Fails for an Anthropic message whose role is not `user` or `assistant`, the only two that wire takes. */
+static void check_anthropic_roles(const char *label, const cJSON *body) {
+    const cJSON *message = NULL;
+    cJSON_ArrayForEach(message, cJSON_GetObjectItemCaseSensitive(body, "messages")) {
+        const char *role = cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(message, "role"));
+        if (role == NULL || (strcmp(role, "user") != 0 && strcmp(role, "assistant") != 0)) {
+            support_failf(label, "wrote a message of role %s", role == NULL ? "none" : role);
+        }
+    }
+}
+
+/** Whether every content block is text, which an OpenAI response writes as one string. */
+static int is_text_only(const forebay_ir_response *response) {
+    for (size_t index = 0; index < response->content_count; index++) {
+        if (response->content[index].kind != FOREBAY_IR_BLOCK_TEXT) {
+            return 0;
+        }
+    }
+    return response->content_count > 0;
+}
+
+/** Fails for an OpenAI response of text blocks only whose content is not a string. */
+static void check_openai_text_content(const char *label, const cJSON *body) {
+    const cJSON *choice = cJSON_GetArrayItem(cJSON_GetObjectItemCaseSensitive(body, "choices"), 0);
+    const cJSON *message = cJSON_GetObjectItemCaseSensitive(choice, "message");
+    if (!cJSON_IsString(cJSON_GetObjectItemCaseSensitive(message, "content"))) {
+        support_fail(label, "wrote a text-only response's content as no string");
+    }
+}
+
 static void check_body(const char *label, const service *source, const service *target, const cJSON *input,
                        const written *body, const char *members, const char *known) {
     int out_of_memory = 0;
@@ -341,6 +371,13 @@ static void check_body(const char *label, const service *source, const service *
     check_members(label, written, members);
     if (source != target) {
         check_known_members(label, written, known);
+    }
+    if (strcmp(target->name, "anthropic") == 0) {
+        check_anthropic_roles(label, written);
+        if (source != target && cJSON_GetObjectItemCaseSensitive(written, "messages") != NULL &&
+            !has_member(written, "max_tokens")) {
+            support_fail(label, "wrote a request without max_tokens");
+        }
     }
     cJSON_Delete(allowed);
     cJSON_Delete(written);
@@ -360,6 +397,12 @@ static void cross_request(const char *path, const service *source, const cJSON *
         snprintf(label, sizeof label, "%s to %s", path, target->name);
         written body = {NULL, 0, NULL};
         spisor_status status = target->encode_request(read.request, &body, detail, sizeof detail);
+        int refused_for_max_tokens = status == SPISOR_MALFORMED && strcmp(target->name, "anthropic") == 0 &&
+                                     !read.request->has_max_tokens && strstr(detail, "max_tokens") != NULL;
+        if (refused_for_max_tokens) {
+            target->release_body(&body);
+            continue;
+        }
         if (status != SPISOR_OK) {
             support_failf(label, "encode_request refused a valid IR: %d %s", (int)status, detail);
         } else {
@@ -392,6 +435,11 @@ static void cross_response(const char *path, const service *source, const cJSON 
         } else {
             check_body(label, source, target, input, &body, blocked ? "" : required_response_members(target),
                        known_response_members(target));
+            if (source != target && strcmp(target->name, "openai") == 0 && is_text_only(read.response)) {
+                cJSON *wire = spisor_parse_json_reporting(body.bytes, body.length, &(int){0});
+                check_openai_text_content(label, wire);
+                cJSON_Delete(wire);
+            }
         }
         target->release_body(&body);
     }
@@ -443,6 +491,7 @@ static void cross_stream_fed(const char *label, const service *source, const ser
             }
             target->release_body(&body);
         } else {
+            support_failf(label, "stream_decode refused a stream its vector decodes: %d", (int)status);
             failed = 1;
         }
         source->release_events(&events);
