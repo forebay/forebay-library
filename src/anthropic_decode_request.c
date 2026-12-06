@@ -7,8 +7,8 @@
 
 /** $contentIsString. */
 #define MESSAGE_TRANSLATOR_KEYS 1
-/** $systemIsString and $thinkingType. */
-#define REQUEST_TRANSLATOR_KEYS 2
+/** $systemIsString, $thinkingType and $maxTokensIsAbsent. */
+#define REQUEST_TRANSLATOR_KEYS 3
 
 static const char *const REQUEST_CONSUMED[] = {
     "model",   "system",     "messages", "tools", "tool_choice",    "max_tokens", "temperature",
@@ -144,6 +144,9 @@ static void decode_members(wire_reader *reader, const cJSON *root, forebay_ir_re
     request->messages = decode_messages(reader, wire_member(root, "messages"), &request->message_count);
     wire_boolean(wire_member(root, "stream"), &request->stream);
     decode_scalars(reader, root, request);
+    if (!request->has_max_tokens) {
+        wire_extensions_put_flag(reader, &extensions, ANTHROPIC_EXTENSION_MAX_TOKENS_IS_ABSENT);
+    }
     decode_system(reader, wire_member(root, "system"), request, &extensions);
     const cJSON *tools = wire_list(wire_member(root, "tools"));
     request->has_tools = tools != NULL;

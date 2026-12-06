@@ -5,6 +5,7 @@
 #define ANTHROPIC_EXTENSION_CONTENT_IS_STRING "$anthropic.contentIsString"
 #define ANTHROPIC_EXTENSION_SYSTEM_IS_STRING "$anthropic.systemIsString"
 #define ANTHROPIC_EXTENSION_THINKING_TYPE "$anthropic.thinkingType"
+#define ANTHROPIC_EXTENSION_MAX_TOKENS_IS_ABSENT "$anthropic.maxTokensIsAbsent"
 #define ANTHROPIC_EXTENSION_CACHE_CONTROL_EXTRA "$anthropic.cacheControlExtra"
 #define ANTHROPIC_EXTENSION_IMAGE_SOURCE_RAW "$anthropic.imageSourceRaw"
 #define ANTHROPIC_EXTENSION_REDACTED "$anthropic.redacted"

@@ -8,7 +8,10 @@
         "content": []
       }
     ],
-    "stream": false
+    "stream": false,
+    "extensions": {
+      "$anthropic.maxTokensIsAbsent": true
+    }
   },
   "output": {
     "model": "m",

@@ -1,0 +1,146 @@
+{
+  "direction": "encodeRequest",
+  "input": {
+    "model": "m",
+    "stream": false,
+    "maxTokens": 16,
+    "messages": [
+      {
+        "role": "user",
+        "content": [
+          {
+            "kind": "text",
+            "text": "hi"
+          }
+        ],
+        "extensions": {
+          "$anthropic.contentIsString": true
+        }
+      },
+      {
+        "role": "assistant",
+        "content": [
+          {
+            "kind": "tool_use",
+            "id": "c1",
+            "name": "f",
+            "input": {
+              "a": 1
+            }
+          },
+          {
+            "kind": "tool_use",
+            "id": "c2",
+            "name": "f",
+            "input": {
+              "a": 2
+            }
+          }
+        ]
+      },
+      {
+        "role": "tool",
+        "content": [
+          {
+            "kind": "tool_result",
+            "toolUseId": "c1",
+            "content": [
+              {
+                "kind": "text",
+                "text": "1"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "role": "tool",
+        "content": [
+          {
+            "kind": "tool_result",
+            "toolUseId": "c2",
+            "content": [
+              {
+                "kind": "text",
+                "text": "2"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "role": "user",
+        "content": [
+          {
+            "kind": "text",
+            "text": "go on"
+          }
+        ],
+        "extensions": {
+          "$anthropic.contentIsString": true
+        }
+      }
+    ]
+  },
+  "output": {
+    "model": "m",
+    "messages": [
+      {
+        "role": "user",
+        "content": "hi"
+      },
+      {
+        "role": "assistant",
+        "content": [
+          {
+            "type": "tool_use",
+            "id": "c1",
+            "name": "f",
+            "input": {
+              "a": 1
+            }
+          },
+          {
+            "type": "tool_use",
+            "id": "c2",
+            "name": "f",
+            "input": {
+              "a": 2
+            }
+          }
+        ]
+      },
+      {
+        "role": "user",
+        "content": [
+          {
+            "type": "tool_result",
+            "tool_use_id": "c1",
+            "content": [
+              {
+                "type": "text",
+                "text": "1"
+              }
+            ]
+          },
+          {
+            "type": "tool_result",
+            "tool_use_id": "c2",
+            "content": [
+              {
+                "type": "text",
+                "text": "2"
+              }
+            ]
+          },
+          {
+            "type": "text",
+            "text": "go on"
+          }
+        ]
+      }
+    ],
+    "max_tokens": 16,
+    "stream": false
+  }
+}

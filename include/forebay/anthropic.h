@@ -295,7 +295,8 @@ typedef struct forebay_anthropic_definition {
     void *context;
     /**
      * A body to an IR request, as `anthropic-translator`'s decodeRequest does. A string `content` or `system` becomes
-     * one text block with `$contentIsString` or `$systemIsString` set. A body that is not JSON, holds a NUL in a
+     * one text block with `$contentIsString` or `$systemIsString` set, and a body with no `max_tokens` sets
+     * `$maxTokensIsAbsent`. A body that is not JSON, holds a NUL in a
      * string, or whose root is not an object is answered OK with the invalid-request reply of the answer, not
      * MALFORMED, which stays for a misused argument or answer, among them an answer short of the one that holds the
      * reply. The argument's headers are answered as the client's `forwarded_headers`, without `authorization`,
@@ -306,7 +307,10 @@ typedef struct forebay_anthropic_definition {
                                     forebay_anthropic_request_answer *answer, spisor_refusal *refusal);
     /**
      * An IR request to a body, as encodeRequest does, the members in the order it builds them: `application/json`,
-     * status 0, since a request body is sent upstream and never answered.
+     * status 0, since a request body is sent upstream and never answered. A message of a role Anthropic does not take
+     * (OpenAI's `tool`) joins the user turn before it, or opens a user turn the next user message joins, as `user`.
+     * MALFORMED, naming `max_tokens`, for a request with no maximum that no Anthropic body left out
+     * (`$maxTokensIsAbsent`): Anthropic requires one, and none is invented.
      */
     spisor_status (*encode_request)(void *context, const forebay_anthropic_encode_request_argument *argument,
                                     forebay_anthropic_body_answer *answer, spisor_refusal *refusal);
