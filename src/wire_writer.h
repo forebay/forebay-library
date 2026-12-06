@@ -68,7 +68,8 @@ int wire_extension_flag_is_set(const spisor_value *extensions, const char *key);
 /**
  * Sets the members of an extensions record a consumer gave, those whose key does not begin with `$`, then the wire
  * members the service whose note is `own_extra_key` kept when it read the owner, `$` keys among them as the wire had
- * them. No other note, and no other service's kept members, ever reaches the wire.
+ * them. The rule this enforces: no note ever reaches a wire, and no `$` member crosses formats; a client's own `$`
+ * member is client data, so it is written back within the format that carried it, and only there.
  */
 void wire_set_extensions(wire_writer *writer, cJSON *object, const spisor_value *extensions,
                          const char *own_extra_key);
