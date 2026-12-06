@@ -6,7 +6,8 @@
     "stream": false,
     "thinking": {
       "enabled": true
-    }
+    },
+    "maxTokens": 1024
   },
   "output": {
     "model": "m",
@@ -14,6 +15,7 @@
     "stream": false,
     "thinking": {
       "type": "adaptive"
-    }
+    },
+    "max_tokens": 1024
   }
 }

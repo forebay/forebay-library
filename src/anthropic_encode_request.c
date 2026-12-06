@@ -11,10 +11,72 @@ static cJSON *encode_message(wire_writer *writer, const forebay_ir_message *mess
     return wire;
 }
 
+static int has_role(const forebay_ir_message *message, const char *role) {
+    return strcmp(message->role, role) == 0;
+}
+
+/** Whether a message's role is one Anthropic does not take, such as OpenAI's `tool`, so it joins a user turn. */
+static int is_folded(const forebay_ir_message *message) {
+    return !has_role(message, "user") && !has_role(message, "assistant");
+}
+
+/** Appends a message's blocks to a user turn's content, a string content first turned into its one text block. */
+static void append_blocks(wire_writer *writer, cJSON *turn, const forebay_ir_message *message) {
+    if (writer->status != SPISOR_OK) {
+        return;
+    }
+    cJSON *content = cJSON_GetObjectItemCaseSensitive(turn, "content");
+    if (cJSON_IsString(content)) {
+        cJSON *text = wire_new_object(writer);
+        wire_set_text(writer, text, "type", "text");
+        wire_set_text(writer, text, "text", content->valuestring);
+        cJSON *list = wire_new_array(writer);
+        wire_append(writer, list, text);
+        wire_set(writer, turn, "content", list);
+        content = cJSON_GetObjectItemCaseSensitive(turn, "content");
+    }
+    cJSON *blocks = anthropic_encode_block_list(writer, message->content, message->content_count);
+    while (writer->status == SPISOR_OK && cJSON_IsArray(content) && blocks != NULL && blocks->child != NULL) {
+        wire_append(writer, content, cJSON_DetachItemViaPointer(blocks, blocks->child));
+    }
+    cJSON_Delete(blocks);
+}
+
+/** A user turn holding a folded message's blocks, which a user message after it may join. */
+static cJSON *folded_turn(wire_writer *writer, const forebay_ir_message *message) {
+    cJSON *wire = wire_new_object(writer);
+    wire_set_text(writer, wire, "role", "user");
+    wire_set(writer, wire, "content", anthropic_encode_block_list(writer, message->content, message->content_count));
+    return wire;
+}
+
+/**
+ * The messages, each message of a role Anthropic does not take joining the user turn before it, else opening a user
+ * turn that the user message right after it joins, so the tool results OpenAI sends as `tool` messages lead the turn.
+ */
 static cJSON *encode_messages(wire_writer *writer, const forebay_ir_request *request) {
     cJSON *list = wire_new_array(writer);
+    cJSON *user_turn = NULL;
+    int turn_is_folded = 0;
     for (size_t index = 0; index < request->message_count; index++) {
-        wire_append(writer, list, encode_message(writer, &request->messages[index]));
+        const forebay_ir_message *message = &request->messages[index];
+        if (is_folded(message) && user_turn != NULL) {
+            append_blocks(writer, user_turn, message);
+        } else if (is_folded(message)) {
+            user_turn = folded_turn(writer, message);
+            turn_is_folded = 1;
+            wire_append(writer, list, user_turn);
+            user_turn = writer->status == SPISOR_OK ? user_turn : NULL;
+        } else if (has_role(message, "user") && turn_is_folded && user_turn != NULL) {
+            append_blocks(writer, user_turn, message);
+            wire_set_extensions(writer, user_turn, message->extensions, ANTHROPIC_EXTENSION_EXTRA);
+            turn_is_folded = 0;
+        } else {
+            cJSON *wire = encode_message(writer, message);
+            wire_append(writer, list, wire);
+            user_turn = has_role(message, "user") && writer->status == SPISOR_OK ? wire : NULL;
+            turn_is_folded = 0;
+        }
     }
     return list;
 }

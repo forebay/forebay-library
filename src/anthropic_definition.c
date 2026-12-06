@@ -104,6 +104,16 @@ static spisor_status decode_response(void *context, const forebay_anthropic_body
     return status;
 }
 
+static const wire_refusal_reason MAX_TOKENS_REQUIRED = {
+    "an Anthropic request requires max_tokens, and the IR request has none, nor did an Anthropic body leave it out",
+    "set max_tokens in the IR request, from the model's output limit"};
+
+/** Whether a request may be written without max_tokens: only one read from an Anthropic body that had none. */
+static int lacks_required_max_tokens(const forebay_ir_request *request) {
+    return !request->has_max_tokens &&
+           !wire_extension_flag_is_set(request->extensions, ANTHROPIC_EXTENSION_MAX_TOKENS_IS_ABSENT);
+}
+
 static spisor_status encode_request(void *context, const forebay_anthropic_encode_request_argument *argument,
                                     forebay_anthropic_body_answer *answer, spisor_refusal *refusal) {
     (void)context;
@@ -118,6 +128,9 @@ static spisor_status encode_request(void *context, const forebay_anthropic_encod
     }
     if (checked != SPISOR_OK) {
         return checked;
+    }
+    if (lacks_required_max_tokens(argument->request)) {
+        return wire_refuse_reason(refusal, &MAX_TOKENS_REQUIRED);
     }
     wire_writer writer = {SPISOR_OK, NULL};
     cJSON *wire = anthropic_encode_request_object(&writer, argument->request);
