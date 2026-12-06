@@ -58,114 +58,140 @@ static void keep_detail(const spisor_refusal *refusal, char *detail, size_t size
 }
 
 #define SERVICE_OPERATIONS(NAME)                                                                                       \
-    static const forebay_##NAME##_definition *NAME##_operations(void) {                                              \
-        return (const forebay_##NAME##_definition *)forebay_##NAME##_definition_of();                                \
+    static const forebay_##NAME##_definition *NAME##_operations(void) {                                                \
+        return (const forebay_##NAME##_definition *)forebay_##NAME##_definition_of();                                  \
     }                                                                                                                  \
-    static spisor_status NAME##_decode_request(const char *text, size_t length, decoded *read) {                     \
-        forebay_##NAME##_body_argument argument = {sizeof argument, (const uint8_t *)text, length};                  \
-        forebay_##NAME##_request_answer answer = {sizeof answer, NULL, NULL};                                         \
-        spisor_refusal refusal = SPISOR_INIT(spisor_refusal);                                                         \
-        spisor_status status = NAME##_operations()->decode_request(NULL, &argument, &answer, &refusal);              \
-        NAME##_operations()->release_refusal(NULL, &refusal);                                                        \
-        read->request = answer.request;                                                                               \
-        read->storage = answer.storage;                                                                               \
+    static spisor_status NAME##_decode_request(const char *text, size_t length, decoded *read) {                       \
+        forebay_##NAME##_body_argument argument = {                                                                    \
+            .size = sizeof argument,                                                                                   \
+            .bytes = (const uint8_t *)text,                                                                            \
+            .length = length                                                                                           \
+        };                                                                                                             \
+        forebay_##NAME##_request_answer answer = {.size = sizeof answer};                                              \
+        spisor_refusal refusal = SPISOR_INIT(spisor_refusal);                                                          \
+        spisor_status status = NAME##_operations()->decode_request(NULL, &argument, &answer, &refusal);                \
+        NAME##_operations()->release_refusal(NULL, &refusal);                                                          \
+        read->request = answer.request;                                                                                \
+        read->storage = answer.storage;                                                                                \
         return status;                                                                                                 \
     }                                                                                                                  \
-    static spisor_status NAME##_decode_response(const char *text, size_t length, decoded *read) {                    \
-        forebay_##NAME##_body_argument argument = {sizeof argument, (const uint8_t *)text, length};                  \
-        forebay_##NAME##_response_answer answer = {sizeof answer, NULL, NULL};                                        \
-        spisor_refusal refusal = SPISOR_INIT(spisor_refusal);                                                         \
-        spisor_status status = NAME##_operations()->decode_response(NULL, &argument, &answer, &refusal);             \
-        NAME##_operations()->release_refusal(NULL, &refusal);                                                        \
-        read->response = answer.response;                                                                             \
-        read->storage = answer.storage;                                                                               \
+    static spisor_status NAME##_decode_response(const char *text, size_t length, decoded *read) {                      \
+        forebay_##NAME##_body_argument argument = {                                                                    \
+            .size = sizeof argument,                                                                                   \
+            .bytes = (const uint8_t *)text,                                                                            \
+            .length = length                                                                                           \
+        };                                                                                                             \
+        forebay_##NAME##_response_answer answer = {.size = sizeof answer};                                             \
+        spisor_refusal refusal = SPISOR_INIT(spisor_refusal);                                                          \
+        spisor_status status = NAME##_operations()->decode_response(NULL, &argument, &answer, &refusal);               \
+        NAME##_operations()->release_refusal(NULL, &refusal);                                                          \
+        read->response = answer.response;                                                                              \
+        read->storage = answer.storage;                                                                                \
         return status;                                                                                                 \
     }                                                                                                                  \
-    static spisor_status NAME##_encode_request(const forebay_ir_request *request, written *body, char *detail,       \
+    static spisor_status NAME##_encode_request(const forebay_ir_request *request, written *body, char *detail,         \
                                                size_t size) {                                                          \
-        forebay_##NAME##_encode_request_argument argument = {sizeof argument, request};                              \
-        forebay_##NAME##_body_answer answer = {sizeof answer, NULL, 0, NULL};                                         \
-        spisor_refusal refusal = SPISOR_INIT(spisor_refusal);                                                         \
-        spisor_status status = NAME##_operations()->encode_request(NULL, &argument, &answer, &refusal);              \
-        keep_detail(&refusal, detail, size);                                                                          \
-        NAME##_operations()->release_refusal(NULL, &refusal);                                                        \
-        *body = (written){answer.bytes, answer.length, answer.storage};                                              \
+        forebay_##NAME##_encode_request_argument argument = {.size = sizeof argument, .request = request};             \
+        forebay_##NAME##_body_answer answer = {.size = sizeof answer};                                                 \
+        spisor_refusal refusal = SPISOR_INIT(spisor_refusal);                                                          \
+        spisor_status status = NAME##_operations()->encode_request(NULL, &argument, &answer, &refusal);                \
+        keep_detail(&refusal, detail, size);                                                                           \
+        NAME##_operations()->release_refusal(NULL, &refusal);                                                          \
+        *body = (written){answer.bytes, answer.length, answer.storage};                                                \
         return status;                                                                                                 \
     }                                                                                                                  \
-    static spisor_status NAME##_encode_response(const forebay_ir_response *response, written *body, char *detail,    \
+    static spisor_status NAME##_encode_response(const forebay_ir_response *response, written *body, char *detail,      \
                                                 size_t size) {                                                         \
-        forebay_##NAME##_encode_response_argument argument = {sizeof argument, response};                            \
-        forebay_##NAME##_body_answer answer = {sizeof answer, NULL, 0, NULL};                                         \
-        spisor_refusal refusal = SPISOR_INIT(spisor_refusal);                                                         \
-        spisor_status status = NAME##_operations()->encode_response(NULL, &argument, &answer, &refusal);            \
-        keep_detail(&refusal, detail, size);                                                                          \
-        NAME##_operations()->release_refusal(NULL, &refusal);                                                        \
-        *body = (written){answer.bytes, answer.length, answer.storage};                                              \
+        forebay_##NAME##_encode_response_argument argument = {.size = sizeof argument, .response = response};          \
+        forebay_##NAME##_body_answer answer = {.size = sizeof answer};                                                 \
+        spisor_refusal refusal = SPISOR_INIT(spisor_refusal);                                                          \
+        spisor_status status = NAME##_operations()->encode_response(NULL, &argument, &answer, &refusal);               \
+        keep_detail(&refusal, detail, size);                                                                           \
+        NAME##_operations()->release_refusal(NULL, &refusal);                                                          \
+        *body = (written){answer.bytes, answer.length, answer.storage};                                                \
         return status;                                                                                                 \
     }                                                                                                                  \
-    static void NAME##_release_request(decoded *read) {                                                               \
-        forebay_##NAME##_request_answer answer = {sizeof answer, read->request, read->storage};                      \
-        NAME##_operations()->release_request(NULL, &answer);                                                         \
+    static void NAME##_release_request(decoded *read) {                                                                \
+        forebay_##NAME##_request_answer answer = {                                                                     \
+            .size = sizeof answer,                                                                                     \
+            .request = read->request,                                                                                  \
+            .storage = read->storage                                                                                   \
+        };                                                                                                             \
+        NAME##_operations()->release_request(NULL, &answer);                                                           \
     }                                                                                                                  \
-    static void NAME##_release_response(decoded *read) {                                                              \
-        forebay_##NAME##_response_answer answer = {sizeof answer, read->response, read->storage};                    \
-        NAME##_operations()->release_response(NULL, &answer);                                                        \
+    static void NAME##_release_response(decoded *read) {                                                               \
+        forebay_##NAME##_response_answer answer = {                                                                    \
+            .size = sizeof answer,                                                                                     \
+            .response = read->response,                                                                                \
+            .storage = read->storage                                                                                   \
+        };                                                                                                             \
+        NAME##_operations()->release_response(NULL, &answer);                                                          \
     }                                                                                                                  \
-    static void NAME##_release_body(written *body) {                                                                  \
-        forebay_##NAME##_body_answer answer = {sizeof answer, body->bytes, body->length, body->storage};             \
-        NAME##_operations()->release_body(NULL, &answer);                                                            \
+    static void NAME##_release_body(written *body) {                                                                   \
+        forebay_##NAME##_body_answer answer = {                                                                        \
+            .size = sizeof answer,                                                                                     \
+            .bytes = body->bytes,                                                                                      \
+            .length = body->length,                                                                                    \
+            .storage = body->storage                                                                                   \
+        };                                                                                                             \
+        NAME##_operations()->release_body(NULL, &answer);                                                              \
     }                                                                                                                  \
-    static void *NAME##_open_decoder(void) {                                                                          \
-        forebay_##NAME##_stream_decoder *decoder = NULL;                                                              \
-        spisor_refusal refusal = SPISOR_INIT(spisor_refusal);                                                         \
-        NAME##_operations()->stream_decoder_open(NULL, &decoder, &refusal);                                          \
-        NAME##_operations()->release_refusal(NULL, &refusal);                                                        \
+    static void *NAME##_open_decoder(void) {                                                                           \
+        forebay_##NAME##_stream_decoder *decoder = NULL;                                                               \
+        spisor_refusal refusal = SPISOR_INIT(spisor_refusal);                                                          \
+        NAME##_operations()->stream_decoder_open(NULL, &decoder, &refusal);                                            \
+        NAME##_operations()->release_refusal(NULL, &refusal);                                                          \
         return decoder;                                                                                                \
     }                                                                                                                  \
-    static void *NAME##_open_encoder(void) {                                                                          \
-        forebay_##NAME##_stream_encoder *encoder = NULL;                                                              \
-        spisor_refusal refusal = SPISOR_INIT(spisor_refusal);                                                         \
-        NAME##_operations()->stream_encoder_open(NULL, &encoder, &refusal);                                          \
-        NAME##_operations()->release_refusal(NULL, &refusal);                                                        \
+    static void *NAME##_open_encoder(void) {                                                                           \
+        forebay_##NAME##_stream_encoder *encoder = NULL;                                                               \
+        spisor_refusal refusal = SPISOR_INIT(spisor_refusal);                                                          \
+        NAME##_operations()->stream_encoder_open(NULL, &encoder, &refusal);                                            \
+        NAME##_operations()->release_refusal(NULL, &refusal);                                                          \
         return encoder;                                                                                                \
     }                                                                                                                  \
-    static spisor_status NAME##_stream_decode(void *decoder, const char *bytes, size_t length, int last,             \
+    static spisor_status NAME##_stream_decode(void *decoder, const char *bytes, size_t length, int last,               \
                                               decoded *read) {                                                         \
-        forebay_##NAME##_stream_decode_argument argument = {sizeof argument, decoder, (const uint8_t *)bytes, length}; \
-        forebay_##NAME##_events_answer answer = {sizeof answer, NULL, 0, NULL};                                       \
-        spisor_refusal refusal = SPISOR_INIT(spisor_refusal);                                                         \
-        spisor_status status = last ? NAME##_operations()->stream_decode_finish(NULL, &argument, &answer, &refusal)  \
-                                    : NAME##_operations()->stream_decode(NULL, &argument, &answer, &refusal);        \
-        NAME##_operations()->release_refusal(NULL, &refusal);                                                        \
-        read->events = answer.events;                                                                                 \
-        read->event_count = answer.event_count;                                                                       \
-        read->storage = answer.storage;                                                                               \
+        forebay_##NAME##_stream_decode_argument argument = {                                                           \
+            sizeof argument,                                                                                           \
+            decoder,                                                                                                   \
+            (const uint8_t *)bytes,                                                                                    \
+            length                                                                                                     \
+        };                                                                                                             \
+        forebay_##NAME##_events_answer answer = {sizeof answer, NULL, 0, NULL};                                        \
+        spisor_refusal refusal = SPISOR_INIT(spisor_refusal);                                                          \
+        spisor_status status = last ? NAME##_operations()->stream_decode_finish(NULL, &argument, &answer, &refusal)    \
+                                    : NAME##_operations()->stream_decode(NULL, &argument, &answer, &refusal);          \
+        NAME##_operations()->release_refusal(NULL, &refusal);                                                          \
+        read->events = answer.events;                                                                                  \
+        read->event_count = answer.event_count;                                                                        \
+        read->storage = answer.storage;                                                                                \
         return status;                                                                                                 \
     }                                                                                                                  \
-    static spisor_status NAME##_stream_encode(void *encoder, const decoded *events, int last, written *body,         \
+    static spisor_status NAME##_stream_encode(void *encoder, const decoded *events, int last, written *body,           \
                                               char *detail, size_t size) {                                             \
-        forebay_##NAME##_stream_encode_argument argument = {sizeof argument, encoder, events->events,                \
+        forebay_##NAME##_stream_encode_argument argument = {sizeof argument, encoder, events->events,                  \
                                                             events->event_count};                                      \
-        forebay_##NAME##_body_answer answer = {sizeof answer, NULL, 0, NULL};                                         \
-        spisor_refusal refusal = SPISOR_INIT(spisor_refusal);                                                         \
-        spisor_status status = last ? NAME##_operations()->stream_encode_finish(NULL, &argument, &answer, &refusal)  \
-                                    : NAME##_operations()->stream_encode(NULL, &argument, &answer, &refusal);        \
-        keep_detail(&refusal, detail, size);                                                                          \
-        NAME##_operations()->release_refusal(NULL, &refusal);                                                        \
-        *body = (written){answer.bytes, answer.length, answer.storage};                                              \
+        forebay_##NAME##_body_answer answer = {.size = sizeof answer};                                                 \
+        spisor_refusal refusal = SPISOR_INIT(spisor_refusal);                                                          \
+        spisor_status status = last ? NAME##_operations()->stream_encode_finish(NULL, &argument, &answer, &refusal)    \
+                                    : NAME##_operations()->stream_encode(NULL, &argument, &answer, &refusal);          \
+        keep_detail(&refusal, detail, size);                                                                           \
+        NAME##_operations()->release_refusal(NULL, &refusal);                                                          \
+        *body = (written){answer.bytes, answer.length, answer.storage};                                                \
         return status;                                                                                                 \
     }                                                                                                                  \
-    static void NAME##_release_events(decoded *read) {                                                                \
-        forebay_##NAME##_events_answer answer = {sizeof answer, read->events, read->event_count, read->storage};      \
-        NAME##_operations()->release_events(NULL, &answer);                                                          \
+    static void NAME##_release_events(decoded *read) {                                                                 \
+        forebay_##NAME##_events_answer answer = {sizeof answer, read->events, read->event_count, read->storage};       \
+        NAME##_operations()->release_events(NULL, &answer);                                                            \
     }                                                                                                                  \
-    static void NAME##_release_decoder(void *decoder) {                                                               \
-        NAME##_operations()->release_stream_decoder(NULL, decoder);                                                  \
+    static void NAME##_release_decoder(void *decoder) {                                                                \
+        NAME##_operations()->release_stream_decoder(NULL, decoder);                                                    \
     }                                                                                                                  \
-    static void NAME##_release_encoder(void *encoder) {                                                               \
-        NAME##_operations()->release_stream_encoder(NULL, encoder);                                                  \
+    static void NAME##_release_encoder(void *encoder) {                                                                \
+        NAME##_operations()->release_stream_encoder(NULL, encoder);                                                    \
     }                                                                                                                  \
-    static service NAME##_service(const char *vector_list) {                                                          \
+    static service NAME##_service(const char *vector_list) {                                                           \
         service result = {#NAME,                                                                                       \
                           vector_list,                                                                                 \
                           NAME##_decode_request,                                                                       \
