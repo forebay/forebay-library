@@ -1,5 +1,6 @@
 #include "support.h"
 
+#include "spisor/definition.h"
 #include "spisor/json_allocation.h"
 #include "routing_blocks.h"
 
@@ -7,7 +8,8 @@
  * @file
  * routing's step through its definition, one scenario per function: each call's structs are read from the JSON a
  * scenario writes, and each answer written back as the step and log JSON it expects, so a scenario reads as the
- * walk it describes. A walk is the library's handle, handed back as it came.
+ * walk it describes. A walk is the library's handle, handed back as it came. A scenario's profile naming no
+ * `defaultOutput` is handed in short of the defaults, so it declares none.
  */
 
 #define REQUESTED "acme-large-1"
@@ -17,6 +19,7 @@
     "{\"large\":[{\"provider\":\"alpha\",\"model\":\"alpha-large\",\"name\":\"Alpha Large\",\"derived\":false}," \
     "{\"provider\":\"beta\",\"model\":\"beta-large\",\"name\":\"Beta Large\",\"derived\":false}]}"
 #define BOTH_RUNNING "[\"alpha\",\"beta\"]"
+#define NO_CATALOG "{}"
 #define DEFAULT_ENTRY \
     "{\"default\":[{\"provider\":\"alpha\",\"model\":\"alpha-large\",\"name\":\"Alpha Large\",\"derived\":false}]}"
 
@@ -70,6 +73,9 @@ static cJSON *step_json(const forebay_step_answer *answer) {
     if (answer->kind == FOREBAY_STEP_CALL_PROVIDER) {
         cJSON_AddStringToObject(step, "provider", answer->provider);
         cJSON_AddStringToObject(step, "model", answer->model);
+    }
+    if (answer->has_output) {
+        cJSON_AddNumberToObject(step, "output", (double)answer->output);
     } else if (answer->kind == FOREBAY_STEP_REPLY) {
         cJSON_AddItemToObject(step, "reply", reply_json(answer));
     } else if (answer->kind == FOREBAY_STEP_END_STREAM) {
@@ -96,16 +102,27 @@ static step_result step_with(const forebay_step_argument *argument) {
     return result;
 }
 
-static step_result first_step(const char *profile, const char *map, const char *providers, const char *request,
-                              int refreshed) {
+static const forebay_routing_profile *profile_of(const cJSON *json) {
+    forebay_routing_profile *profile = routing_blocks_take(sizeof *profile);
+    *profile = *routing_profile_of(json);
+    if (cJSON_GetObjectItemCaseSensitive(json, "defaultOutput") == NULL) {
+        profile->size = (uint32_t)SPISOR_SHAPE_THROUGH(forebay_routing_profile, unserved_model_pattern);
+    }
+    return profile;
+}
+
+static step_result first_step_over(const char *profile, const char *map, const char *catalog, const char *providers,
+                                   const char *request, int refreshed) {
     cJSON *profile_json = parsed(profile);
     cJSON *map_json = parsed(map);
+    cJSON *catalog_json = parsed(catalog);
     cJSON *providers_json = parsed(providers);
     cJSON *request_json = parsed(request);
     forebay_step_argument argument = SPISOR_INIT(forebay_step_argument);
     argument.providers = routing_texts_of(providers_json, &argument.provider_count);
-    argument.profile = routing_profile_of(profile_json);
+    argument.profile = profile_of(profile_json);
     argument.slots = routing_slots_of(map_json, &argument.slot_count);
+    argument.catalog = routing_catalog_of(catalog_json, &argument.catalog_count);
     argument.model = routing_text_of(request_json, "model");
     argument.pass_through = cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(request_json, "passThrough")) ? 1u : 0u;
     argument.refreshed = (uint32_t)refreshed;
@@ -114,9 +131,15 @@ static step_result first_step(const char *profile, const char *map, const char *
     step_result result = step_with(&argument);
     cJSON_Delete(profile_json);
     cJSON_Delete(map_json);
+    cJSON_Delete(catalog_json);
     cJSON_Delete(providers_json);
     cJSON_Delete(request_json);
     return result;
+}
+
+static step_result first_step(const char *profile, const char *map, const char *providers, const char *request,
+                              int refreshed) {
+    return first_step_over(profile, map, NO_CATALOG, providers, request, refreshed);
 }
 
 static step_result requested_step(const char *map, const char *providers) {
@@ -513,6 +536,111 @@ static void the_same_walk_serves_two_reports(void) {
     release_walk(walk);
 }
 
+#define LIMITED_CATALOG                                                                                         \
+    "{\"alpha\":{\"models\":{\"alpha-large\":{\"output\":8192}}},"                                         \
+    "\"beta\":{\"models\":{\"alpha-large\":{\"output\":1},\"beta-large\":{\"output\":4096}}}}"
+#define UNLIMITED_BETA_CATALOG \
+    "{\"alpha\":{\"models\":{\"alpha-large\":{\"output\":8192}}},\"beta\":{\"models\":{\"beta-large\":{}}}}"
+#define REQUEST_OF_REQUESTED "{\"model\":\"" REQUESTED "\"}"
+
+/** Calls alpha over `catalog` and `profile`, then has alpha throw so beta is called, checking both calls. */
+static void expect_outputs(const char *profile, const char *catalog, const char *alpha_call, const char *beta_call,
+                           const char *label) {
+    step_result first = first_step_over(profile, TWO_ENTRIES, catalog, BOTH_RUNNING, REQUEST_OF_REQUESTED, 0);
+    forebay_walk *walk = expect_step(&first, alpha_call, "[]", 1, label);
+    step_result next = reported_step(walk, BOTH_RUNNING, "{\"kind\":\"thrown\",\"message\":\"boom\"}");
+    release_walk(expect_step(&next, beta_call, NULL, 1, label));
+    release_walk(walk);
+}
+
+static void each_call_carries_its_own_models_output_limit(void) {
+    expect_outputs("{\"defaultOutput\":64000}", LIMITED_CATALOG,
+                   "{\"kind\":\"callProvider\",\"provider\":\"alpha\",\"model\":\"alpha-large\",\"output\":8192}",
+                   "{\"kind\":\"callProvider\",\"provider\":\"beta\",\"model\":\"beta-large\",\"output\":4096}",
+                   "each_call_carries_its_own_models_output_limit");
+}
+
+static void a_model_without_a_limit_takes_the_profiles_default(void) {
+    expect_outputs("{\"defaultOutput\":64000}", UNLIMITED_BETA_CATALOG,
+                   "{\"kind\":\"callProvider\",\"provider\":\"alpha\",\"model\":\"alpha-large\",\"output\":8192}",
+                   "{\"kind\":\"callProvider\",\"provider\":\"beta\",\"model\":\"beta-large\",\"output\":64000}",
+                   "a_model_without_a_limit_takes_the_profiles_default");
+}
+
+static void a_profile_short_of_defaults_leaves_an_unlimited_model_without_one(void) {
+    expect_outputs("{}", UNLIMITED_BETA_CATALOG,
+                   "{\"kind\":\"callProvider\",\"provider\":\"alpha\",\"model\":\"alpha-large\",\"output\":8192}",
+                   "{\"kind\":\"callProvider\",\"provider\":\"beta\",\"model\":\"beta-large\"}",
+                   "a_profile_short_of_defaults_leaves_an_unlimited_model_without_one");
+}
+
+static void an_answer_short_of_the_limit_is_filled_only_through_its_size(void) {
+    const char *label = "an_answer_short_of_the_limit_is_filled_only_through_its_size";
+    cJSON *profile_json = parsed("{\"defaultOutput\":64000}");
+    cJSON *map_json = parsed(TWO_ENTRIES);
+    cJSON *catalog_json = parsed(LIMITED_CATALOG);
+    cJSON *providers_json = parsed(BOTH_RUNNING);
+    forebay_step_argument argument = SPISOR_INIT(forebay_step_argument);
+    argument.providers = routing_texts_of(providers_json, &argument.provider_count);
+    argument.profile = profile_of(profile_json);
+    argument.slots = routing_slots_of(map_json, &argument.slot_count);
+    argument.catalog = routing_catalog_of(catalog_json, &argument.catalog_count);
+    argument.model = REQUESTED;
+    argument.login_command = LOGIN_COMMAND;
+    argument.settings_file = SETTINGS_FILE;
+    forebay_step_answer answer = SPISOR_INIT(forebay_step_answer);
+    answer.size = (uint32_t)SPISOR_SHAPE_THROUGH(forebay_step_answer, storage);
+    answer.has_output = 7;
+    answer.output = 7;
+    spisor_refusal refusal = SPISOR_INIT(spisor_refusal);
+    spisor_status status = routing()->step(NULL, &argument, &answer, &refusal);
+    if (status != SPISOR_OK || answer.kind != FOREBAY_STEP_CALL_PROVIDER || answer.has_output != 7 ||
+        answer.output != 7) {
+        support_failf(label, "status %d, kind %u, has_output %u, output %llu", (int)status, (unsigned)answer.kind,
+                      (unsigned)answer.has_output, (unsigned long long)answer.output);
+    }
+    release_walk(answer.walk);
+    routing()->release_step_answer(NULL, &answer);
+    if (answer.has_output != 7) {
+        support_fail(label, "the release wrote past the answer's size");
+    }
+    routing()->release_refusal(NULL, &refusal);
+    routing_blocks_release();
+    cJSON_Delete(profile_json);
+    cJSON_Delete(map_json);
+    cJSON_Delete(catalog_json);
+    cJSON_Delete(providers_json);
+}
+
+static void a_release_clears_the_output_limit(void) {
+    const char *label = "a_release_clears_the_output_limit";
+    cJSON *profile_json = parsed("{\"defaultOutput\":64000}");
+    cJSON *map_json = parsed(TWO_ENTRIES);
+    cJSON *providers_json = parsed(BOTH_RUNNING);
+    forebay_step_argument argument = SPISOR_INIT(forebay_step_argument);
+    argument.providers = routing_texts_of(providers_json, &argument.provider_count);
+    argument.profile = profile_of(profile_json);
+    argument.slots = routing_slots_of(map_json, &argument.slot_count);
+    argument.model = REQUESTED;
+    argument.login_command = LOGIN_COMMAND;
+    argument.settings_file = SETTINGS_FILE;
+    forebay_step_answer answer = SPISOR_INIT(forebay_step_answer);
+    spisor_refusal refusal = SPISOR_INIT(spisor_refusal);
+    if (routing()->step(NULL, &argument, &answer, &refusal) != SPISOR_OK || answer.has_output != 1) {
+        support_fail(label, "the call provider step answered no output limit");
+    }
+    release_walk(answer.walk);
+    routing()->release_step_answer(NULL, &answer);
+    if (answer.has_output != 0 || answer.output != 0) {
+        support_fail(label, "the release left the output limit set");
+    }
+    routing()->release_refusal(NULL, &refusal);
+    routing_blocks_release();
+    cJSON_Delete(profile_json);
+    cJSON_Delete(map_json);
+    cJSON_Delete(providers_json);
+}
+
 int main(void) {
     spisor_json_use_library_allocator();
     a_stream_failing_after_bytes_ends_with_an_ir_error_event();
@@ -538,5 +666,10 @@ int main(void) {
     a_report_without_a_message_reads_as_none();
     a_request_naming_no_model_takes_the_default_chain();
     refuses_a_malformed_call();
+    each_call_carries_its_own_models_output_limit();
+    a_model_without_a_limit_takes_the_profiles_default();
+    a_profile_short_of_defaults_leaves_an_unlimited_model_without_one();
+    an_answer_short_of_the_limit_is_filled_only_through_its_size();
+    a_release_clears_the_output_limit();
     return support_summary("routing_step_test");
 }

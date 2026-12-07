@@ -8,6 +8,7 @@
 #include "routing_outcome.h"
 #include "routing_resolve.h"
 #include "routing_step_answer.h"
+#include "routing_step_output.h"
 
 #define BAD_GATEWAY 502
 #define SERVICE_UNAVAILABLE 503
@@ -257,14 +258,19 @@ static spisor_status routed(const service_call *call, const cJSON *providers, st
         return status;
     }
     routing_refusal refusal = {0, "", NULL};
-    cJSON *resolution = routing_resolution(&profile, cJSON_GetObjectItemCaseSensitive(call->argument, "map"),
-                                           cJSON_GetObjectItemCaseSensitive(call->argument, "models"),
+    const cJSON *models = cJSON_GetObjectItemCaseSensitive(call->argument, "models");
+    cJSON *resolution = routing_resolution(&profile, cJSON_GetObjectItemCaseSensitive(call->argument, "map"), models,
                                            requested, &refusal);
     if (resolution == NULL) {
         return routing_answer_refusal(&refusal, reply);
     }
     walk->requested = requested;
-    status = service_answer(walk_over(walk, resolution, providers, call), reply);
+    if (!routing_chain_take_outputs(cJSON_GetObjectItemCaseSensitive(resolution, "chain"), models,
+                                    cJSON_GetObjectItemCaseSensitive(call->argument, "profile"))) {
+        status = service_out_of_memory(reply);
+    } else {
+        status = service_answer(walk_over(walk, resolution, providers, call), reply);
+    }
     cJSON_Delete(resolution);
     return status;
 }
