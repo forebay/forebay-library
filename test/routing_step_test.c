@@ -612,6 +612,35 @@ static void an_answer_short_of_the_limit_is_filled_only_through_its_size(void) {
     cJSON_Delete(providers_json);
 }
 
+static void a_release_clears_the_output_limit(void) {
+    const char *label = "a_release_clears_the_output_limit";
+    cJSON *profile_json = parsed("{\"defaultOutput\":64000}");
+    cJSON *map_json = parsed(TWO_ENTRIES);
+    cJSON *providers_json = parsed(BOTH_RUNNING);
+    forebay_step_argument argument = SPISOR_INIT(forebay_step_argument);
+    argument.providers = routing_texts_of(providers_json, &argument.provider_count);
+    argument.profile = profile_of(profile_json);
+    argument.slots = routing_slots_of(map_json, &argument.slot_count);
+    argument.model = REQUESTED;
+    argument.login_command = LOGIN_COMMAND;
+    argument.settings_file = SETTINGS_FILE;
+    forebay_step_answer answer = SPISOR_INIT(forebay_step_answer);
+    spisor_refusal refusal = SPISOR_INIT(spisor_refusal);
+    if (routing()->step(NULL, &argument, &answer, &refusal) != SPISOR_OK || answer.has_output != 1) {
+        support_fail(label, "the call provider step answered no output limit");
+    }
+    release_walk(answer.walk);
+    routing()->release_step_answer(NULL, &answer);
+    if (answer.has_output != 0 || answer.output != 0) {
+        support_fail(label, "the release left the output limit set");
+    }
+    routing()->release_refusal(NULL, &refusal);
+    routing_blocks_release();
+    cJSON_Delete(profile_json);
+    cJSON_Delete(map_json);
+    cJSON_Delete(providers_json);
+}
+
 int main(void) {
     spisor_json_use_library_allocator();
     a_stream_failing_after_bytes_ends_with_an_ir_error_event();
@@ -641,5 +670,6 @@ int main(void) {
     a_model_without_a_limit_takes_the_profiles_default();
     a_profile_short_of_defaults_leaves_an_unlimited_model_without_one();
     an_answer_short_of_the_limit_is_filled_only_through_its_size();
+    a_release_clears_the_output_limit();
     return support_summary("routing_step_test");
 }
