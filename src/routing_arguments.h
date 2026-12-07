@@ -36,11 +36,21 @@ cJSON *routing_texts_json(const char *const *texts, size_t count);
 /** {slot: [{provider, model, name, derived}]}. */
 cJSON *routing_slots_json(const forebay_slot *slots, size_t count);
 
-/** {provider: {models: {id: {name}}, ranking}}. */
+/** {provider: {models: {id: {name, output}}, ranking}}, `output` a count when the model gives one. */
 cJSON *routing_catalog_json(const forebay_catalog_provider *providers, size_t count);
 
-/** The profile members routing reads, each pattern left out when it is NULL. */
+/**
+ * The profile members routing reads, each pattern left out when it is NULL, and `defaultOutput` a count when the
+ * profile reaches it.
+ */
 cJSON *routing_profile_json(const forebay_routing_profile *profile);
+
+/**
+ * A count as the decimal text routing's trees carry it in.
+ *
+ * @implNote Text, not a cJSON number: a double holds a uint64_t exactly only up to 2^53.
+ */
+cJSON *routing_count_json(uint64_t count);
 
 /** Adds `item` under `name`, deleting it when it cannot; 0 for a NULL item or memory running out. */
 int routing_add_json(cJSON *object, const char *name, cJSON *item);

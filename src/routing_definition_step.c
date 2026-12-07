@@ -1,3 +1,4 @@
+#include <stdlib.h>
 #include <string.h>
 
 #include "answer_storage.h"
@@ -10,6 +11,7 @@
 
 #define STEP_SHAPE SPISOR_SHAPE_THROUGH(forebay_step_argument, report)
 #define STEP_ANSWER_SHAPE SPISOR_SHAPE_THROUGH(forebay_step_answer, storage)
+#define STEP_OUTPUT_SHAPE SPISOR_SHAPE_THROUGH(forebay_step_answer, output)
 #define REPORT_SHAPE SPISOR_SHAPE_THROUGH(forebay_report, now)
 
 struct forebay_walk {
@@ -66,12 +68,31 @@ static int take_walk(cJSON *result, forebay_step_answer *answer) {
     return 1;
 }
 
+/** How far an answer reaches: through `output` when its size does, else through its first shape. */
+static size_t answer_shape(const forebay_step_answer *answer) {
+    return spisor_has_shape(answer->size, STEP_OUTPUT_SHAPE) ? STEP_OUTPUT_SHAPE : STEP_ANSWER_SHAPE;
+}
+
+/** The step's `output` into an answer reaching it, filled last since it cannot fail and a failed fill leaves none. */
+static void fill_output(const cJSON *step, forebay_step_answer *answer) {
+    const char *output = cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(step, "output"));
+    if (answer_shape(answer) == STEP_OUTPUT_SHAPE) {
+        answer->has_output = output != NULL ? 1u : 0u;
+        answer->output = output != NULL ? strtoull(output, NULL, 10) : 0;
+    }
+}
+
 static int fill_step(const cJSON *result, void *filled) {
     forebay_step_answer *answer = filled;
-    return fill_kind(&answer->storage, cJSON_GetObjectItemCaseSensitive(result, "step"), answer) &&
-           routing_read_log(&answer->storage, cJSON_GetObjectItemCaseSensitive(result, "log"), &answer->log,
-                            &answer->log_count) &&
-           take_walk((cJSON *)result, answer);
+    const cJSON *step = cJSON_GetObjectItemCaseSensitive(result, "step");
+    if (!fill_kind(&answer->storage, step, answer) ||
+        !routing_read_log(&answer->storage, cJSON_GetObjectItemCaseSensitive(result, "log"), &answer->log,
+                          &answer->log_count) ||
+        !take_walk((cJSON *)result, answer)) {
+        return 0;
+    }
+    fill_output(step, answer);
+    return 1;
 }
 
 static cJSON *request_json(const forebay_step_argument *argument) {
@@ -173,7 +194,7 @@ spisor_status routing_step(void *context, const forebay_step_argument *argument,
                                                               "every number in range");
     }
     cJSON *call = argument->walk == NULL ? first_step_json(argument) : later_step_json(argument);
-    return routing_decide(routing_step_call, call, fill_step, answer, &answer->storage, STEP_ANSWER_SHAPE, refusal);
+    return routing_decide(routing_step_call, call, fill_step, answer, &answer->storage, answer_shape(answer), refusal);
 }
 
 void routing_release_walk(void *context, forebay_walk *walk) {
@@ -188,6 +209,6 @@ void routing_release_step_answer(void *context, forebay_step_answer *answer) {
     (void)context;
     if (answer != NULL && spisor_has_shape(answer->size, STEP_ANSWER_SHAPE)) {
         forebay_storage_release(answer->storage);
-        SPISOR_CLEAR_ANSWER(answer, STEP_ANSWER_SHAPE);
+        SPISOR_CLEAR_ANSWER(answer, answer_shape(answer));
     }
 }
