@@ -107,6 +107,7 @@ add_library(forebay_objects OBJECT
     src/routing_resolve.c
     src/routing_step.c
     src/routing_step_answer.c
+    src/routing_step_output.c
     src/routing_step_walk.c
     src/routing_support.c
     src/routing_tiers.c

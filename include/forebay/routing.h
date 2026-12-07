@@ -300,7 +300,9 @@ typedef struct forebay_log_line {
  * `status` and `message`, a provider failure its `status` and the `headers` to forward, a rate limit those headers and,
  * when `has_reset_at` is 1, `reset_at`. End stream fills `error_type` and `message`. `walk` is set when the step
  * expects a report, and is the caller's to hand back and to release apart from this answer. First shape ends at
- * `storage`.
+ * `storage`. In an answer whose size reaches `output`, call provider also fills the model's output limit, present when
+ * `has_output` is 1: its catalog entry's, else the profile's `default_output` when the first step's profile reaches it.
+ * A request naming no maximum takes it, since a format such as Anthropic's requires one.
  */
 typedef struct forebay_step_answer {
     uint32_t size;
@@ -321,6 +323,8 @@ typedef struct forebay_step_answer {
     size_t log_count;
     forebay_walk *walk;
     void *storage;
+    uint32_t has_output;
+    uint64_t output;
 } forebay_step_answer;
 
 /**

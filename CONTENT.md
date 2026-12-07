@@ -66,8 +66,9 @@ profile never serves it.
 reports what happened, and hands back the walk it was given, an opaque `forebay_walk` the library owns, present
 exactly when a report is expected. A walk never changes once answered, so it may be handed back more than once
 and from any thread, and `release_walk` frees it only after every step it was handed to has returned. A step is pass through (no provider runs, or the request decoded as a pass-through),
-refresh models (the chain is empty and the call was not `refreshed`), call provider (`provider`, `model`),
-end stream (an IR error `event` to write after a stream failed past its first byte), reply or done.
+refresh models (the chain is empty and the call was not `refreshed`), call provider (`provider`, `model`,
+and `output`, the model's output limit from its catalog entry or else the profile's `default_output`, which a
+request naming no maximum takes, since Anthropic's format requires one), end stream (an IR error `event` to write after a stream failed past its first byte), reply or done.
 A reply is `proxyError` 502 once every entry failed, or `apiError` 503 when nothing serves the model after a
 refresh, each with a `message` the wire format encodes; provider failure (`status`, and the `headers`
 `reply_headers` answers for a rewritten body) when a provider fails without rate limiting, sent with the

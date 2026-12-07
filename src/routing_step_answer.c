@@ -49,9 +49,11 @@ cJSON *routing_end_stream_step(const char *message) {
 
 cJSON *routing_call_provider_step(const step_walk *walk) {
     cJSON *step = routing_kind_step("callProvider");
+    const cJSON *output = cJSON_GetObjectItemCaseSensitive(cJSON_GetArrayItem(walk->chain, walk->index), "output");
     if (step == NULL ||
         cJSON_AddStringToObject(step, "provider", routing_walk_entry_member(walk, walk->index, "provider")) == NULL ||
-        cJSON_AddStringToObject(step, "model", routing_walk_entry_member(walk, walk->index, "model")) == NULL) {
+        cJSON_AddStringToObject(step, "model", routing_walk_entry_member(walk, walk->index, "model")) == NULL ||
+        (output != NULL && !service_add(step, "output", cJSON_Duplicate(output, 1)))) {
         cJSON_Delete(step);
         return NULL;
     }

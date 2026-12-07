@@ -240,6 +240,8 @@ static const forebay_assignment chain[] = {{"alpha", "alpha-large", "Alpha Large
                                            {"beta", "beta-large", "Beta Large", 0}};
 static const forebay_slot slots[] = {{"large", chain, 2}};
 static const char *const running[] = {"alpha", "beta"};
+static const forebay_catalog_model alpha_models[] = {{"alpha-large", "Alpha Large", 0, 0, 1, 8192}};
+static const forebay_catalog_provider catalog[] = {{"alpha", alpha_models, 1, 0, NULL, 0, NULL}};
 static const forebay_routing_profile profile = {sizeof(forebay_routing_profile), NULL, NULL, 0, NULL, 0, NULL, NULL,
                                                 NULL, 0, 0};
 
@@ -250,6 +252,8 @@ static forebay_step_argument first_step(void) {
     argument.profile = &profile;
     argument.slots = slots;
     argument.slot_count = 1;
+    argument.catalog = catalog;
+    argument.catalog_count = 1;
     argument.model = "acme-large-1";
     argument.login_command = "host-cli action session";
     argument.settings_file = "/home/settings.json";

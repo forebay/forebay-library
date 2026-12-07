@@ -1,8 +1,11 @@
 #include "routing_arguments.h"
 
+#include <stdio.h>
+
 #include "definition_support.h"
 
 #define PROFILE_SHAPE SPISOR_SHAPE_THROUGH(forebay_routing_profile, unserved_model_pattern)
+#define PROFILE_DEFAULTS_SHAPE SPISOR_SHAPE_THROUGH(forebay_routing_profile, default_output)
 
 int routing_are_texts(const char *const *texts, size_t count) {
     if (!ROUTING_IS_ARRAY(texts, count)) {
@@ -176,9 +179,16 @@ cJSON *routing_slots_json(const forebay_slot *slots, size_t count) {
     return map;
 }
 
+cJSON *routing_count_json(uint64_t count) {
+    char text[24];
+    snprintf(text, sizeof text, "%llu", (unsigned long long)count);
+    return cJSON_CreateString(text);
+}
+
 static cJSON *model_json(const forebay_catalog_model *model) {
     cJSON *object = cJSON_CreateObject();
-    if (object != NULL && model->name != NULL && cJSON_AddStringToObject(object, "name", model->name) == NULL) {
+    if (object == NULL || (model->name != NULL && cJSON_AddStringToObject(object, "name", model->name) == NULL) ||
+        (model->has_output && !routing_add_json(object, "output", routing_count_json(model->output)))) {
         cJSON_Delete(object);
         return NULL;
     }
@@ -230,7 +240,9 @@ cJSON *routing_profile_json(const forebay_routing_profile *profile) {
                           routing_texts_json(profile->tier_fallback, profile->tier_fallback_count)) ||
         !add_text(object, "tierRegex", profile->tier_regex) ||
         !add_text(object, "nativeModelPattern", profile->native_model_pattern) ||
-        !add_text(object, "unservedModelPattern", profile->unserved_model_pattern)) {
+        !add_text(object, "unservedModelPattern", profile->unserved_model_pattern) ||
+        (spisor_has_shape(profile->size, PROFILE_DEFAULTS_SHAPE) &&
+         !routing_add_json(object, "defaultOutput", routing_count_json(profile->default_output)))) {
         cJSON_Delete(object);
         return NULL;
     }
