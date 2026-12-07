@@ -194,7 +194,7 @@ spisor_status routing_step(void *context, const forebay_step_argument *argument,
                                                               "every number in range");
     }
     cJSON *call = argument->walk == NULL ? first_step_json(argument) : later_step_json(argument);
-    return routing_decide(routing_step_call, call, fill_step, answer, &answer->storage, answer_shape(answer), refusal);
+    return routing_decide(routing_step_call, call, fill_step, answer, &answer->storage, STEP_ANSWER_SHAPE, refusal);
 }
 
 void routing_release_walk(void *context, forebay_walk *walk) {
