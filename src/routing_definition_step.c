@@ -77,6 +77,11 @@ static size_t answer_shape(const forebay_step_answer *answer) {
     return spisor_has_shape(answer->size, STEP_OUTPUT_SHAPE) ? STEP_OUTPUT_SHAPE : STEP_ANSWER_SHAPE;
 }
 
+/** The notices an answer already counts, 0 for one whose size stops short of them. */
+static size_t notices_held(const forebay_step_answer *answer) {
+    return answer_shape(answer) == STEP_NOTICES_SHAPE ? answer->notice_count : 0;
+}
+
 static uint32_t notice_kind_of(const char *kind) {
     static const char *const kinds[] = {"model_switched", "healed", "fallback", "rate_limited"};
     for (uint32_t index = 0; kind != NULL && index < 4; index++) {
@@ -223,7 +228,8 @@ spisor_status routing_step(void *context, const forebay_step_argument *argument,
                            spisor_refusal *refusal) {
     (void)context;
     if (argument == NULL || !spisor_has_shape(argument->size, STEP_SHAPE) ||
-        !SPISOR_IS_EMPTY_COUNTED_ANSWER(answer, STEP_ANSWER_SHAPE, answer->header_count | answer->log_count) ||
+        !SPISOR_IS_EMPTY_COUNTED_ANSWER(answer, STEP_ANSWER_SHAPE,
+                                        answer->header_count | answer->log_count | notices_held(answer)) ||
         answer->walk != NULL) {
         return spisor_refuse_shape(refusal, "routing's step");
     }
