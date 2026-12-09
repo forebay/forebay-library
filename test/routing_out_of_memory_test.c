@@ -239,6 +239,7 @@ static void a_refused_timer_reported_again_does_what_it_would_have(void) {
 static const forebay_assignment chain[] = {{"alpha", "alpha-large", "Alpha Large", 0},
                                            {"beta", "beta-large", "Beta Large", 0}};
 static const forebay_slot slots[] = {{"large", chain, 2}};
+static const forebay_slot default_slots[] = {{"default", chain, 2}};
 static const char *const running[] = {"alpha", "beta"};
 static const forebay_catalog_model alpha_models[] = {{"alpha-large", "Alpha Large", 0, 0, 1, 8192}};
 static const forebay_catalog_provider catalog[] = {{"alpha", alpha_models, 1, 0, NULL, 0, NULL}};
@@ -322,8 +323,9 @@ static void every_failure_of_a_report(const forebay_walk *walk, uint32_t kind, c
 }
 
 /**
- * The steps raising a notice: a switch onto an empty default, then, from the walk at the second entry, a fallback
- * serving and a rate limit refusing the request.
+ * The steps raising a notice: a switch onto an empty default and onto a default it calls, whose walk is taken after
+ * its notices are filled, then, from the walk at the second entry, a fallback serving and a rate limit refusing the
+ * request.
  */
 static void every_failure_of_the_noticed_steps(const forebay_walk *walk, allocation_failure_mode mode) {
     const forebay_routing_definition *routing = routing_definition();
@@ -332,8 +334,13 @@ static void every_failure_of_the_noticed_steps(const forebay_walk *walk, allocat
     forebay_step_argument after_throw = later_step(walk, &thrown);
     forebay_step_answer answer = SPISOR_INIT(forebay_step_answer);
     spisor_refusal refusal = SPISOR_INIT(spisor_refusal);
+    forebay_step_argument switched_onto_default = first_step();
     switched.model = "mystery-1";
+    switched_onto_default.model = "mystery-1";
+    switched_onto_default.slots = default_slots;
     every_failure_of_step(&switched, FOREBAY_STEP_REFRESH_MODELS, "first step switching the model", mode);
+    every_failure_of_step(&switched_onto_default, FOREBAY_STEP_CALL_PROVIDER,
+                          "first step switching the model onto a default it calls", mode);
     if (routing->step(NULL, &after_throw, &answer, &refusal) != SPISOR_OK || answer.walk == NULL) {
         support_fail("noticed steps", "the step after a throw answered no walk");
         return;
