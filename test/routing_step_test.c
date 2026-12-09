@@ -20,15 +20,27 @@
     "{\"provider\":\"beta\",\"model\":\"beta-large\",\"name\":\"Beta Large\",\"derived\":false}]}"
 #define BOTH_RUNNING "[\"alpha\",\"beta\"]"
 #define NO_CATALOG "{}"
+#define DERIVED_DEFAULT \
+    "{\"default\":[{\"provider\":\"alpha\",\"model\":\"alpha-small\",\"name\":\"Alpha Small\",\"derived\":true}]}"
+#define FALLBACK_NOTICE                                                                                          \
+    "[{\"kind\":\"fallback\",\"model\":\"" REQUESTED "\",\"text\":\"alpha-large could not serve " REQUESTED \
+    ", so beta-large answered in its place.\"}]"
+#define RATE_LIMITED_NOTICE                                                                                      \
+    "[{\"kind\":\"rate_limited\",\"model\":\"" REQUESTED "\",\"text\":\"A rate limit stopped " REQUESTED   \
+    " and no other model could serve it, so the request is refused until the limit resets.\"}]"
 #define DEFAULT_ENTRY \
     "{\"default\":[{\"provider\":\"alpha\",\"model\":\"alpha-large\",\"name\":\"Alpha Large\",\"derived\":false}]}"
 
-/** What one step answered: the step and the log as JSON, the walk handle, and the status with its refusal. */
+/**
+ * What one step answered: the step, the log and the notices as JSON, the walk handle, and the status with its
+ * refusal.
+ */
 typedef struct step_result {
     spisor_status status;
     spisor_refusal refusal;
     cJSON *step;
     cJSON *log;
+    cJSON *notices;
     forebay_walk *walk;
 } step_result;
 
@@ -88,13 +100,28 @@ static cJSON *step_json(const forebay_step_answer *answer) {
     return step;
 }
 
+static cJSON *notices_json(const forebay_step_answer *answer) {
+    static const char *const kinds[] = {"(none)", "model_switched", "healed", "fallback", "rate_limited"};
+    cJSON *notices = cJSON_CreateArray();
+    for (size_t index = 0; index < answer->notice_count; index++) {
+        const forebay_notice *notice = &answer->notices[index];
+        cJSON *json = cJSON_CreateObject();
+        cJSON_AddStringToObject(json, "kind", notice->kind <= 4 ? kinds[notice->kind] : "(unknown)");
+        cJSON_AddStringToObject(json, "model", notice->model);
+        cJSON_AddStringToObject(json, "text", notice->text);
+        cJSON_AddItemToArray(notices, json);
+    }
+    return notices;
+}
+
 static step_result step_with(const forebay_step_argument *argument) {
-    step_result result = {SPISOR_OK, SPISOR_INIT(spisor_refusal), NULL, NULL, NULL};
+    step_result result = {SPISOR_OK, SPISOR_INIT(spisor_refusal), NULL, NULL, NULL, NULL};
     forebay_step_answer answer = SPISOR_INIT(forebay_step_answer);
     result.status = routing()->step(NULL, argument, &answer, &result.refusal);
     if (result.status == SPISOR_OK) {
         result.step = step_json(&answer);
         result.log = routing_log_json_of(answer.log, answer.log_count);
+        result.notices = notices_json(&answer);
         result.walk = answer.walk;
     }
     routing()->release_step_answer(NULL, &answer);
@@ -199,9 +226,18 @@ static void expect_json(const cJSON *actual, const char *expected, const char *n
     cJSON_Delete(wanted);
 }
 
-/** Checks the step and, unless `log` is NULL, the log, and that a walk is present exactly when expected. */
-static forebay_walk *expect_step(step_result *result, const char *step, const char *log, int expects_walk,
-                                 const char *label) {
+static void discard_result_json(step_result *result) {
+    cJSON_Delete(result->step);
+    cJSON_Delete(result->log);
+    cJSON_Delete(result->notices);
+}
+
+/**
+ * Checks the step and, unless `log` is NULL, the log and the notices, and that a walk is present exactly when
+ * expected.
+ */
+static forebay_walk *expect_noticed_step(step_result *result, const char *step, const char *log, const char *notices,
+                                         int expects_walk, const char *label) {
     if (result->status != SPISOR_OK) {
         support_failf(label, "status %d: %s", (int)result->status,
                       result->refusal.detail == NULL ? "" : result->refusal.detail);
@@ -209,23 +245,28 @@ static forebay_walk *expect_step(step_result *result, const char *step, const ch
         expect_json(result->step, step, "step", label);
         if (log != NULL) {
             expect_json(result->log, log, "log", label);
+            expect_json(result->notices, notices, "notices", label);
         }
         if ((result->walk != NULL) != expects_walk) {
             support_failf(label, "expected %s walk", expects_walk ? "a" : "no");
         }
     }
-    cJSON_Delete(result->step);
-    cJSON_Delete(result->log);
+    discard_result_json(result);
     routing()->release_refusal(NULL, &result->refusal);
     return result->walk;
+}
+
+/** expect_noticed_step for a step raising no notice. */
+static forebay_walk *expect_step(step_result *result, const char *step, const char *log, int expects_walk,
+                                 const char *label) {
+    return expect_noticed_step(result, step, log, "[]", expects_walk, label);
 }
 
 static void expect_refused(step_result *result, const char *label) {
     if (result->status != SPISOR_REFUSED || result->refusal.detail == NULL || result->refusal.fix == NULL) {
         support_failf(label, "expected a refusal, got status %d", (int)result->status);
     }
-    cJSON_Delete(result->step);
-    cJSON_Delete(result->log);
+    discard_result_json(result);
     release_walk(result->walk);
     routing()->release_refusal(NULL, &result->refusal);
 }
@@ -234,8 +275,7 @@ static void expect_malformed(step_result *result, const char *label) {
     if (result->status != SPISOR_MALFORMED || result->refusal.detail == NULL || result->refusal.fix == NULL) {
         support_failf(label, "expected MALFORMED, got status %d", (int)result->status);
     }
-    cJSON_Delete(result->step);
-    cJSON_Delete(result->log);
+    discard_result_json(result);
     release_walk(result->walk);
     routing()->release_refusal(NULL, &result->refusal);
 }
@@ -282,13 +322,13 @@ static void a_fallback_stream_failing_after_bytes_counts_as_served(void) {
                     1, label);
     step_result ended = reported_step(second, BOTH_RUNNING,
                                          "{\"kind\":\"streamFailed\",\"afterBytes\":true,\"message\":\"cut\"}");
-    release_walk(expect_step(&ended,
-                             "{\"kind\":\"endStream\",\"event\":{\"event\":\"error\",\"errorType\":\"api_error\","
-                             "\"message\":\"cut\"}}",
-                             "[{\"level\":\"warn\",\"message\":\"a stream failed after its first event: cut\"},"
-                             "{\"level\":\"warn\",\"message\":\"beta-large served " REQUESTED
-                             " in place of alpha-large\"}]",
-                             0, label));
+    release_walk(expect_noticed_step(&ended,
+                                     "{\"kind\":\"endStream\",\"event\":{\"event\":\"error\","
+                                     "\"errorType\":\"api_error\",\"message\":\"cut\"}}",
+                                     "[{\"level\":\"warn\",\"message\":\"a stream failed after its first event: "
+                                     "cut\"},{\"level\":\"warn\",\"message\":\"beta-large served " REQUESTED
+                                     " in place of alpha-large\"}]",
+                                     FALLBACK_NOTICE, 0, label));
     release_walk(second);
     release_walk(walk);
 }
@@ -333,10 +373,10 @@ static void a_fallback_serving_is_logged(void) {
     const char *label = "a_fallback_serving_is_logged";
     forebay_walk *walk = walk_after_alpha_throws(label);
     step_result served = reported_step(walk, BOTH_RUNNING, "{\"kind\":\"response\"}");
-    release_walk(expect_step(&served, "{\"kind\":\"done\"}",
-                             "[{\"level\":\"warn\",\"message\":\"beta-large served " REQUESTED
-                             " in place of alpha-large\"}]",
-                             0, label));
+    release_walk(expect_noticed_step(&served, "{\"kind\":\"done\"}",
+                                     "[{\"level\":\"warn\",\"message\":\"beta-large served " REQUESTED
+                                     " in place of alpha-large\"}]",
+                                     FALLBACK_NOTICE, 0, label));
     release_walk(walk);
 }
 
@@ -384,10 +424,11 @@ static void a_rate_limited_entry_falls_through(void) {
                                           "a_rate_limited_entry_falls_through"));
 }
 
+/** Has the walk's last entry go as `report`, every entry then spent, so the request is refused as rate limited. */
 static void expect_exhausted_reply(forebay_walk *walk, const char *report, const char *reply, const char *log,
                                    const char *label) {
     step_result exhausted = reported_step(walk, BOTH_RUNNING, report);
-    release_walk(expect_step(&exhausted, reply, log, 0, label));
+    release_walk(expect_noticed_step(&exhausted, reply, log, RATE_LIMITED_NOTICE, 0, label));
     release_walk(walk);
 }
 
@@ -459,25 +500,50 @@ static void a_chain_of_missing_providers_never_calls_one(void) {
 static void an_empty_chain_asks_for_a_refresh_once(void) {
     const char *label = "an_empty_chain_asks_for_a_refresh_once";
     const char *switched = "[{\"level\":\"info\",\"message\":\"routing " REQUESTED ": model_switched\"}]";
+    const char *noticed = "[{\"kind\":\"model_switched\",\"model\":\"" REQUESTED "\",\"text\":\"No provider "
+                          "offers " REQUESTED ", and no default model is set to serve it.\"}]";
     step_result first = requested_step("{}", BOTH_RUNNING);
-    release_walk(expect_step(&first, "{\"kind\":\"refreshModels\"}", switched, 0, label));
+    release_walk(expect_noticed_step(&first, "{\"kind\":\"refreshModels\"}", switched, noticed, 0, label));
     step_result refreshed = first_step("{}", "{}", BOTH_RUNNING, "{\"model\":\"" REQUESTED "\"}", 1);
-    release_walk(expect_step(&refreshed,
-                             "{\"kind\":\"reply\",\"reply\":{\"kind\":\"apiError\",\"status\":503,"
-                             "\"message\":\"no running provider offers a model for " REQUESTED "; log a provider in "
-                             "with host-cli action session alpha login or host-cli action session beta login, or set "
-                             "routing.modelMap in /home/settings.json\"}}",
-                             switched, 0, label));
+    release_walk(expect_noticed_step(&refreshed,
+                                     "{\"kind\":\"reply\",\"reply\":{\"kind\":\"apiError\",\"status\":503,"
+                                     "\"message\":\"no running provider offers a model for " REQUESTED "; log a "
+                                     "provider in with host-cli action session alpha login or host-cli action session "
+                                     "beta login, or set routing.modelMap in /home/settings.json\"}}",
+                                     switched, noticed, 0, label));
 }
 
 static void resolve_notices_are_info_lines(void) {
-    step_result answer = requested_step(
-        "{\"default\":[{\"provider\":\"alpha\",\"model\":\"alpha-small\",\"name\":\"Alpha Small\",\"derived\":true}]}",
-        BOTH_RUNNING);
-    release_walk(expect_step(&answer, "{\"kind\":\"callProvider\",\"provider\":\"alpha\",\"model\":\"alpha-small\"}",
-                             "[{\"level\":\"info\",\"message\":\"routing " REQUESTED ": model_switched\"},"
-                             "{\"level\":\"info\",\"message\":\"routing " REQUESTED ": healed\"}]",
-                             1, "resolve_notices_are_info_lines"));
+    step_result answer = requested_step(DERIVED_DEFAULT, BOTH_RUNNING);
+    release_walk(expect_noticed_step(
+        &answer, "{\"kind\":\"callProvider\",\"provider\":\"alpha\",\"model\":\"alpha-small\"}",
+        "[{\"level\":\"info\",\"message\":\"routing " REQUESTED ": model_switched\"},"
+        "{\"level\":\"info\",\"message\":\"routing " REQUESTED ": healed\"}]",
+        "[{\"kind\":\"model_switched\",\"model\":\"" REQUESTED "\",\"text\":\"No provider offers " REQUESTED
+        ", so the default model alpha-small serves it in its place.\"},"
+        "{\"kind\":\"healed\",\"model\":\"" REQUESTED "\",\"text\":\"Routing picked alpha-small to serve " REQUESTED
+        ", since the model map holds no choice for it that is still offered.\"}]",
+        1, "resolve_notices_are_info_lines"));
+}
+
+static void a_switch_onto_a_chosen_default_is_noticed_alone(void) {
+    step_result answer = requested_step(DEFAULT_ENTRY, BOTH_RUNNING);
+    release_walk(expect_noticed_step(
+        &answer, "{\"kind\":\"callProvider\",\"provider\":\"alpha\",\"model\":\"alpha-large\"}",
+        "[{\"level\":\"info\",\"message\":\"routing " REQUESTED ": model_switched\"}]",
+        "[{\"kind\":\"model_switched\",\"model\":\"" REQUESTED "\",\"text\":\"No provider offers " REQUESTED
+        ", so the default model alpha-large serves it in its place.\"}]",
+        1, "a_switch_onto_a_chosen_default_is_noticed_alone"));
+}
+
+static void a_healed_default_for_a_request_naming_no_model_names_the_request(void) {
+    step_result answer = first_step("{}", DERIVED_DEFAULT, BOTH_RUNNING, "{}", 0);
+    release_walk(expect_noticed_step(
+        &answer, "{\"kind\":\"callProvider\",\"provider\":\"alpha\",\"model\":\"alpha-small\"}",
+        "[{\"level\":\"info\",\"message\":\"routing : healed\"}]",
+        "[{\"kind\":\"healed\",\"model\":\"\",\"text\":\"Routing picked alpha-small to serve the request, since the "
+        "model map holds no choice for it that is still offered.\"}]",
+        1, "a_healed_default_for_a_request_naming_no_model_names_the_request"));
 }
 
 static void a_refused_resolve_is_refused(void) {
@@ -641,6 +707,64 @@ static void a_release_clears_the_output_limit(void) {
     cJSON_Delete(providers_json);
 }
 
+/** A first step switching REQUESTED onto DEFAULT_ENTRY, which raises a notice, into `answer` as its size reaches. */
+static spisor_status switched_step_into(forebay_step_answer *answer, spisor_refusal *refusal) {
+    cJSON *profile_json = parsed("{}");
+    cJSON *map_json = parsed(DEFAULT_ENTRY);
+    cJSON *providers_json = parsed(BOTH_RUNNING);
+    forebay_step_argument argument = SPISOR_INIT(forebay_step_argument);
+    argument.providers = routing_texts_of(providers_json, &argument.provider_count);
+    argument.profile = profile_of(profile_json);
+    argument.slots = routing_slots_of(map_json, &argument.slot_count);
+    argument.model = REQUESTED;
+    argument.login_command = LOGIN_COMMAND;
+    argument.settings_file = SETTINGS_FILE;
+    spisor_status status = routing()->step(NULL, &argument, answer, refusal);
+    routing_blocks_release();
+    cJSON_Delete(profile_json);
+    cJSON_Delete(map_json);
+    cJSON_Delete(providers_json);
+    return status;
+}
+
+static void an_answer_short_of_the_notices_is_filled_only_through_its_size(void) {
+    const char *label = "an_answer_short_of_the_notices_is_filled_only_through_its_size";
+    static const forebay_notice planted = {99, "planted", "planted"};
+    forebay_step_answer answer = SPISOR_INIT(forebay_step_answer);
+    answer.size = (uint32_t)SPISOR_SHAPE_THROUGH(forebay_step_answer, output);
+    answer.notices = &planted;
+    answer.notice_count = 7;
+    spisor_refusal refusal = SPISOR_INIT(spisor_refusal);
+    spisor_status status = switched_step_into(&answer, &refusal);
+    if (status != SPISOR_OK || answer.kind != FOREBAY_STEP_CALL_PROVIDER || answer.notices != &planted ||
+        answer.notice_count != 7) {
+        support_failf(label, "status %d, kind %u, notice_count %zu", (int)status, (unsigned)answer.kind,
+                      answer.notice_count);
+    }
+    release_walk(answer.walk);
+    routing()->release_step_answer(NULL, &answer);
+    if (answer.notices != &planted || answer.notice_count != 7) {
+        support_fail(label, "the release wrote past the answer's size");
+    }
+    routing()->release_refusal(NULL, &refusal);
+}
+
+static void a_release_clears_the_notices(void) {
+    const char *label = "a_release_clears_the_notices";
+    forebay_step_answer answer = SPISOR_INIT(forebay_step_answer);
+    spisor_refusal refusal = SPISOR_INIT(spisor_refusal);
+    if (switched_step_into(&answer, &refusal) != SPISOR_OK || answer.notice_count != 1 ||
+        answer.notices[0].kind != FOREBAY_NOTICE_MODEL_SWITCHED || strcmp(answer.notices[0].model, REQUESTED) != 0) {
+        support_fail(label, "the switching step answered no model_switched notice for " REQUESTED);
+    }
+    release_walk(answer.walk);
+    routing()->release_step_answer(NULL, &answer);
+    if (answer.notices != NULL || answer.notice_count != 0) {
+        support_fail(label, "the release left the notices set");
+    }
+    routing()->release_refusal(NULL, &refusal);
+}
+
 int main(void) {
     spisor_json_use_library_allocator();
     a_stream_failing_after_bytes_ends_with_an_ir_error_event();
@@ -661,6 +785,8 @@ int main(void) {
     a_chain_of_missing_providers_never_calls_one();
     an_empty_chain_asks_for_a_refresh_once();
     resolve_notices_are_info_lines();
+    a_switch_onto_a_chosen_default_is_noticed_alone();
+    a_healed_default_for_a_request_naming_no_model_names_the_request();
     a_refused_resolve_is_refused();
     the_same_walk_serves_two_reports();
     a_report_without_a_message_reads_as_none();
@@ -671,5 +797,7 @@ int main(void) {
     a_profile_short_of_defaults_leaves_an_unlimited_model_without_one();
     an_answer_short_of_the_limit_is_filled_only_through_its_size();
     a_release_clears_the_output_limit();
+    an_answer_short_of_the_notices_is_filled_only_through_its_size();
+    a_release_clears_the_notices();
     return support_summary("routing_step_test");
 }

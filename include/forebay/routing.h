@@ -296,13 +296,38 @@ typedef struct forebay_log_line {
 } forebay_log_line;
 
 /**
+ * What a notice tells the user. Append-only: a published value keeps its number, and the first two are
+ * forebay_resolve_notice's.
+ */
+typedef enum forebay_notice_kind {
+    FOREBAY_NOTICE_MODEL_SWITCHED = 1,
+    FOREBAY_NOTICE_HEALED = 2,
+    FOREBAY_NOTICE_FALLBACK = 3,
+    FOREBAY_NOTICE_RATE_LIMITED = 4
+} forebay_notice_kind;
+
+/**
+ * One thing an application may show its user about a request: `model` the one the request asked for, empty when it
+ * named none, and `text` one plain sentence saying what happened.
+ */
+typedef struct forebay_notice {
+    /** A forebay_notice_kind. */
+    uint32_t kind;
+    const char *model;
+    const char *text;
+} forebay_notice;
+
+/**
  * What a step answers. Call provider fills `provider` and `model`. Reply fills `reply_kind`: a proxy or API error its
  * `status` and `message`, a provider failure its `status` and the `headers` to forward, a rate limit those headers and,
  * when `has_reset_at` is 1, `reset_at`. End stream fills `error_type` and `message`. `walk` is set when the step
  * expects a report, and is the caller's to hand back and to release apart from this answer. First shape ends at
  * `storage`. In an answer whose size reaches `output`, call provider also fills the model's output limit, present when
  * `has_output` is 1: its catalog entry's, else the profile's `default_output` when the first step's profile reaches it.
- * A request naming no maximum takes it, since a format such as Anthropic's requires one.
+ * A request naming no maximum takes it, since a format such as Anthropic's requires one. In an answer whose size
+ * reaches `notice_count`, `notices` are what this step has its user told, in the order raised: a switch to the
+ * default model and a healed choice as a first step resolves, a fallback when an entry after the first served, and a
+ * rate limit when the request is refused as rate limited.
  */
 typedef struct forebay_step_answer {
     uint32_t size;
@@ -325,6 +350,8 @@ typedef struct forebay_step_answer {
     void *storage;
     uint32_t has_output;
     uint64_t output;
+    const forebay_notice *notices;
+    size_t notice_count;
 } forebay_step_answer;
 
 /**

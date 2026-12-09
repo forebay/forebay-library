@@ -257,6 +257,10 @@ static void print_routing_layouts(void) {
     FIELD(forebay_log_line, level);
     FIELD(forebay_log_line, message);
     SIZE(forebay_log_line);
+    FIELD(forebay_notice, kind);
+    FIELD(forebay_notice, model);
+    FIELD(forebay_notice, text);
+    SIZE(forebay_notice);
     FIELD(forebay_step_answer, size);
     FIELD(forebay_step_answer, kind);
     FIELD(forebay_step_answer, provider);
@@ -275,6 +279,8 @@ static void print_routing_layouts(void) {
     FIELD(forebay_step_answer, storage);
     FIELD(forebay_step_answer, has_output);
     FIELD(forebay_step_answer, output);
+    FIELD(forebay_step_answer, notices);
+    FIELD(forebay_step_answer, notice_count);
     SIZE(forebay_step_answer);
     FIELD(forebay_limits_answer, size);
     FIELD(forebay_limits_answer, max_request_bytes);

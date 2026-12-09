@@ -296,18 +296,54 @@ static void every_failure_of_step(const forebay_step_argument *argument, uint32_
     }
 }
 
-static void every_failure_of_a_report(const forebay_walk *walk, uint32_t kind, const char *message,
-                                      uint32_t whole_kind, const char *name, allocation_failure_mode mode) {
+static forebay_report report_of(uint32_t kind, const char *message) {
     forebay_report report = SPISOR_INIT(forebay_report);
-    forebay_step_argument later = SPISOR_INIT(forebay_step_argument);
     report.kind = kind;
     report.after_bytes = kind == FOREBAY_REPORT_STREAM_FAILED ? 1u : 0u;
     report.message = message;
+    report.status = kind == FOREBAY_REPORT_FAILURE ? 429u : 0u;
+    return report;
+}
+
+static forebay_step_argument later_step(const forebay_walk *walk, const forebay_report *report) {
+    forebay_step_argument later = SPISOR_INIT(forebay_step_argument);
     later.providers = running;
     later.provider_count = 2;
     later.walk = walk;
-    later.report = &report;
+    later.report = report;
+    return later;
+}
+
+static void every_failure_of_a_report(const forebay_walk *walk, uint32_t kind, const char *message,
+                                      uint32_t whole_kind, const char *name, allocation_failure_mode mode) {
+    forebay_report report = report_of(kind, message);
+    forebay_step_argument later = later_step(walk, &report);
     every_failure_of_step(&later, whole_kind, name, mode);
+}
+
+/**
+ * The steps raising a notice: a switch onto an empty default, then, from the walk at the second entry, a fallback
+ * serving and a rate limit refusing the request.
+ */
+static void every_failure_of_the_noticed_steps(const forebay_walk *walk, allocation_failure_mode mode) {
+    const forebay_routing_definition *routing = routing_definition();
+    forebay_step_argument switched = first_step();
+    forebay_report thrown = report_of(FOREBAY_REPORT_THROWN, "boom");
+    forebay_step_argument after_throw = later_step(walk, &thrown);
+    forebay_step_answer answer = SPISOR_INIT(forebay_step_answer);
+    spisor_refusal refusal = SPISOR_INIT(spisor_refusal);
+    switched.model = "mystery-1";
+    every_failure_of_step(&switched, FOREBAY_STEP_REFRESH_MODELS, "first step switching the model", mode);
+    if (routing->step(NULL, &after_throw, &answer, &refusal) != SPISOR_OK || answer.walk == NULL) {
+        support_fail("noticed steps", "the step after a throw answered no walk");
+        return;
+    }
+    every_failure_of_a_report(answer.walk, FOREBAY_REPORT_RESPONSE, NULL, FOREBAY_STEP_DONE,
+                              "later step, a fallback serving", mode);
+    every_failure_of_a_report(answer.walk, FOREBAY_REPORT_FAILURE, NULL, FOREBAY_STEP_REPLY,
+                              "later step, a rate limit with no entry left", mode);
+    routing->release_walk(NULL, answer.walk);
+    routing->release_step_answer(NULL, &answer);
 }
 
 static void every_failure_of_the_steps(allocation_failure_mode mode) {
@@ -329,6 +365,7 @@ static void every_failure_of_the_steps(allocation_failure_mode mode) {
                               "later step, a throw with no message", mode);
     every_failure_of_a_report(answer.walk, FOREBAY_REPORT_STREAM_FAILED, NULL, FOREBAY_STEP_END_STREAM,
                               "later step, a failed stream with no message", mode);
+    every_failure_of_the_noticed_steps(answer.walk, mode);
     routing->release_walk(NULL, answer.walk);
     routing->release_step_answer(NULL, &answer);
 }

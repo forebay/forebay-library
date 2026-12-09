@@ -27,6 +27,11 @@ static const char *what_follows(const step_walk *walk) {
                                                                : "so the next chain entry serves";
 }
 
+/** The model the request asked for, or `the request` for one naming none, as a notice's sentence names it. */
+static const char *asked_for(const step_walk *walk) {
+    return walk->requested[0] == '\0' ? "the request" : walk->requested;
+}
+
 static int is_running(const cJSON *providers, const char *provider) {
     const cJSON *id = NULL;
     cJSON_ArrayForEach(id, providers) {
@@ -39,6 +44,12 @@ static int is_running(const cJSON *providers, const char *provider) {
 
 static cJSON *exhausted(step_walk *walk) {
     if (walk->limited_headers != NULL) {
+        if (!routing_walk_notice(walk, "rate_limited",
+                                 "A rate limit stopped %s and no other model could serve it, so the request is "
+                                 "refused until the limit resets.",
+                                 asked_for(walk))) {
+            return NULL;
+        }
         return routing_answer_of(walk, routing_rate_limited_step(walk), 0);
     }
     char *message =
@@ -70,12 +81,17 @@ static cJSON *next_entry(step_walk *walk, const cJSON *providers, int from) {
     return exhausted(walk);
 }
 
+static int announce_fallback(step_walk *walk) {
+    const char *serving = routing_walk_entry_member(walk, walk->index, "model");
+    const char *first = routing_walk_entry_member(walk, 0, "model");
+    return routing_walk_log(walk, "warn", "%s served %s in place of %s", serving, walk->requested, first) &&
+           routing_walk_notice(walk, "fallback", "%s could not serve %s, so %s answered in its place.", first,
+                               asked_for(walk), serving);
+}
+
 /** @implNote A fallback serving is always logged: the user asked for one model and is answered by another. */
 static cJSON *served(step_walk *walk, cJSON *step) {
-    if (walk->index > 0 &&
-        !routing_walk_log(walk, "warn", "%s served %s in place of %s",
-                          routing_walk_entry_member(walk, walk->index, "model"), walk->requested,
-                          routing_walk_entry_member(walk, 0, "model"))) {
+    if (walk->index > 0 && !announce_fallback(walk)) {
         cJSON_Delete(step);
         return NULL;
     }
@@ -178,9 +194,9 @@ static spisor_status continue_walk(const service_call *call, const cJSON *provid
     spisor_status status = SPISOR_OK;
     const cJSON *report = cJSON_GetObjectItemCaseSensitive(call->argument, "report");
     report_reader read = reader_for(cJSON_GetObjectItemCaseSensitive(report, "kind")->valuestring);
-    step_walk walk = {.log = cJSON_CreateArray()};
+    step_walk walk = {0};
     const cJSON *handed_back = cJSON_GetObjectItemCaseSensitive(call->argument, "walk");
-    if (walk.log == NULL || !routing_walk_read(handed_back, &walk)) {
+    if (!routing_walk_start(&walk) || !routing_walk_read(handed_back, &walk)) {
         status = service_out_of_memory(reply);
     } else {
         status = read(&walk, providers, report, reply);
@@ -218,10 +234,27 @@ static cJSON *no_model_step(const step_walk *walk, const cJSON *providers, const
     return step;
 }
 
-static int log_notices(step_walk *walk, const cJSON *notices) {
+/** The resolution's notice `kind` as a sentence, worded over the chain it resolved. */
+static int raise_resolve_notice(step_walk *walk, const char *kind) {
+    if (strcmp(kind, "healed") == 0) {
+        return routing_walk_notice(walk, kind,
+                                   "Routing picked %s to serve %s, since the model map holds no choice for it that "
+                                   "is still offered.",
+                                   routing_walk_entry_member(walk, 0, "model"), asked_for(walk));
+    }
+    if (cJSON_GetArraySize(walk->chain) == 0) {
+        return routing_walk_notice(walk, kind, "No provider offers %s, and no default model is set to serve it.",
+                                   walk->requested);
+    }
+    return routing_walk_notice(walk, kind, "No provider offers %s, so the default model %s serves it in its place.",
+                               walk->requested, routing_walk_entry_member(walk, 0, "model"));
+}
+
+static int announce_resolve_notices(step_walk *walk, const cJSON *notices) {
     const cJSON *notice = NULL;
     cJSON_ArrayForEach(notice, notices) {
-        if (!routing_walk_log(walk, "info", "routing %s: %s", walk->requested, notice->valuestring)) {
+        if (!routing_walk_log(walk, "info", "routing %s: %s", walk->requested, notice->valuestring) ||
+            !raise_resolve_notice(walk, notice->valuestring)) {
             return 0;
         }
     }
@@ -234,7 +267,7 @@ static int log_notices(step_walk *walk, const cJSON *notices) {
  */
 static cJSON *walk_over(step_walk *walk, const cJSON *resolution, const cJSON *providers, const service_call *call) {
     walk->chain = cJSON_GetObjectItemCaseSensitive(resolution, "chain");
-    if (!log_notices(walk, cJSON_GetObjectItemCaseSensitive(resolution, "notices"))) {
+    if (!announce_resolve_notices(walk, cJSON_GetObjectItemCaseSensitive(resolution, "notices"))) {
         return NULL;
     }
     if (cJSON_GetArraySize(walk->chain) > 0) {
@@ -283,8 +316,8 @@ static int is_passed_through(const cJSON *request, const cJSON *providers) {
 
 static spisor_status start_walk(const service_call *call, const cJSON *providers, service_reply *reply) {
     spisor_status status = SPISOR_OK;
-    step_walk walk = {.log = cJSON_CreateArray()};
-    if (walk.log == NULL) {
+    step_walk walk = {0};
+    if (!routing_walk_start(&walk)) {
         status = service_out_of_memory(reply);
     } else if (is_passed_through(cJSON_GetObjectItemCaseSensitive(call->argument, "request"), providers)) {
         status = service_answer(routing_answer_of(&walk, routing_kind_step("passThrough"), 0), reply);

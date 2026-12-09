@@ -12,6 +12,7 @@
 #define STEP_SHAPE SPISOR_SHAPE_THROUGH(forebay_step_argument, report)
 #define STEP_ANSWER_SHAPE SPISOR_SHAPE_THROUGH(forebay_step_answer, storage)
 #define STEP_OUTPUT_SHAPE SPISOR_SHAPE_THROUGH(forebay_step_answer, output)
+#define STEP_NOTICES_SHAPE SPISOR_SHAPE_THROUGH(forebay_step_answer, notice_count)
 #define REPORT_SHAPE SPISOR_SHAPE_THROUGH(forebay_report, now)
 
 struct forebay_walk {
@@ -68,15 +69,54 @@ static int take_walk(cJSON *result, forebay_step_answer *answer) {
     return 1;
 }
 
-/** How far an answer reaches: through `output` when its size does, else through its first shape. */
+/** How far an answer reaches: through `notice_count` or `output` when its size does, else through its first shape. */
 static size_t answer_shape(const forebay_step_answer *answer) {
+    if (spisor_has_shape(answer->size, STEP_NOTICES_SHAPE)) {
+        return STEP_NOTICES_SHAPE;
+    }
     return spisor_has_shape(answer->size, STEP_OUTPUT_SHAPE) ? STEP_OUTPUT_SHAPE : STEP_ANSWER_SHAPE;
+}
+
+static uint32_t notice_kind_of(const char *kind) {
+    static const char *const kinds[] = {"model_switched", "healed", "fallback", "rate_limited"};
+    for (uint32_t index = 0; kind != NULL && index < 4; index++) {
+        if (strcmp(kinds[index], kind) == 0) {
+            return FOREBAY_NOTICE_MODEL_SWITCHED + index;
+        }
+    }
+    return 0;
+}
+
+/** The step's notices into an answer reaching them; 0 when memory runs out, the answer's notices then unset. */
+static int fill_notices(void **storage, const cJSON *notices, forebay_step_answer *answer) {
+    size_t total = (size_t)cJSON_GetArraySize(notices);
+    forebay_notice *read = NULL;
+    const cJSON *item = NULL;
+    size_t index = 0;
+    if (answer_shape(answer) != STEP_NOTICES_SHAPE) {
+        return 1;
+    }
+    read = forebay_storage_array(storage, total, sizeof *read);
+    if (total > 0 && read == NULL) {
+        return 0;
+    }
+    cJSON_ArrayForEach(item, notices) {
+        forebay_notice *notice = &read[index++];
+        notice->kind = notice_kind_of(cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(item, "kind")));
+        if (!routing_read_text(storage, item, "model", &notice->model) ||
+            !routing_read_text(storage, item, "text", &notice->text)) {
+            return 0;
+        }
+    }
+    answer->notices = read;
+    answer->notice_count = total;
+    return 1;
 }
 
 /** The step's `output` into an answer reaching it, filled last since it cannot fail and a failed fill leaves none. */
 static void fill_output(const cJSON *step, forebay_step_answer *answer) {
     const char *output = cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(step, "output"));
-    if (answer_shape(answer) == STEP_OUTPUT_SHAPE) {
+    if (answer_shape(answer) != STEP_ANSWER_SHAPE) {
         answer->has_output = output != NULL ? 1u : 0u;
         answer->output = output != NULL ? strtoull(output, NULL, 10) : 0;
     }
@@ -88,6 +128,7 @@ static int fill_step(const cJSON *result, void *filled) {
     if (!fill_kind(&answer->storage, step, answer) ||
         !routing_read_log(&answer->storage, cJSON_GetObjectItemCaseSensitive(result, "log"), &answer->log,
                           &answer->log_count) ||
+        !fill_notices(&answer->storage, cJSON_GetObjectItemCaseSensitive(result, "notices"), answer) ||
         !take_walk((cJSON *)result, answer)) {
         return 0;
     }
@@ -194,7 +235,8 @@ spisor_status routing_step(void *context, const forebay_step_argument *argument,
                                                               "every number in range");
     }
     cJSON *call = argument->walk == NULL ? first_step_json(argument) : later_step_json(argument);
-    return routing_decide(routing_step_call, call, fill_step, answer, &answer->storage, STEP_ANSWER_SHAPE, refusal);
+    return routing_decide(routing_step_call, call, fill_step, answer, &answer->storage, answer_shape(answer),
+                          refusal);
 }
 
 void routing_release_walk(void *context, forebay_walk *walk) {
