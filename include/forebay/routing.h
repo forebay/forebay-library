@@ -5,11 +5,11 @@
  * @file
  * forebay-library's `routing` service: the proxy's decisions, from whether a request is admitted, through which
  * provider and model serve it, to what to do when one fails. Every decision reads only its argument, apart from a
- * catalog, the one state routing keeps, which the host opens and hands back. A size-prefixed struct is read only up to
- * its `size`; an array element has no size, and changes only with the declaration's version. Text the caller hands in
- * is NUL-terminated UTF-8 borrowed for the call; what an answer or a refusal points at is the provider's until the
- * release for its kind. An array is `count` elements at its pointer, which may be NULL only when `count` is 0. In a
- * list of `forebay_pair`, headers, a later pair with a name already given replaces the earlier one.
+ * catalog and a notice ledger, the state routing keeps, which the host opens and hands back. A size-prefixed struct is
+ * read only up to its `size`; an array element has no size, and changes only with the declaration's version. Text the
+ * caller hands in is NUL-terminated UTF-8 borrowed for the call; what an answer or a refusal points at is the
+ * provider's until the release for its kind. An array is `count` elements at its pointer, which may be NULL only when
+ * `count` is 0. In a list of `forebay_pair`, headers, a later pair with a name already given replaces the earlier one.
  */
 
 #include <stddef.h>
@@ -296,13 +296,39 @@ typedef struct forebay_log_line {
 } forebay_log_line;
 
 /**
+ * What a notice tells the user. Append-only: a published value keeps its number, and the first two are
+ * forebay_resolve_notice's.
+ */
+typedef enum forebay_notice_kind {
+    FOREBAY_NOTICE_MODEL_SWITCHED = 1,
+    FOREBAY_NOTICE_HEALED = 2,
+    FOREBAY_NOTICE_FALLBACK = 3,
+    FOREBAY_NOTICE_RATE_LIMITED = 4
+} forebay_notice_kind;
+
+/**
+ * One thing an application may show its user about a request: `model` the one the request asked for, empty when it
+ * named none, and `text` one plain sentence saying what happened.
+ */
+typedef struct forebay_notice {
+    /** A forebay_notice_kind. */
+    uint32_t kind;
+    const char *model;
+    const char *text;
+} forebay_notice;
+
+/**
  * What a step answers. Call provider fills `provider` and `model`. Reply fills `reply_kind`: a proxy or API error its
  * `status` and `message`, a provider failure its `status` and the `headers` to forward, a rate limit those headers and,
  * when `has_reset_at` is 1, `reset_at`. End stream fills `error_type` and `message`. `walk` is set when the step
  * expects a report, and is the caller's to hand back and to release apart from this answer. First shape ends at
  * `storage`. In an answer whose size reaches `output`, call provider also fills the model's output limit, present when
  * `has_output` is 1: its catalog entry's, else the profile's `default_output` when the first step's profile reaches it.
- * A request naming no maximum takes it, since a format such as Anthropic's requires one.
+ * A request naming no maximum takes it, since a format such as Anthropic's requires one. In an answer whose size
+ * reaches `notice_count`, `notices` are what this step has its user told, in the order raised: a switch to the default
+ * model and a healed choice, raised by a first step acting on what it resolved and never by one answering refresh
+ * models, a healed choice only when the model serving is not the one asked for; a fallback when an entry after the
+ * first served; and a rate limit when the request is refused as rate limited.
  */
 typedef struct forebay_step_answer {
     uint32_t size;
@@ -325,6 +351,8 @@ typedef struct forebay_step_answer {
     void *storage;
     uint32_t has_output;
     uint64_t output;
+    const forebay_notice *notices;
+    size_t notice_count;
 } forebay_step_answer;
 
 /**
@@ -481,6 +509,31 @@ typedef struct forebay_catalog_read_answer {
     size_t entry_count;
     void *storage;
 } forebay_catalog_read_answer;
+
+/**
+ * A ledger of the notices a host showed its user, the provider's from notices_open until release_notices, so a notice
+ * of one kind for one model is shown at most once a minute. It may be asked from any thread at once.
+ */
+typedef struct forebay_notices forebay_notices;
+
+/**
+ * Whether `notices` is to show a notice of `kind` for `model`, the model a step's notice names, at `now`, milliseconds
+ * on the caller's clock, since the library reads none. First shape ends at `now`.
+ */
+typedef struct forebay_notice_due_argument {
+    uint32_t size;
+    forebay_notices *notices;
+    /** A forebay_notice_kind. */
+    uint32_t kind;
+    const char *model;
+    double now;
+} forebay_notice_due_argument;
+
+/** `due` 1 when the notice is to be shown, and then recorded as shown at `now`, else 0. First shape ends at `due`. */
+typedef struct forebay_notice_due_answer {
+    uint32_t size;
+    uint32_t due;
+} forebay_notice_due_answer;
 
 /**
  * A request to send upstream undecoded, with the placeholder authorization a client sent. The placeholder never goes
@@ -720,6 +773,25 @@ typedef struct forebay_routing_definition {
     void (*release_catalog_read_answer)(void *context, forebay_catalog_read_answer *answer);
     /** Frees a catalog, NULL doing nothing; the host clears the timers it set. */
     void (*release_catalog)(void *context, forebay_catalog *catalog);
+    /**
+     * A new notice ledger that has recorded no notice.
+     *
+     * @param notices the consumer's empty handle, freed by `release_notices`. Required.
+     * @return OK; MALFORMED for a NULL `notices` or one already holding a ledger.
+     */
+    spisor_status (*notices_open)(void *context, forebay_notices **notices, spisor_refusal *refusal);
+    /**
+     * Whether a notice is due, which it is unless the ledger recorded one of the same kind and model at `now` or less
+     * than 60000 milliseconds before it; a record later than `now`, left by a clock that went back, does not count. A
+     * due notice is recorded at `now`. It keeps at most 256 kinds and models, and to record another when full forgets
+     * the one recorded earliest. MALFORMED for a NULL `notices` or `model`, a kind the header does not name and a `now`
+     * that is not finite; OUT_OF_MEMORY, recording nothing, when a notice it would record cannot be kept; `due` is 0
+     * unless the status is OK.
+     */
+    spisor_status (*notice_due)(void *context, const forebay_notice_due_argument *argument,
+                                forebay_notice_due_answer *answer, spisor_refusal *refusal);
+    /** Frees a ledger, NULL doing nothing; only after every notice_due using it has returned. */
+    void (*release_notices)(void *context, forebay_notices *notices);
 } forebay_routing_definition;
 
 /** The static forebay_routing_definition, living until the library is unloaded. */

@@ -106,12 +106,21 @@ static cJSON *walk_json(const step_walk *walk) {
 cJSON *routing_answer_of(step_walk *walk, cJSON *step, int expects_report) {
     cJSON *answer = service_wrap("step", step);
     cJSON *log = walk->log;
+    cJSON *notices = walk->notices;
     walk->log = NULL;
+    walk->notices = NULL;
     if (answer == NULL) {
         cJSON_Delete(log);
+        cJSON_Delete(notices);
         return NULL;
     }
-    if (!service_add(answer, "log", log) || (expects_report && !service_add(answer, "walk", walk_json(walk)))) {
+    if (!service_add(answer, "log", log)) {
+        cJSON_Delete(notices);
+        cJSON_Delete(answer);
+        return NULL;
+    }
+    if (!service_add(answer, "notices", notices) ||
+        (expects_report && !service_add(answer, "walk", walk_json(walk)))) {
         cJSON_Delete(answer);
         return NULL;
     }

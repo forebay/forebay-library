@@ -5,7 +5,7 @@
 
 #include "forebay/openai.h"
 #include "ir_json.h"
-#include "spisor/json_kind.h"
+#include "json_of.h"
 #include "vector_reader.h"
 
 /**
@@ -103,8 +103,7 @@ static inline int openai_ir_json_equals(const cJSON *written, const cJSON *expec
 
 /** Whether a body, parsed as JSON, equals the wire JSON `expected`. */
 static inline int openai_body_equals(const forebay_openai_body_answer *answer, const cJSON *expected) {
-    int out_of_memory = 0;
-    cJSON *parsed = spisor_parse_json_reporting(answer->bytes, answer->length, &out_of_memory);
+    cJSON *parsed = json_of(answer->bytes, answer->length);
     int same = parsed != NULL && cJSON_Compare(parsed, expected, 1);
     if (!same) {
         char *wanted = cJSON_PrintUnformatted(expected);

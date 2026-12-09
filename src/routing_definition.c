@@ -14,6 +14,7 @@
 #include "routing_limits.h"
 #include "routing_model_entries.h"
 #include "routing_model_map.h"
+#include "routing_notices.h"
 #include "routing_outcome.h"
 #include "routing_resolve.h"
 #include "routing_tiers.h"
@@ -432,6 +433,9 @@ static const forebay_routing_definition definition = {
     routing_release_catalog_event_answer,
     routing_release_catalog_read_answer,
     routing_release_catalog,
+    routing_notices_open,
+    routing_notice_due,
+    routing_release_notices,
 };
 
 FOREBAY_DEFINITION_API const void *forebay_routing_definition_of(void) {

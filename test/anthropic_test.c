@@ -26,8 +26,7 @@
 #define PAST_TWO_TO_THE_53 9007199254740994.0
 
 static cJSON *parse(const char *text) {
-    int out_of_memory = 0;
-    return spisor_parse_json_reporting((const uint8_t *)text, strlen(text), &out_of_memory);
+    return json_of(text, strlen(text));
 }
 
 /** Checks the direction named `name` on a decode's wire `body`. */

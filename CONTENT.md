@@ -54,6 +54,7 @@ model map a slot per tier and the default, each served by `forebay_assignment`s 
 | `failure` | the reply: for an unreachable upstream a 502 `proxyError` naming the upstream's origin (scheme, host and port) and the detail, an unusable upstream refused as `pass_through` refuses it; for a failed request a 500 `proxyError` whose message is the detail, with a `warn` line `a request failed: <detail>` |
 | `model_entries` | every model id the catalog serves, once as the first provider offers it, with its name (the id when the catalog names none) and each limit the model's or the profile's default; the tier members are not read, so a profile with no tiers lists every model |
 | `catalog` | what a host does about an event of its providers' catalog, so it keeps only the timers, the asks and the models: a change always starts a new round, superseding an open one: a change of providers (their ordered list, a reordering included), and a read whose list changed, ask every provider within `limits`' budget whether or not a round is open, and a late answer of the superseded round from a provider the new round does not ask is dropped; every request that wants the catalog sends a read, which otherwise waits while a round is open and else reads the catalog as it stands; the periodic refresh asks unless a round is open, which it waits for; a request finding no model does the same, but asks nothing within `limits`' interval of the last round's start; a failed ask keeps the provider's last models with the `warn` line `a provider answered no models: <message>`; an answer after its round closed, and a closed round, re-derive the model map; an answer from an implementation the current round did not ask is dropped (a failure of it still warned); a request that asked or waits reads the catalog only after the round's close and its re-derivation; a failed derivation keeps the last map with the `warn` line `the model map could not be derived, so routing keeps the last one: <message>` |
+| `notices` | whether a host shows a step's notice: a ledger the host opens and may ask from any thread answers a notice of one kind for one model as due at most once in 60000 milliseconds of the host's clock, recording it when due, and as due again when that clock went back past its record; it keeps 256 kinds and models, forgetting the earliest, and a notice it cannot record is not due |
 
 A refusal answers REFUSED with the refusal saying what to repair. Windows has no `regcomp`, so one matcher
 serves every platform: `^ $`, literals, `.`, classes, `\d \w \s`, `* + ?` on one atom and at most one
@@ -77,7 +78,12 @@ limited, carrying the last limited entry's headers and the latest reset any of t
 `response`, `streamed`, stream failed (`after_bytes`, `message`), `thrown` (`message`) or `failure`
 (`status`, `headers`, `retry_after_milliseconds`, `now`, read as `outcome` reads them); a stream failing
 before its first byte, a thrown call or a rate-limited failure falls to the next entry. An entry whose
-provider is not in `providers` is skipped and logged, never called.
+provider is not in `providers` is skipped and logged, never called. A step also answers the `notices` an
+application may show its user, each its kind, the model the request asked for and one plain sentence: `model_switched`
+and `healed` as the first step's resolve lists them, `fallback` when an entry after the first served, and
+`rate_limited` when the request is refused as rate limited. A step answering refresh models raises no resolve
+notice, since the refresh may find the model offered; `healed` is not raised when the model serving is the one the
+request names.
 The step argument gives the login command and settings file the 503 names. The hop-by-hop set is one policy for both directions: `connection`, `keep-alive`, `proxy-connection`,
 `transfer-encoding`, `upgrade`, `te`, `trailer`, every name starting `proxy-` and every name the `connection`
 header lists, all compared ignoring case.

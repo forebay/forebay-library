@@ -3,7 +3,7 @@
 #include "ir_json.h"
 #include "ir_round_trip.h"
 #include "spisor/json_allocation.h"
-#include "spisor/json_kind.h"
+#include "json_of.h"
 #include "vector_reader.h"
 
 /**
@@ -129,8 +129,7 @@ static const schema_form_case SCHEMA_FORM_CASES[] = {
 };
 
 static cJSON *parse(const char *text) {
-    int out_of_memory = 0;
-    return spisor_parse_json_reporting((const uint8_t *)text, strlen(text), &out_of_memory);
+    return json_of(text, strlen(text));
 }
 
 static void check_schema_form(const schema_form_case *form_case) {

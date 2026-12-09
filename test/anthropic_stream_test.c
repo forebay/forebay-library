@@ -13,8 +13,7 @@
 #define STREAM_VECTOR_COUNT 8
 
 static cJSON *parse(const char *text) {
-    int out_of_memory = 0;
-    return spisor_parse_json_reporting((const uint8_t *)text, strlen(text), &out_of_memory);
+    return json_of(text, strlen(text));
 }
 
 static const anthropic_direction *decode_stream(void) {
