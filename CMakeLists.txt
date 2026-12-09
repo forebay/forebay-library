@@ -116,7 +116,6 @@ add_library(forebay_objects OBJECT
     src/service_support.c
     src/sse_frames.c
     src/stop_reason_map.c
-    src/thread_lock.c
     src/usage_map.c
     src/wire_body.c
     src/wire_read.c
@@ -124,8 +123,7 @@ add_library(forebay_objects OBJECT
     src/wire_refusal.c
     src/wire_writer.c)
 target_include_directories(forebay_objects PUBLIC include PRIVATE src)
-find_package(Threads REQUIRED)
-target_link_libraries(forebay_objects PUBLIC spisor_library naula Threads::Threads)
+target_link_libraries(forebay_objects PUBLIC spisor_library naula)
 target_compile_definitions(forebay_objects PRIVATE FOREBAY_LIBRARY_BUILDING)
 set_target_properties(forebay_objects PROPERTIES POSITION_INDEPENDENT_CODE ON C_VISIBILITY_PRESET hidden)
 spisor_strict_warnings(forebay_objects)
