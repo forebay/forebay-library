@@ -77,7 +77,10 @@ limited, carrying the last limited entry's headers and the latest reset any of t
 `response`, `streamed`, stream failed (`after_bytes`, `message`), `thrown` (`message`) or `failure`
 (`status`, `headers`, `retry_after_milliseconds`, `now`, read as `outcome` reads them); a stream failing
 before its first byte, a thrown call or a rate-limited failure falls to the next entry. An entry whose
-provider is not in `providers` is skipped and logged, never called.
+provider is not in `providers` is skipped and logged, never called. A step also answers the `notices` an
+application may show its user, each its kind, the model the request asked for and one plain sentence: `model_switched`
+and `healed` as the first step's resolve lists them, `fallback` when an entry after the first served, and
+`rate_limited` when the request is refused as rate limited.
 The step argument gives the login command and settings file the 503 names. The hop-by-hop set is one policy for both directions: `connection`, `keep-alive`, `proxy-connection`,
 `transfer-encoding`, `upgrade`, `te`, `trailer`, every name starting `proxy-` and every name the `connection`
 header lists, all compared ignoring case.

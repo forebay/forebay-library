@@ -5,6 +5,12 @@
 #include <stdarg.h>
 #include <stdlib.h>
 
+int routing_walk_start(step_walk *walk) {
+    walk->log = cJSON_CreateArray();
+    walk->notices = cJSON_CreateArray();
+    return walk->log != NULL && walk->notices != NULL;
+}
+
 int routing_walk_log(step_walk *walk, const char *level, const char *format, ...) {
     va_list values;
     va_start(values, format);
@@ -19,6 +25,23 @@ int routing_walk_log(step_walk *walk, const char *level, const char *format, ...
         return 0;
     }
     return service_push(walk->log, line);
+}
+
+int routing_walk_notice(step_walk *walk, const char *kind, const char *format, ...) {
+    va_list values;
+    va_start(values, format);
+    char *text = routing_formatted_list(format, values);
+    va_end(values);
+    cJSON *notice = cJSON_CreateObject();
+    int added = text != NULL && notice != NULL && cJSON_AddStringToObject(notice, "kind", kind) != NULL &&
+                cJSON_AddStringToObject(notice, "model", walk->requested) != NULL &&
+                cJSON_AddStringToObject(notice, "text", text) != NULL;
+    spisor_memory_release(text);
+    if (!added) {
+        cJSON_Delete(notice);
+        return 0;
+    }
+    return service_push(walk->notices, notice);
 }
 
 int routing_walk_remember_failure(step_walk *walk, char *message) {
@@ -37,6 +60,7 @@ void routing_walk_remember_limit(step_walk *walk, const cJSON *headers, double r
 void routing_walk_discard(step_walk *walk) {
     spisor_memory_release(walk->failure);
     cJSON_Delete(walk->log);
+    cJSON_Delete(walk->notices);
 }
 
 const char *routing_walk_entry_member(const step_walk *walk, int index, const char *name) {
