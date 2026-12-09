@@ -11,7 +11,7 @@
 #include "forebay/anthropic.h"
 #include "spisor/allocation.h"
 #include "spisor/definition.h"
-#include "spisor/json_kind.h"
+#include "naula/json.h"
 
 #define BODY_SHAPE SPISOR_SHAPE_THROUGH(forebay_anthropic_body_argument, length)
 #define ENCODE_REQUEST_SHAPE SPISOR_SHAPE_THROUGH(forebay_anthropic_encode_request_argument, request)
@@ -31,11 +31,11 @@ static spisor_status parse_body(const forebay_anthropic_body_argument *argument,
         return wire_refuse_bytes(refusal);
     }
     static const uint8_t no_bytes[1] = {0};
-    int out_of_memory = 0;
-    *root = spisor_parse_json_reporting(argument->bytes == NULL ? no_bytes : argument->bytes, argument->length,
-                                        &out_of_memory);
+    const char *reason = NULL;
+    naula_status parsed = naula_json_parse_keeping_last_value(argument->bytes == NULL ? no_bytes : argument->bytes,
+                                                              argument->length, root, &reason);
     if (*root == NULL) {
-        return out_of_memory ? SPISOR_OUT_OF_MEMORY : SPISOR_NONE;
+        return parsed == NAULA_OUT_OF_MEMORY ? SPISOR_OUT_OF_MEMORY : SPISOR_NONE;
     }
     return SPISOR_OK;
 }

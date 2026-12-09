@@ -3,7 +3,7 @@
 #include "data_url.h"
 #include "openai_codec.h"
 #include "spisor/allocation.h"
-#include "spisor/json_kind.h"
+#include "naula/json.h"
 #include "spisor/json_write.h"
 
 static const char OWN_NOTE_PREFIX[] = "$openai.";
@@ -94,7 +94,10 @@ static char *arguments_of(wire_writer *writer, const forebay_ir_block *tool_use)
         read_again = spisor_memory_duplicate_text("{}");
         out_of_memory = read_again == NULL;
     } else {
-        cJSON *parsed = spisor_parse_json_reporting((const uint8_t *)raw->text, raw->length, &out_of_memory);
+        cJSON *parsed = NULL;
+        const char *reason = NULL;
+        out_of_memory = naula_json_parse_keeping_last_value((const uint8_t *)raw->text, raw->length, &parsed,
+                                                        &reason) == NAULA_OUT_OF_MEMORY;
         read_again = parsed == NULL ? NULL : spisor_json_stringify(parsed);
         out_of_memory |= parsed != NULL && read_again == NULL;
         cJSON_Delete(parsed);

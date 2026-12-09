@@ -6,12 +6,12 @@
  * IR JSON, as `contracts/ir.schema.json` and the vectors spell it, to forebay/ir.h's structs and back. Test code only:
  * the link graph refuses a shipped target that reaches it, so the library's own modules never pass IR as JSON.
  *
- * A reader takes a tree from spisor_parse_json_reporting (spisor_vector_read gives one), since spisor_value_of_json
- * needs a tree whose strings hold no NUL. Every text, array and value tree it fills is copied into the arena, so the
- * structs outlive the cJSON tree and live until ir_json_arena_release. A reader answers OK; MALFORMED, having printed
- * the member to stderr, for JSON the structs cannot hold, such as a required member absent, a member of the wrong
- * kind or a kind the header does not name; and OUT_OF_MEMORY. A null member reads as an absent one, except under the
- * five opaque keys, whose value is kept exactly, a null included.
+ * A reader takes a tree from json_of (spisor_vector_read gives one), since spisor_value_of_json needs a tree whose
+ * strings hold no NUL. Every text, array and value tree it fills is copied into the arena, so the structs outlive the
+ * cJSON tree and live until ir_json_arena_release. A reader answers OK; MALFORMED, having printed the member to stderr,
+ * for JSON the structs cannot hold, such as a required member absent, a member of the wrong kind or a kind the header
+ * does not name; and OUT_OF_MEMORY. A null member reads as an absent one, except under the five opaque keys, whose
+ * value is kept exactly, a null included.
  *
  * A writer answers OK with a new cJSON tree the caller frees with cJSON_Delete, writing a NULL text, an absent count
  * and a NULL pointer as no member at all; MALFORMED for a kind the header does not name or a value tree
