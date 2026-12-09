@@ -348,6 +348,15 @@ static void print_routing_layouts(void) {
     FIELD(forebay_catalog_read_answer, entry_count);
     FIELD(forebay_catalog_read_answer, storage);
     SIZE(forebay_catalog_read_answer);
+    FIELD(forebay_notice_due_argument, size);
+    FIELD(forebay_notice_due_argument, notices);
+    FIELD(forebay_notice_due_argument, kind);
+    FIELD(forebay_notice_due_argument, model);
+    FIELD(forebay_notice_due_argument, now);
+    SIZE(forebay_notice_due_argument);
+    FIELD(forebay_notice_due_answer, size);
+    FIELD(forebay_notice_due_answer, due);
+    SIZE(forebay_notice_due_answer);
     FIELD(forebay_pass_through_argument, size);
     FIELD(forebay_pass_through_argument, upstream);
     FIELD(forebay_pass_through_argument, url);
@@ -449,6 +458,9 @@ static void print_routing_layouts(void) {
     FIELD(forebay_routing_definition, release_catalog_event_answer);
     FIELD(forebay_routing_definition, release_catalog_read_answer);
     FIELD(forebay_routing_definition, release_catalog);
+    FIELD(forebay_routing_definition, notices_open);
+    FIELD(forebay_routing_definition, notice_due);
+    FIELD(forebay_routing_definition, release_notices);
     SIZE(forebay_routing_definition);
 }
 

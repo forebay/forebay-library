@@ -30,6 +30,8 @@ set(forebay_routing_vectors ROUTING_VECTOR_LIST="${CMAKE_CURRENT_BINARY_DIR}/rou
 forebay_definition_test(routing_test spisor_allocator ${forebay_routing_vectors})
 forebay_definition_test(routing_out_of_memory_test spisor_allocator_counting ${forebay_routing_vectors})
 forebay_definition_test(routing_step_test spisor_allocator)
+forebay_definition_test(routing_notices_test spisor_allocator)
+forebay_definition_test(routing_notices_concurrent_test spisor_allocator)
 
 add_test(NAME sources_are_ascii
     COMMAND ${CMAKE_COMMAND} -DDIRECTORY=${PROJECT_SOURCE_DIR}/src
