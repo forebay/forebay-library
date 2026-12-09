@@ -781,12 +781,12 @@ typedef struct forebay_routing_definition {
      */
     spisor_status (*notices_open)(void *context, forebay_notices **notices, spisor_refusal *refusal);
     /**
-     * Whether a notice is due, which it is unless the ledger recorded one of the same kind and model less than 60000
-     * milliseconds before `now`, or later; a due notice is recorded at `now`. It keeps at most 256 kinds and models,
-     * and to record another when full forgets every one recorded 60000 milliseconds or more before `now`, else the one
-     * recorded earliest. MALFORMED for a NULL `notices` or `model`, a kind the header does not name and a `now` that is
-     * not finite; OUT_OF_MEMORY, recording nothing, when a notice it would record cannot be kept; `due` is 0 unless the
-     * status is OK.
+     * Whether a notice is due, which it is unless the ledger recorded one of the same kind and model at `now` or less
+     * than 60000 milliseconds before it; a record later than `now`, left by a clock that went back, does not count. A
+     * due notice is recorded at `now`. It keeps at most 256 kinds and models, and to record another when full forgets
+     * the one recorded earliest. MALFORMED for a NULL `notices` or `model`, a kind the header does not name and a `now`
+     * that is not finite; OUT_OF_MEMORY, recording nothing, when a notice it would record cannot be kept; `due` is 0
+     * unless the status is OK.
      */
     spisor_status (*notice_due)(void *context, const forebay_notice_due_argument *argument,
                                 forebay_notice_due_answer *answer, spisor_refusal *refusal);

@@ -76,11 +76,12 @@ static void a_notice_is_due_again_at_and_after_the_window(void) {
     routing()->release_notices(NULL, notices);
 }
 
-static void a_notice_recorded_after_now_is_within_the_window(void) {
-    const char *label = "a_notice_recorded_after_now_is_within_the_window";
+static void a_notice_recorded_after_now_is_due_again(void) {
+    const char *label = "a_notice_recorded_after_now_is_due_again";
     forebay_notices *notices = opened_ledger(label);
     expect_switch(notices, "acme-large-1", 100000, 1, label);
-    expect_switch(notices, "acme-large-1", 50000, 0, label);
+    expect_switch(notices, "acme-large-1", 99999, 1, label);
+    expect_switch(notices, "acme-large-1", 99999, 0, label);
     routing()->release_notices(NULL, notices);
 }
 
@@ -132,20 +133,6 @@ static void a_full_ledger_forgets_the_earliest_inside_the_window(void) {
     routing()->release_notices(NULL, notices);
 }
 
-static void a_full_ledger_forgets_those_outside_the_window_and_keeps_the_rest(void) {
-    const char *label = "a_full_ledger_forgets_those_outside_the_window_and_keeps_the_rest";
-    forebay_notices *notices = opened_ledger(label);
-    const int outside = 10;
-    double now = 200000;
-    record_models(notices, 0, outside, 0, label);
-    record_models(notices, outside, MOST_RECORDED - outside, now - WINDOW + 1, label);
-    record_models(notices, MOST_RECORDED, outside, now, label);
-    for (int number = outside; number < MOST_RECORDED; number++) {
-        expect_model(notices, number, now, 0, label);
-    }
-    routing()->release_notices(NULL, notices);
-}
-
 static void expect_malformed(forebay_notices *notices, uint32_t kind, const char *model, double now,
                              const char *label) {
     uint32_t due = 7;
@@ -186,10 +173,9 @@ static void refuses_a_malformed_open(void) {
 int main(void) {
     a_notice_is_due_once_and_refused_within_the_window();
     a_notice_is_due_again_at_and_after_the_window();
-    a_notice_recorded_after_now_is_within_the_window();
+    a_notice_recorded_after_now_is_due_again();
     kinds_and_models_are_recorded_apart();
     a_full_ledger_forgets_the_earliest_inside_the_window();
-    a_full_ledger_forgets_those_outside_the_window_and_keeps_the_rest();
     refuses_a_malformed_ask();
     refuses_a_malformed_open();
     return support_summary("routing_notices_test");

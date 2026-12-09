@@ -63,28 +63,15 @@ static recorded_notice *recorded_for(forebay_notices *notices, uint32_t kind, co
     return NULL;
 }
 
+/** @implNote A record later than `now`, left by a clock that went back, is outside: showing again beats silence. */
 static int is_within_window(const recorded_notice *recorded, double now) {
-    return now - recorded->shown_at < WINDOW_MILLISECONDS;
+    return now >= recorded->shown_at && now - recorded->shown_at < WINDOW_MILLISECONDS;
 }
 
 static void forget_at(forebay_notices *notices, size_t index) {
     spisor_memory_release(notices->recorded[index].model);
     notices->count--;
     notices->recorded[index] = notices->recorded[notices->count];
-}
-
-static size_t forget_outside_window(forebay_notices *notices, double now) {
-    size_t forgotten = 0;
-    size_t index = 0;
-    while (index < notices->count) {
-        if (is_within_window(&notices->recorded[index], now)) {
-            index++;
-        } else {
-            forget_at(notices, index);
-            forgotten++;
-        }
-    }
-    return forgotten;
 }
 
 static void forget_earliest(forebay_notices *notices) {
@@ -97,8 +84,8 @@ static void forget_earliest(forebay_notices *notices) {
     forget_at(notices, earliest);
 }
 
-static void make_room(forebay_notices *notices, double now) {
-    if (notices->count == MOST_RECORDED && forget_outside_window(notices, now) == 0) {
+static void make_room(forebay_notices *notices) {
+    if (notices->count == MOST_RECORDED) {
         forget_earliest(notices);
     }
 }
@@ -109,7 +96,7 @@ static int record_new(forebay_notices *notices, uint32_t kind, const char *model
     if (kept == NULL) {
         return 0;
     }
-    make_room(notices, now);
+    make_room(notices);
     recorded_notice *recorded = &notices->recorded[notices->count++];
     recorded->kind = kind;
     recorded->model = kept;
