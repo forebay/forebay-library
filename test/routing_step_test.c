@@ -23,8 +23,8 @@
 #define DERIVED_DEFAULT \
     "{\"default\":[{\"provider\":\"alpha\",\"model\":\"alpha-small\",\"name\":\"Alpha Small\",\"derived\":true}]}"
 #define FALLBACK_NOTICE                                                                                          \
-    "[{\"kind\":\"fallback\",\"model\":\"" REQUESTED "\",\"text\":\"alpha-large could not serve " REQUESTED \
-    ", so beta-large answered in its place.\"}]"
+    "[{\"kind\":\"fallback\",\"model\":\"" REQUESTED "\",\"text\":\"alpha's alpha-large could not serve " \
+    REQUESTED ", so beta's beta-large answered in its place.\"}]"
 #define RATE_LIMITED_NOTICE                                                                                      \
     "[{\"kind\":\"rate_limited\",\"model\":\"" REQUESTED "\",\"text\":\"A rate limit stopped " REQUESTED   \
     " and no other model could serve it, so the request is refused until the limit resets.\"}]"
@@ -497,13 +497,13 @@ static void a_chain_of_missing_providers_never_calls_one(void) {
                              0, "a_chain_of_missing_providers_never_calls_one"));
 }
 
-static void an_empty_chain_asks_for_a_refresh_once(void) {
-    const char *label = "an_empty_chain_asks_for_a_refresh_once";
+static void an_empty_chain_asks_for_a_refresh_once_noticing_the_switch_only_after_it(void) {
+    const char *label = "an_empty_chain_asks_for_a_refresh_once_noticing_the_switch_only_after_it";
     const char *switched = "[{\"level\":\"info\",\"message\":\"routing " REQUESTED ": model_switched\"}]";
     const char *noticed = "[{\"kind\":\"model_switched\",\"model\":\"" REQUESTED "\",\"text\":\"No provider "
                           "offers " REQUESTED ", and no default model is set to serve it.\"}]";
     step_result first = requested_step("{}", BOTH_RUNNING);
-    release_walk(expect_noticed_step(&first, "{\"kind\":\"refreshModels\"}", switched, noticed, 0, label));
+    release_walk(expect_noticed_step(&first, "{\"kind\":\"refreshModels\"}", switched, "[]", 0, label));
     step_result refreshed = first_step("{}", "{}", BOTH_RUNNING, "{\"model\":\"" REQUESTED "\"}", 1);
     release_walk(expect_noticed_step(&refreshed,
                                      "{\"kind\":\"reply\",\"reply\":{\"kind\":\"apiError\",\"status\":503,"
@@ -511,6 +511,64 @@ static void an_empty_chain_asks_for_a_refresh_once(void) {
                                      "provider in with host-cli action session alpha login or host-cli action session "
                                      "beta login, or set routing.modelMap in /home/settings.json\"}}",
                                      switched, noticed, 0, label));
+}
+
+static void a_refresh_finding_a_default_notices_the_switch_only_on_the_refreshed_step(void) {
+    const char *label = "a_refresh_finding_a_default_notices_the_switch_only_on_the_refreshed_step";
+    const char *switched = "[{\"level\":\"info\",\"message\":\"routing " REQUESTED ": model_switched\"}]";
+    step_result first = requested_step("{}", BOTH_RUNNING);
+    release_walk(expect_noticed_step(&first, "{\"kind\":\"refreshModels\"}", switched, "[]", 0, label));
+    step_result refreshed = first_step("{}", DEFAULT_ENTRY, BOTH_RUNNING, "{\"model\":\"" REQUESTED "\"}", 1);
+    release_walk(expect_noticed_step(
+        &refreshed, "{\"kind\":\"callProvider\",\"provider\":\"alpha\",\"model\":\"alpha-large\"}", switched,
+        "[{\"kind\":\"model_switched\",\"model\":\"" REQUESTED "\",\"text\":\"No provider offers " REQUESTED
+        ", so the default model alpha-large serves it in its place.\"}]",
+        1, label));
+}
+
+static void a_derived_primary_the_request_names_is_not_noticed_as_healed(void) {
+    step_result answer = first_step("{}", DERIVED_DEFAULT, BOTH_RUNNING, "{\"model\":\"alpha-small\"}", 0);
+    release_walk(expect_noticed_step(
+        &answer, "{\"kind\":\"callProvider\",\"provider\":\"alpha\",\"model\":\"alpha-small\"}",
+        "[{\"level\":\"info\",\"message\":\"routing alpha-small: healed\"}]", "[]", 1,
+        "a_derived_primary_the_request_names_is_not_noticed_as_healed"));
+}
+
+/** Has `map`'s first entry throw on a request for `model`, then its second serve, checking the served step. */
+static void expect_fallback_notice(const char *map, const char *model, const char *beta_call, const char *log,
+                                   const char *notices, const char *label) {
+    char request[64];
+    snprintf(request, sizeof request, "{\"model\":\"%s\"}", model);
+    step_result first = first_step("{}", map, BOTH_RUNNING, request, 0);
+    forebay_walk *walk = expect_step(&first, "{\"kind\":\"callProvider\",\"provider\":\"alpha\",\"model\":"
+                                             "\"alpha-large\"}", NULL, 1, label);
+    step_result next = reported_step(walk, BOTH_RUNNING, "{\"kind\":\"thrown\",\"message\":\"boom\"}");
+    forebay_walk *second = expect_step(&next, beta_call, NULL, 1, label);
+    step_result served = reported_step(second, BOTH_RUNNING, "{\"kind\":\"response\"}");
+    release_walk(expect_noticed_step(&served, "{\"kind\":\"done\"}", log, notices, 0, label));
+    release_walk(second);
+    release_walk(walk);
+}
+
+static void a_fallback_to_the_same_model_at_another_provider_names_both_providers(void) {
+    expect_fallback_notice(
+        "{\"large\":[{\"provider\":\"alpha\",\"model\":\"alpha-large\",\"name\":\"Alpha Large\",\"derived\":false},"
+        "{\"provider\":\"beta\",\"model\":\"alpha-large\",\"name\":\"Alpha Large\",\"derived\":false}]}",
+        REQUESTED, "{\"kind\":\"callProvider\",\"provider\":\"beta\",\"model\":\"alpha-large\"}",
+        "[{\"level\":\"warn\",\"message\":\"alpha-large served " REQUESTED " in place of alpha-large\"}]",
+        "[{\"kind\":\"fallback\",\"model\":\"" REQUESTED "\",\"text\":\"alpha's alpha-large could not serve " REQUESTED
+        ", so beta's alpha-large answered in its place.\"}]",
+        "a_fallback_to_the_same_model_at_another_provider_names_both_providers");
+}
+
+static void a_fallback_from_the_model_the_request_names_says_the_request(void) {
+    expect_fallback_notice(TWO_ENTRIES, "alpha-large",
+                           "{\"kind\":\"callProvider\",\"provider\":\"beta\",\"model\":\"beta-large\"}",
+                           "[{\"level\":\"warn\",\"message\":\"beta-large served alpha-large in place of "
+                           "alpha-large\"}]",
+                           "[{\"kind\":\"fallback\",\"model\":\"alpha-large\",\"text\":\"alpha's alpha-large could not "
+                           "serve the request, so beta's beta-large answered in its place.\"}]",
+                           "a_fallback_from_the_model_the_request_names_says_the_request");
 }
 
 static void resolve_notices_are_info_lines(void) {
@@ -749,6 +807,20 @@ static void an_answer_short_of_the_notices_is_filled_only_through_its_size(void)
     routing()->release_refusal(NULL, &refusal);
 }
 
+static void an_answer_already_counting_notices_is_refused_as_not_empty(void) {
+    const char *label = "an_answer_already_counting_notices_is_refused_as_not_empty";
+    forebay_step_answer answer = SPISOR_INIT(forebay_step_answer);
+    answer.notice_count = 1;
+    spisor_refusal refusal = SPISOR_INIT(spisor_refusal);
+    spisor_status status = switched_step_into(&answer, &refusal);
+    if (status != SPISOR_MALFORMED || refusal.detail == NULL || strstr(refusal.detail, "not empty") == NULL ||
+        answer.walk != NULL || answer.notice_count != 1) {
+        support_failf(label, "status %d, detail %s", (int)status, refusal.detail == NULL ? "" : refusal.detail);
+    }
+    release_walk(answer.walk);
+    routing()->release_refusal(NULL, &refusal);
+}
+
 static void a_release_clears_the_notices(void) {
     const char *label = "a_release_clears_the_notices";
     forebay_step_answer answer = SPISOR_INIT(forebay_step_answer);
@@ -783,7 +855,11 @@ int main(void) {
     milliseconds_win_over_retry_after_in_a_report();
     a_missing_provider_is_skipped_without_a_call();
     a_chain_of_missing_providers_never_calls_one();
-    an_empty_chain_asks_for_a_refresh_once();
+    an_empty_chain_asks_for_a_refresh_once_noticing_the_switch_only_after_it();
+    a_refresh_finding_a_default_notices_the_switch_only_on_the_refreshed_step();
+    a_derived_primary_the_request_names_is_not_noticed_as_healed();
+    a_fallback_to_the_same_model_at_another_provider_names_both_providers();
+    a_fallback_from_the_model_the_request_names_says_the_request();
     resolve_notices_are_info_lines();
     a_switch_onto_a_chosen_default_is_noticed_alone();
     a_healed_default_for_a_request_naming_no_model_names_the_request();
@@ -799,5 +875,6 @@ int main(void) {
     a_release_clears_the_output_limit();
     an_answer_short_of_the_notices_is_filled_only_through_its_size();
     a_release_clears_the_notices();
+    an_answer_already_counting_notices_is_refused_as_not_empty();
     return support_summary("routing_step_test");
 }

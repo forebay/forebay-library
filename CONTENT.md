@@ -81,7 +81,9 @@ before its first byte, a thrown call or a rate-limited failure falls to the next
 provider is not in `providers` is skipped and logged, never called. A step also answers the `notices` an
 application may show its user, each its kind, the model the request asked for and one plain sentence: `model_switched`
 and `healed` as the first step's resolve lists them, `fallback` when an entry after the first served, and
-`rate_limited` when the request is refused as rate limited.
+`rate_limited` when the request is refused as rate limited. A step answering refresh models raises no resolve
+notice, since the refresh may find the model offered; `healed` is not raised when the model serving is the one the
+request names.
 The step argument gives the login command and settings file the 503 names. The hop-by-hop set is one policy for both directions: `connection`, `keep-alive`, `proxy-connection`,
 `transfer-encoding`, `upgrade`, `te`, `trailer`, every name starting `proxy-` and every name the `connection`
 header lists, all compared ignoring case.
