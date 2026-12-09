@@ -6,7 +6,7 @@
 #include "forebay/anthropic.h"
 #include "forebay/routing.h"
 #include "ir_json.h"
-#include "spisor/json_kind.h"
+#include "json_of.h"
 #include "vector_reader.h"
 
 /**
@@ -116,8 +116,7 @@ static inline spisor_status anthropic_encode_response_of(const forebay_ir_respon
 
 /** Whether a body, parsed as JSON, equals the wire JSON `expected`. */
 static inline int anthropic_body_equals(const forebay_anthropic_body_answer *answer, const cJSON *expected) {
-    int out_of_memory = 0;
-    cJSON *parsed = spisor_parse_json_reporting(answer->bytes, answer->length, &out_of_memory);
+    cJSON *parsed = json_of(answer->bytes, answer->length);
     int same = parsed != NULL && cJSON_Compare(parsed, expected, 1);
     if (!same) {
         char *wanted = cJSON_PrintUnformatted(expected);
@@ -887,11 +886,23 @@ static inline const anthropic_direction *anthropic_direction_of(const cJSON *vec
         cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(vector, "direction")));
 }
 
-/** Whether the vector's call allocates, which a reset never does, nor a route to anything but a model lookup. */
+/** Whether naula refuses the vector's raw body before it allocates: empty, not UTF-8 or outside JSON's grammar. */
+static inline int anthropic_body_refused_unread(const cJSON *vector) {
+    const cJSON *input = cJSON_GetObjectItemCaseSensitive(vector, "input");
+    const char *raw = cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(input, "rawBody"));
+    size_t length = raw == NULL ? 0 : strlen(raw);
+    return raw != NULL && (length == 0 || !naula_json_is_valid_utf8((const uint8_t *)raw, length) ||
+                           !naula_json_is_grammar(raw, length));
+}
+
+/**
+ * Whether the vector's call allocates, which a reset never does, nor a route to anything but a model lookup, nor a
+ * decode of a body naula refuses unread.
+ */
 static inline int anthropic_vector_allocates(const cJSON *vector) {
     const char *name = cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(vector, "direction"));
     const cJSON *output = cJSON_GetObjectItemCaseSensitive(vector, "output");
-    if (name != NULL && strcmp(name, "resetTime") == 0) {
+    if ((name != NULL && strcmp(name, "resetTime") == 0) || anthropic_body_refused_unread(vector)) {
         return 0;
     }
     return name == NULL || strcmp(name, "routeRequest") != 0 ||
