@@ -4,7 +4,7 @@
 
 #include "definition_support.h"
 #include "spisor/allocation.h"
-#include "thread_lock.h"
+#include "spisor/mutex.h"
 
 #define DUE_SHAPE SPISOR_SHAPE_THROUGH(forebay_notice_due_argument, now)
 #define DUE_ANSWER_SHAPE SPISOR_SHAPE_THROUGH(forebay_notice_due_answer, due)
@@ -19,7 +19,7 @@ typedef struct recorded_notice {
 } recorded_notice;
 
 struct forebay_notices {
-    thread_lock lock;
+    spisor_mutex lock;
     recorded_notice recorded[MOST_RECORDED];
     size_t count;
 };
@@ -29,14 +29,12 @@ spisor_status routing_notices_open(void *context, forebay_notices **opened, spis
     if (opened == NULL || *opened != NULL) {
         return spisor_refuse_shape(refusal, "routing's notices_open");
     }
+    static const spisor_mutex unlocked = SPISOR_MUTEX_INIT;
     forebay_notices *notices = spisor_memory_allocate_zeroed(1, sizeof *notices);
     if (notices == NULL) {
         return SPISOR_OUT_OF_MEMORY;
     }
-    if (!thread_lock_start(&notices->lock)) {
-        spisor_memory_release(notices);
-        return SPISOR_OUT_OF_MEMORY;
-    }
+    notices->lock = unlocked;
     *opened = notices;
     return SPISOR_OK;
 }
@@ -49,7 +47,6 @@ void routing_release_notices(void *context, forebay_notices *notices) {
     for (size_t index = 0; index < notices->count; index++) {
         spisor_memory_release(notices->recorded[index].model);
     }
-    thread_lock_end(&notices->lock);
     spisor_memory_release(notices);
 }
 
@@ -138,8 +135,8 @@ spisor_status routing_notice_due(void *context, const forebay_notice_due_argumen
         return forebay_refuse_member(refusal, "notices, kind, model or now",
                                      "a ledger notices_open answered, a forebay_notice_kind, a model and a finite now");
     }
-    thread_lock_take(&argument->notices->lock);
+    spisor_mutex_lock(&argument->notices->lock);
     spisor_status status = decide_due(argument->notices, argument, answer);
-    thread_lock_give(&argument->notices->lock);
+    spisor_mutex_unlock(&argument->notices->lock);
     return status;
 }
