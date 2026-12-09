@@ -108,7 +108,7 @@ forebay_definition_test(cross_format_test spisor_allocator ${forebay_anthropic_v
     ${forebay_gemini_vectors})
 
 add_executable(accounts_concurrent_test accounts_concurrent_test.c)
-target_link_libraries(accounts_concurrent_test PRIVATE forebay_library spisor_library spisor_allocator)
+target_link_libraries(accounts_concurrent_test PRIVATE forebay_library spisor_library naula spisor_allocator)
 target_include_directories(accounts_concurrent_test PRIVATE ${PROJECT_SOURCE_DIR}/include)
 spisor_strict_warnings(accounts_concurrent_test)
 target_compile_definitions(accounts_concurrent_test PRIVATE LIBRARY_SCRATCH_PATH="${CMAKE_CURRENT_BINARY_DIR}")

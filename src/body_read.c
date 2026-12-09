@@ -2,7 +2,7 @@
 
 #include "answer_storage.h"
 #include "spisor/definition.h"
-#include "spisor/json_kind.h"
+#include "naula/json.h"
 
 static spisor_status refuse_not_json(spisor_refusal *refusal) {
     static const char detail[] =
@@ -17,8 +17,10 @@ spisor_status body_read(const uint8_t *bytes, size_t length, body_reader read, c
         return wire_refuse_bytes(refusal);
     }
     static const uint8_t no_bytes[1] = {0};
-    int out_of_memory = 0;
-    cJSON *root = spisor_parse_json_reporting(bytes == NULL ? no_bytes : bytes, length, &out_of_memory);
+    cJSON *root = NULL;
+    const char *reason = NULL;
+    int out_of_memory = naula_json_parse_keeping_last_value(bytes == NULL ? no_bytes : bytes, length, &root,
+                                                            &reason) == NAULA_OUT_OF_MEMORY;
     if (root == NULL) {
         return out_of_memory ? SPISOR_OUT_OF_MEMORY : refuse_not_json(refusal);
     }

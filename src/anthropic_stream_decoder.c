@@ -5,7 +5,7 @@
 #include "anthropic_operations.h"
 #include "definition_support.h"
 #include "spisor/allocation.h"
-#include "spisor/json_kind.h"
+#include "naula/json.h"
 
 #define DECODE_SHAPE SPISOR_SHAPE_THROUGH(forebay_anthropic_stream_decode_argument, length)
 #define EVENTS_ANSWER_SHAPE SPISOR_SHAPE_THROUGH(forebay_anthropic_events_answer, storage)
@@ -51,8 +51,12 @@ static int decode_frame(wire_reader *reader, const sse_frame_scan *scan, const s
     size_t length = 0;
     int out_of_memory = 0;
     char *payload = sse_frame_payload(scan, frame, &length, &out_of_memory);
-    cJSON *root =
-        payload == NULL ? NULL : spisor_parse_json_reporting((const uint8_t *)payload, length, &out_of_memory);
+    cJSON *root = NULL;
+    const char *reason = NULL;
+    if (payload != NULL) {
+        out_of_memory = naula_json_parse_keeping_last_value((const uint8_t *)payload, length, &root, &reason) ==
+                        NAULA_OUT_OF_MEMORY;
+    }
     spisor_memory_release(payload);
     int decoded = root != NULL && anthropic_decode_stream_frame(reader, root, event);
     cJSON_Delete(root);

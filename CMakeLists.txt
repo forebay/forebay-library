@@ -122,7 +122,7 @@ add_library(forebay_objects OBJECT
     src/wire_refusal.c
     src/wire_writer.c)
 target_include_directories(forebay_objects PUBLIC include PRIVATE src)
-target_link_libraries(forebay_objects PUBLIC spisor_library)
+target_link_libraries(forebay_objects PUBLIC spisor_library naula)
 target_compile_definitions(forebay_objects PRIVATE FOREBAY_LIBRARY_BUILDING)
 set_target_properties(forebay_objects PROPERTIES POSITION_INDEPENDENT_CODE ON C_VISIBILITY_PRESET hidden)
 spisor_strict_warnings(forebay_objects)

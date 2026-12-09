@@ -3,7 +3,7 @@
 #include "data_url.h"
 #include "openai_codec.h"
 #include "spisor/allocation.h"
-#include "spisor/json_kind.h"
+#include "naula/json.h"
 #include "spisor/json_write.h"
 #include "wire_read.h"
 
@@ -114,8 +114,10 @@ static const spisor_value *decode_arguments(body_reading *reading, const char *a
         }
         return empty;
     }
-    int out_of_memory = 0;
-    cJSON *parsed = spisor_parse_json_reporting((const uint8_t *)arguments, strlen(arguments), &out_of_memory);
+    cJSON *parsed = NULL;
+    const char *reason = NULL;
+    int out_of_memory = naula_json_parse_keeping_last_value((const uint8_t *)arguments, strlen(arguments), &parsed,
+                                                            &reason) == NAULA_OUT_OF_MEMORY;
     if (parsed == NULL) {
         reading->reader.out_of_memory |= out_of_memory;
         if (!out_of_memory) {
@@ -133,8 +135,9 @@ static int arguments_differ(wire_reader *reader, const char *arguments, const sp
     if (input == NULL || arguments[0] == '\0') {
         return arguments[0] == '\0';
     }
-    int out_of_memory = 0;
-    cJSON *parsed = spisor_parse_json_reporting((const uint8_t *)arguments, strlen(arguments), &out_of_memory);
+    cJSON *parsed = NULL;
+    const char *reason = NULL;
+    naula_json_parse_keeping_last_value((const uint8_t *)arguments, strlen(arguments), &parsed, &reason);
     char *compact = parsed == NULL ? NULL : spisor_json_stringify(parsed);
     cJSON_Delete(parsed);
     if (compact == NULL) {

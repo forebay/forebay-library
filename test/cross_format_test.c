@@ -4,7 +4,7 @@
 #include "forebay/gemini.h"
 #include "forebay/openai.h"
 #include "spisor/json_allocation.h"
-#include "spisor/json_kind.h"
+#include "json_of.h"
 #include "vector_reader.h"
 
 /**
@@ -360,8 +360,7 @@ static void check_openai_text_content(const char *label, const cJSON *body) {
 
 static void check_body(const char *label, const service *source, const service *target, const cJSON *input,
                        const written *body, const char *members, const char *known) {
-    int out_of_memory = 0;
-    cJSON *written = spisor_parse_json_reporting(body->bytes, body->length, &out_of_memory);
+    cJSON *written = json_of(body->bytes, body->length);
     if (written == NULL) {
         support_fail(label, "wrote no JSON");
         return;
@@ -436,7 +435,7 @@ static void cross_response(const char *path, const service *source, const cJSON 
             check_body(label, source, target, input, &body, blocked ? "" : required_response_members(target),
                        known_response_members(target));
             if (source != target && strcmp(target->name, "openai") == 0 && is_text_only(read.response)) {
-                cJSON *wire = spisor_parse_json_reporting(body.bytes, body.length, &(int){0});
+                cJSON *wire = json_of(body.bytes, body.length);
                 check_openai_text_content(label, wire);
                 cJSON_Delete(wire);
             }
@@ -455,8 +454,7 @@ static void check_stream_text(const char *label, const char *text, size_t length
         const char *newline = memchr(at, '\n', (size_t)(end - at));
         size_t line = newline == NULL ? (size_t)(end - at) : (size_t)(newline - at);
         if (line > 6 && strncmp(at, "data: ", 6) == 0 && !(line == 12 && strncmp(at + 6, "[DONE]", 6) == 0)) {
-            int out_of_memory = 0;
-            cJSON *data = spisor_parse_json_reporting((const uint8_t *)at + 6, line - 6, &out_of_memory);
+            cJSON *data = json_of(at + 6, line - 6);
             if (data == NULL) {
                 support_failf(label, "wrote a frame that is no JSON: %.*s", (int)line, at);
             } else {
