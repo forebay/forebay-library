@@ -325,9 +325,10 @@ typedef struct forebay_notice {
  * `storage`. In an answer whose size reaches `output`, call provider also fills the model's output limit, present when
  * `has_output` is 1: its catalog entry's, else the profile's `default_output` when the first step's profile reaches it.
  * A request naming no maximum takes it, since a format such as Anthropic's requires one. In an answer whose size
- * reaches `notice_count`, `notices` are what this step has its user told, in the order raised: a switch to the
- * default model and a healed choice as a first step resolves, a fallback when an entry after the first served, and a
- * rate limit when the request is refused as rate limited.
+ * reaches `notice_count`, `notices` are what this step has its user told, in the order raised: a switch to the default
+ * model and a healed choice, raised by a first step acting on what it resolved and never by one answering refresh
+ * models, a healed choice only when the model serving is not the one asked for; a fallback when an entry after the
+ * first served; and a rate limit when the request is refused as rate limited.
  */
 typedef struct forebay_step_answer {
     uint32_t size;
