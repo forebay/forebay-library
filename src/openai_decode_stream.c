@@ -3,7 +3,7 @@
 #include "openai_codec.h"
 #include "openai_stream.h"
 #include "spisor/allocation.h"
-#include "spisor/json_kind.h"
+#include "naula/json.h"
 #include "spisor/json_write.h"
 #include "wire_read.h"
 
@@ -209,8 +209,10 @@ static const forebay_ir_usage *pending_usage(openai_decode_feed *feed) {
     if (text == NULL) {
         return NULL;
     }
-    int out_of_memory = 0;
-    cJSON *wire = spisor_parse_json_reporting((const uint8_t *)text, strlen(text), &out_of_memory);
+    cJSON *wire = NULL;
+    const char *reason = NULL;
+    int out_of_memory = naula_json_parse_keeping_last_value((const uint8_t *)text, strlen(text), &wire,
+                                                            &reason) == NAULA_OUT_OF_MEMORY;
     const wire_refusal_reason *refused = NULL;
     const forebay_ir_usage *usage = openai_decode_usage(&feed->base.reader, wire, &refused);
     feed->base.reader.out_of_memory |= out_of_memory;
@@ -251,8 +253,10 @@ void openai_decode_payload(openai_decode_feed *feed, const char *payload, size_t
         feed->state.ended = 1;
         return;
     }
-    int out_of_memory = 0;
-    cJSON *frame = spisor_parse_json_reporting((const uint8_t *)payload, length, &out_of_memory);
+    cJSON *frame = NULL;
+    const char *reason = NULL;
+    int out_of_memory = naula_json_parse_keeping_last_value((const uint8_t *)payload, length, &frame,
+                                                            &reason) == NAULA_OUT_OF_MEMORY;
     feed->base.reader.out_of_memory |= out_of_memory;
     if (cJSON_IsObject(frame)) {
         decode_frame(feed, frame);

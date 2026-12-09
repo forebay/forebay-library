@@ -239,6 +239,7 @@ static void a_refused_timer_reported_again_does_what_it_would_have(void) {
 static const forebay_assignment chain[] = {{"alpha", "alpha-large", "Alpha Large", 0},
                                            {"beta", "beta-large", "Beta Large", 0}};
 static const forebay_slot slots[] = {{"large", chain, 2}};
+static const forebay_slot default_slots[] = {{"default", chain, 2}};
 static const char *const running[] = {"alpha", "beta"};
 static const forebay_catalog_model alpha_models[] = {{"alpha-large", "Alpha Large", 0, 0, 1, 8192}};
 static const forebay_catalog_provider catalog[] = {{"alpha", alpha_models, 1, 0, NULL, 0, NULL}};
@@ -296,18 +297,60 @@ static void every_failure_of_step(const forebay_step_argument *argument, uint32_
     }
 }
 
-static void every_failure_of_a_report(const forebay_walk *walk, uint32_t kind, const char *message,
-                                      uint32_t whole_kind, const char *name, allocation_failure_mode mode) {
+static forebay_report report_of(uint32_t kind, const char *message) {
     forebay_report report = SPISOR_INIT(forebay_report);
-    forebay_step_argument later = SPISOR_INIT(forebay_step_argument);
     report.kind = kind;
     report.after_bytes = kind == FOREBAY_REPORT_STREAM_FAILED ? 1u : 0u;
     report.message = message;
+    report.status = kind == FOREBAY_REPORT_FAILURE ? 429u : 0u;
+    return report;
+}
+
+static forebay_step_argument later_step(const forebay_walk *walk, const forebay_report *report) {
+    forebay_step_argument later = SPISOR_INIT(forebay_step_argument);
     later.providers = running;
     later.provider_count = 2;
     later.walk = walk;
-    later.report = &report;
+    later.report = report;
+    return later;
+}
+
+static void every_failure_of_a_report(const forebay_walk *walk, uint32_t kind, const char *message,
+                                      uint32_t whole_kind, const char *name, allocation_failure_mode mode) {
+    forebay_report report = report_of(kind, message);
+    forebay_step_argument later = later_step(walk, &report);
     every_failure_of_step(&later, whole_kind, name, mode);
+}
+
+/**
+ * The steps raising a notice: a switch onto an empty default and onto a default it calls, whose walk is taken after
+ * its notices are filled, then, from the walk at the second entry, a fallback serving and a rate limit refusing the
+ * request.
+ */
+static void every_failure_of_the_noticed_steps(const forebay_walk *walk, allocation_failure_mode mode) {
+    const forebay_routing_definition *routing = routing_definition();
+    forebay_step_argument switched = first_step();
+    forebay_report thrown = report_of(FOREBAY_REPORT_THROWN, "boom");
+    forebay_step_argument after_throw = later_step(walk, &thrown);
+    forebay_step_answer answer = SPISOR_INIT(forebay_step_answer);
+    spisor_refusal refusal = SPISOR_INIT(spisor_refusal);
+    forebay_step_argument switched_onto_default = first_step();
+    switched.model = "mystery-1";
+    switched_onto_default.model = "mystery-1";
+    switched_onto_default.slots = default_slots;
+    every_failure_of_step(&switched, FOREBAY_STEP_REFRESH_MODELS, "first step switching the model", mode);
+    every_failure_of_step(&switched_onto_default, FOREBAY_STEP_CALL_PROVIDER,
+                          "first step switching the model onto a default it calls", mode);
+    if (routing->step(NULL, &after_throw, &answer, &refusal) != SPISOR_OK || answer.walk == NULL) {
+        support_fail("noticed steps", "the step after a throw answered no walk");
+        return;
+    }
+    every_failure_of_a_report(answer.walk, FOREBAY_REPORT_RESPONSE, NULL, FOREBAY_STEP_DONE,
+                              "later step, a fallback serving", mode);
+    every_failure_of_a_report(answer.walk, FOREBAY_REPORT_FAILURE, NULL, FOREBAY_STEP_REPLY,
+                              "later step, a rate limit with no entry left", mode);
+    routing->release_walk(NULL, answer.walk);
+    routing->release_step_answer(NULL, &answer);
 }
 
 static void every_failure_of_the_steps(allocation_failure_mode mode) {
@@ -329,8 +372,109 @@ static void every_failure_of_the_steps(allocation_failure_mode mode) {
                               "later step, a throw with no message", mode);
     every_failure_of_a_report(answer.walk, FOREBAY_REPORT_STREAM_FAILED, NULL, FOREBAY_STEP_END_STREAM,
                               "later step, a failed stream with no message", mode);
+    every_failure_of_the_noticed_steps(answer.walk, mode);
     routing->release_walk(NULL, answer.walk);
     routing->release_step_answer(NULL, &answer);
+}
+
+static uint32_t notice_due_at(forebay_notices *notices, const char *model, double now, spisor_status *status) {
+    const forebay_routing_definition *routing = routing_definition();
+    forebay_notice_due_argument argument = SPISOR_INIT(forebay_notice_due_argument);
+    forebay_notice_due_answer answer = SPISOR_INIT(forebay_notice_due_answer);
+    spisor_refusal refusal = SPISOR_INIT(spisor_refusal);
+    argument.notices = notices;
+    argument.kind = FOREBAY_NOTICE_FALLBACK;
+    argument.model = model;
+    argument.now = now;
+    *status = routing->notice_due(NULL, &argument, &answer, &refusal);
+    routing->release_refusal(NULL, &refusal);
+    return answer.due;
+}
+
+/** A ledger holding `count` models, `model-0` the earliest, each shown at 1000 or later. */
+static forebay_notices *ledger_holding(int count) {
+    forebay_notices *notices = NULL;
+    spisor_refusal refusal = SPISOR_INIT(spisor_refusal);
+    spisor_status status = SPISOR_OK;
+    char model[32];
+    if (routing_definition()->notices_open(NULL, &notices, &refusal) != SPISOR_OK) {
+        support_fail("notice ledger", "the ledger did not open");
+    }
+    for (int number = 0; number < count; number++) {
+        snprintf(model, sizeof model, "model-%d", number);
+        notice_due_at(notices, model, 1000 + number, &status);
+    }
+    return notices;
+}
+
+/** Whether the ledger answers as one that recorded `fresh` exactly when it was due, and lost no model it held. */
+static int ledger_answers_as_left(forebay_notices *notices, spisor_status failed_status, uint32_t failed_due) {
+    spisor_status status = SPISOR_OK;
+    uint32_t held_due = notice_due_at(notices, "model-0", 2000, &status);
+    uint32_t fresh_due = notice_due_at(notices, "fresh", 2000, &status);
+    if (failed_status == SPISOR_OUT_OF_MEMORY) {
+        return failed_due == 0 && fresh_due == 1 && held_due == 0;
+    }
+    return failed_status == SPISOR_OK && failed_due == 1 && fresh_due == 0;
+}
+
+/** One failing ask of a model the ledger of `held` models never recorded: 1 to go on, 0 once it ran whole or failed. */
+static int fail_notice_due_once(int held, const char *label, allocation_failure_mode mode, uint64_t attempt) {
+    int64_t baseline = spisor_memory_live_blocks();
+    forebay_notices *notices = ledger_holding(held);
+    spisor_status status = SPISOR_OK;
+    fail_allocation(mode, attempt);
+    uint32_t due = notice_due_at(notices, "fresh", 2000, &status);
+    int failed = spisor_memory_failed();
+    spisor_memory_fail_at(0);
+    int answered = ledger_answers_as_left(notices, status, due);
+    routing_definition()->release_notices(NULL, notices);
+    int64_t leaked = spisor_memory_live_blocks() - baseline;
+    if (leaked != 0 || !answered) {
+        support_failf(label, "failing allocation %llu answered %d, due %u, %s, leaving %lld blocks",
+                      (unsigned long long)attempt, (int)status, (unsigned)due, answered ? "as required" : "wrongly",
+                      (long long)leaked);
+        return 0;
+    }
+    return failed;
+}
+
+static int fail_notices_open_once(const char *label, allocation_failure_mode mode, uint64_t attempt) {
+    forebay_notices *notices = NULL;
+    spisor_refusal refusal = SPISOR_INIT(spisor_refusal);
+    int64_t baseline = spisor_memory_live_blocks();
+    fail_allocation(mode, attempt);
+    spisor_status status = routing_definition()->notices_open(NULL, &notices, &refusal);
+    int failed = spisor_memory_failed();
+    spisor_memory_fail_at(0);
+    int answered = status == SPISOR_OUT_OF_MEMORY ? notices == NULL : status == SPISOR_OK && notices != NULL;
+    routing_definition()->release_notices(NULL, notices);
+    routing_definition()->release_refusal(NULL, &refusal);
+    int64_t leaked = spisor_memory_live_blocks() - baseline;
+    if (leaked != 0 || !answered) {
+        support_failf(label, "failing allocation %llu answered %d, leaving %lld blocks", (unsigned long long)attempt,
+                      (int)status, (long long)leaked);
+        return 0;
+    }
+    return failed;
+}
+
+/** Fails every allocation of an open, and of a new model's ask of a ledger with room and of a full one. */
+static void every_failure_of_the_notice_ledger(allocation_failure_mode mode) {
+    char label[80];
+    uint64_t attempt = 1;
+    snprintf(label, sizeof label, "notices_open%s", allocation_failure_mode_name(mode));
+    while (attempt < 1000 && fail_notices_open_once(label, mode, attempt)) {
+        attempt++;
+    }
+    static const int held_counts[] = {1, 256};
+    for (size_t index = 0; index < sizeof held_counts / sizeof held_counts[0]; index++) {
+        snprintf(label, sizeof label, "notice_due of a ledger holding %d%s", held_counts[index],
+                 allocation_failure_mode_name(mode));
+        for (attempt = 1; attempt < 1000 && fail_notice_due_once(held_counts[index], label, mode, attempt);) {
+            attempt++;
+        }
+    }
 }
 
 int main(void) {
@@ -353,6 +497,8 @@ int main(void) {
     free(list);
     every_failure_of_the_steps(FAIL_ONE_ALLOCATION);
     every_failure_of_the_steps(FAIL_EVERY_LATER_ALLOCATION);
+    every_failure_of_the_notice_ledger(FAIL_ONE_ALLOCATION);
+    every_failure_of_the_notice_ledger(FAIL_EVERY_LATER_ALLOCATION);
     a_refused_timer_reported_again_does_what_it_would_have();
     printf("routing_out_of_memory_test: %d vectors and the steps, every allocation failed singly and for good\n",
            count);

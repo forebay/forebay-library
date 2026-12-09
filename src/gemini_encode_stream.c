@@ -2,7 +2,7 @@
 
 #include "gemini_stream.h"
 #include "spisor/allocation.h"
-#include "spisor/json_kind.h"
+#include "naula/json.h"
 #include "spisor/json_value.h"
 #include "spisor/json_write.h"
 #include "usage_map.h"
@@ -208,8 +208,9 @@ static void set_kept(wire_writer *writer, cJSON *object, const char *kept) {
     if (kept == NULL || object == NULL || writer->status != SPISOR_OK) {
         return;
     }
-    int out_of_memory = 0;
-    cJSON *record = spisor_parse_json_reporting((const uint8_t *)kept, strlen(kept), &out_of_memory);
+    cJSON *record = NULL;
+    const char *reason = NULL;
+    naula_json_parse_keeping_last_value((const uint8_t *)kept, strlen(kept), &record, &reason);
     if (record == NULL) {
         writer->status = SPISOR_OUT_OF_MEMORY;
         return;
@@ -233,8 +234,10 @@ static cJSON *joined_args(const gemini_open_tool *tool, int *unreadable) {
     if (tool->input.length == 0) {
         return cJSON_CreateObject();
     }
-    int out_of_memory = 0;
-    cJSON *args = spisor_parse_json_reporting(tool->input.bytes, tool->input.length, &out_of_memory);
+    cJSON *args = NULL;
+    const char *reason = NULL;
+    int out_of_memory = naula_json_parse_keeping_last_value(tool->input.bytes, tool->input.length, &args,
+                                                            &reason) == NAULA_OUT_OF_MEMORY;
     *unreadable = args == NULL && !out_of_memory;
     return args;
 }

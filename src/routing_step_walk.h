@@ -6,8 +6,8 @@
 /**
  * One request's way along its chain: the model asked for, the chain, the entry last called, the last
  * failure that let the walk go on, and, once an entry was rate limited, the last limited entry's
- * headers with the latest reset any of them named (0 for none), with the log lines this step adds.
- * The borrowed members point into the call being answered.
+ * headers with the latest reset any of them named (0 for none), with the log lines and the notices this step
+ * adds. The borrowed members point into the call being answered.
  */
 typedef struct step_walk {
     const char *requested;
@@ -17,10 +17,20 @@ typedef struct step_walk {
     const cJSON *limited_headers;
     double limited_reset_at;
     cJSON *log;
+    cJSON *notices;
 } step_walk;
+
+/** Gives the walk an empty log and empty notices; answers 0 when memory runs out, the walk still to discard. */
+int routing_walk_start(step_walk *walk);
 
 /** Appends a {level, message} line to the walk's log; answers 0 when memory runs out. */
 int routing_walk_log(step_walk *walk, const char *level, const char *format, ...);
+
+/**
+ * Appends a {kind, model, text} notice to the walk's notices, `model` the one the request asked for and `text` a
+ * sentence for the user; answers 0 when memory runs out.
+ */
+int routing_walk_notice(step_walk *walk, const char *kind, const char *format, ...);
 
 /** Takes message as the walk's failure; answers 0 when it is NULL. */
 int routing_walk_remember_failure(step_walk *walk, char *message);

@@ -2,7 +2,6 @@
 
 #include "gemini_codec.h"
 #include "spisor/allocation.h"
-#include "spisor/json_kind.h"
 #include "spisor/json_write.h"
 #include "wire_read.h"
 

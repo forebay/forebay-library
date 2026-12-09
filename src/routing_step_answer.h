@@ -15,7 +15,10 @@ cJSON *routing_provider_failure_step(double status, const cJSON *headers);
 /** A rateLimited reply carrying the walk's last limited headers and its latest reset. */
 cJSON *routing_rate_limited_step(const step_walk *walk);
 
-/** {step, walk?, log} with step consumed and the log taken out of the walk; the walk goes along when a report is expected. */
+/**
+ * {step, walk?, log, notices} with step consumed and the log and notices taken out of the walk; the walk goes along
+ * when a report is expected.
+ */
 cJSON *routing_answer_of(step_walk *walk, cJSON *step, int expects_report);
 
 #endif

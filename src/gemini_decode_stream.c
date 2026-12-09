@@ -3,7 +3,7 @@
 
 #include "gemini_stream.h"
 #include "spisor/allocation.h"
-#include "spisor/json_kind.h"
+#include "naula/json.h"
 #include "spisor/json_write.h"
 #include "wire_read.h"
 
@@ -114,16 +114,22 @@ static int holds_text(const cJSON *list, const char *text) {
     return 0;
 }
 
+/** JSON text this decoder wrote itself, read again; NULL only when memory runs out. */
+static cJSON *kept_json(const char *kept) {
+    cJSON *read = NULL;
+    const char *reason = NULL;
+    naula_json_parse_keeping_last_value((const uint8_t *)kept, strlen(kept), &read, &reason);
+    return read;
+}
+
 /**
  * Keeps a function call's id among the ids the stream used: its own, or, for one without, the first
  * `<name>#<ordinal>` from 1 no earlier call used, as a body's calls get; that id in the reader's storage, or the own
  * id, NULL when memory runs out, the reader then told.
  */
 static const char *use_call_id(gemini_decode_feed *feed, const char *id, const char *name) {
-    int out_of_memory = 0;
     const char *kept = feed->state.used_ids;
-    cJSON *used = kept == NULL ? cJSON_CreateArray()
-                               : spisor_parse_json_reporting((const uint8_t *)kept, strlen(kept), &out_of_memory);
+    cJSON *used = kept == NULL ? cJSON_CreateArray() : kept_json(kept);
     size_t length = strlen(name) + 22;
     char *given = id != NULL ? NULL : wire_take(reader_of(feed), length, 1);
     unsigned long long ordinal = 0;
@@ -255,9 +261,7 @@ static void start_message(gemini_decode_feed *feed, const cJSON *frame) {
 
 /** The usage kept with the members of `usage` that are not null set over it, as JSON text; NULL out of memory. */
 static char *merged_usage(const char *kept, const cJSON *usage) {
-    int out_of_memory = 0;
-    cJSON *merged = kept == NULL ? cJSON_CreateObject()
-                                 : spisor_parse_json_reporting((const uint8_t *)kept, strlen(kept), &out_of_memory);
+    cJSON *merged = kept == NULL ? cJSON_CreateObject() : kept_json(kept);
     const cJSON *member = NULL;
     cJSON_ArrayForEach(member, usage) {
         if (merged == NULL || cJSON_IsNull(member)) {
@@ -289,8 +293,10 @@ static void merge_usage(gemini_decode_feed *feed, const cJSON *usage) {
         spisor_memory_release(feed->state.usage);
     }
     feed->state.usage = text;
-    int out_of_memory = 0;
-    cJSON *merged = spisor_parse_json_reporting((const uint8_t *)text, strlen(text), &out_of_memory);
+    cJSON *merged = NULL;
+    const char *reason = NULL;
+    int out_of_memory = naula_json_parse_keeping_last_value((const uint8_t *)text, strlen(text), &merged,
+                                                            &reason) == NAULA_OUT_OF_MEMORY;
     gemini_decode_usage(reader_of(feed), merged, &feed->base.refused);
     reader_of(feed)->out_of_memory |= out_of_memory;
     cJSON_Delete(merged);
@@ -302,8 +308,10 @@ static const forebay_ir_usage *kept_usage(gemini_decode_feed *feed) {
     if (text == NULL) {
         return NULL;
     }
-    int out_of_memory = 0;
-    cJSON *wire = spisor_parse_json_reporting((const uint8_t *)text, strlen(text), &out_of_memory);
+    cJSON *wire = NULL;
+    const char *reason = NULL;
+    int out_of_memory = naula_json_parse_keeping_last_value((const uint8_t *)text, strlen(text), &wire,
+                                                            &reason) == NAULA_OUT_OF_MEMORY;
     const wire_refusal_reason *refused = NULL;
     const forebay_ir_usage *usage = gemini_decode_usage(reader_of(feed), wire, &refused);
     reader_of(feed)->out_of_memory |= out_of_memory;
@@ -367,8 +375,10 @@ static void decode_frame(gemini_decode_feed *feed, const cJSON *frame) {
 }
 
 void gemini_decode_payload(gemini_decode_feed *feed, const char *payload, size_t length) {
-    int out_of_memory = 0;
-    cJSON *frame = spisor_parse_json_reporting((const uint8_t *)payload, length, &out_of_memory);
+    cJSON *frame = NULL;
+    const char *reason = NULL;
+    int out_of_memory = naula_json_parse_keeping_last_value((const uint8_t *)payload, length, &frame,
+                                                            &reason) == NAULA_OUT_OF_MEMORY;
     reader_of(feed)->out_of_memory |= out_of_memory;
     if (cJSON_IsObject(frame)) {
         decode_frame(feed, frame);

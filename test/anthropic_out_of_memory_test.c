@@ -94,10 +94,8 @@ static void every_failure_of_the_vectors(allocation_failure_mode mode) {
 static void every_failure_of_the_shape_cases(allocation_failure_mode mode) {
     for (size_t index = 0; index < ANTHROPIC_SHAPE_CASE_COUNT; index++) {
         const anthropic_shape_case *shape = &ANTHROPIC_SHAPE_CASES[index];
-        int out_of_memory = 0;
-        cJSON *input = spisor_parse_json_reporting((const uint8_t *)shape->input, strlen(shape->input), &out_of_memory);
-        cJSON *expected =
-            spisor_parse_json_reporting((const uint8_t *)shape->expected, strlen(shape->expected), &out_of_memory);
+        cJSON *input = json_of(shape->input, strlen(shape->input));
+        cJSON *expected = json_of(shape->expected, strlen(shape->expected));
         const anthropic_direction *direction = anthropic_direction_named(shape->direction);
         if (input == NULL || expected == NULL || direction == NULL) {
             support_fail(shape->label, "the case could not be read");
