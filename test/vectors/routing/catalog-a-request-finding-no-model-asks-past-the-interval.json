@@ -1,5 +1,5 @@
 {
-  "source": "claude-code-proxy a861192 src/catalog.ts: NO_MODEL asks the first time, waits during a round, asks nothing within the rederive interval and asks again past it",
+  "source": "claude-code-proxy 389ed5d src/catalog.ts: NO_MODEL asks the first time, waits during a round, asks nothing within the rederive interval and asks again past it",
   "function": "catalog",
   "argument": {
     "open": {

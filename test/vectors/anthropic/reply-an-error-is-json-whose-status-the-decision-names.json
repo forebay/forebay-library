@@ -1,5 +1,5 @@
 {
-  "source": "claude-code-proxy a861192 src/serve.ts:26 and src/walk.ts:117 writeJson with the status routing, arrival or the decode answered",
+  "source": "claude-code-proxy 389ed5d src/serve.ts:26 and src/walk.ts:117 writeJson with the status routing, arrival or the decode answered",
   "direction": "errorEnvelope",
   "input": {
     "replyKind": "proxyError",

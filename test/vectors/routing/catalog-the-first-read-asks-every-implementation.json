@@ -1,5 +1,5 @@
 {
-  "source": "claude-code-proxy 7afe862 src/catalog.ts: a READ whose list changed asks within C's budget; the round closes once every ask settled, re-derives, and releases its waiters",
+  "source": "claude-code-proxy e6ea8c3 src/catalog.ts: a READ whose list changed asks within C's budget; the round closes once every ask settled, re-derives, and releases its waiters",
   "function": "catalog",
   "argument": {
     "open": {

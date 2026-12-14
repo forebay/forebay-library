@@ -1,5 +1,5 @@
 {
-  "source": "claude-code-proxy a861192 src/relay.ts:5 STREAM_HEADERS and src/relay.ts:65 writeHead(200, STREAM_HEADERS), on every feed's answer",
+  "source": "claude-code-proxy 389ed5d src/relay.ts:5 STREAM_HEADERS and src/relay.ts:65 writeHead(200, STREAM_HEADERS), on every feed's answer",
   "direction": "encodeStream",
   "input": [
     {

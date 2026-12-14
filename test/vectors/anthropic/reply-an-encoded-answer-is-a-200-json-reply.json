@@ -1,5 +1,5 @@
 {
-  "source": "claude-code-proxy a861192 src/walk.ts:78 writeJson(exchange.response, 200, body.bytes) and src/wire.ts:4 JSON_TYPE",
+  "source": "claude-code-proxy 389ed5d src/walk.ts:78 writeJson(exchange.response, 200, body.bytes) and src/wire.ts:4 JSON_TYPE",
   "direction": "encodeResponse",
   "input": {
     "id": "msg_02",

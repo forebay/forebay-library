@@ -1,5 +1,5 @@
 {
-  "source": "claude-code-proxy a861192 src/serve.ts:53 writeJson(response, found.found === 1 ? 200 : 404, found.bytes)",
+  "source": "claude-code-proxy 389ed5d src/serve.ts:53 writeJson(response, found.found === 1 ? 200 : 404, found.bytes)",
   "direction": "modelLookup",
   "input": {
     "models": [

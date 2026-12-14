@@ -1,5 +1,5 @@
 {
-  "source": "claude-code-proxy 48c36cb src/catalog.ts: an unchanged empty list before any round reads the empty catalog",
+  "source": "claude-code-proxy a1cd6b7 src/catalog.ts: an unchanged empty list before any round reads the empty catalog",
   "function": "catalog",
   "argument": {
     "open": {

@@ -1,5 +1,5 @@
 {
-  "source": "claude-code-proxy a861192 src/catalog.ts: a failed ask keeps the provider's last models and warns",
+  "source": "claude-code-proxy 389ed5d src/catalog.ts: a failed ask keeps the provider's last models and warns",
   "function": "catalog",
   "argument": {
     "open": {

@@ -1,5 +1,5 @@
 {
-  "source": "claude-code-proxy a861192 src/catalog.ts: the period asks again, and joins a round already open",
+  "source": "claude-code-proxy 389ed5d src/catalog.ts: the period asks again, and joins a round already open",
   "function": "catalog",
   "argument": {
     "open": {
