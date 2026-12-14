@@ -296,11 +296,11 @@ Publishing is halted, and that workflow cannot release the 0.3.0 declaration yet
 | | | `library.json` | `7f08130d8b600a6e77260e5817c1338dc8707bcbec9003753b790806b7430264` |
 
 `v0.1.1` takes the JSON grammar, the UTF-8 decoding and JavaScript's string rules from `spisor/library`
-(`e048e09`) instead of carrying its own copies, raises out of memory where `v0.1.0` answered an empty
+(`89a5e96`) instead of carrying its own copies, raises out of memory where `v0.1.0` answered an empty
 registry, and declares version `0.1.1`. The answers are otherwise those of `v0.1.0`.
 
 `v0.1.2` matches environment names ignoring ASCII case on Windows, as `process.env` does there, so
-a native variable spelled in another case is found, taking that from `spisor/library` (`21ce6f1`),
+a native variable spelled in another case is found, taking that from `spisor/library` (`c8fb644`),
 and declares version `0.1.2`.
 
 A consumer pins the latest digests: <https://github.com/forebay/forebay-library/releases/tag/v0.1.2>.
