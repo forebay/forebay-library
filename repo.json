@@ -7,11 +7,13 @@
       "account": "forebay"
     }
   ],
-  "memberOf": {
-    "id": "git:07dbb428bc7028ee61947cef46430e0a22bd91de",
-    "at": [
-      "github:1484792310"
-    ]
+  "org": {
+    "memberOf": {
+      "id": "git:07dbb428bc7028ee61947cef46430e0a22bd91de",
+      "at": [
+        "github:1484792310"
+      ]
+    }
   },
   "description": "The C library of the proxy's decisions: model routing and the account store.",
   "topics": [
