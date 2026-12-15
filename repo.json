@@ -1,6 +1,12 @@
 {
-  "format": 1,
-  "importName": "forebay-library",
+  "format": 3,
+  "name": "forebay-library",
+  "homes": [
+    {
+      "provider": "github",
+      "account": "forebay"
+    }
+  ],
   "description": "The C library of the proxy's decisions: model routing and the account store.",
   "topics": [
     "ai",
@@ -11,46 +17,105 @@
     "forebay",
     "llm"
   ],
+  "implements": [
+    {
+      "id": "git:db22cf016187d41a7d0d0849c3f029b4f5151700",
+      "at": [
+        "github:1497760831"
+      ],
+      "standards": [
+        {
+          "name": "versions",
+          "version": 1
+        },
+        {
+          "name": "git",
+          "version": 1
+        },
+        {
+          "name": "naming",
+          "version": 1
+        },
+        {
+          "name": "gitignore",
+          "version": 1
+        }
+      ]
+    }
+  ],
   "dependencies": [
     {
-      "id": "github:1434914426",
-      "importName": "library",
-      "commit": "78a4f5b15c2ea4b5669ec931cb6133e2756456b9"
+      "id": "git:47990e995ce01f1ae67bc22efb0559e9542ee1f0",
+      "at": [
+        "github:1434914426"
+      ],
+      "commit": "a37437afde6a4859604d72127c3644969e33b122",
+      "path": "siblings/library"
     },
     {
-      "id": "github:1455223370",
-      "importName": "core",
-      "commit": "a3cc3db20360e1e513f6dd0b8cd77e941fb44883"
+      "id": "git:48f4f179323bba14d0bbde60183da7c9d50acdbb",
+      "at": [
+        "github:1455223370"
+      ],
+      "commit": "5087502beb0737a5af992551a7ab321c44296b42",
+      "path": "siblings/core"
     },
     {
-      "id": "github:1456093642",
-      "importName": "standard",
-      "commit": "830c5c2a60dbd0a788b91b06f82faa07de0536f5"
+      "id": "git:d343862b1b1c21340122e4cc3c30793431ffad22",
+      "at": [
+        "github:1456093642"
+      ],
+      "commit": "da204e237526ab9ff0c4b0405bb9825492531cee",
+      "path": "siblings/standard"
     },
     {
-      "id": "github:1457141747",
-      "importName": "c",
-      "commit": "b8324330c33ac326db2ad202e6ee9e5f88e747cb"
+      "id": "git:c6dddbd02bad9654ed58cdb0feb360934d105dec",
+      "at": [
+        "github:321154"
+      ],
+      "commit": "0051b11c99779f8aa9ea912919c8421dea3e7a24",
+      "path": "siblings/libffi"
     },
     {
-      "id": "github:1472199689",
-      "importName": "naula",
-      "commit": "f025a06ca05ecf79bc7922b2e91d5d51ffa48dec"
+      "id": "git:7a5a7e6514447b1319909a2f20ad10c43ffc3237",
+      "at": [
+        "github:1457141747"
+      ],
+      "commit": "a1f0c9cdd077e65787081b09682f312c90a1d8d2",
+      "path": "siblings/c"
     },
     {
-      "id": "github:1427561829",
-      "importName": "typescript",
-      "commit": "5956f3db192094d86c6072ed832ab927efb1278a"
+      "id": "git:f208cfe09b23274fafce2cb15d10451f1bb3b9f8",
+      "at": [
+        "github:1472199689"
+      ],
+      "commit": "eefc970d7687801082359f48c553baf18b1d00bb",
+      "path": "siblings/naula"
     },
     {
-      "id": "github:1350572676",
-      "importName": "java",
-      "commit": "eaed631ed116261fdf580c8a049f1983390f7aa8"
+      "id": "git:9b4c05d5e822c4d21bbbbad98c6733fdfd1d9036",
+      "at": [
+        "github:1427561829"
+      ],
+      "commit": "b2d7455c41e360e3cbcab6d26260a40448cd860c",
+      "path": "siblings/typescript"
     },
     {
-      "id": "github:1485076390",
-      "importName": "download",
-      "commit": "028139842b44c23144e9486506b6072acbc5fc42"
+      "id": "git:8cd1eb2f40eab7d6a23c897eee10edfed3b1c871",
+      "at": [
+        "github:1350572676"
+      ],
+      "commit": "eaed631ed116261fdf580c8a049f1983390f7aa8",
+      "path": "siblings/java",
+      "pinned": "S-47"
+    },
+    {
+      "id": "git:afb130120c6e180eb1c4ab4d014ee5b52d711aca",
+      "at": [
+        "github:1485076390"
+      ],
+      "commit": "028139842b44c23144e9486506b6072acbc5fc42",
+      "path": "siblings/download"
     }
   ]
 }
