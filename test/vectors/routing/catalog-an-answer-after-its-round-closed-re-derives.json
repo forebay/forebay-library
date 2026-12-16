@@ -1,5 +1,5 @@
 {
-  "source": "claude-code-proxy a861192 src/catalog.ts:111-112: a late answer re-derives, a late failure never",
+  "source": "claude-code-proxy 389ed5d src/catalog.ts:111-112: a late answer re-derives, a late failure never",
   "function": "catalog",
   "argument": {
     "open": {

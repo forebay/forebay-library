@@ -1,5 +1,5 @@
 {
-  "source": "claude-code-proxy 48c36cb src/catalog.ts: model_entries lists a model as the first provider offers it, so a reordering asks a new round",
+  "source": "claude-code-proxy a1cd6b7 src/catalog.ts: model_entries lists a model as the first provider offers it, so a reordering asks a new round",
   "function": "catalog",
   "argument": {
     "open": {

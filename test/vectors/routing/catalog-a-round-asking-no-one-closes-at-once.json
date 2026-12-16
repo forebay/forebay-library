@@ -1,5 +1,5 @@
 {
-  "source": "claude-code-proxy a861192 src/catalog.ts: a round over no implementation settles at once, dropping every answer",
+  "source": "claude-code-proxy 389ed5d src/catalog.ts: a round over no implementation settles at once, dropping every answer",
   "function": "catalog",
   "argument": {
     "open": {

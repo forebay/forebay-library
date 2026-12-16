@@ -1,5 +1,5 @@
 {
-  "source": "claude-code-proxy a861192 src/catalog.ts: a derivation model_map refuses keeps the last map and warns",
+  "source": "claude-code-proxy 389ed5d src/catalog.ts: a derivation model_map refuses keeps the last map and warns",
   "function": "catalog",
   "argument": {
     "open": {
