@@ -10,7 +10,7 @@
  * its finish, and the refusals of both handles.
  */
 
-#define STREAM_VECTOR_COUNT 15
+#define STREAM_VECTOR_COUNT 16
 
 static cJSON *parse(const char *text) {
     return json_of(text, strlen(text));
