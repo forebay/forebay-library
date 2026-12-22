@@ -9,8 +9,11 @@ cJSON *routing_reply_step(const char *kind, int status, const char *message);
 cJSON *routing_end_stream_step(const char *message);
 cJSON *routing_call_provider_step(const step_walk *walk);
 
-/** A providerFailure reply carrying the failure's headers fit to forward under a rewritten body. */
-cJSON *routing_provider_failure_step(double status, const cJSON *headers);
+/**
+ * A providerFailure reply for a failure report, carrying its headers fit to forward under a rewritten body, with
+ * `retry-after` the wait the report names when it names one.
+ */
+cJSON *routing_provider_failure_step(const cJSON *failure);
 
 /** A rateLimited reply carrying the walk's last limited headers and its latest reset. */
 cJSON *routing_rate_limited_step(const step_walk *walk);

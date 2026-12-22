@@ -407,6 +407,49 @@ static void a_plain_failure_is_answered_with_end_to_end_headers(void) {
     release_walk(walk);
 }
 
+static void expect_failure_headers(const char *report, uint32_t status, const char *headers, const char *label) {
+    char reply[512];
+    forebay_walk *walk = walk_calling_alpha(label);
+    step_result failed = reported_step(walk, BOTH_RUNNING, report);
+    snprintf(reply, sizeof reply,
+             "{\"kind\":\"reply\",\"reply\":{\"kind\":\"providerFailure\",\"status\":%u,\"headers\":%s}}",
+             (unsigned)status, headers);
+    release_walk(expect_step(&failed, reply, "[]", 0, label));
+    release_walk(walk);
+}
+
+static void a_failures_wait_is_answered_as_retry_after_rounded_up(void) {
+    const char *label = "a_failures_wait_is_answered_as_retry_after_rounded_up";
+    expect_failure_headers("{\"kind\":\"failure\",\"status\":503,\"headers\":{\"x-trace\":\"t\"},"
+                           "\"retryAfterMilliseconds\":210,\"now\":1000}",
+                           503, "{\"x-trace\":\"t\",\"retry-after\":\"1\"}", label);
+    expect_failure_headers("{\"kind\":\"failure\",\"status\":529,\"headers\":{},"
+                           "\"retryAfterMilliseconds\":1500,\"now\":1000}",
+                           529, "{\"retry-after\":\"2\"}", label);
+    expect_failure_headers("{\"kind\":\"failure\",\"status\":500,\"headers\":{},"
+                           "\"retryAfterMilliseconds\":30000,\"now\":1000}",
+                           500, "{\"retry-after\":\"30\"}", label);
+}
+
+static void a_failures_wait_replaces_the_retry_after_its_headers_hold(void) {
+    expect_failure_headers("{\"kind\":\"failure\",\"status\":503,\"headers\":{\"Retry-After\":\"30\"},"
+                           "\"retryAfterMilliseconds\":5000,\"now\":1000}",
+                           503, "{\"retry-after\":\"5\"}",
+                           "a_failures_wait_replaces_the_retry_after_its_headers_hold");
+}
+
+static void a_failure_naming_no_wait_keeps_its_headers(void) {
+    const char *label = "a_failure_naming_no_wait_keeps_its_headers";
+    const char *kept = "{\"retry-after\":\"Fri, 31 Dec 1999 23:59:59 GMT\"}";
+    expect_failure_headers("{\"kind\":\"failure\",\"status\":503,\"headers\":"
+                           "{\"retry-after\":\"Fri, 31 Dec 1999 23:59:59 GMT\"},\"now\":1000}",
+                           503, kept, label);
+    expect_failure_headers("{\"kind\":\"failure\",\"status\":503,\"headers\":"
+                           "{\"retry-after\":\"Fri, 31 Dec 1999 23:59:59 GMT\"},"
+                           "\"retryAfterMilliseconds\":0,\"now\":1000}",
+                           503, kept, label);
+}
+
 static forebay_walk *walk_after_alpha_limited(const char *report, const char *label) {
     forebay_walk *walk = walk_calling_alpha(label);
     step_result next = reported_step(walk, BOTH_RUNNING, report);
@@ -849,6 +892,9 @@ int main(void) {
     a_fallback_serving_is_logged();
     the_last_entry_says_no_entry_is_left();
     a_plain_failure_is_answered_with_end_to_end_headers();
+    a_failures_wait_is_answered_as_retry_after_rounded_up();
+    a_failures_wait_replaces_the_retry_after_its_headers_hold();
+    a_failure_naming_no_wait_keeps_its_headers();
     a_rate_limited_entry_falls_through();
     exhaustion_after_a_limit_answers_rate_limited();
     the_latest_reset_and_the_last_headers_are_kept();

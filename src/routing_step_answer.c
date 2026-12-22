@@ -1,8 +1,14 @@
 #include "routing_step_answer.h"
 
+#include "spisor/allocation.h"
+
+#include <math.h>
+
+#include "ascii_case.h"
 #include "routing_headers.h"
 
 #define MID_STREAM_ERROR_TYPE "api_error"
+#define RETRY_AFTER "retry-after"
 
 cJSON *routing_kind_step(const char *kind) {
     cJSON *step = cJSON_CreateObject();
@@ -60,10 +66,41 @@ cJSON *routing_call_provider_step(const step_walk *walk) {
     return step;
 }
 
-cJSON *routing_provider_failure_step(double status, const cJSON *headers) {
+static void remove_header(cJSON *headers, const char *name) {
+    cJSON *entry = headers->child;
+    while (entry != NULL) {
+        cJSON *next = entry->next;
+        if (ascii_equals_ignoring_case(entry->string, name)) {
+            cJSON_Delete(cJSON_DetachItemViaPointer(headers, entry));
+        }
+        entry = next;
+    }
+}
+
+/** @implNote Rounded up to the header's whole seconds, so a client never comes back before the wait is over. */
+static int set_retry_after(cJSON *headers, double milliseconds) {
+    char *seconds = routing_formatted("%.0f", ceil(milliseconds / 1000));
+    remove_header(headers, RETRY_AFTER);
+    int set = seconds != NULL && cJSON_AddStringToObject(headers, RETRY_AFTER, seconds) != NULL;
+    spisor_memory_release(seconds);
+    return set;
+}
+
+static cJSON *failure_headers(const cJSON *failure) {
+    const cJSON *wait = cJSON_GetObjectItemCaseSensitive(failure, "retryAfterMilliseconds");
+    cJSON *headers = routing_end_to_end_headers(cJSON_GetObjectItemCaseSensitive(failure, "headers"), 1);
+    if (headers != NULL && wait != NULL && wait->valuedouble > 0 && !set_retry_after(headers, wait->valuedouble)) {
+        cJSON_Delete(headers);
+        return NULL;
+    }
+    return headers;
+}
+
+cJSON *routing_provider_failure_step(const cJSON *failure) {
+    double status = cJSON_GetObjectItemCaseSensitive(failure, "status")->valuedouble;
     cJSON *reply = routing_kind_step("providerFailure");
     if (reply == NULL || cJSON_AddNumberToObject(reply, "status", status) == NULL ||
-        !service_add(reply, "headers", routing_end_to_end_headers(headers, 1))) {
+        !service_add(reply, "headers", failure_headers(failure))) {
         cJSON_Delete(reply);
         return NULL;
     }

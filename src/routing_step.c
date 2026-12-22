@@ -172,10 +172,9 @@ static spisor_status read_failure(step_walk *walk, const cJSON *providers, const
         return service_out_of_memory(reply);
     }
     const cJSON *headers = cJSON_GetObjectItemCaseSensitive(report, "headers");
-    double reply_status = cJSON_GetObjectItemCaseSensitive(report, "status")->valuedouble;
     cJSON *answer = cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(outcome, "rateLimited"))
                         ? rate_limited(walk, providers, headers, outcome)
-                        : routing_answer_of(walk, routing_provider_failure_step(reply_status, headers), 0);
+                        : routing_answer_of(walk, routing_provider_failure_step(report), 0);
     cJSON_Delete(outcome);
     return service_answer(answer, reply);
 }

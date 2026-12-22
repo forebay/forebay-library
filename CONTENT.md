@@ -72,7 +72,8 @@ and `output`, the model's output limit from its catalog entry or else the profil
 request naming no maximum takes, since Anthropic's format requires one), end stream (an IR error `event` to write after a stream failed past its first byte), reply or done.
 A reply is `proxyError` 502 once every entry failed, or `apiError` 503 when nothing serves the model after a
 refresh, each with a `message` the wire format encodes; provider failure (`status`, and the `headers`
-`reply_headers` answers for a rewritten body) when a provider fails without rate limiting, sent with the
+`reply_headers` answers for a rewritten body, `retry-after` replaced by the wait the report names, in whole
+seconds rounded up, when it names one) when a provider fails without rate limiting, sent with the
 failure's own body; or rate limited (`headers`, its reset) in place of the 502 once any entry was rate
 limited, carrying the last limited entry's headers and the latest reset any of them named. A report is
 `response`, `streamed`, stream failed (`after_bytes`, `message`), `thrown` (`message`) or `failure`
