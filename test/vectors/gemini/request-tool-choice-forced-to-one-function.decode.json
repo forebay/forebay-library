@@ -37,9 +37,6 @@
       "type": "tool",
       "name": "get_weather"
     },
-    "stream": false,
-    "extensions": {
-      "$gemini.modelIsAbsent": true
-    }
+    "stream": false
   }
 }

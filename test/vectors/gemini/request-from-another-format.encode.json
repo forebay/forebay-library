@@ -69,7 +69,6 @@
     "stream": false
   },
   "output": {
-    "model": "claude-opus-4-8",
     "contents": [
       {
         "role": "user",
@@ -121,7 +120,7 @@
           {
             "name": "get_weather",
             "description": "Get the current weather for a city",
-            "parameters": {
+            "parametersJsonSchema": {
               "type": "object",
               "properties": {
                 "city": {

@@ -188,6 +188,9 @@
           "required": [
             "city"
           ]
+        },
+        "extensions": {
+          "$gemini.parametersIsSchema": true
         }
       }
     ],
@@ -207,7 +210,6 @@
     },
     "stream": false,
     "extensions": {
-      "$gemini.modelIsAbsent": true,
       "$gemini.includeThoughts": true
     }
   }

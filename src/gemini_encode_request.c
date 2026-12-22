@@ -86,13 +86,28 @@ static void set_system(wire_writer *writer, cJSON *wire, const forebay_ir_reques
     wire_set(writer, wire, "systemInstruction", system);
 }
 
+/**
+ * A tool's schema where Google takes it: `parametersJsonSchema` for JSON Schema, `parameters` for the Schema a Gemini
+ * body held there, which are mutually exclusive.
+ *
+ * @implNote A Schema has none of JSON Schema's `$schema` or `additionalProperties`, so a tool of another format sent
+ * as one would be refused for them.
+ */
+static void set_parameters(wire_writer *writer, cJSON *declaration, const forebay_ir_tool *tool) {
+    int is_schema = wire_extension_flag_is_set(tool->extensions, GEMINI_EXTENSION_PARAMETERS_IS_SCHEMA);
+    if (is_schema || (tool->input_schema != NULL && tool->input_schema->kind != SPISOR_VALUE_NULL)) {
+        wire_set_value(writer, declaration, is_schema ? "parameters" : "parametersJsonSchema", tool->input_schema,
+                       "a tool's input_schema");
+    }
+}
+
 static cJSON *encode_declaration(wire_writer *writer, const forebay_ir_tool *tool) {
     cJSON *declaration = wire_new_object(writer);
     wire_set_text(writer, declaration, "name", tool->name);
     if (tool->description != NULL) {
         wire_set_text(writer, declaration, "description", tool->description);
     }
-    wire_set_value(writer, declaration, "parameters", tool->input_schema, "a tool's input_schema");
+    set_parameters(writer, declaration, tool);
     wire_set_extensions(writer, declaration, tool->extensions, GEMINI_EXTENSION_EXTRA);
     return declaration;
 }
@@ -307,10 +322,6 @@ cJSON *gemini_encode_request_object(wire_writer *writer, const forebay_ir_reques
         return NULL;
     }
     cJSON *wire = wire_new_object(writer);
-    if (request->model[0] != '\0' ||
-        !wire_extension_flag_is_set(request->extensions, GEMINI_EXTENSION_MODEL_IS_ABSENT)) {
-        wire_set_text(writer, wire, "model", request->model);
-    }
     wire_set(writer, wire, "contents", encode_contents(writer, request, &names));
     set_system(writer, wire, request);
     set_tools(writer, wire, request);

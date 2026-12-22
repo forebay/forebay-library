@@ -30,10 +30,7 @@
         ]
       }
     ],
-    "stream": false,
-    "extensions": {
-      "$gemini.modelIsAbsent": true
-    }
+    "stream": false
   },
   "output": {
     "contents": [

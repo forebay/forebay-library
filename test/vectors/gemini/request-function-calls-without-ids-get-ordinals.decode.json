@@ -49,9 +49,6 @@
   "output": {
     "model": "",
     "stream": false,
-    "extensions": {
-      "$gemini.modelIsAbsent": true
-    },
     "messages": [
       {
         "role": "assistant",

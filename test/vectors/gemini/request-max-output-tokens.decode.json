@@ -29,9 +29,6 @@
       }
     ],
     "maxTokens": 16,
-    "stream": false,
-    "extensions": {
-      "$gemini.modelIsAbsent": true
-    }
+    "stream": false
   }
 }

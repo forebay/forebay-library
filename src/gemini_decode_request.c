@@ -7,12 +7,14 @@
 #include "wire_read.h"
 
 /**
- * $modelIsAbsent, $systemInstructionExtra, $toolsExtra, $toolsLayout, $toolConfigExtra, $includeThoughts or its
- * absence, $thinkingConfigExtra, $generationConfigExtra, $emptyGenerationConfig and $snakeCase.
+ * $systemInstructionExtra, $toolsExtra, $toolsLayout, $toolConfigExtra, $includeThoughts or its absence,
+ * $thinkingConfigExtra, $generationConfigExtra, $emptyGenerationConfig and $snakeCase.
  */
-#define REQUEST_TRANSLATOR_KEYS 10
+#define REQUEST_TRANSLATOR_KEYS 9
 /** $roleIsAbsent or $roleRaw, and $partsIsAbsent. */
 #define MESSAGE_TRANSLATOR_KEYS 2
+/** $parametersIsSchema. */
+#define DECLARATION_TRANSLATOR_KEYS 1
 /** $modeRaw or its absence, $allowedFunctionNames and $functionCallingConfigExtra. */
 #define CHOICE_TRANSLATOR_KEYS 3
 
@@ -20,6 +22,7 @@ static const char *const REQUEST_READ[] = {"model", "contents", "systemInstructi
                                            "generationConfig"};
 static const char *const SYSTEM_READ[] = {"parts"};
 static const char *const DECLARATION_READ[] = {"name", "description", "parameters"};
+static const char *const JSON_SCHEMA_DECLARATION_READ[] = {"name", "description", "parametersJsonSchema"};
 static const char *const TOOL_CONFIG_READ[] = {"functionCallingConfig"};
 static const char *const ANY_CONFIG_READ[] = {"mode", "allowedFunctionNames"};
 static const char *const CONFIG_READ[] = {"mode"};
@@ -101,13 +104,23 @@ static void decode_system(wire_reader *reader, const cJSON *system, forebay_ir_r
                unread_of(reader, system, WIRE_KEYS_OF(SYSTEM_READ)));
 }
 
+/** A declaration's schema: `parameters`, a Schema and noted as one, else `parametersJsonSchema`, which is JSON Schema. */
 static void decode_declaration(wire_reader *reader, const cJSON *declaration, forebay_ir_tool *tool) {
-    const cJSON *parameters = wire_member(declaration, "parameters");
+    const cJSON *schema = wire_member(declaration, "parameters");
+    const cJSON *parameters = schema != NULL ? schema : wire_member(declaration, "parametersJsonSchema");
+    wire_extension_list extensions;
+    wire_extensions_begin(reader, &extensions, DECLARATION_TRANSLATOR_KEYS, (size_t)cJSON_GetArraySize(declaration));
     tool->name = wire_copy_text(reader, wire_string_or_empty(wire_member(declaration, "name")));
     tool->description = wire_copy_text(reader, wire_string(wire_member(declaration, "description")));
     tool->input_schema = parameters == NULL || cJSON_IsNull(parameters) ? wire_null_value()
                                                                          : wire_copy_value(reader, parameters);
-    tool->extensions = unread_of(reader, declaration, WIRE_KEYS_OF(DECLARATION_READ));
+    if (schema != NULL) {
+        wire_extensions_put_flag(reader, &extensions, GEMINI_EXTENSION_PARAMETERS_IS_SCHEMA);
+        wire_extensions_put_unconsumed(reader, &extensions, declaration, WIRE_KEYS_OF(DECLARATION_READ));
+    } else {
+        wire_extensions_put_unconsumed(reader, &extensions, declaration, WIRE_KEYS_OF(JSON_SCHEMA_DECLARATION_READ));
+    }
+    tool->extensions = wire_extensions_finish(reader, &extensions);
 }
 
 static const cJSON *declarations_of(const cJSON *entry) {
@@ -348,9 +361,6 @@ static void decode_members(wire_reader *reader, const cJSON *root, int snake_cas
     }
     const char *model = wire_string(wire_member(root, "model"));
     request->model = wire_copy_text(reader, model == NULL ? "" : model);
-    if (model == NULL) {
-        wire_extensions_put_flag(reader, &extensions, GEMINI_EXTENSION_MODEL_IS_ABSENT);
-    }
     decode_contents(reader, wire_list(wire_member(root, "contents")), request);
     decode_system(reader, wire_map(wire_member(root, "systemInstruction")), request, &extensions);
     const cJSON *tools = wire_list(wire_member(root, "tools"));

@@ -1,0 +1,61 @@
+{
+  "direction": "decodeRequest",
+  "input": {
+    "contents": [
+      {
+        "role": "user",
+        "parts": [
+          {
+            "text": "hi"
+          }
+        ]
+      }
+    ],
+    "tools": [
+      {
+        "functionDeclarations": [
+          {
+            "name": "f",
+            "parameters": {
+              "type": "OBJECT"
+            },
+            "parametersJsonSchema": {
+              "type": "object"
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "output": {
+    "model": "",
+    "messages": [
+      {
+        "role": "user",
+        "content": [
+          {
+            "kind": "text",
+            "text": "hi"
+          }
+        ]
+      }
+    ],
+    "tools": [
+      {
+        "name": "f",
+        "inputSchema": {
+          "type": "OBJECT"
+        },
+        "extensions": {
+          "$gemini.parametersIsSchema": true,
+          "$gemini.extra": {
+            "parametersJsonSchema": {
+              "type": "object"
+            }
+          }
+        }
+      }
+    ],
+    "stream": false
+  }
+}

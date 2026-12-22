@@ -21,7 +21,6 @@
       }
     ],
     "extensions": {
-      "$gemini.modelIsAbsent": true,
       "$gemini.toolsLayout": [
         {
           "declarations": -1
@@ -48,7 +47,7 @@
         "functionDeclarations": [
           {
             "name": "f",
-            "parameters": {}
+            "parametersJsonSchema": {}
           }
         ]
       }

@@ -206,6 +206,10 @@ stream an image or a part of no stream shape arrives as a whole block, an error 
 after the finish reason or a stream that ends before one is an error event, and the usage of every frame is merged. It
 shares `stop_reason_map`, `usage_map`, `body_read` and `event_feed` with `openai`.
 
+A tool's schema is JSON Schema in the IR and goes into `parametersJsonSchema`, the member Google's `FunctionDeclaration`
+takes JSON Schema in; `parameters` takes Google's own `Schema`, which has no `$schema` and no `additionalProperties`, and
+is written only for a schema a Gemini body held there. A written body never names the model: Google's REST path does.
+
 `test/vectors/gemini/` holds every case of the translator's JUnit and TypeScript suites as a vector, and one or more for
 each fix; `gemini_test` and `gemini_out_of_memory_test` run them as `openai`'s do.
 

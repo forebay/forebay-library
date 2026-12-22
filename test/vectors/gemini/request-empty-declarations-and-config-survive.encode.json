@@ -16,7 +16,6 @@
     "stream": false,
     "tools": [],
     "extensions": {
-      "$gemini.modelIsAbsent": true,
       "$gemini.toolsLayout": [
         {
           "declarations": 0
