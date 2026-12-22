@@ -1,0 +1,45 @@
+{
+  "source": "a slot no tier names keeps the case it was stored in",
+  "function": "resolve",
+  "argument": {
+    "profile": {
+      "tierSourceProvider": "source",
+      "tierOrder": [
+        "opus",
+        "sonnet",
+        "haiku",
+        "fable"
+      ],
+      "tierFallback": [
+        "opus",
+        "sonnet",
+        "haiku"
+      ],
+      "tierRegex": "^claude-([a-z]+)-\\d"
+    },
+    "map": {
+      "Fable": [
+        {
+          "provider": "b",
+          "model": "n",
+          "name": "n",
+          "derived": false
+        }
+      ],
+      "default": []
+    },
+    "models": {},
+    "requestedModel": "claude-fable-5"
+  },
+  "result": {
+    "chain": [
+      {
+        "provider": "b",
+        "model": "n",
+        "name": "n",
+        "derived": false
+      }
+    ],
+    "notices": []
+  }
+}

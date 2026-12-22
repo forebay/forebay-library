@@ -24,7 +24,7 @@
  */
 
 #define IR_DOCUMENT_COUNT 27
-#define ANTHROPIC_VECTOR_COUNT 54
+#define ANTHROPIC_VECTOR_COUNT 57
 
 static void expect_same(const cJSON *expected, const cJSON *written, const char *label) {
     cJSON *written_form = ir_json_schema_form(written);

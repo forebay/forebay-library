@@ -40,6 +40,9 @@ void routing_walk_remember_limit(step_walk *walk, const cJSON *headers, double r
 
 void routing_walk_discard(step_walk *walk);
 
+/** The model the request asked for, or `the request` for one naming none, as a sentence names it. */
+const char *routing_walk_asked_for(const step_walk *walk);
+
 const char *routing_walk_entry_member(const step_walk *walk, int index, const char *name);
 
 /** Reads a walk routing.step answered into walk; answers 0 when memory runs out. */

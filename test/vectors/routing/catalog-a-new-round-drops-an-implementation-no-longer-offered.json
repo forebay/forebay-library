@@ -199,6 +199,9 @@
           "small": [],
           "default": [
             "alpha/large-1"
+          ],
+          "$routing.gone": [
+            "beta/small-2"
           ]
         },
         "entries": [

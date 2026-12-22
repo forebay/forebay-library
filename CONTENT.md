@@ -16,9 +16,11 @@ and answers, and every refusal; this file says what they decide. No JSON crosses
 `forebay.provider`, whose description is `forebay_provider_definition_description`, generated from
 `include/forebay/provider.h`. A provider plugin implements it: `models` answers its catalog entry (its models with
 their limits, its ranking and its default model), `handle` serves an IR request as a whole response, an upstream
-failure, a stream or the message of a call that got no upstream response (which a proxy reports to `step` as thrown), and `next` reads that stream event by event to its end or to the message of its failure, and `cancel` ends the call a
-`handle` argument's `token` named (an unknown token is a no-op); `models`,
-`handle` and `next` may block. Every header that includes `definition.h` declares a definition: with a
+failure, a stream or the message of a call that got no upstream response (which a proxy reports to `step` as thrown), and
+`next` reads that stream event by event to its end or to the message of its failure. `cancel`, from any thread, ends the
+call a `handle` argument's `token` named: its upstream request and the stream it answered, so a waiting `next` soon
+returns a failure. The token is valid until that stream is released, or until `handle` returns when it answers none; after
+that, and for an unknown token, a cancel does nothing. `models`, `handle` and `next` may block. Every header that includes `definition.h` declares a definition: with a
 `forebay_<id>_definition_of` getter it is a service, and without one it is the contract `forebay.<id>`.
 
 An operation takes the `context` and, when it reads anything, a size-prefixed argument struct; it fills the
@@ -42,8 +44,8 @@ model map a slot per tier and the default, each served by `forebay_assignment`s 
 | operation | decides |
 | --- | --- |
 | `tiers` | the tiers: `tier_regex` group 1 over the tier source's ranking, ordered by `tier_order`, unknown last |
-| `model_map` | the map stored in the user's settings, its entries kept, healed within their provider, or derived, and whether it healed; a stored map of any shape but spisor/library's `include/spisor/model_map.h` (an object of tiers to lists of `{provider, model, name?}`) is refused naming the slot at fault, never reshaped |
-| `resolve` | the chain and its notices for a requested model: exact id, tier keyword, an offered model, then the default |
+| `model_map` | the map stored in the user's settings, its entries kept, healed within their provider, or derived, and whether it healed; every stored slot stays, one no tier names too, found whatever the case of its letters, and one whose models the catalog dropped heals inside its provider or stays as stored; a stored map of any shape but spisor/library's `include/spisor/model_map.h` (an object of tiers to lists of `{provider, model, name?}`) is refused naming the slot at fault, never reshaped, and so is a slot no id can be matched to: one with no name, with a space at an end, stored twice in two cases, or under a `$routing.` name |
+| `resolve` | the chain and its notices for a requested model: exact id, the slot whose name the id contains (one the user filled before a derived one, then the longest name), an offered model, then the default |
 | `outcome` | whether a response was rate limited (on 429) and its reset: the retry hint in milliseconds when given, else the `retry-after` header in seconds |
 | `step` | the next thing a proxy plugin does for one request, the log lines to write, and the walk to hand back with the report of what happened |
 | `pass_through` | the target (the request path appended to the upstream's origin and path, trailing slashes dropped) and the request headers without the hop-by-hop set, `host` and `content-length`, and without an `authorization` equal to the placeholder, then `host` (with the port only when the upstream names one) and `content-length` set; a relative, non-http(s) or userinfo-carrying upstream, and a path not starting with `/`, are refused |
@@ -53,7 +55,7 @@ model map a slot per tier and the default, each served by `forebay_assignment`s 
 | `port` | the port and the loopback address for an integer 1 to 65535; else a refusal that the setting is no port, or, given a listen failure, that the port cannot be listened on |
 | `failure` | the reply: for an unreachable upstream a 502 `proxyError` naming the upstream's origin (scheme, host and port) and the detail, an unusable upstream refused as `pass_through` refuses it; for a failed request a 500 `proxyError` whose message is the detail, with a `warn` line `a request failed: <detail>` |
 | `model_entries` | every model id the catalog serves, once as the first provider offers it, with its name (the id when the catalog names none) and each limit the model's or the profile's default; the tier members are not read, so a profile with no tiers lists every model |
-| `catalog` | what a host does about an event of its providers' catalog, so it keeps only the timers, the asks and the models: a change always starts a new round, superseding an open one: a change of providers (their ordered list, a reordering included), and a read whose list changed, ask every provider within `limits`' budget whether or not a round is open, and a late answer of the superseded round from a provider the new round does not ask is dropped; every request that wants the catalog sends a read, which otherwise waits while a round is open and else reads the catalog as it stands; the periodic refresh asks unless a round is open, which it waits for; a request finding no model does the same, but asks nothing within `limits`' interval of the last round's start; a failed ask keeps the provider's last models with the `warn` line `a provider answered no models: <message>`; an answer after its round closed, and a closed round, re-derive the model map; an answer from an implementation the current round did not ask is dropped (a failure of it still warned); a request that asked or waits reads the catalog only after the round's close and its re-derivation; a failed derivation keeps the last map with the `warn` line `the model map could not be derived, so routing keeps the last one: <message>` |
+| `catalog` | what a host does about an event of its providers' catalog, so it keeps only the timers, the asks and the models: a change always starts a new round, superseding an open one: a change of providers (their ordered list, a reordering included), and a read whose list changed, ask every provider within `limits`' budget whether or not a round is open, and a late answer of the superseded round from a provider the new round does not ask is dropped; every request that wants the catalog sends a read, which otherwise waits while a round is open and else reads the catalog as it stands; the periodic refresh asks unless a round is open, which it waits for; a request finding no model does the same, but asks nothing within `limits`' interval of the last round's start; a failed ask keeps the provider's last models with the `warn` line `a provider answered no models: <message>`; an answer after its round closed, and a closed round, re-derive the model map; an answer from an implementation the current round did not ask is dropped (a failure of it still warned); a request that asked or waits reads the catalog only after the round's close and its re-derivation; a failed derivation, which then fails always, leaves no map, with the `warn` line `the model map could not be derived, so every model is refused: <message>` |
 | `notices` | whether a host shows a step's notice: a ledger the host opens and may ask from any thread answers a notice of one kind for one model as due at most once in 60000 milliseconds of the host's clock, recording it when due, and as due again when that clock went back past its record; it keeps 256 kinds and models, forgetting the earliest, and a notice it cannot record is not due |
 
 A refusal answers REFUSED with the refusal saying what to repair. Windows has no `regcomp`, so one matcher
@@ -66,12 +68,13 @@ profile never serves it.
 `step` walks a request's chain without ever calling into the plugin: the plugin performs each step,
 reports what happened, and hands back the walk it was given, an opaque `forebay_walk` the library owns, present
 exactly when a report is expected. A walk never changes once answered, so it may be handed back more than once
-and from any thread, and `release_walk` frees it only after every step it was handed to has returned. A step is pass through (no provider runs, or the request decoded as a pass-through),
-refresh models (the chain is empty and the call was not `refreshed`), call provider (`provider`, `model`,
+and from any thread, and `release_walk` frees it only after every step it was handed to has returned. A step is pass through (the request decoded as a pass-through, or a bare session, below),
+refresh models (nothing that runs serves the model, more may be found, and the call was not `refreshed`), estimate
+tokens (a count of tokens for a model that is served, no provider's contract having one), call provider (`provider`, `model`,
 and `output`, the model's output limit from its catalog entry or else the profile's `default_output`, which a
 request naming no maximum takes, since Anthropic's format requires one), end stream (an IR error `event` to write after a stream failed past its first byte), reply or done.
 A reply is `proxyError` 502 once every entry failed, or `apiError` 503 when nothing serves the model after a
-refresh, each with a `message` the wire format encodes; provider failure (`status`, and the `headers`
+refresh, or when no provider that would serve it runs, naming them, or an invalid request 400 for a prompt no provider takes, each with a `message` the wire format encodes; provider failure (`status`, and the `headers`
 `reply_headers` answers for a rewritten body, `retry-after` replaced by the wait the report names, in whole
 seconds rounded up, when it names one) when a provider fails without rate limiting, sent with the
 failure's own body; or rate limited (`headers`, its reset) in place of the 502 once any entry was rate
@@ -85,6 +88,18 @@ and `healed` as the first step's resolve lists them, `fallback` when an entry af
 `rate_limited` when the request is refused as rate limited. A step answering refresh models raises no resolve
 notice, since the refresh may find the model offered; `healed` is not raised when the model serving is the one the
 request names.
+**A prompt goes upstream only from a bare session: the user mapped no model, and no provider runs, was offered without
+answering, or left since the catalog was opened.** In any other the upstream is a vendor the user may not have chosen for
+it, so a model no running provider serves is a 503 that names the provider and every way out: start it, map the model to
+another or remove its slot, and restart, since the gone providers are kept in memory and a host reads the map once.
+Routing's own fallback comes first, the chain's other entries and a default that runs. A provider that has not answered
+which models it serves is told apart from one that does not run, after one refresh, by the answer's words; it has no name
+before its first answer, which is where the contract gives one, so without a slot the answer names none. While the stored
+map cannot be read every prompt is a 503 saying why. What a step reads this from are slots `catalog_read` answers after
+the map's, which serve no request: `$routing.gone` (the models of each provider that left, until one of its name answers
+again), `$routing.unanswered` and `$routing.unreadable`. A host hands the slots on as they come and says in `operation`
+what the request is: a message, a count of tokens, or another prompt, as a batch is, which only a bare session lets pass. A
+catalog whose implementations are none, at its first event or after the last one left, warns once that no provider runs.
 The step argument gives the login command and settings file the 503 names. The hop-by-hop set is one policy for both directions: `connection`, `keep-alive`, `proxy-connection`,
 `transfer-encoding`, `upgrade`, `te`, `trailer`, every name starting `proxy-` and every name the `connection`
 header lists, all compared ignoring case.
@@ -112,7 +127,7 @@ provider. Time and randomness are arguments (`now`, `random` in [0, 1)).
 | `has_capacity` | whether any pool has a remaining fraction above 0 |
 
 Backoff is `floor(raw / 2 + random * raw / 2)` with `raw = min(maxMilliseconds, baseMilliseconds * 2^attempt)`;
-`random` defaults to 0.5. An `error` on a lane that holds an active reset changes nothing, and no `error` or `rate-limited` report shortens a cooldown already running, and a
+`random` defaults to 0.5. An `error` on a lane that holds an active reset changes nothing, and no report shortens a cooldown already running, a success among them, since it can only be of a request sent before the limit, and a
 `rate-limited` report with no lane becomes an account-wide cooldown, because selection only reads a lane's
 reset for a named lane.
 
@@ -148,8 +163,8 @@ line, a frame or a CRLF. A feed that runs out of memory leaves its handle as it 
 | operation | does |
 | --- | --- |
 | `stream_decoder_open`, `release_stream_decoder` | a new decoder, answered into the caller's empty handle (a NULL handle or one already set is refused MALFORMED); freeing one, NULL doing nothing |
-| `stream_decode` | a piece of SSE text to the events of the frames it completed, as the translator's decoder reads them: a line ends at LF with one CR before it dropped, a frame at a blank line, its `data:` lines joined; comments, other fields, `ping`, frames of another type or of no JSON and deltas of another type yield nothing; a message delta keeps its stop sequence in `$stopSequenceRaw` |
-| `stream_decode_finish` | a last piece, then the end: an unterminated last line and last frame yield as complete ones; a stream that by then had neither a `message_stop` nor an error frame ends in an error event, so one that was cut, is empty or is no event stream never reads as a complete answer; the decoder is left empty for a new stream |
+| `stream_decode` | a piece of SSE text to the events of the frames it completed, as the translator's decoder reads them: a line ends at LF with one CR before it dropped, a frame at a blank line, its `data:` lines joined, a byte order mark before the first left out; comments, other fields, `ping`, frames of another type or of no JSON and deltas of another type yield nothing; a message delta keeps its stop sequence in `$stopSequenceRaw` |
+| `stream_decode_finish` | a last piece, then the end: an unterminated last line and last frame yield as complete ones; a stream that by then had neither a `message_stop` nor an error frame ends in a message stop when it had given its stop reason, else in an error event, so one that was cut, is empty or is no event stream never reads as a complete answer; the decoder is left empty for a new stream |
 | `stream_encoder_open`, `release_stream_encoder` | a new encoder, answered as a decoder is; freeing one |
 | `stream_encode`, `stream_encode_finish` | IR events to SSE text, `event:`, `data:` and a blank line each, with the translator's defaults for what an event leaves out; an event of a kind the header does not name is refused MALFORMED |
 
@@ -167,7 +182,12 @@ Four operations write the proxy's own replies; the first three answer a `forebay
 | `model_listing` | the entries `routing.model_entries` answered, in order, to the `/v1/models` body: each entry as it is, `display_name` its name, `created_at` fixed, `max_input_tokens` and `max_tokens` its limits when it has them, in `data` with `first_id`, `last_id` and `has_more`; which models are listed, under which names and with which limits is routing's decision, never this one's |
 | `model_lookup`, `release_model_lookup` | the same entries and a URL-decoded id to the first entry the id names (`found` 1, answer 200) or the `not_found_error` body (`found` 0, answer 404) |
 | `rate_limit_reply`, `release_reply` | an upstream's own 429 (its headers, the latest reset, the clock's `now`, and the caller's zone name and its `offset_minutes` at the reset, since C does no zone lookup) to a `forebay_anthropic_reply_answer`: status 429, the upstream headers less `content-encoding`, `content-length` and the two `x-hub-` ones, the reset the latest of `reset_at` and the one `reset_time` reads from the upstream headers, `content-type`, `retry-after` (whole seconds to the reset, rounded up, else 60), and `anthropic-ratelimit-unified-status` and `-reset` when the upstream sent none, with the `rate_limit_error` body naming `h:mm AM` and the zone, or `try again later` for a reset not after `now` |
-| `route_request`, `release_route` | a method and a path to what the proxy does with the request: `messages` for a POST to `/v1/messages`, `modelList` for a GET to `/v1/models` or `/v1/models/`, `modelLookup` with the id for a GET to `/v1/models/<id>`, else `passThrough`; the method is compared ignoring case and a query is cut off. It lives here and not in `routing` because the paths are Anthropic wire names |
+| `route_request`, `release_route` | a method and a path to what the proxy does with the request: `messages` for a POST to `/v1/messages`, `modelList` for a GET to `/v1/models` or `/v1/models/`, `modelLookup` with the id for a GET to `/v1/models/<id>`, `countTokens` for a POST to `/v1/messages/count_tokens`, `otherPrompt` for what else carries a prompt or may (batches, any other write below `/v1`, a path that climbs), else `passThrough`; the method is compared ignoring case, a query is cut off, and all but the model paths are read as an upstream may read them: escapes decoded, a backslash as a slash, empty and `.` segments left out. It lives here and not in `routing` because the paths are Anthropic wire names |
+
+`estimate_tokens` answers a `/v1/messages/count_tokens` body from the request's text alone, for a caller that keeps the
+prompt from the vendor whose tokenizer would count it. It comes out high on purpose, since a count that is too low lets a
+context overflow: 58 and 769 for the two requests Anthropic's documentation counts as 14 and 403. A document counts a token
+for each character of its base64, which for a scan is far too high, and one named by a URL or a file id only 4800.
 
 `reset_time` is the one reading of when an upstream reply's limit resets, which `rate_limit_reply` uses and a
 provider calls rather than reading the headers itself: a header value, trimmed, that is `+?[0-9]+(.[0-9]+)?` seconds
@@ -175,9 +195,9 @@ above zero; the latest of `anthropic-ratelimit-unified-5h-reset` and `anthropic-
 seconds, else `now` plus `retry-after`, each times 1000 and truncated, the fraction read exactly in decimal; nothing
 past 2^53 milliseconds. Its `forebay_anthropic_reset_answer` owns nothing and has no release.
 
-`test/vectors/anthropic/` holds the translator's vectors, copied unchanged, and the `rate-limit-*`, `reset-time-*`, `decode-*`, `route-*`, `envelope-*` and `reply-*` ones of the operations the proxy needs beside them;
+`test/vectors/anthropic/` holds the translator's vectors, copied unchanged, and the `rate-limit-*`, `reset-time-*`, `decode-*`, `route-*`, `estimate-*`, `envelope-*` and `reply-*` ones of the operations the proxy needs beside them;
 `anthropic_test` runs every `request-*` and `response-*` one in both directions through the definition, each `rate-limit-*`
-one through `rate_limit_reply`, each `reset-time-*` one through `reset_time`, each `decode-*` one through `decode_request` with its headers, each `route-*` one through `route_request`, each `envelope-*` one through `error_envelope`, each `reply-*` one through its direction with the reply its answer names, `anthropic_stream_test` every `stream-*` one, a decode
+one through `rate_limit_reply`, each `reset-time-*` one through `reset_time`, each `decode-*` one through `decode_request` with its headers, each `route-*` one through `route_request`, each `estimate-*` one through `estimate_tokens`, each `envelope-*` one through `error_envelope`, each `reply-*` one through its direction with the reply its answer names, `anthropic_stream_test` every `stream-*` one, a decode
 also split in two at every byte and fed a byte at a time, and `anthropic_out_of_memory_test` fails each allocation of
 every vector, singly and from that one on.
 ## The openai service

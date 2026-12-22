@@ -1,5 +1,5 @@
 {
-  "source": "AccountManagerTest.reportSuccess_clearsCooldownAndBumpsLastUsed",
+  "source": "AccountManagerTest.reportSuccess_clearsCooldownAndBumpsLastUsed, its cooldown over by then",
   "before": {
     "version": 1,
     "accounts": [
@@ -7,7 +7,7 @@
         "id": "acc1",
         "label": "acc1",
         "enabled": true,
-        "coolingDownUntil": 1060000,
+        "coolingDownUntil": 990000,
         "cooldownReason": "boom"
       }
     ],

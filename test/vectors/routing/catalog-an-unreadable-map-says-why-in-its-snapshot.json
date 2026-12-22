@@ -1,0 +1,81 @@
+{
+  "source": "with no map to keep, the snapshot says why there is none, so a step refuses instead of reading none as nothing mapped",
+  "function": "catalog",
+  "argument": {
+    "open": {
+      "now": 0,
+      "profile": {
+        "defaultContext": 1000,
+        "defaultOutput": 100,
+        "tierSourceProvider": "source",
+        "tierOrder": [
+          "large",
+          "small"
+        ],
+        "tierFallback": [
+          "large",
+          "small"
+        ],
+        "tierRegex": "^([a-z]+)-\\d"
+      },
+      "settings": {
+        "routing": {
+          "modelMap": {
+            "large": "alpha"
+          }
+        }
+      }
+    },
+    "events": [
+      {
+        "event": "read",
+        "now": 0,
+        "implementations": []
+      },
+      {
+        "event": "snapshot"
+      }
+    ]
+  },
+  "result": {
+    "open": [
+      {
+        "set": "period",
+        "round": 0,
+        "due": 3600000
+      }
+    ],
+    "events": [
+      {
+        "ask": {
+          "round": 1,
+          "implementations": [],
+          "budgetMilliseconds": 2000
+        },
+        "released": [
+          1
+        ],
+        "log": [
+          {
+            "level": "warn",
+            "message": "no provider is running: a request goes to the upstream only while the user mapped no model and no provider was offered since the start, and is answered with an error otherwise"
+          },
+          {
+            "level": "warn",
+            "message": "the model map could not be derived, so every model is refused: the stored model map routing.modelMap holds large as no list of {provider, model, name}"
+          }
+        ]
+      },
+      {
+        "implementations": [],
+        "providers": [],
+        "map": {
+          "$routing.unreadable": [
+            "/the stored model map routing.modelMap holds large as no list of {provider, model, name}"
+          ]
+        },
+        "entries": []
+      }
+    ]
+  }
+}

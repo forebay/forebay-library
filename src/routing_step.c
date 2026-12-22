@@ -7,6 +7,7 @@
 
 #include "routing_outcome.h"
 #include "routing_resolve.h"
+#include "routing_session.h"
 #include "routing_step_answer.h"
 #include "routing_step_output.h"
 
@@ -27,11 +28,6 @@ static const char *what_follows(const step_walk *walk) {
                                                                : "so the next chain entry serves";
 }
 
-/** The model the request asked for, or `the request` for one naming none, as a notice's sentence names it. */
-static const char *asked_for(const step_walk *walk) {
-    return walk->requested[0] == '\0' ? "the request" : walk->requested;
-}
-
 static int is_running(const cJSON *providers, const char *provider) {
     const cJSON *id = NULL;
     cJSON_ArrayForEach(id, providers) {
@@ -47,7 +43,7 @@ static cJSON *exhausted(step_walk *walk) {
         if (!routing_walk_notice(walk, "rate_limited",
                                  "A rate limit stopped %s and no other model could serve it, so the request is "
                                  "refused until the limit resets.",
-                                 asked_for(walk))) {
+                                 routing_walk_asked_for(walk))) {
             return NULL;
         }
         return routing_answer_of(walk, routing_rate_limited_step(walk), 0);
@@ -60,7 +56,7 @@ static cJSON *exhausted(step_walk *walk) {
 }
 
 static int skip_missing(step_walk *walk, int index) {
-    char *message = routing_formatted("no running plugin provides %s, which the model map names for %s",
+    char *message = routing_formatted("no running plugin provides %s, which routing chose to serve %s",
                                       routing_walk_entry_member(walk, index, "provider"),
                                       routing_walk_entry_member(walk, index, "model"));
     return routing_walk_remember_failure(walk, message) && routing_walk_log(walk, "warn", "%s", walk->failure);
@@ -83,7 +79,7 @@ static cJSON *next_entry(step_walk *walk, const cJSON *providers, int from) {
 
 /** What a fallback notice says the first entry could not serve: `the request` when that names the entry's model. */
 static const char *fallen_from(const step_walk *walk, const char *first) {
-    return strcmp(walk->requested, first) == 0 ? "the request" : asked_for(walk);
+    return strcmp(walk->requested, first) == 0 ? "the request" : routing_walk_asked_for(walk);
 }
 
 /** @implNote Names each entry's provider too, since a chain may name one model at two providers. */
@@ -253,7 +249,7 @@ static int raise_resolve_notice(step_walk *walk, const char *kind) {
         return routing_walk_notice(walk, kind,
                                    "Routing picked %s to serve %s, since the model map holds no choice for it that "
                                    "is still offered.",
-                                   routing_walk_entry_member(walk, 0, "model"), asked_for(walk));
+                                   routing_walk_entry_member(walk, 0, "model"), routing_walk_asked_for(walk));
     }
     if (cJSON_GetArraySize(walk->chain) == 0) {
         return routing_walk_notice(walk, kind, "No provider offers %s, and no default model is set to serve it.",
@@ -283,36 +279,83 @@ static int raise_resolve_notices(step_walk *walk, const cJSON *notices) {
     return 1;
 }
 
-static int is_refresh_due(const step_walk *walk, const service_call *call) {
-    return cJSON_GetArraySize(walk->chain) == 0 &&
-           !cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(call->argument, "refreshed"));
+/**
+ * @implNote A model nothing serves is asked for again once: a login after the last refresh offers models the snapshot
+ * lacks, and a provider that has not answered may have by then.
+ */
+static int is_refresh_due(const step_walk *walk, const routing_session *session, const service_call *call) {
+    int may_find_more = session->is_unanswered ||
+                        (cJSON_GetArraySize(walk->chain) == 0 && cJSON_GetArraySize(session->providers) > 0);
+    return may_find_more && !cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(call->argument, "refreshed"));
+}
+
+static int is_operation(const service_call *call, const char *name) {
+    const cJSON *request = cJSON_GetObjectItemCaseSensitive(call->argument, "request");
+    const char *operation = cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(request, "operation"));
+    return operation != NULL && strcmp(operation, name) == 0;
+}
+
+/** Refuses the model naming the `absent` providers, logging what the client is told. */
+static cJSON *refuse_unserved(step_walk *walk, const routing_session *session, const cJSON *absent,
+                              const cJSON *wording) {
+    cJSON *step = routing_unserved_step(session, walk, absent, wording);
+    const cJSON *reply = cJSON_GetObjectItemCaseSensitive(step, "reply");
+    if (step == NULL || !routing_walk_log(walk, "warn", "refused: %s",
+                                          cJSON_GetObjectItemCaseSensitive(reply, "message")->valuestring)) {
+        cJSON_Delete(step);
+        return NULL;
+    }
+    return routing_answer_of(walk, step, 0);
+}
+
+/** Answers a model no running provider serves, once a refresh is not due or was no help. */
+static cJSON *unserved(step_walk *walk, const routing_session *session, const cJSON *notices, const cJSON *wording) {
+    cJSON *absent = routing_absent_providers(session, walk);
+    cJSON *answer = NULL;
+    if (absent != NULL && (absent->child != NULL || session->is_unanswered ||
+                           cJSON_GetArraySize(session->providers) == 0)) {
+        answer = refuse_unserved(walk, session, absent, wording);
+    } else if (absent != NULL && raise_resolve_notices(walk, notices)) {
+        answer = routing_answer_of(walk, no_model_step(walk, session->providers, wording), 0);
+    }
+    cJSON_Delete(absent);
+    return answer;
+}
+
+/** @implNote No provider's contract counts tokens, so the caller estimates them and no prompt leaves for a count. */
+static cJSON *estimated(step_walk *walk) {
+    if (!routing_walk_log(walk, "info", "the tokens of a request for %s are estimated here, since no provider counts them",
+                          routing_walk_asked_for(walk))) {
+        return NULL;
+    }
+    return routing_answer_of(walk, routing_kind_step("estimateTokens"), 0);
 }
 
 /**
- * @implNote An empty chain is answered with a refresh first, since a login after the last refresh offers
- * models the snapshot lacks; only an empty chain after that refresh is refused. A refresh step raises no resolve
- * notice: the refresh may find the model offered, and the ledger would hold back the true notice that follows.
+ * @implNote A refresh step and a refused model raise no resolve notice: the refresh may find the model offered, and the
+ * ledger would hold back the true notice that follows; a refused model is served by nothing a notice could name.
  */
-static cJSON *walk_over(step_walk *walk, const cJSON *resolution, const cJSON *providers, const service_call *call) {
+static cJSON *walk_over(step_walk *walk, const cJSON *resolution, const routing_session *session,
+                        const service_call *call) {
     const cJSON *notices = cJSON_GetObjectItemCaseSensitive(resolution, "notices");
     walk->chain = cJSON_GetObjectItemCaseSensitive(resolution, "chain");
     if (!log_resolve_notices(walk, notices)) {
         return NULL;
     }
-    if (is_refresh_due(walk, call)) {
+    if (routing_session_runs_any(session, walk->chain)) {
+        if (is_operation(call, "countTokens")) {
+            return estimated(walk);
+        }
+        return raise_resolve_notices(walk, notices) ? next_entry(walk, session->providers, 0) : NULL;
+    }
+    if (is_refresh_due(walk, session, call)) {
         return routing_answer_of(walk, routing_kind_step("refreshModels"), 0);
     }
-    if (!raise_resolve_notices(walk, notices)) {
-        return NULL;
-    }
-    if (cJSON_GetArraySize(walk->chain) > 0) {
-        return next_entry(walk, providers, 0);
-    }
-    const cJSON *wording = cJSON_GetObjectItemCaseSensitive(call->argument, "wording");
-    return routing_answer_of(walk, no_model_step(walk, providers, wording), 0);
+    return unserved(walk, session, notices, cJSON_GetObjectItemCaseSensitive(call->argument, "wording"));
 }
 
-static spisor_status routed(const service_call *call, const cJSON *providers, step_walk *walk, service_reply *reply) {
+static spisor_status routed(const service_call *call, const routing_session *session, step_walk *walk,
+                            service_reply *reply) {
     spisor_status status = SPISOR_OK;
     const cJSON *request = cJSON_GetObjectItemCaseSensitive(call->argument, "request");
     const cJSON *model = cJSON_GetObjectItemCaseSensitive(request, "model");
@@ -334,27 +377,51 @@ static spisor_status routed(const service_call *call, const cJSON *providers, st
                                     cJSON_GetObjectItemCaseSensitive(call->argument, "profile"))) {
         status = service_out_of_memory(reply);
     } else {
-        status = service_answer(walk_over(walk, resolution, providers, call), reply);
+        status = service_answer(walk_over(walk, resolution, session, call), reply);
     }
     cJSON_Delete(resolution);
     return status;
 }
 
-/** @implNote With no provider running every request goes upstream undecoded, so it is never resolved. */
-static int is_passed_through(const cJSON *request, const cJSON *providers) {
-    return cJSON_GetArraySize(providers) == 0 ||
-           cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(request, "passThrough"));
+static int is_passed_through(const service_call *call) {
+    return cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(
+        cJSON_GetObjectItemCaseSensitive(call->argument, "request"), "passThrough"));
+}
+
+/**
+ * @implNote Only a bare session sends a prompt upstream: in any other the upstream is a vendor the user may not have
+ * chosen for it.
+ */
+static int is_sent_upstream(const service_call *call, const routing_session *session) {
+    return is_passed_through(call) || routing_session_is_bare(session);
+}
+
+static int is_routed(const service_call *call, const routing_session *session) {
+    return !is_sent_upstream(call, session) && session->unreadable == NULL && !is_operation(call, "otherPrompt");
+}
+
+/** The step of a request no model is resolved for. */
+static cJSON *unrouted_step(const service_call *call, const routing_session *session) {
+    if (is_sent_upstream(call, session)) {
+        return routing_kind_step("passThrough");
+    }
+    if (session->unreadable != NULL) {
+        return routing_unreadable_step(session, cJSON_GetObjectItemCaseSensitive(call->argument, "wording"));
+    }
+    return routing_kept_prompt_step();
 }
 
 static spisor_status start_walk(const service_call *call, const cJSON *providers, service_reply *reply) {
     spisor_status status = SPISOR_OK;
+    routing_session session =
+        routing_session_of(cJSON_GetObjectItemCaseSensitive(call->argument, "map"), providers);
     step_walk walk = {0};
     if (!routing_walk_start(&walk)) {
         status = service_out_of_memory(reply);
-    } else if (is_passed_through(cJSON_GetObjectItemCaseSensitive(call->argument, "request"), providers)) {
-        status = service_answer(routing_answer_of(&walk, routing_kind_step("passThrough"), 0), reply);
+    } else if (is_routed(call, &session)) {
+        status = routed(call, &session, &walk, reply);
     } else {
-        status = routed(call, providers, &walk, reply);
+        status = service_answer(routing_answer_of(&walk, unrouted_step(call, &session), 0), reply);
     }
     routing_walk_discard(&walk);
     return status;

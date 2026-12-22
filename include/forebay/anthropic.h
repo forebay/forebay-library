@@ -231,7 +231,10 @@ typedef enum forebay_anthropic_route_kind {
     FOREBAY_ANTHROPIC_ROUTE_MESSAGES = 1,
     FOREBAY_ANTHROPIC_ROUTE_MODEL_LIST = 2,
     FOREBAY_ANTHROPIC_ROUTE_MODEL_LOOKUP = 3,
-    FOREBAY_ANTHROPIC_ROUTE_PASS_THROUGH = 4
+    FOREBAY_ANTHROPIC_ROUTE_PASS_THROUGH = 4,
+    FOREBAY_ANTHROPIC_ROUTE_COUNT_TOKENS = 5,
+    /** A request that carries a prompt, or may, and that no provider takes, such as a batch. */
+    FOREBAY_ANTHROPIC_ROUTE_OTHER_PROMPT = 6
 } forebay_anthropic_route_kind;
 
 /** A request's HTTP `method` and `path`, which may hold a query. Borrowed for the call. First shape ends at `path`. */
@@ -351,8 +354,8 @@ typedef struct forebay_anthropic_definition {
     /**
      * Feeds a last piece, possibly empty, then ends the stream: an unterminated last line and a frame with no blank
      * line after it yield their event as a complete one would. A stream that had neither a `message_stop` nor an error
-     * frame by then ends in an error event of type `invalid_stream`, so one that was cut, is empty or is no event
-     * stream never reads as a complete answer.
+     * frame by then ends in a message stop when a message delta gave its stop reason, and else in an error event of
+     * type `invalid_stream`, so one that was cut, is empty or is no event stream never reads as a complete answer.
      */
     spisor_status (*stream_decode_finish)(void *context, const forebay_anthropic_stream_decode_argument *argument,
                                           forebay_anthropic_events_answer *answer, spisor_refusal *refusal);
@@ -436,10 +439,13 @@ typedef struct forebay_anthropic_definition {
     void (*release_reply)(void *context, forebay_anthropic_reply_answer *answer);
     void (*release_refusal)(void *context, spisor_refusal *refusal);
     /**
-     * What a request is, as the proxy routes it: a POST (the method compared ignoring case) to `/v1/messages` is
-     * MESSAGES; a GET to `/v1/models` or `/v1/models/` is MODEL_LIST; a GET to `/v1/models/<id>` is MODEL_LOOKUP with
-     * the id; anything else, a path with its query cut off compared exactly, is PASS_THROUGH. Every kind carries the
-     * key headers routing's pass_through takes as its `placeholder_key_headers`. MALFORMED, naming the member, for a
+     * What a request is, as the proxy routes it, the method compared ignoring case and the path with its query cut
+     * off: a GET to `/v1/models` or `/v1/models/` is MODEL_LIST; a GET to `/v1/models/<id>` is MODEL_LOOKUP with the
+     * id. Every other path is read as an upstream may read it, its escapes decoded once, a backslash as a slash and
+     * empty and `.` segments left out: a POST to `/v1/messages` is MESSAGES and one to `/v1/messages/count_tokens`
+     * COUNT_TOKENS; anything below `/v1/messages/batches`, and any request but a GET, HEAD, OPTIONS or DELETE that is
+     * below `/v1`, holds a segment `messages` or `complete`, climbs with `..` or does not begin with a slash is
+     * OTHER_PROMPT; anything else is PASS_THROUGH. Every kind carries the key headers routing's pass_through takes as its `placeholder_key_headers`. MALFORMED, naming the member, for a
      * NULL or empty `method` and a NULL `path`.
      */
     spisor_status (*route_request)(void *context, const forebay_anthropic_route_argument *argument,
@@ -458,6 +464,17 @@ typedef struct forebay_anthropic_definition {
      */
     spisor_status (*reset_time)(void *context, const forebay_anthropic_reset_argument *argument,
                                 forebay_anthropic_reset_answer *answer, spisor_refusal *refusal);
+    /**
+     * The `{"input_tokens":<n>}` body of a `/v1/messages/count_tokens` request in `bytes`, whose headers it does not
+     * read, as a 200 `application/json` reply. It is an estimate from the text alone, made to come out high, since the
+     * tokenizer of a model is its vendor's: a word counts a token for every three small or two capital letters, every
+     * digit and sign one, a character of several bytes one fewer than its bytes, every value what its JSON adds, a
+     * request with tools 600 more, a picture 4800 and a document a token for each character of its base64. A document
+     * named by a URL or a file id counts as one picture, since its size is not in the request. MALFORMED, naming the
+     * member, for bytes that are no JSON object. Release with `release_body`.
+     */
+    spisor_status (*estimate_tokens)(void *context, const forebay_anthropic_body_argument *argument,
+                                     forebay_anthropic_body_answer *answer, spisor_refusal *refusal);
 } forebay_anthropic_definition;
 
 /** The static forebay_anthropic_definition, living until the library is unloaded. */

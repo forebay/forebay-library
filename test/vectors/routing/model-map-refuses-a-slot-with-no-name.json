@@ -1,0 +1,38 @@
+{
+  "source": "a slot with no name would match every id",
+  "function": "modelMap",
+  "argument": {
+    "profile": {
+      "tierSourceProvider": "source",
+      "tierOrder": [
+        "opus",
+        "sonnet",
+        "haiku",
+        "fable"
+      ],
+      "tierFallback": [
+        "opus",
+        "sonnet",
+        "haiku"
+      ],
+      "tierRegex": "^claude-([a-z]+)-\\d"
+    },
+    "settings": {
+      "routing": {
+        "modelMap": {
+          "": [
+            {
+              "provider": "a",
+              "model": "m"
+            }
+          ]
+        }
+      }
+    },
+    "models": {}
+  },
+  "result": {
+    "refused": "the stored model map routing.modelMap holds the slot \"\" with no name",
+    "fix": "store routing.modelMap as an object of tiers to lists of {provider, model, name}"
+  }
+}

@@ -1,0 +1,63 @@
+{
+  "source": "a stored slot names its tier whatever the case of its letters",
+  "function": "modelMap",
+  "argument": {
+    "profile": {
+      "tierSourceProvider": "source",
+      "tierOrder": [
+        "opus",
+        "sonnet",
+        "haiku",
+        "fable"
+      ],
+      "tierFallback": [
+        "opus",
+        "sonnet",
+        "haiku"
+      ],
+      "tierRegex": "^claude-([a-z]+)-\\d"
+    },
+    "settings": {
+      "routing": {
+        "modelMap": {
+          "Sonnet": [
+            {
+              "provider": "alpha",
+              "model": "m"
+            }
+          ],
+          "DEFAULT": [
+            {
+              "provider": "beta",
+              "model": "n"
+            }
+          ]
+        }
+      }
+    },
+    "models": {}
+  },
+  "result": {
+    "map": {
+      "opus": [],
+      "sonnet": [
+        {
+          "provider": "alpha",
+          "model": "m",
+          "name": "m",
+          "derived": false
+        }
+      ],
+      "haiku": [],
+      "default": [
+        {
+          "provider": "beta",
+          "model": "n",
+          "name": "n",
+          "derived": false
+        }
+      ]
+    },
+    "healed": []
+  }
+}

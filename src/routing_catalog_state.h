@@ -36,9 +36,20 @@ struct forebay_catalog {
     cJSON *settings;
     forebay_routing_profile defaults;
     catalog_kept *kept;
+    /** The last answer of every provider that left, the latest first, each until one of its name answers again. */
+    catalog_kept *gone;
+    /** Whether a provider left that never answered, so no name of it is known. */
+    int has_nameless_gone;
     catalog_round *round;
     uint64_t first_waiting;
     cJSON *map;
+    /**
+     * Why no map can be derived, a text, or NULL.
+     *
+     * @implNote A map is refused for the settings and the profile, which a catalog never changes, so there is never an
+     * earlier map to keep.
+     */
+    cJSON *unreadable;
 };
 
 /** What an event does to the catalog, decided before anything is allocated. */
@@ -53,6 +64,7 @@ typedef struct catalog_plan {
     int clears_close_timer;
     int derives;
     int warns_failure;
+    int warns_none_runs;
     int sets_period;
 } catalog_plan;
 
@@ -61,6 +73,7 @@ typedef struct catalog_prepared {
     catalog_round *round;
     catalog_kept *kept;
     cJSON *map;
+    cJSON *unreadable;
 } catalog_prepared;
 
 /**
@@ -87,6 +100,9 @@ catalog_kept *routing_catalog_new_kept(const char *implementation, const forebay
 
 void routing_catalog_free_kept(catalog_kept *kept);
 
+/** Frees the answer and every one after it. */
+void routing_catalog_free_list(catalog_kept *first);
+
 /** The kept answer of `implementation`, `fresh` before the catalog's own when it is that implementation's. */
 const catalog_kept *routing_catalog_kept_of(const forebay_catalog *catalog, const catalog_kept *fresh,
                                             const char *implementation);
@@ -95,11 +111,11 @@ const catalog_kept *routing_catalog_kept_of(const forebay_catalog *catalog, cons
 int routing_catalog_warn(cJSON *log, const char *prefix, const char *text);
 
 /**
- * The model map over the answers `round` would read with `fresh` kept, into `*map`; a derivation `model_map` refuses
- * leaves `*map` NULL and appends its warning to `log`. OK, or OUT_OF_MEMORY with nothing taken.
+ * The model map over the answers `round` would read with the prepared answer kept, into `prepared->map`; a derivation
+ * `model_map` refuses leaves it NULL, appends its warning to `log` and puts why into `prepared->unreadable`. OK, or OUT_OF_MEMORY.
  */
 spisor_status routing_catalog_derive(const forebay_catalog *catalog, const catalog_round *round,
-                                     const catalog_kept *fresh, cJSON **map, cJSON *log);
+                                     catalog_prepared *prepared, cJSON *log);
 
 /** Takes what `prepared` holds into the catalog as `plan` says; it allocates nothing, so it cannot fail. */
 void routing_catalog_commit(forebay_catalog *catalog, const catalog_plan *plan, catalog_prepared *prepared);

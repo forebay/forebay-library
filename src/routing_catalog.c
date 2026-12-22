@@ -20,19 +20,20 @@
 #define CATALOG_RULE "a catalog catalog_open answered"
 
 static const char NO_MODELS_WARNING[] = "a provider answered no models: ";
+static const char NONE_RUNS_WARNING[] =
+    "no provider is running: a request goes to the upstream only while the user mapped no model and no provider was "
+    "offered since the start, and is answered with an error otherwise";
 
 void routing_release_catalog(void *context, forebay_catalog *catalog) {
     (void)context;
     if (catalog == NULL) {
         return;
     }
-    while (catalog->kept != NULL) {
-        catalog_kept *next = catalog->kept->next;
-        routing_catalog_free_kept(catalog->kept);
-        catalog->kept = next;
-    }
+    routing_catalog_free_list(catalog->kept);
+    routing_catalog_free_list(catalog->gone);
     routing_catalog_free_round(catalog->round);
     cJSON_Delete(catalog->map);
+    cJSON_Delete(catalog->unreadable);
     cJSON_Delete(catalog->profile);
     cJSON_Delete(catalog->settings);
     spisor_memory_release(catalog);
@@ -161,6 +162,9 @@ static spisor_status prepare(const forebay_catalog *catalog, const catalog_plan 
     if (log == NULL || (plan->warns_failure && !routing_catalog_warn(log, NO_MODELS_WARNING, event->message))) {
         return SPISOR_OUT_OF_MEMORY;
     }
+    if (plan->warns_none_runs && !routing_catalog_warn(log, NONE_RUNS_WARNING, "")) {
+        return SPISOR_OUT_OF_MEMORY;
+    }
     if (plan->starts) {
         prepared->round =
             routing_catalog_new_round(next, event->now, event->implementations, event->implementation_count);
@@ -177,14 +181,14 @@ static spisor_status prepare(const forebay_catalog *catalog, const catalog_plan 
     if (!plan->derives) {
         return SPISOR_OK;
     }
-    return routing_catalog_derive(catalog, routing_catalog_acted_round(catalog, prepared), prepared->kept,
-                                  &prepared->map, log);
+    return routing_catalog_derive(catalog, routing_catalog_acted_round(catalog, prepared), prepared, log);
 }
 
 static void discard(catalog_prepared *prepared) {
     routing_catalog_free_round(prepared->round);
     routing_catalog_free_kept(prepared->kept);
     cJSON_Delete(prepared->map);
+    cJSON_Delete(prepared->unreadable);
 }
 
 static int is_empty_event_answer(const forebay_catalog_event_answer *answer) {
@@ -207,7 +211,7 @@ spisor_status routing_catalog_event(void *context, const forebay_catalog_event_a
     if (status != SPISOR_OK) {
         return status;
     }
-    catalog_prepared prepared = {NULL, NULL, NULL};
+    catalog_prepared prepared = {NULL, NULL, NULL, NULL};
     cJSON *log = cJSON_CreateArray();
     status = prepare(argument->catalog, &plan, argument, &prepared, log);
     if (status == SPISOR_OK &&

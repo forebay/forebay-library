@@ -132,6 +132,10 @@ static int append_if_valid(cJSON *chain, const cJSON *entry) {
     return !is_valid_entry(entry) || service_push(chain, assignment_from(entry));
 }
 
+int routing_is_reserved_slot(const char *slot) {
+    return strncmp(slot, ROUTING_RESERVED_SLOTS, strlen(ROUTING_RESERVED_SLOTS)) == 0;
+}
+
 cJSON *routing_normalize_chain(const cJSON *raw) {
     cJSON *chain = cJSON_CreateArray();
     if (chain == NULL) {

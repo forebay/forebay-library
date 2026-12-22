@@ -2,10 +2,10 @@
   "direction": "routeRequest",
   "input": {
     "method": "POST",
-    "path": "/v1/models"
+    "path": "/api/../v1/messages"
   },
   "output": {
-    "kind": "passThrough",
+    "kind": "otherPrompt",
     "keyHeaders": [
       "x-api-key"
     ]

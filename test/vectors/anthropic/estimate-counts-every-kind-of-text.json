@@ -1,0 +1,35 @@
+{
+  "source": "capitals, digits, signs, spaces, letters of two to four bytes, numbers and a signature left out",
+  "direction": "estimateTokens",
+  "input": {
+    "model": "m",
+    "messages": [
+      {
+        "role": "assistant",
+        "content": [
+          {
+            "type": "thinking",
+            "thinking": "HTTPServer é 語 😀  42{}\n\tx",
+            "signature": "c2lnbmF0dXJl"
+          },
+          {
+            "type": "tool_use",
+            "id": "t",
+            "name": "n",
+            "input": {
+              "a": 1200,
+              "b": 0.5,
+              "c": true,
+              "d": null,
+              "e": -7,
+              "f": 0
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "output": {
+    "input_tokens": 161
+  }
+}

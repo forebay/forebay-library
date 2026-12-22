@@ -14,6 +14,8 @@
 typedef struct sse_pending {
     byte_buffer text;
     size_t line_start;
+    /** Whether a frame was completed, after which no byte order mark can come. */
+    int is_past_first;
 } sse_pending;
 
 /**
@@ -32,6 +34,7 @@ typedef struct sse_frame_scan {
     size_t frame_start;
     size_t line_start;
     size_t search_from;
+    int is_past_first;
 } sse_frame_scan;
 
 /** One frame a scan completed: its lines are the text from `start` to `end`, each ending at an LF. */
@@ -49,7 +52,7 @@ typedef struct sse_frame {
 int sse_frames_begin(sse_pending *pending, const uint8_t *bytes, size_t length, int ends,
                      sse_frame_scan *scan);
 
-/** The next frame the scan completes, 0 when no more are complete. */
+/** The next frame the scan completes, 0 when no more are complete; the first of a stream without its byte order mark. */
 int sse_frames_next(sse_frame_scan *scan, sse_frame *frame);
 
 /**

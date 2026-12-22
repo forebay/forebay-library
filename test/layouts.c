@@ -253,6 +253,7 @@ static void print_routing_layouts(void) {
     FIELD(forebay_step_argument, login_command);
     FIELD(forebay_step_argument, settings_file);
     FIELD(forebay_step_argument, report);
+    FIELD(forebay_step_argument, operation);
     SIZE(forebay_step_argument);
     FIELD(forebay_log_line, level);
     FIELD(forebay_log_line, message);
@@ -602,6 +603,7 @@ static void print_anthropic_layouts(void) {
     FIELD(forebay_anthropic_definition, route_request);
     FIELD(forebay_anthropic_definition, release_route);
     FIELD(forebay_anthropic_definition, reset_time);
+    FIELD(forebay_anthropic_definition, estimate_tokens);
     SIZE(forebay_anthropic_definition);
 }
 

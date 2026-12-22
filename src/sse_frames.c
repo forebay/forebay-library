@@ -5,6 +5,7 @@
 #include "spisor/allocation.h"
 
 static const char DATA_FIELD[] = "data:";
+static const uint8_t BYTE_ORDER_MARK[] = {0xEF, 0xBB, 0xBF};
 static const uint8_t STREAM_END[] = {'\n', '\n'};
 
 int sse_frames_begin(sse_pending *lines, const uint8_t *bytes, size_t length, int ends,
@@ -26,7 +27,15 @@ int sse_frames_begin(sse_pending *lines, const uint8_t *bytes, size_t length, in
     scan->frame_start = 0;
     scan->line_start = lines->line_start;
     scan->search_from = pending->length;
+    scan->is_past_first = lines->is_past_first;
     return 1;
+}
+
+/** Where the text of the frame from `start` to `end` begins, past the mark a stream may begin with. */
+static size_t text_start_of(const sse_frame_scan *scan, size_t start, size_t end) {
+    int is_marked = !scan->is_past_first && end - start >= sizeof BYTE_ORDER_MARK &&
+                    memcmp(scan->text + start, BYTE_ORDER_MARK, sizeof BYTE_ORDER_MARK) == 0;
+    return is_marked ? start + sizeof BYTE_ORDER_MARK : start;
 }
 
 /** Where the line from `line_start` ends, the LF at `newline`, without one CR before it. */
@@ -45,9 +54,10 @@ int sse_frames_next(sse_frame_scan *scan, sse_frame *frame) {
         scan->line_start = newline + 1;
         scan->search_from = newline + 1;
         if (line_end_of(scan->text, line_start, newline) == line_start) {
-            frame->start = scan->frame_start;
+            frame->start = text_start_of(scan, scan->frame_start, line_start);
             frame->end = line_start;
             scan->frame_start = newline + 1;
+            scan->is_past_first = 1;
             return 1;
         }
     }
@@ -115,4 +125,5 @@ void sse_frames_commit(sse_pending *pending, const sse_frame_scan *scan) {
     }
     pending->text.length = kept;
     pending->line_start = scan->line_start - scan->frame_start;
+    pending->is_past_first = scan->is_past_first;
 }

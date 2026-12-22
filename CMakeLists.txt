@@ -44,6 +44,7 @@ add_library(forebay_objects OBJECT
     src/anthropic_encode_request.c
     src/anthropic_encode_response.c
     src/anthropic_encode_stream.c
+    src/anthropic_estimate.c
     src/anthropic_forwarded_headers.c
     src/anthropic_rate_limit_reply.c
     src/anthropic_reply_head.c
@@ -106,6 +107,7 @@ add_library(forebay_objects OBJECT
     src/routing_outcome.c
     src/routing_pattern.c
     src/routing_resolve.c
+    src/routing_session.c
     src/routing_step.c
     src/routing_step_answer.c
     src/routing_step_output.c

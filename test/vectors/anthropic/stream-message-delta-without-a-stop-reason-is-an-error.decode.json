@@ -1,0 +1,23 @@
+{
+  "direction": "decodeStream",
+  "input": [
+    "data: {\"type\":\"message_delta\",\"delta\":{\"stop_reason\":null},\"usage\":{\"output_tokens\":1}}\n\n"
+  ],
+  "output": [
+    {
+      "event": "message_delta",
+      "usage": {
+        "outputTokens": 1
+      },
+      "stopReason": "error",
+      "extensions": {
+        "$anthropic.stopSequenceRaw": null
+      }
+    },
+    {
+      "event": "error",
+      "errorType": "invalid_stream",
+      "message": "the stream ended before its message_stop"
+    }
+  ]
+}

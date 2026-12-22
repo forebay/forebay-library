@@ -114,9 +114,10 @@ int routing_read_log(void **storage, const cJSON *json, const forebay_log_line *
 }
 
 uint32_t routing_reply_kind(const cJSON *reply) {
-    static const char *const kinds[] = {"proxyError", "apiError", "providerFailure", "rateLimited"};
+    static const char *const kinds[] = {"proxyError", "apiError", "providerFailure", "rateLimited",
+                                        "invalidRequest"};
     const char *kind = cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(reply, "kind"));
-    for (uint32_t index = 0; kind != NULL && index < 4; index++) {
+    for (uint32_t index = 0; kind != NULL && index < sizeof kinds / sizeof kinds[0]; index++) {
         if (strcmp(kinds[index], kind) == 0) {
             return FOREBAY_REPLY_PROXY_ERROR + index;
         }

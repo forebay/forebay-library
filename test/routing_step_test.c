@@ -31,6 +31,19 @@
 #define DEFAULT_ENTRY \
     "{\"default\":[{\"provider\":\"alpha\",\"model\":\"alpha-large\",\"name\":\"Alpha Large\",\"derived\":false}]}"
 
+/** The map entry of the models the provider gamma listed before it left, `model` the only one. */
+#define GAMMA_LEFT(model) "\"$routing.gone\":[{\"provider\":\"gamma\",\"model\":\"" model "\",\"derived\":false}]"
+#define UNANSWERED "\"$routing.unanswered\":[]"
+#define ALPHA_ALONE                                                                                              \
+    "\"large\":[{\"provider\":\"alpha\",\"model\":\"alpha-large\",\"name\":\"Alpha Large\",\"derived\":false}]"
+#define SWITCHED(model) "{\"level\":\"info\",\"message\":\"routing " model ": model_switched\"}"
+/** What a refusal ends with: the ways out of a session whose user mapped a model, and of one whose user mapped none. */
+#define MAPPED_WAY_OUT                                                                                           \
+    ", or map the model to another provider or remove its slot in routing.modelMap of " SETTINGS_FILE " and restart"
+#define UNMAPPED_WAY_OUT                                                                                         \
+    ", or map the model to another provider in routing.modelMap of " SETTINGS_FILE                               \
+    " and restart, or restart without it"
+
 /**
  * What one step answered: the step, the log and the notices as JSON, the walk handle, and the status with its
  * refusal.
@@ -66,7 +79,8 @@ static cJSON *reply_json(const forebay_step_answer *answer) {
     if (answer->reply_kind != FOREBAY_REPLY_RATE_LIMITED) {
         cJSON_AddNumberToObject(reply, "status", answer->status);
     }
-    if (answer->reply_kind == FOREBAY_REPLY_PROXY_ERROR || answer->reply_kind == FOREBAY_REPLY_API_ERROR) {
+    if (answer->reply_kind == FOREBAY_REPLY_PROXY_ERROR || answer->reply_kind == FOREBAY_REPLY_API_ERROR ||
+        answer->reply_kind == FOREBAY_REPLY_INVALID_REQUEST) {
         cJSON_AddStringToObject(reply, "message", answer->message);
     } else {
         cJSON_AddItemToObject(reply, "headers", routing_pairs_json_of(answer->headers, answer->header_count));
@@ -79,9 +93,9 @@ static cJSON *reply_json(const forebay_step_answer *answer) {
 
 static cJSON *step_json(const forebay_step_answer *answer) {
     static const char *const kinds[] = {"(none)", "passThrough", "refreshModels", "callProvider",
-                                        "reply",  "endStream",   "done"};
+                                        "reply",  "endStream",   "done",          "estimateTokens"};
     cJSON *step = cJSON_CreateObject();
-    cJSON_AddStringToObject(step, "kind", answer->kind <= 6 ? kinds[answer->kind] : "(unknown)");
+    cJSON_AddStringToObject(step, "kind", answer->kind <= 7 ? kinds[answer->kind] : "(unknown)");
     if (answer->kind == FOREBAY_STEP_CALL_PROVIDER) {
         cJSON_AddStringToObject(step, "provider", answer->provider);
         cJSON_AddStringToObject(step, "model", answer->model);
@@ -138,6 +152,16 @@ static const forebay_routing_profile *profile_of(const cJSON *json) {
     return profile;
 }
 
+static uint32_t operation_named(const char *name) {
+    static const char *const names[] = {"message", "countTokens", "otherPrompt", "(unknown)"};
+    for (uint32_t index = 0; name != NULL && index < sizeof names / sizeof names[0]; index++) {
+        if (strcmp(names[index], name) == 0) {
+            return FOREBAY_OPERATION_MESSAGE + index;
+        }
+    }
+    return 0;
+}
+
 static step_result first_step_over(const char *profile, const char *map, const char *catalog, const char *providers,
                                    const char *request, int refreshed) {
     cJSON *profile_json = parsed(profile);
@@ -152,6 +176,7 @@ static step_result first_step_over(const char *profile, const char *map, const c
     argument.catalog = routing_catalog_of(catalog_json, &argument.catalog_count);
     argument.model = routing_text_of(request_json, "model");
     argument.pass_through = cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(request_json, "passThrough")) ? 1u : 0u;
+    argument.operation = operation_named(routing_text_of(request_json, "operation"));
     argument.refreshed = (uint32_t)refreshed;
     argument.login_command = LOGIN_COMMAND;
     argument.settings_file = SETTINGS_FILE;
@@ -333,9 +358,160 @@ static void a_fallback_stream_failing_after_bytes_counts_as_served(void) {
     release_walk(walk);
 }
 
-static void no_running_provider_passes_through(void) {
-    step_result answer = requested_step(TWO_ENTRIES, "[]");
-    release_walk(expect_step(&answer, "{\"kind\":\"passThrough\"}", "[]", 0, "no_running_provider_passes_through"));
+/** Expects a 503 of `message`, logged after the lines `earlier`, a JSON list's text without its brackets. */
+static void expect_unserved(step_result *answer, const char *earlier, const char *message, const char *label) {
+    char step[1024];
+    char log[1536];
+    snprintf(step, sizeof step, "{\"kind\":\"reply\",\"reply\":{\"kind\":\"apiError\",\"status\":503,\"message\":\"%s\"}}",
+             message);
+    snprintf(log, sizeof log, "[%s%s{\"level\":\"warn\",\"message\":\"refused: %s\"}]", earlier,
+             earlier[0] == '\0' ? "" : ",", message);
+    release_walk(expect_step(answer, step, log, 0, label));
+}
+
+static void only_a_session_with_no_provider_and_no_map_goes_upstream(void) {
+    const char *label = "only_a_session_with_no_provider_and_no_map_goes_upstream";
+    static const char *const MAPS[] = {"{}", "{\"large\":[],\"default\":[]}"};
+    static const char *const REQUESTS[] = {"{\"model\":\"" REQUESTED "\"}", "{}",
+                                           "{\"model\":\"" REQUESTED "\",\"operation\":\"countTokens\"}",
+                                           "{\"operation\":\"otherPrompt\"}"};
+    for (size_t map = 0; map < sizeof MAPS / sizeof MAPS[0]; map++) {
+        for (size_t request = 0; request < sizeof REQUESTS / sizeof REQUESTS[0]; request++) {
+            step_result answer = first_step("{}", MAPS[map], "[]", REQUESTS[request], 0);
+            release_walk(expect_step(&answer, "{\"kind\":\"passThrough\"}", "[]", 0, label));
+        }
+    }
+}
+
+/** @implNote Sent upstream, the request and its prompt would reach a vendor the user did not choose for it. */
+static void a_mapped_model_whose_provider_is_gone_is_refused_naming_it(void) {
+    const char *label = "a_mapped_model_whose_provider_is_gone_is_refused_naming_it";
+    step_result by_slot = requested_step("{" ALPHA_ALONE "}", "[]");
+    expect_unserved(&by_slot, "",
+                    "the provider alpha is not running, so nothing serves " REQUESTED ": start it" MAPPED_WAY_OUT,
+                    label);
+    step_result by_id = first_step("{}", "{" ALPHA_ALONE "}", "[]", "{\"model\":\"alpha-large\"}", 0);
+    expect_unserved(&by_id, "",
+                    "the provider alpha is not running, so nothing serves alpha-large: start it" MAPPED_WAY_OUT, label);
+    step_result by_default = first_step("{}", DEFAULT_ENTRY, "[]", "{\"model\":\"unknown\"}", 0);
+    expect_unserved(&by_default, SWITCHED("unknown"),
+                    "the provider alpha is not running, so nothing serves unknown: start it" MAPPED_WAY_OUT, label);
+}
+
+static void a_model_of_no_slot_is_refused_while_another_is_mapped(void) {
+    const char *label = "a_model_of_no_slot_is_refused_while_another_is_mapped";
+    step_result other = first_step("{}", "{" ALPHA_ALONE "}", "[]", "{\"model\":\"acme-small-1\"}", 0);
+    expect_unserved(&other, SWITCHED("acme-small-1"),
+                    "the provider alpha is not running, so nothing serves acme-small-1: start it" MAPPED_WAY_OUT, label);
+    step_result unnamed = first_step("{}", "{" ALPHA_ALONE "}", "[]", "{}", 0);
+    expect_unserved(&unnamed, "",
+                    "the provider alpha is not running, so nothing serves the request: start it" MAPPED_WAY_OUT, label);
+}
+
+static void a_provider_that_left_keeps_every_model_from_the_upstream(void) {
+    const char *label = "a_provider_that_left_keeps_every_model_from_the_upstream";
+    static const char NOT_RUNNING[] =
+        "the provider gamma is not running, so nothing serves " REQUESTED ": start it" UNMAPPED_WAY_OUT;
+    step_result listed = requested_step("{" GAMMA_LEFT(REQUESTED) "}", "[]");
+    expect_unserved(&listed, SWITCHED(REQUESTED), NOT_RUNNING, label);
+    step_result unlisted = requested_step("{" GAMMA_LEFT("other-1") "}", "[]");
+    expect_unserved(&unlisted, SWITCHED(REQUESTED), NOT_RUNNING, label);
+    step_result of_none = requested_step("{" GAMMA_LEFT("") "}", "[]");
+    expect_unserved(&of_none, SWITCHED(REQUESTED), NOT_RUNNING, label);
+    step_result nameless = requested_step("{\"$routing.gone\":[]}", "[]");
+    expect_unserved(&nameless, SWITCHED(REQUESTED),
+                    "the provider this session had is not running, so nothing serves " REQUESTED
+                    ": start it" UNMAPPED_WAY_OUT,
+                    label);
+}
+
+static void a_provider_that_left_is_named_beside_one_that_runs(void) {
+    const char *label = "a_provider_that_left_is_named_beside_one_that_runs";
+    step_result unrefreshed = requested_step("{" GAMMA_LEFT(REQUESTED) "}", BOTH_RUNNING);
+    release_walk(expect_step(&unrefreshed, "{\"kind\":\"refreshModels\"}", "[" SWITCHED(REQUESTED) "]", 0, label));
+    step_result refreshed =
+        first_step("{}", "{" GAMMA_LEFT("other-1") "}", BOTH_RUNNING, "{\"model\":\"" REQUESTED "\"}", 1);
+    expect_unserved(&refreshed, SWITCHED(REQUESTED),
+                    "the provider gamma is not running, so nothing serves " REQUESTED ": start it" UNMAPPED_WAY_OUT,
+                    label);
+}
+
+static void a_provider_that_has_not_answered_is_waited_for_once_then_named_so(void) {
+    const char *label = "a_provider_that_has_not_answered_is_waited_for_once_then_named_so";
+    const char *request = "{\"model\":\"" REQUESTED "\"}";
+    step_result first = requested_step("{" UNANSWERED "}", "[]");
+    release_walk(expect_step(&first, "{\"kind\":\"refreshModels\"}", "[" SWITCHED(REQUESTED) "]", 0, label));
+    step_result nameless = first_step("{}", "{" UNANSWERED "}", "[]", request, 1);
+    expect_unserved(&nameless, SWITCHED(REQUESTED),
+                    "a provider has not answered yet which models it serves, so nothing serves " REQUESTED
+                    ": try again shortly" UNMAPPED_WAY_OUT,
+                    label);
+    step_result mapped = first_step("{}", "{" ALPHA_ALONE "," UNANSWERED "}", "[\"beta\"]", request, 1);
+    expect_unserved(&mapped, "",
+                    "the provider alpha has not answered yet which models it serves, so nothing serves " REQUESTED
+                    ": try again shortly" MAPPED_WAY_OUT,
+                    label);
+    step_result served = requested_step("{" ALPHA_ALONE "," UNANSWERED "}", BOTH_RUNNING);
+    release_walk(expect_step(&served, "{\"kind\":\"callProvider\",\"provider\":\"alpha\",\"model\":\"alpha-large\"}",
+                             "[]", 1, label));
+}
+
+static void an_unreadable_map_refuses_every_prompt_saying_why(void) {
+    static const char *const REQUESTS[] = {"{\"model\":\"" REQUESTED "\"}",
+                                           "{\"model\":\"" REQUESTED "\",\"operation\":\"countTokens\"}",
+                                           "{\"operation\":\"otherPrompt\"}"};
+    static const char *const RUNNING[] = {"[]", BOTH_RUNNING};
+    for (size_t index = 0; index < 6; index++) {
+        step_result answer = first_step(
+            "{}", "{\"$routing.unreadable\":[{\"provider\":\"\",\"model\":\"the map holds large twice\",\"derived\":false}]}",
+            RUNNING[index % 2], REQUESTS[index / 2], 0);
+        release_walk(expect_step(&answer,
+                                 "{\"kind\":\"reply\",\"reply\":{\"kind\":\"apiError\",\"status\":503,\"message\":\"no request is "
+                                 "routed, since the map holds large twice: repair it in " SETTINGS_FILE
+                                 " and restart\"}}",
+                                 "[]", 0, "an_unreadable_map_refuses_every_prompt_saying_why"));
+    }
+}
+
+static void a_count_of_a_served_model_is_estimated_and_logged_so(void) {
+    const char *label = "a_count_of_a_served_model_is_estimated_and_logged_so";
+    const char *count = "{\"model\":\"" REQUESTED "\",\"operation\":\"countTokens\"}";
+    step_result served = first_step("{}", TWO_ENTRIES, BOTH_RUNNING, count, 0);
+    release_walk(expect_step(&served, "{\"kind\":\"estimateTokens\"}",
+                             "[{\"level\":\"info\",\"message\":\"the tokens of a request for " REQUESTED
+                             " are estimated here, since no provider counts them\"}]",
+                             0, label));
+    step_result gone = first_step("{}", "{" ALPHA_ALONE "}", "[]", count, 0);
+    expect_unserved(&gone, "",
+                    "the provider alpha is not running, so nothing serves " REQUESTED ": start it" MAPPED_WAY_OUT,
+                    label);
+}
+
+static void another_prompt_is_refused_in_every_session_but_a_bare_one(void) {
+    static const char *const MAPS[] = {"{}", "{" ALPHA_ALONE "}", "{" GAMMA_LEFT("x") "}", "{" UNANSWERED "}"};
+    static const char *const RUNNING[] = {BOTH_RUNNING, "[]", "[]", "[]"};
+    for (size_t index = 0; index < sizeof MAPS / sizeof MAPS[0]; index++) {
+        step_result answer = first_step("{}", MAPS[index], RUNNING[index], "{\"operation\":\"otherPrompt\"}", 0);
+        release_walk(expect_step(&answer,
+                                 "{\"kind\":\"reply\",\"reply\":{\"kind\":\"invalidRequest\",\"status\":400,\"message\":\"this "
+                                 "session's models are served by its providers, which take no batch and no other request "
+                                 "of this kind, and its prompt is not sent to the upstream: send it to /v1/messages\"}}",
+                                 "[]", 0, "another_prompt_is_refused_in_every_session_but_a_bare_one"));
+    }
+}
+
+/** Routing's own fallback comes first: with a default that runs, a model whose provider left is switched to it. */
+static void a_model_whose_provider_left_falls_to_a_default_that_runs(void) {
+    step_result answer = requested_step(
+        "{" GAMMA_LEFT(REQUESTED) ",\"default\":[{\"provider\":\"alpha\",\"model\":\"alpha-large\",\"name\":"
+                                  "\"Alpha Large\",\"derived\":false}]}",
+        BOTH_RUNNING);
+    release_walk(expect_noticed_step(
+        &answer, "{\"kind\":\"callProvider\",\"provider\":\"alpha\",\"model\":\"alpha-large\"}",
+        "[" SWITCHED(REQUESTED) "]",
+        "[{\"kind\":\"model_switched\",\"model\":\"" REQUESTED "\",\"text\":\"No provider offers " REQUESTED
+        ", so the default model alpha-large serves it in its place.\"}]",
+        1, "a_model_whose_provider_left_falls_to_a_default_that_runs"));
 }
 
 static void a_decoded_pass_through_passes_through(void) {
@@ -522,22 +698,17 @@ static void milliseconds_win_over_retry_after_in_a_report(void) {
 static void a_missing_provider_is_skipped_without_a_call(void) {
     step_result answer = requested_step(TWO_ENTRIES, "[\"beta\"]");
     release_walk(expect_step(&answer, "{\"kind\":\"callProvider\",\"provider\":\"beta\",\"model\":\"beta-large\"}",
-                             "[{\"level\":\"warn\",\"message\":\"no running plugin provides alpha, which the model map "
-                             "names for alpha-large\"}]",
+                             "[{\"level\":\"warn\",\"message\":\"no running plugin provides alpha, which routing "
+                             "chose to serve alpha-large\"}]",
                              1, "a_missing_provider_is_skipped_without_a_call"));
 }
 
 static void a_chain_of_missing_providers_never_calls_one(void) {
     step_result answer = requested_step(TWO_ENTRIES, "[\"gamma\"]");
-    release_walk(expect_step(&answer,
-                             "{\"kind\":\"reply\",\"reply\":{\"kind\":\"proxyError\",\"status\":502,"
-                             "\"message\":\"no chain entry could serve the request: no running plugin provides beta, "
-                             "which the model map names for beta-large\"}}",
-                             "[{\"level\":\"warn\",\"message\":\"no running plugin provides alpha, which the model map "
-                             "names for alpha-large\"},"
-                             "{\"level\":\"warn\",\"message\":\"no running plugin provides beta, which the model map "
-                             "names for beta-large\"}]",
-                             0, "a_chain_of_missing_providers_never_calls_one"));
+    expect_unserved(&answer, "",
+                    "the providers alpha, beta are not running, so nothing serves " REQUESTED
+                    ": start one of them" MAPPED_WAY_OUT,
+                    "a_chain_of_missing_providers_never_calls_one");
 }
 
 static void an_empty_chain_asks_for_a_refresh_once_noticing_the_switch_only_after_it(void) {
@@ -679,6 +850,8 @@ static void a_request_naming_no_model_takes_the_default_chain(void) {
 }
 
 static void refuses_a_malformed_call(void) {
+    step_result operation = first_step("{}", TWO_ENTRIES, BOTH_RUNNING, "{\"operation\":\"(unknown)\"}", 0);
+    expect_malformed(&operation, "step with an operation the header does not name");
     forebay_walk *walk = walk_calling_alpha("refuses_a_malformed_call");
     step_result unknown = reported_step(walk, BOTH_RUNNING, "{\"kind\":\"vanished\"}");
     expect_malformed(&unknown, "step with a report kind the header does not name");
@@ -885,7 +1058,16 @@ int main(void) {
     a_stream_failing_after_bytes_ends_with_an_ir_error_event();
     a_stream_failing_before_bytes_falls_to_the_next_entry();
     a_fallback_stream_failing_after_bytes_counts_as_served();
-    no_running_provider_passes_through();
+    only_a_session_with_no_provider_and_no_map_goes_upstream();
+    a_mapped_model_whose_provider_is_gone_is_refused_naming_it();
+    a_model_of_no_slot_is_refused_while_another_is_mapped();
+    a_provider_that_left_keeps_every_model_from_the_upstream();
+    a_provider_that_left_is_named_beside_one_that_runs();
+    a_provider_that_has_not_answered_is_waited_for_once_then_named_so();
+    an_unreadable_map_refuses_every_prompt_saying_why();
+    a_count_of_a_served_model_is_estimated_and_logged_so();
+    another_prompt_is_refused_in_every_session_but_a_bare_one();
+    a_model_whose_provider_left_falls_to_a_default_that_runs();
     a_decoded_pass_through_passes_through();
     a_served_first_entry_is_done_without_a_notice();
     a_thrown_entry_falls_through();

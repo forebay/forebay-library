@@ -1,0 +1,115 @@
+{
+  "source": "a proxy that starts with no provider reads the map its user stored, and says once that none runs",
+  "function": "catalog",
+  "argument": {
+    "open": {
+      "now": 0,
+      "profile": {
+        "defaultContext": 1000,
+        "defaultOutput": 100,
+        "tierSourceProvider": "source",
+        "tierOrder": [
+          "large",
+          "small"
+        ],
+        "tierFallback": [
+          "large",
+          "small"
+        ],
+        "tierRegex": "^([a-z]+)-\\d"
+      },
+      "settings": {
+        "routing": {
+          "modelMap": {
+            "large": [
+              {
+                "provider": "alpha",
+                "model": "large-1"
+              }
+            ]
+          }
+        }
+      }
+    },
+    "events": [
+      {
+        "event": "read",
+        "now": 0,
+        "implementations": []
+      },
+      {
+        "event": "snapshot"
+      },
+      {
+        "event": "read",
+        "now": 5,
+        "implementations": []
+      },
+      {
+        "event": "timer",
+        "timer": "period",
+        "now": 3600000,
+        "implementations": []
+      }
+    ]
+  },
+  "result": {
+    "open": [
+      {
+        "set": "period",
+        "round": 0,
+        "due": 3600000
+      }
+    ],
+    "events": [
+      {
+        "ask": {
+          "round": 1,
+          "implementations": [],
+          "budgetMilliseconds": 2000
+        },
+        "released": [
+          1
+        ],
+        "log": [
+          {
+            "level": "warn",
+            "message": "no provider is running: a request goes to the upstream only while the user mapped no model and no provider was offered since the start, and is answered with an error otherwise"
+          }
+        ]
+      },
+      {
+        "implementations": [],
+        "providers": [],
+        "map": {
+          "large": [
+            "alpha/large-1"
+          ],
+          "small": [],
+          "default": [
+            "alpha/large-1"
+          ]
+        },
+        "entries": []
+      },
+      {},
+      {
+        "ask": {
+          "round": 2,
+          "implementations": [],
+          "budgetMilliseconds": 2000
+        },
+        "timers": [
+          {
+            "set": "period",
+            "round": 0,
+            "due": 7200000
+          }
+        ],
+        "released": [
+          2
+        ]
+      }
+    ]
+  }
+}

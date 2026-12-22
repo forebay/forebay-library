@@ -13,6 +13,9 @@
 cJSON *routing_resolution(const routing_profile *profile, const cJSON *map, const cJSON *models, const char *requested,
                           routing_refusal *refusal);
 
+/** Whether the user, not routing, chose the resolved chain, whose primary is then no derived one. */
+int routing_is_mapped(const cJSON *chain);
+
 spisor_status routing_resolve_call(const cJSON *argument, service_reply *reply);
 
 #endif

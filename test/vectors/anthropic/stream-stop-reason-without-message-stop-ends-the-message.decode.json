@@ -1,0 +1,28 @@
+{
+  "direction": "decodeStream",
+  "input": [
+    "event: message_start\ndata: {\"type\":\"message_start\",\"message\":{\"id\":\"m\",\"role\":\"assistant\",\"model\":\"o\"}}\n\nevent: message_delta\ndata: {\"type\":\"message_delta\",\"delta\":{\"stop_reason\":\"end_turn\"},\"usage\":{\"output_tokens\":1}}\n\n",
+    "event: ping\ndata: {\"type\":\"ping\"}\n\n"
+  ],
+  "output": [
+    {
+      "event": "message_start",
+      "id": "m",
+      "model": "o",
+      "role": "assistant"
+    },
+    {
+      "event": "message_delta",
+      "stopReason": "end_turn",
+      "usage": {
+        "outputTokens": 1
+      },
+      "extensions": {
+        "$anthropic.stopSequenceRaw": null
+      }
+    },
+    {
+      "event": "message_stop"
+    }
+  ]
+}

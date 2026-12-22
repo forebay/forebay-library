@@ -1,0 +1,44 @@
+{
+  "source": "two slots of one name in two cases cannot both be the choice",
+  "function": "modelMap",
+  "argument": {
+    "profile": {
+      "tierSourceProvider": "source",
+      "tierOrder": [
+        "opus",
+        "sonnet",
+        "haiku",
+        "fable"
+      ],
+      "tierFallback": [
+        "opus",
+        "sonnet",
+        "haiku"
+      ],
+      "tierRegex": "^claude-([a-z]+)-\\d"
+    },
+    "settings": {
+      "routing": {
+        "modelMap": {
+          "sonnet": [
+            {
+              "provider": "a",
+              "model": "m"
+            }
+          ],
+          "Sonnet": [
+            {
+              "provider": "b",
+              "model": "n"
+            }
+          ]
+        }
+      }
+    },
+    "models": {}
+  },
+  "result": {
+    "refused": "the stored model map routing.modelMap holds the slot \"Sonnet\" twice, whatever the case of its letters",
+    "fix": "store routing.modelMap as an object of tiers to lists of {provider, model, name}"
+  }
+}

@@ -1,0 +1,60 @@
+{
+  "source": "every stored slot is the user's choice, one no tier detection knows too",
+  "function": "modelMap",
+  "argument": {
+    "profile": {
+      "tierSourceProvider": "source",
+      "tierOrder": [
+        "opus",
+        "sonnet",
+        "haiku",
+        "fable"
+      ],
+      "tierFallback": [
+        "opus",
+        "sonnet",
+        "haiku"
+      ],
+      "tierRegex": "^claude-([a-z]+)-\\d"
+    },
+    "settings": {
+      "routing": {
+        "modelMap": {
+          "fable": [
+            {
+              "provider": "alpha",
+              "model": "m"
+            }
+          ]
+        }
+      }
+    },
+    "models": {}
+  },
+  "result": {
+    "map": {
+      "opus": [],
+      "sonnet": [],
+      "haiku": [],
+      "fable": [
+        {
+          "provider": "alpha",
+          "model": "m",
+          "name": "m",
+          "derived": false
+        }
+      ],
+      "default": [
+        {
+          "provider": "alpha",
+          "model": "m",
+          "name": "m",
+          "derived": true
+        }
+      ]
+    },
+    "healed": [
+      "default"
+    ]
+  }
+}

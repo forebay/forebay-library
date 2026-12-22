@@ -132,7 +132,8 @@
         "map": {
           "large": [],
           "small": [],
-          "default": []
+          "default": [],
+          "$routing.unanswered": []
         },
         "entries": []
       },

@@ -1,0 +1,53 @@
+{
+  "source": "the user's slot serves an id routing derived a chain for, the exact id too",
+  "function": "resolve",
+  "argument": {
+    "profile": {
+      "tierSourceProvider": "source",
+      "tierOrder": [
+        "opus",
+        "sonnet",
+        "haiku",
+        "fable"
+      ],
+      "tierFallback": [
+        "opus",
+        "sonnet",
+        "haiku"
+      ],
+      "tierRegex": "^claude-([a-z]+)-\\d"
+    },
+    "map": {
+      "sonnet": [
+        {
+          "provider": "a",
+          "model": "claude-sonnet-4-5",
+          "name": "claude-sonnet-4-5",
+          "derived": true
+        }
+      ],
+      "son": [
+        {
+          "provider": "b",
+          "model": "n",
+          "name": "n",
+          "derived": false
+        }
+      ],
+      "default": []
+    },
+    "models": {},
+    "requestedModel": "claude-sonnet-4-5"
+  },
+  "result": {
+    "chain": [
+      {
+        "provider": "b",
+        "model": "n",
+        "name": "n",
+        "derived": false
+      }
+    ],
+    "notices": []
+  }
+}

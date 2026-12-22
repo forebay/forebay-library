@@ -11,13 +11,16 @@ static int is_open(const catalog_round *round) {
     return round != NULL && !round->closed;
 }
 
-/** Whether the event's ordered list differs from the one the latest round asked, none before the first round. */
+/**
+ * Whether the event's ordered list differs from the one the latest round asked, every list being new before the first.
+ *
+ * @implNote So a catalog that starts with none derives its map too, which a step needs to know a mapped model by.
+ */
 static int is_changed(const catalog_round *round, const forebay_catalog_event_argument *event) {
-    size_t count = round == NULL ? 0 : round->count;
-    if (count != event->implementation_count) {
+    if (round == NULL || round->count != event->implementation_count) {
         return 1;
     }
-    for (size_t index = 0; index < count; index++) {
+    for (size_t index = 0; index < round->count; index++) {
         if (strcmp(round->implementations[index], event->implementations[index]) != 0) {
             return 1;
         }
@@ -49,6 +52,7 @@ static void start_round(const catalog_round *round, const forebay_catalog_event_
     if (event->implementation_count == 0) {
         plan->closes = 1;
         plan->derives = 1;
+        plan->warns_none_runs = round == NULL || round->count > 0;
     } else {
         plan->waits = is_request(event);
     }

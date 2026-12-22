@@ -1,0 +1,198 @@
+{
+  "source": "a provider that came back under another implementation is gone no more",
+  "function": "catalog",
+  "argument": {
+    "open": {
+      "now": 0,
+      "profile": {
+        "defaultContext": 1000,
+        "defaultOutput": 100,
+        "tierSourceProvider": "source",
+        "tierOrder": [
+          "large",
+          "small"
+        ],
+        "tierFallback": [
+          "large",
+          "small"
+        ],
+        "tierRegex": "^([a-z]+)-\\d"
+      },
+      "settings": {}
+    },
+    "events": [
+      {
+        "event": "read",
+        "now": 0,
+        "implementations": [
+          "a"
+        ]
+      },
+      {
+        "event": "answered",
+        "now": 100,
+        "round": 1,
+        "implementation": "a",
+        "models": {
+          "alpha": {
+            "models": {
+              "large-1": {
+                "name": "Large 1"
+              }
+            }
+          }
+        }
+      },
+      {
+        "event": "read",
+        "now": 200,
+        "implementations": []
+      },
+      {
+        "event": "read",
+        "now": 300,
+        "implementations": [
+          "a2"
+        ]
+      },
+      {
+        "event": "snapshot"
+      },
+      {
+        "event": "answered",
+        "now": 310,
+        "round": 3,
+        "implementation": "a2",
+        "models": {
+          "alpha": {
+            "models": {
+              "large-1": {
+                "name": "Large 1"
+              }
+            }
+          }
+        }
+      },
+      {
+        "event": "snapshot"
+      }
+    ]
+  },
+  "result": {
+    "open": [
+      {
+        "set": "period",
+        "round": 0,
+        "due": 3600000
+      }
+    ],
+    "events": [
+      {
+        "ask": {
+          "round": 1,
+          "implementations": [
+            "a"
+          ],
+          "budgetMilliseconds": 2000
+        },
+        "timers": [
+          {
+            "set": "roundClose",
+            "round": 1,
+            "due": 2000
+          }
+        ],
+        "wait": 1
+      },
+      {
+        "released": [
+          1
+        ],
+        "timers": [
+          {
+            "clear": "roundClose",
+            "round": 1
+          }
+        ]
+      },
+      {
+        "ask": {
+          "round": 2,
+          "implementations": [],
+          "budgetMilliseconds": 2000
+        },
+        "released": [
+          2
+        ],
+        "log": [
+          {
+            "level": "warn",
+            "message": "no provider is running: a request goes to the upstream only while the user mapped no model and no provider was offered since the start, and is answered with an error otherwise"
+          }
+        ]
+      },
+      {
+        "ask": {
+          "round": 3,
+          "implementations": [
+            "a2"
+          ],
+          "budgetMilliseconds": 2000
+        },
+        "timers": [
+          {
+            "set": "roundClose",
+            "round": 3,
+            "due": 2300
+          }
+        ],
+        "wait": 3
+      },
+      {
+        "implementations": [],
+        "providers": [],
+        "map": {
+          "large": [],
+          "small": [],
+          "default": [],
+          "$routing.gone": [
+            "alpha/large-1"
+          ],
+          "$routing.unanswered": []
+        },
+        "entries": []
+      },
+      {
+        "released": [
+          3
+        ],
+        "timers": [
+          {
+            "clear": "roundClose",
+            "round": 3
+          }
+        ]
+      },
+      {
+        "implementations": [
+          "a2"
+        ],
+        "providers": [
+          "alpha"
+        ],
+        "map": {
+          "large": [
+            "alpha/large-1"
+          ],
+          "small": [],
+          "default": [
+            "alpha/large-1"
+          ]
+        },
+        "entries": [
+          "large-1"
+        ]
+      }
+    ]
+  }
+}

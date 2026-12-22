@@ -240,6 +240,10 @@ static const forebay_assignment chain[] = {{"alpha", "alpha-large", "Alpha Large
                                            {"beta", "beta-large", "Beta Large", 0}};
 static const forebay_slot slots[] = {{"large", chain, 2}};
 static const forebay_slot default_slots[] = {{"default", chain, 2}};
+static const forebay_assignment gone[] = {{"gamma", "acme-large-1", NULL, 0}};
+static const forebay_slot gone_slots[] = {{"$routing.gone", gone, 1}};
+static const forebay_slot unanswered_slots[] = {{"large", chain, 2}, {"$routing.unanswered", NULL, 0}};
+static const forebay_slot unreadable_slots[] = {{"$routing.unreadable", gone, 1}};
 static const char *const running[] = {"alpha", "beta"};
 static const forebay_catalog_model alpha_models[] = {{"alpha-large", "Alpha Large", 0, 0, 1, 8192}};
 static const forebay_catalog_provider catalog[] = {{"alpha", alpha_models, 1, 0, NULL, 0, NULL}};
@@ -365,6 +369,42 @@ static void every_failure_of_the_noticed_steps(const forebay_walk *walk, allocat
     routing->release_step_answer(NULL, &answer);
 }
 
+/** With no provider running: a model mapped to two, one of a provider that left, one nobody lists, and a bare session. */
+static void every_failure_of_the_steps_of_the_gone(allocation_failure_mode mode) {
+    forebay_step_argument mapped = first_step();
+    mapped.provider_count = 0;
+    mapped.catalog_count = 0;
+    forebay_step_argument listed = mapped;
+    listed.slots = gone_slots;
+    forebay_step_argument unlisted = listed;
+    unlisted.model = "other-1";
+    forebay_step_argument bare = mapped;
+    bare.slot_count = 0;
+    every_failure_of_step(&mapped, FOREBAY_STEP_REPLY, "first step, a mapped model's providers gone", mode);
+    every_failure_of_step(&listed, FOREBAY_STEP_REPLY, "first step, a listed model's provider gone", mode);
+    every_failure_of_step(&unlisted, FOREBAY_STEP_REPLY, "first step, a model no gone provider listed", mode);
+    every_failure_of_step(&bare, FOREBAY_STEP_PASS_THROUGH, "first step, a bare session", mode);
+}
+
+/** Every other way a first step refuses or answers without a call. */
+static void every_failure_of_the_unrouted_steps(allocation_failure_mode mode) {
+    forebay_step_argument unanswered = first_step();
+    unanswered.provider_count = 0;
+    unanswered.slots = unanswered_slots;
+    unanswered.slot_count = 2;
+    unanswered.refreshed = 1;
+    forebay_step_argument unreadable = first_step();
+    unreadable.slots = unreadable_slots;
+    forebay_step_argument counted = first_step();
+    counted.operation = FOREBAY_OPERATION_COUNT_TOKENS;
+    forebay_step_argument batch = first_step();
+    batch.operation = FOREBAY_OPERATION_OTHER_PROMPT;
+    every_failure_of_step(&unanswered, FOREBAY_STEP_REPLY, "first step, providers that have not answered", mode);
+    every_failure_of_step(&unreadable, FOREBAY_STEP_REPLY, "first step, an unreadable map", mode);
+    every_failure_of_step(&counted, FOREBAY_STEP_ESTIMATE_TOKENS, "first step, a count of tokens", mode);
+    every_failure_of_step(&batch, FOREBAY_STEP_REPLY, "first step, another prompt", mode);
+}
+
 static void every_failure_of_the_steps(allocation_failure_mode mode) {
     const forebay_routing_definition *routing = routing_definition();
     forebay_step_argument first = first_step();
@@ -374,6 +414,8 @@ static void every_failure_of_the_steps(allocation_failure_mode mode) {
     unnamed.model = NULL;
     every_failure_of_step(&first, FOREBAY_STEP_CALL_PROVIDER, "first step", mode);
     every_failure_of_step(&unnamed, FOREBAY_STEP_REFRESH_MODELS, "first step naming no model", mode);
+    every_failure_of_the_steps_of_the_gone(mode);
+    every_failure_of_the_unrouted_steps(mode);
     if (routing->step(NULL, &first, &answer, &refusal) != SPISOR_OK || answer.walk == NULL) {
         support_fail("later step", "the first step answered no walk");
         return;

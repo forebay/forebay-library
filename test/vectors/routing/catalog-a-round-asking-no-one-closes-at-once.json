@@ -98,6 +98,12 @@
         },
         "released": [
           2
+        ],
+        "log": [
+          {
+            "level": "warn",
+            "message": "no provider is running: a request goes to the upstream only while the user mapped no model and no provider was offered since the start, and is answered with an error otherwise"
+          }
         ]
       },
       {
@@ -106,7 +112,10 @@
         "map": {
           "large": [],
           "small": [],
-          "default": []
+          "default": [],
+          "$routing.gone": [
+            "alpha/large-1"
+          ]
         },
         "entries": []
       }

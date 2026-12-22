@@ -12,6 +12,7 @@ typedef struct resolution {
     int healed;
 } resolution;
 
+/** The map with every chain as a list, without the slots routing keeps for itself, which serve nothing. */
 static cJSON *normalized_map(const cJSON *map) {
     cJSON *normalized = cJSON_CreateObject();
     const cJSON *chain = NULL;
@@ -19,7 +20,8 @@ static cJSON *normalized_map(const cJSON *map) {
         return NULL;
     }
     cJSON_ArrayForEach(chain, map) {
-        if (!service_add(normalized, chain->string, routing_normalize_chain(chain))) {
+        if (!routing_is_reserved_slot(chain->string) &&
+            !service_add(normalized, chain->string, routing_normalize_chain(chain))) {
             cJSON_Delete(normalized);
             return NULL;
         }
@@ -40,15 +42,38 @@ static const cJSON *chain_serving_model(const cJSON *map, const char *requested)
     return NULL;
 }
 
+static int primary_is_derived(const cJSON *chain) {
+    return chain != NULL && chain->child != NULL &&
+           cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(chain->child, "derived"));
+}
+
+int routing_is_mapped(const cJSON *chain) {
+    return cJSON_GetArraySize(chain) > 0 && !primary_is_derived(chain);
+}
+
+/** How much a slot's chain counts among those whose name an id contains: the user's choice, routing's own, none. */
+static int weight_of(const cJSON *chain) {
+    return routing_is_mapped(chain) ? 2 : cJSON_GetArraySize(chain) > 0;
+}
+
+static int is_closer_slot(const cJSON *chain, const cJSON *closest) {
+    if (closest == NULL || weight_of(chain) != weight_of(closest)) {
+        return closest == NULL || weight_of(chain) > weight_of(closest);
+    }
+    return strlen(chain->string) > strlen(closest->string);
+}
+
+/** The slot whose name the id contains, ignoring case: one the user filled first, then the longest name. */
 static const char *slot_for_model(const cJSON *map, const char *requested) {
+    const cJSON *closest = NULL;
     const cJSON *chain = NULL;
     cJSON_ArrayForEach(chain, map) {
         if (strcmp(chain->string, ROUTING_DEFAULT_SLOT) != 0 &&
-            service_contains_ignoring_case(requested, chain->string)) {
-            return chain->string;
+            service_contains_ignoring_case(requested, chain->string) && is_closer_slot(chain, closest)) {
+            closest = chain;
         }
     }
-    return ROUTING_DEFAULT_SLOT;
+    return closest == NULL ? ROUTING_DEFAULT_SLOT : closest->string;
 }
 
 static const cJSON *catalog_entry_for(const cJSON *catalog, const char *requested) {
@@ -85,27 +110,28 @@ static const cJSON *slot_chain_or_default(const cJSON *map, const char *slot) {
     return cJSON_GetObjectItemCaseSensitive(map, ROUTING_DEFAULT_SLOT);
 }
 
-static int primary_is_derived(const cJSON *chain) {
-    return chain != NULL && chain->child != NULL &&
-           cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(chain->child, "derived"));
+/** The chain already serving the exact id, unless it is routing's own and the user filled a slot for the id. */
+static const cJSON *chain_for_exact_id(const cJSON *map, const char *requested) {
+    const cJSON *serving = requested[0] == '\0' ? NULL : chain_serving_model(map, requested);
+    const cJSON *slot = cJSON_GetObjectItemCaseSensitive(map, slot_for_model(map, requested));
+    int is_overruled = primary_is_derived(serving) && strcmp(slot_for_model(map, requested), ROUTING_DEFAULT_SLOT) != 0 &&
+                       routing_is_mapped(slot);
+    return is_overruled ? slot : serving;
 }
 
 /**
- * The four steps in order: a chain already serving the exact model id; the first tier whose name
+ * The four steps in order: a chain already serving the exact model id; the closest slot whose name
  * the id contains; a model a provider offers, served as itself; the default chain.
  *
- * @implNote Reaching the default tier for a model nobody offers is announced as a switch unless
+ * @implNote Reaching the default slot for a model nobody offers is announced as a switch unless
  * the profile says the id is the application's own.
  */
 static int resolve_chain(const cJSON *map, const cJSON *catalog, const char *requested,
                          const routing_pattern *native, resolution *resolved) {
-    resolved->chain = NULL;
+    resolved->chain = chain_for_exact_id(map, requested);
     resolved->owned_chain = NULL;
     resolved->switched = 0;
     resolved->healed = 0;
-    if (requested[0] != '\0') {
-        resolved->chain = chain_serving_model(map, requested);
-    }
     if (resolved->chain == NULL) {
         const char *slot = slot_for_model(map, requested);
         if (strcmp(slot, ROUTING_DEFAULT_SLOT) == 0 && requested[0] != '\0') {

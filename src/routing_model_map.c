@@ -5,6 +5,7 @@
 
 #include "spisor/model_map.h"
 
+#include "ascii_case.h"
 #include "routing_tiers.h"
 
 static const char *text_of(const cJSON *entry, const char *member) {
@@ -75,13 +76,44 @@ static int derive_unset(cJSON *chain, const cJSON *catalog, const routing_profil
     return derive_into(chain, entry);
 }
 
+/** The slot of the object named as `name` whatever its case, or NULL. */
+static const cJSON *slot_named(const cJSON *map, const char *name) {
+    const cJSON *slot = NULL;
+    cJSON_ArrayForEach(slot, map) {
+        if (ascii_equals_ignoring_case(slot->string, name)) {
+            return slot;
+        }
+    }
+    return NULL;
+}
+
+static int keep_every_stored(cJSON *kept, const cJSON *stored_chain) {
+    const cJSON *entry = NULL;
+    cJSON_ArrayForEach(entry, stored_chain) {
+        if (!service_push(kept, routing_assignment(text_of(entry, "provider"), text_of(entry, "model"),
+                                                   text_of(entry, "model"), 0))) {
+            return 0;
+        }
+    }
+    return 1;
+}
+
+/** Heals a fully stale chain inside the provider it named, else leaves it as it was stored. */
+static int heal_or_keep(cJSON *picked, const cJSON *catalog, const cJSON *stored_chain, const char *keyword) {
+    const cJSON *healed = derive_in(catalog, text_of(stored_chain->child, "provider"), keyword);
+    return healed != NULL ? derive_into(picked, healed) : keep_every_stored(picked, stored_chain);
+}
+
 /**
- * A stored entry is kept while the catalog holds its model; a fully stale chain heals only inside
- * the provider it named, and only a slot with nothing stored derives from the whole catalog.
+ * A stored entry is kept while the catalog holds its model; a fully stale chain heals only inside the provider it
+ * named, and only a slot with nothing stored derives from the whole catalog.
+ *
+ * @implNote A stale chain that cannot heal stays, so its models are answered by the provider the user chose, if with
+ * an error, and never by the default of another.
  */
 static cJSON *pick(const cJSON *catalog, const cJSON *stored_map, const routing_profile *profile, const char *slot,
                    const char *keyword) {
-    cJSON *stored_chain = routing_normalize_chain(cJSON_GetObjectItemCaseSensitive(stored_map, slot));
+    cJSON *stored_chain = routing_normalize_chain(slot_named(stored_map, slot));
     cJSON *picked = cJSON_CreateArray();
     int ok = stored_chain != NULL && picked != NULL;
     const cJSON *stored_entry = NULL;
@@ -89,11 +121,8 @@ static cJSON *pick(const cJSON *catalog, const cJSON *stored_map, const routing_
         ok = ok && keep_stored(picked, catalog, stored_entry);
     }
     if (ok && cJSON_GetArraySize(picked) == 0) {
-        if (cJSON_GetArraySize(stored_chain) > 0) {
-            ok = derive_into(picked, derive_in(catalog, text_of(stored_chain->child, "provider"), keyword));
-        } else {
-            ok = derive_unset(picked, catalog, profile, keyword);
-        }
+        ok = cJSON_GetArraySize(stored_chain) > 0 ? heal_or_keep(picked, catalog, stored_chain, keyword)
+                                                  : derive_unset(picked, catalog, profile, keyword);
     }
     cJSON_Delete(stored_chain);
     if (!ok) {
@@ -117,10 +146,9 @@ static int set_slot(cJSON *map, const char *slot, cJSON *chain) {
     return 1;
 }
 
-static const cJSON *first_filled_slot(const cJSON *map, const cJSON *tiers) {
-    const cJSON *tier = NULL;
-    cJSON_ArrayForEach(tier, tiers) {
-        const cJSON *chain = cJSON_GetObjectItemCaseSensitive(map, tier->valuestring);
+static const cJSON *first_filled_slot(const cJSON *map) {
+    const cJSON *chain = NULL;
+    cJSON_ArrayForEach(chain, map) {
         if (cJSON_GetArraySize(chain) > 0) {
             return chain;
         }
@@ -144,15 +172,29 @@ static cJSON *derived_copy(const cJSON *chain) {
     return copy;
 }
 
-static cJSON *default_chain(const cJSON *map, const cJSON *tiers, const cJSON *catalog, const cJSON *stored_map,
+static cJSON *default_chain(const cJSON *map, const cJSON *catalog, const cJSON *stored_map,
                             const routing_profile *profile) {
     cJSON *own = pick(catalog, stored_map, profile, ROUTING_DEFAULT_SLOT, NULL);
     if (own == NULL || cJSON_GetArraySize(own) > 0) {
         return own;
     }
     cJSON_Delete(own);
-    const cJSON *first = first_filled_slot(map, tiers);
+    const cJSON *first = first_filled_slot(map);
     return first == NULL ? cJSON_CreateArray() : derived_copy(first);
+}
+
+/** Adds every stored slot no tier names, since the user mapped it; 0 when memory runs out. */
+static int add_untiered_slots(cJSON *map, const cJSON *catalog, const cJSON *stored_map,
+                              const routing_profile *profile) {
+    const cJSON *stored = NULL;
+    cJSON_ArrayForEach(stored, stored_map) {
+        const char *name = stored->string;
+        if (slot_named(map, name) == NULL && !ascii_equals_ignoring_case(name, ROUTING_DEFAULT_SLOT) &&
+            !set_slot(map, name, pick(catalog, stored_map, profile, name, name))) {
+            return 0;
+        }
+    }
+    return 1;
 }
 
 static cJSON *resolve_map(const cJSON *tiers, const cJSON *catalog, const cJSON *stored_map,
@@ -164,7 +206,8 @@ static cJSON *resolve_map(const cJSON *tiers, const cJSON *catalog, const cJSON 
         ok = ok && set_slot(map, tier->valuestring,
                             pick(catalog, stored_map, profile, tier->valuestring, tier->valuestring));
     }
-    ok = ok && set_slot(map, ROUTING_DEFAULT_SLOT, default_chain(map, tiers, catalog, stored_map, profile));
+    ok = ok && add_untiered_slots(map, catalog, stored_map, profile);
+    ok = ok && set_slot(map, ROUTING_DEFAULT_SLOT, default_chain(map, catalog, stored_map, profile));
     if (!ok) {
         cJSON_Delete(map);
         return NULL;
@@ -219,8 +262,57 @@ static const cJSON *stored_map_of(const cJSON *settings, const cJSON *empty) {
     return declared == NULL ? empty : declared;
 }
 
+static int is_named_twice(const cJSON *stored, const cJSON *slot) {
+    return slot_named(stored, slot->string) != slot;
+}
+
+static int is_space_or_control(char letter) {
+    return (unsigned char)letter <= ' ';
+}
+
+static int has_edge_space(const char *name) {
+    size_t length = strlen(name);
+    return length > 0 && (is_space_or_control(name[0]) || is_space_or_control(name[length - 1]));
+}
+
+/** What is wrong with the name of a stored slot, or NULL for one an id can be matched to. */
+static const char *name_fault(const cJSON *stored, const cJSON *slot) {
+    if (slot->string[0] == '\0') {
+        return "with no name";
+    }
+    if (has_edge_space(slot->string)) {
+        return "with a space at an end of its name";
+    }
+    if (routing_is_reserved_slot(slot->string)) {
+        return "under a name routing keeps for itself";
+    }
+    return is_named_twice(stored, slot) ? "twice, whatever the case of its letters" : NULL;
+}
+
+static spisor_status refuse_map(const char *cause, service_reply *reply) {
+    return service_refuse(cause, "store routing.modelMap as an object of tiers to lists of {provider, model, name}",
+                          reply);
+}
+
+/** Whether a slot's name was refused, the first at fault named. */
+static int refuses_slot_names(const cJSON *stored, service_reply *reply, spisor_status *status) {
+    char cause[320];
+    const cJSON *slot = NULL;
+    cJSON_ArrayForEach(slot, stored) {
+        const char *fault = name_fault(stored, slot);
+        if (fault != NULL) {
+            snprintf(cause, sizeof cause, "the stored model map routing.modelMap holds the slot \"%.200s\" %s",
+                     slot->string, fault);
+            *status = refuse_map(cause, reply);
+            return 1;
+        }
+    }
+    return 0;
+}
+
 /**
- * Refuses a stored map of any shape but spisor/model_map.h's, naming the slot at fault; 0 when it is one.
+ * Refuses a stored map of any shape but spisor/model_map.h's, or a slot no id can be matched to, naming the slot at
+ * fault; 0 when it is one.
  *
  * @implNote A map of another shape is refused rather than reshaped, so it is repaired where it is stored and every
  * reader of it, the front door's launch included, reads the one shape.
@@ -229,16 +321,15 @@ static int refuses_stored_map(const cJSON *stored, service_reply *reply, spisor_
     const char *fault = spisor_model_map_fault(stored);
     char cause[320];
     if (fault == NULL) {
-        return 0;
+        return refuses_slot_names(stored, reply, status);
     }
-    if (fault[0] == '\0') {
+    if (!cJSON_IsObject(stored)) {
         snprintf(cause, sizeof cause, "the stored model map routing.modelMap is no object of tiers to lists of models");
     } else {
         snprintf(cause, sizeof cause, "the stored model map routing.modelMap holds %.200s as no list of {provider, model, name}",
                  fault);
     }
-    *status = service_refuse(cause, "store routing.modelMap as an object of tiers to lists of {provider, model, name}",
-                             reply);
+    *status = refuse_map(cause, reply);
     return 1;
 }
 

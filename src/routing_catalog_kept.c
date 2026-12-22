@@ -83,6 +83,14 @@ void routing_catalog_free_kept(catalog_kept *kept) {
     }
 }
 
+void routing_catalog_free_list(catalog_kept *first) {
+    while (first != NULL) {
+        catalog_kept *next = first->next;
+        routing_catalog_free_kept(first);
+        first = next;
+    }
+}
+
 const catalog_kept *routing_catalog_kept_of(const forebay_catalog *catalog, const catalog_kept *fresh,
                                             const char *implementation) {
     if (fresh != NULL && strcmp(fresh->implementation, implementation) == 0) {
@@ -122,7 +130,7 @@ static cJSON *derivation_call(const forebay_catalog *catalog, const forebay_cata
     return call;
 }
 
-static const char NO_MAP_WARNING[] = "the model map could not be derived, so routing keeps the last one: ";
+static const char UNREADABLE_WARNING[] = "the model map could not be derived, so every model is refused: ";
 
 int routing_catalog_warn(cJSON *log, const char *prefix, const char *text) {
     size_t prefix_length = strlen(prefix);
@@ -143,30 +151,35 @@ int routing_catalog_warn(cJSON *log, const char *prefix, const char *text) {
     return added;
 }
 
-static spisor_status derived_map(const service_reply *reply, spisor_status status, cJSON **map, cJSON *log) {
+static spisor_status take_refusal(const service_reply *reply, catalog_prepared *prepared, cJSON *log) {
+    const char *detail = reply->refusal->detail == NULL ? "" : reply->refusal->detail;
+    prepared->unreadable = cJSON_CreateString(detail);
+    return prepared->unreadable != NULL && routing_catalog_warn(log, UNREADABLE_WARNING, detail)
+               ? SPISOR_OK
+               : SPISOR_OUT_OF_MEMORY;
+}
+
+static spisor_status take_derived(const service_reply *reply, spisor_status status, catalog_prepared *prepared,
+                                  cJSON *log) {
     if (status == SPISOR_OK) {
-        *map = cJSON_DetachItemFromObjectCaseSensitive(reply->result, "map");
-        return *map == NULL ? SPISOR_OUT_OF_MEMORY : SPISOR_OK;
+        prepared->map = cJSON_DetachItemFromObjectCaseSensitive(reply->result, "map");
+        return prepared->map == NULL ? SPISOR_OUT_OF_MEMORY : SPISOR_OK;
     }
-    if (status == SPISOR_REFUSED || status == SPISOR_MALFORMED) {
-        const char *detail = reply->refusal->detail == NULL ? "" : reply->refusal->detail;
-        return routing_catalog_warn(log, NO_MAP_WARNING, detail) ? SPISOR_OK : SPISOR_OUT_OF_MEMORY;
-    }
-    return SPISOR_OUT_OF_MEMORY;
+    return status == SPISOR_REFUSED || status == SPISOR_MALFORMED ? take_refusal(reply, prepared, log)
+                                                                  : SPISOR_OUT_OF_MEMORY;
 }
 
 spisor_status routing_catalog_derive(const forebay_catalog *catalog, const catalog_round *round,
-                                     const catalog_kept *fresh, cJSON **map, cJSON *log) {
+                                     catalog_prepared *prepared, cJSON *log) {
     size_t count = 0;
-    forebay_catalog_provider *providers = providers_of(catalog, round, fresh, &count);
+    forebay_catalog_provider *providers = providers_of(catalog, round, prepared->kept, &count);
     cJSON *call = providers == NULL ? NULL : derivation_call(catalog, providers, count);
     spisor_refusal refusal = SPISOR_INIT(spisor_refusal);
     service_reply reply = {SPISOR_OK, NULL, &refusal};
     spisor_status status = SPISOR_OUT_OF_MEMORY;
-    *map = NULL;
     if (call != NULL) {
         status = routing_model_map_call(call, &reply);
-        status = derived_map(&reply, status, map, log);
+        status = take_derived(&reply, status, prepared, log);
     }
     cJSON_Delete(reply.result);
     cJSON_Delete(call);
