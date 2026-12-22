@@ -20,9 +20,6 @@
       "extensions": {
         "$gemini.allowedFunctionNames": []
       }
-    },
-    "extensions": {
-      "$gemini.modelIsAbsent": true
     }
   },
   "output": {

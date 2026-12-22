@@ -158,8 +158,9 @@ typedef struct forebay_openai_definition {
      * one stop sequence with `$stopIsString` set, a list each item as JavaScript's String writes it. `tool_choice`
      * `auto` and `none` are as they are, `required` is `any`, an object naming a function is `tool` with that name, and
      * any other string is kept as the type. `max_completion_tokens` is the maximum when there is no `max_tokens`,
-     * `$maxTokensField` naming it, and an absent `stream` sets `$streamIsAbsent`. A JSON root that is not an object
-     * reads as a request with model "" and nothing else.
+     * `$maxTokensField` holding `max_tokens` when there is one; an absent `stream` sets `$streamIsAbsent`, and a stream
+     * without `stream_options` `$streamOptionsIsAbsent`. A JSON root that is not an object reads as a request with
+     * model "" and nothing else.
      */
     spisor_status (*decode_request)(void *context, const forebay_openai_body_argument *argument,
                                     forebay_openai_request_answer *answer, spisor_refusal *refusal);
@@ -169,8 +170,9 @@ typedef struct forebay_openai_definition {
      * message, a thinking block's text as `reasoning_content` and tool use blocks as `tool_calls`, their arguments the
      * `$argumentsRaw` text while it still reads as the input; each tool result block of a message other than a `tool`
      * one a `tool` message of its own, in order, the blocks around it messages of their own; blocks with no content
-     * part shape left out), `tools`, `tool_choice`, `max_tokens` or the field `$maxTokensField` names, `temperature`,
-     * `top_p`, `stop`, `stream` unless it is false and was absent, then the request's own extensions. A content is
+     * part shape left out), `tools`, `tool_choice`, `max_completion_tokens`, or `max_tokens` when `$maxTokensField` holds
+     * that, `temperature`, `top_p`, `stop`, `stream` unless it is false and was absent, for a stream `stream_options`
+     * asking for its usage unless `$streamOptionsIsAbsent` is set, then the request's own extensions. A content is
      * written as a string where it was read from one and is still one plain text block (text whose extensions hold only
      * another service's notes), as null where it was read null and nothing remains, as null for an assistant message
      * and an empty list for any other where nothing remains and no note says otherwise, and left out where it was

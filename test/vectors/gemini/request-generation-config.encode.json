@@ -15,10 +15,7 @@
     ],
     "maxTokens": 256,
     "temperature": 0.5,
-    "stream": false,
-    "extensions": {
-      "$gemini.modelIsAbsent": true
-    }
+    "stream": false
   },
   "output": {
     "contents": [

@@ -150,6 +150,7 @@ typedef struct forebay_gemini_definition {
      * block of its text and `thoughtSignature`, `text` a text block, and any other an unknown block of the part as it
      * is. A part's members its block does not read are kept in `$partExtraRaw`, and those of its `functionCall`,
      * `functionResponse`, `inlineData` or `fileData` in `$innerExtraRaw`. `tools`' function declarations are the tools,
+     * a declaration's schema its `parameters`, noted `$parametersIsSchema`, or without them its `parametersJsonSchema`,
      * any other tool kept in `$toolsExtra`; a present `tools` holding a declaring entry or nothing else is the IR's
      * tools, an empty list among them; `toolConfig.functionCallingConfig` is the tool choice (`AUTO`, `NONE`, `ANY`,
      * and `ANY` of one allowed name the `tool` choice of that name, any other list of names kept in
@@ -162,7 +163,9 @@ typedef struct forebay_gemini_definition {
     spisor_status (*decode_request)(void *context, const forebay_gemini_body_argument *argument,
                                     forebay_gemini_request_answer *answer, spisor_refusal *refusal);
     /**
-     * An IR request to a body: `model` when it was not absent, `contents`, `systemInstruction` when the request has a
+     * An IR request to a body, never naming the model, which Google's REST path names: `contents`, a tool's schema in
+     * `parametersJsonSchema`, or in `parameters` with `$parametersIsSchema` set, a tool of a null schema with neither,
+     * `systemInstruction` when the request has a
      * system or its body's had other members (its parts then empty), `tools` when the request has tools or other tool
      * entries, grouped as `$toolsLayout` grouped them when it places exactly the tools and the other entries (each item
      * a record of `other` or of a whole count of `declarations` from 0 to 2^53), else in one entry, `toolConfig`,

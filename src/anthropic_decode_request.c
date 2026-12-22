@@ -7,8 +7,8 @@
 
 /** $contentIsString. */
 #define MESSAGE_TRANSLATOR_KEYS 1
-/** $systemIsString, $thinkingType and $maxTokensIsAbsent. */
-#define REQUEST_TRANSLATOR_KEYS 3
+/** $systemIsString, $thinkingType, $thinkingExtra and $maxTokensIsAbsent. */
+#define REQUEST_TRANSLATOR_KEYS 4
 
 static const char *const REQUEST_CONSUMED[] = {
     "model",   "system",     "messages", "tools", "tool_choice",    "max_tokens", "temperature",
@@ -16,6 +16,7 @@ static const char *const REQUEST_CONSUMED[] = {
 static const char *const MESSAGE_CONSUMED[] = {"role", "content"};
 static const char *const TOOL_CONSUMED[] = {"name", "description", "input_schema"};
 static const char *const TOOL_CHOICE_CONSUMED[] = {"type", "name"};
+static const char *const THINKING_CONSUMED[] = {"type", "budget_tokens"};
 
 static void decode_message(wire_reader *reader, const cJSON *wire, forebay_ir_message *message) {
     wire_extension_list extensions;
@@ -100,6 +101,10 @@ static void decode_thinking(wire_reader *reader, const cJSON *wire, forebay_ir_r
     request->thinking = thinking;
     wire_extensions_put_json(reader, extensions, ANTHROPIC_EXTENSION_THINKING_TYPE,
                              type_text == NULL ? NULL : type);
+    const spisor_value *extra = wire_record_of_unconsumed(reader, map, WIRE_KEYS_OF(THINKING_CONSUMED));
+    if (extra != NULL) {
+        wire_extensions_put_value(reader, extensions, ANTHROPIC_EXTENSION_THINKING_EXTRA, extra);
+    }
 }
 
 static const char *const *decode_stop_sequences(wire_reader *reader, const cJSON *list, size_t *count) {

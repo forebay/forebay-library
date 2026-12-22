@@ -12,6 +12,7 @@
 #define OPENAI_EXTENSION_CONTENT_IS_PARTS "$openai.contentIsParts"
 #define OPENAI_EXTENSION_MAX_TOKENS_FIELD "$openai.maxTokensField"
 #define OPENAI_EXTENSION_STREAM_IS_ABSENT "$openai.streamIsAbsent"
+#define OPENAI_EXTENSION_STREAM_OPTIONS_IS_ABSENT "$openai.streamOptionsIsAbsent"
 #define OPENAI_EXTENSION_SYSTEM_LAYOUT "$openai.systemLayout"
 #define OPENAI_EXTENSION_ARGUMENTS_RAW "$openai.argumentsRaw"
 

@@ -15,7 +15,7 @@
  * breaks its header, and the byte form of a body.
  */
 
-#define REQUEST_VECTOR_COUNT 21
+#define REQUEST_VECTOR_COUNT 25
 #define RESPONSE_VECTOR_COUNT 16
 #define RATE_LIMIT_VECTOR_COUNT 22
 #define DECODE_VECTOR_COUNT 41
@@ -1252,29 +1252,6 @@ static void an_answer_short_of_the_reply_gets_the_body_alone(void) {
     anthropic_definition()->release_refusal(NULL, &refusal);
 }
 
-/** A request with no max_tokens that no Anthropic body left out is refused, naming max_tokens, never given one. */
-static void a_request_without_max_tokens_is_refused(void) {
-    const char *label = "a request without max_tokens from another format";
-    cJSON *ir = cJSON_Parse("{\"model\":\"m\",\"messages\":[],\"stream\":false}");
-    ir_json_arena arena = {NULL};
-    forebay_ir_request request;
-    if (ir == NULL || !anthropic_read_ir(ir, &arena, &request)) {
-        support_fail(label, "the case is not IR");
-    } else {
-        forebay_anthropic_body_answer answer = SPISOR_INIT(forebay_anthropic_body_answer);
-        spisor_refusal refusal = SPISOR_INIT(spisor_refusal);
-        spisor_status status = anthropic_encode_request_of(&request, &answer, &refusal);
-        if (status != SPISOR_MALFORMED || answer.bytes != NULL || refusal.detail == NULL ||
-            strstr(refusal.detail, "max_tokens") == NULL) {
-            support_failf(label, "answered %d, %s", (int)status, refusal.detail == NULL ? "no detail" : refusal.detail);
-        }
-        anthropic_definition()->release_body(NULL, &answer);
-        anthropic_definition()->release_refusal(NULL, &refusal);
-    }
-    ir_json_arena_release(&arena);
-    cJSON_Delete(ir);
-}
-
 int main(void) {
     spisor_json_use_library_allocator();
     int vectors = run_vectors("request-");
@@ -1324,7 +1301,6 @@ int main(void) {
     a_number_that_is_not_finite_is_written_as_null();
     bytes_that_are_no_json_are_malformed_to_a_response_and_invalid_to_a_request();
     a_string_holding_nul_is_refused_as_unreadable_json();
-    a_request_without_max_tokens_is_refused();
     bytes_may_be_null_only_beside_a_length_of_zero();
     run_encode_cases();
     a_body_has_the_bytes_the_translator_writes();

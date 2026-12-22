@@ -133,9 +133,13 @@ one `release_body`.
 | operation | does |
 | --- | --- |
 | `decode_request` | a request body to a `forebay_ir_request`: a string `content` or `system` becomes one text block flagged `$contentIsString` or `$systemIsString`, a member of the wrong type or a count outside 0 to 2^53 reads as absent, a stop sequence reads as JavaScript's `String` does, and every member nothing consumed is kept in `extensions`; a body that is no JSON this library can read (bad bytes, an empty body, a NUL in a string) or whose root is no object holds no request and answers the `FOREBAY_REPLY_INVALID_REQUEST` reply, status 400, with a message saying which; the client's headers answer as `forwarded_headers`, lower cased and less the 14 `NOT_FORWARDED` names (credentials a provider replaces, headers the transport sets, hop by hop headers), compared ignoring case |
-| `encode_request` | an IR request to a body, the members in the order the translator builds them and keyed as `JSON.stringify` orders them; `$` keys in `extensions` are left out, except a tool's and a tool choice's, which are written whole |
+| `encode_request` | an IR request to a body, the members in the order the translator builds them and keyed as `JSON.stringify` orders them; `$` keys in `extensions` are left out, except a tool's and a tool choice's, which are written whole; `thinking`'s members beside its type and budget (`display`, `block_binding`) are kept and written back; a request that names no maximum is given 32000, or 4096 past its thinking budget when that is more, since Anthropic requires one and every model it serves itself takes that many; one read from an Anthropic body without `max_tokens` is written without it |
 | `decode_response` | a response body to a `forebay_ir_response`: a stop reason the translator knows is kept and any other, or none, is `error`, with the wire's own in `$stopReasonRaw` beside `$stopSequenceRaw`, `$typeRaw` and `$roleRaw`; usage counts read as the request's counts do; a JSON root that is no object is the empty response |
 | `encode_response` | an IR response to a body, `id`, `type`, `role`, `content`, `model`, `stop_reason`, `stop_sequence`, `usage`, then the wire members of `extensions`; the raw extensions restore what was decoded and `$` keys never reach the body |
+
+What a stream loses, since the IR has no event for it: a block of a kind the IR does not name (a server tool's call or
+result) is opened as a text block without its members, a redacted thinking block loses its `data`, and
+`citations_delta` and every other delta of another type yield nothing. A whole response keeps all of these.
 
 A stream is read and written through a handle the caller opens and releases, one thread at a time:
 `forebay_anthropic_stream_decoder` keeps the text of the frame not yet ended, so a piece may end anywhere, inside a
@@ -145,7 +149,7 @@ line, a frame or a CRLF. A feed that runs out of memory leaves its handle as it 
 | --- | --- |
 | `stream_decoder_open`, `release_stream_decoder` | a new decoder, answered into the caller's empty handle (a NULL handle or one already set is refused MALFORMED); freeing one, NULL doing nothing |
 | `stream_decode` | a piece of SSE text to the events of the frames it completed, as the translator's decoder reads them: a line ends at LF with one CR before it dropped, a frame at a blank line, its `data:` lines joined; comments, other fields, `ping`, frames of another type or of no JSON and deltas of another type yield nothing; a message delta keeps its stop sequence in `$stopSequenceRaw` |
-| `stream_decode_finish` | a last piece, then the end: an unterminated last line and last frame yield as complete ones; the decoder is left empty for a new stream |
+| `stream_decode_finish` | a last piece, then the end: an unterminated last line and last frame yield as complete ones; a stream that by then had neither a `message_stop` nor an error frame ends in an error event, so one that was cut, is empty or is no event stream never reads as a complete answer; the decoder is left empty for a new stream |
 | `stream_encoder_open`, `release_stream_encoder` | a new encoder, answered as a decoder is; freeing one |
 | `stream_encode`, `stream_encode_finish` | IR events to SSE text, `event:`, `data:` and a blank line each, with the translator's defaults for what an event leaves out; an event of a kind the header does not name is refused MALFORMED |
 
@@ -187,6 +191,13 @@ cache read) and every other count in the usage's `extensions`, and a stream that
 after a finish reason or reports the truncation. The finish reasons, the usage counts and the data URL split are each
 decided once, in `stop_reason_map`, `usage_map` and `data_url`, which `anthropic` shares where it reads the same thing.
 
+A request of another format names its maximum as `max_completion_tokens`, since OpenAI deprecated `max_tokens` and its
+reasoning models reject it, and a stream asks for its usage with `stream_options`. **A compatible server that knows only
+the older members** may refuse either or ignore the maximum. Both names cannot be sent, since OpenAI refuses the old one,
+and a body cannot know its server, so the caller says it: `$openai.maxTokensField` as `max_tokens` and
+`$openai.streamOptionsIsAbsent` as true in the request's `extensions` write the older body, the notes an OpenAI body that
+was written so reads as.
+
 `test/vectors/openai/` holds every case of the translator's JUnit and TypeScript suites as a vector, and one or more for
 each fix; a vector the service refuses says `refused` in place of an `output`. `openai_test` runs each through the
 definition, a stream decode also split in two at every byte and fed a byte at a time, and `openai_out_of_memory_test`
@@ -201,6 +212,10 @@ left out again, and a part's, a candidate's and a usage's members the IR does no
 stream an image or a part of no stream shape arrives as a whole block, an error frame is an error event and back, a part
 after the finish reason or a stream that ends before one is an error event, and the usage of every frame is merged. It
 shares `stop_reason_map`, `usage_map`, `body_read` and `event_feed` with `openai`.
+
+A tool's schema is JSON Schema in the IR and goes into `parametersJsonSchema`, the member Google's `FunctionDeclaration`
+takes JSON Schema in; `parameters` takes Google's own `Schema`, which has no `$schema` and no `additionalProperties`, and
+is written only for a schema a Gemini body held there. A written body never names the model: Google's REST path does.
 
 `test/vectors/gemini/` holds every case of the translator's JUnit and TypeScript suites as a vector, and one or more for
 each fix; `gemini_test` and `gemini_out_of_memory_test` run them as `openai`'s do.

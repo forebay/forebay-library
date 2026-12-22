@@ -296,8 +296,8 @@ typedef struct forebay_anthropic_definition {
     /**
      * A body to an IR request, as `anthropic-translator`'s decodeRequest does. A string `content` or `system` becomes
      * one text block with `$contentIsString` or `$systemIsString` set, and a body with no `max_tokens` sets
-     * `$maxTokensIsAbsent`. A body that is not JSON, holds a NUL in a
-     * string, or whose root is not an object is answered OK with the invalid-request reply of the answer, not
+     * `$maxTokensIsAbsent`. `thinking`'s members beside its type and budget are kept in `$thinkingExtra`. A body that
+     * is not JSON, holds a NUL in a string, or whose root is not an object is answered OK with the invalid-request reply of the answer, not
      * MALFORMED, which stays for a misused argument or answer, among them an answer short of the one that holds the
      * reply. The argument's headers are answered as the client's `forwarded_headers`, without `authorization`,
      * `x-api-key`, `host`, `content-length`, `accept-encoding`, `connection`, `keep-alive`, `proxy-authenticate`,
@@ -309,8 +309,8 @@ typedef struct forebay_anthropic_definition {
      * An IR request to a body, as encodeRequest does, the members in the order it builds them: `application/json`,
      * status 0, since a request body is sent upstream and never answered. A message of a role Anthropic does not take
      * (OpenAI's `tool`) joins the user turn before it, or opens a user turn the next user message joins, as `user`.
-     * MALFORMED, naming `max_tokens`, for a request with no maximum that no Anthropic body left out
-     * (`$maxTokensIsAbsent`): Anthropic requires one, and none is invented.
+     * Anthropic requires `max_tokens`, so a request with no maximum that no Anthropic body left out
+     * (`$maxTokensIsAbsent`) is given 32000, or 4096 past its thinking budget when that is more.
      */
     spisor_status (*encode_request)(void *context, const forebay_anthropic_encode_request_argument *argument,
                                     forebay_anthropic_body_answer *answer, spisor_refusal *refusal);
@@ -350,7 +350,9 @@ typedef struct forebay_anthropic_definition {
                                    forebay_anthropic_events_answer *answer, spisor_refusal *refusal);
     /**
      * Feeds a last piece, possibly empty, then ends the stream: an unterminated last line and a frame with no blank
-     * line after it yield their event as a complete one would.
+     * line after it yield their event as a complete one would. A stream that had neither a `message_stop` nor an error
+     * frame by then ends in an error event of type `invalid_stream`, so one that was cut, is empty or is no event
+     * stream never reads as a complete answer.
      */
     spisor_status (*stream_decode_finish)(void *context, const forebay_anthropic_stream_decode_argument *argument,
                                           forebay_anthropic_events_answer *answer, spisor_refusal *refusal);

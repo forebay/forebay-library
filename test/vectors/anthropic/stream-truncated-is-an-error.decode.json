@@ -1,0 +1,25 @@
+{
+  "direction": "decodeStream",
+  "input": [
+    "event: message_start\ndata: {\"type\":\"message_start\",\"message\":{\"id\":\"m\",\"role\":\"assistant\",\"model\":\"o\"}}\n\n",
+    "data: {\"type\":\"content_block_delta\",\"index\":0,\"delta\":{\"type\":\"text_delta\",\"text\":\"half an ans\"}}\n\ndata: {\"type\":\"content_bl"
+  ],
+  "output": [
+    {
+      "event": "message_start",
+      "id": "m",
+      "model": "o",
+      "role": "assistant"
+    },
+    {
+      "event": "text_delta",
+      "index": 0,
+      "text": "half an ans"
+    },
+    {
+      "event": "error",
+      "errorType": "invalid_stream",
+      "message": "the stream ended before its message_stop"
+    }
+  ]
+}

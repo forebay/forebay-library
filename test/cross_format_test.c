@@ -219,7 +219,13 @@ SERVICE_OPERATIONS(gemini)
 
 static service services[SERVICE_COUNT];
 
-/** Collects the `$` keys of a JSON tree. */
+/** Whether a member holds a tool's schema, whose `$` keys are JSON Schema's own. */
+static int is_schema(const char *key) {
+    return key != NULL && (strcmp(key, "input_schema") == 0 || strcmp(key, "parameters") == 0 ||
+                           strcmp(key, "parametersJsonSchema") == 0);
+}
+
+/** Collects the `$` keys of a JSON tree, those of a schema left out. */
 static void dollar_keys_of(const cJSON *json, cJSON *keys) {
     const cJSON *child = NULL;
     cJSON_ArrayForEach(child, json) {
@@ -227,7 +233,9 @@ static void dollar_keys_of(const cJSON *json, cJSON *keys) {
             cJSON_GetObjectItemCaseSensitive(keys, child->string) == NULL) {
             cJSON_AddTrueToObject(keys, child->string);
         }
-        dollar_keys_of(child, keys);
+        if (!is_schema(child->string)) {
+            dollar_keys_of(child, keys);
+        }
     }
 }
 
@@ -290,9 +298,10 @@ static const char *known_request_members(const service *target) {
                "thinking,metadata";
     }
     if (strcmp(target->name, "openai") == 0) {
-        return "model,messages,tools,tool_choice,max_tokens,max_completion_tokens,temperature,top_p,stop,stream";
+        return "model,messages,tools,tool_choice,max_tokens,max_completion_tokens,temperature,top_p,stop,stream,"
+               "stream_options";
     }
-    return "model,contents,systemInstruction,tools,toolConfig,generationConfig";
+    return "contents,systemInstruction,tools,toolConfig,generationConfig";
 }
 
 static const char *known_response_members(const service *target) {
@@ -396,12 +405,6 @@ static void cross_request(const char *path, const service *source, const cJSON *
         snprintf(label, sizeof label, "%s to %s", path, target->name);
         written body = {NULL, 0, NULL};
         spisor_status status = target->encode_request(read.request, &body, detail, sizeof detail);
-        int refused_for_max_tokens = status == SPISOR_MALFORMED && strcmp(target->name, "anthropic") == 0 &&
-                                     !read.request->has_max_tokens && strstr(detail, "max_tokens") != NULL;
-        if (refused_for_max_tokens) {
-            target->release_body(&body);
-            continue;
-        }
         if (status != SPISOR_OK) {
             support_failf(label, "encode_request refused a valid IR: %d %s", (int)status, detail);
         } else {

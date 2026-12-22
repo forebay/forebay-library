@@ -57,17 +57,22 @@
         "name": "a",
         "inputSchema": {
           "type": "object"
+        },
+        "extensions": {
+          "$gemini.parametersIsSchema": true
         }
       },
       {
         "name": "b",
         "inputSchema": {
           "type": "object"
+        },
+        "extensions": {
+          "$gemini.parametersIsSchema": true
         }
       }
     ],
     "extensions": {
-      "$gemini.modelIsAbsent": true,
       "$gemini.toolsExtra": [
         {
           "googleSearch": {}

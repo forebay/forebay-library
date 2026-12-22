@@ -30,6 +30,9 @@
         "name": "f",
         "inputSchema": {
           "type": "object"
+        },
+        "extensions": {
+          "$gemini.parametersIsSchema": true
         }
       }
     ],
@@ -43,7 +46,6 @@
       "budgetTokens": 0
     },
     "extensions": {
-      "$gemini.modelIsAbsent": true,
       "$gemini.includeThoughtsIsAbsent": true,
       "$gemini.snakeCase": true
     }

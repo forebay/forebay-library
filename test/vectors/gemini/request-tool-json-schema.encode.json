@@ -1,0 +1,61 @@
+{
+  "direction": "encodeRequest",
+  "input": {
+    "model": "gemini-2.5-pro",
+    "messages": [
+      {
+        "role": "user",
+        "content": [
+          {
+            "kind": "text",
+            "text": "hi"
+          }
+        ]
+      }
+    ],
+    "tools": [
+      {
+        "name": "Read",
+        "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "additionalProperties": false
+        }
+      },
+      {
+        "name": "now",
+        "inputSchema": null
+      }
+    ],
+    "stream": false
+  },
+  "output": {
+    "contents": [
+      {
+        "role": "user",
+        "parts": [
+          {
+            "text": "hi"
+          }
+        ]
+      }
+    ],
+    "tools": [
+      {
+        "functionDeclarations": [
+          {
+            "name": "Read",
+            "parametersJsonSchema": {
+              "$schema": "http://json-schema.org/draft-07/schema#",
+              "type": "object",
+              "additionalProperties": false
+            }
+          },
+          {
+            "name": "now"
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -14,9 +14,6 @@
       }
     ],
     "stream": false,
-    "extensions": {
-      "$gemini.modelIsAbsent": true
-    },
     "tools": [
       {
         "name": "now",
@@ -48,7 +45,7 @@
         "functionDeclarations": [
           {
             "name": "now",
-            "parameters": {
+            "parametersJsonSchema": {
               "type": "object"
             },
             "behavior": "BLOCKING"

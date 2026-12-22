@@ -35,7 +35,6 @@
     },
     "stream": false,
     "extensions": {
-      "$gemini.modelIsAbsent": true,
       "$gemini.includeThoughtsIsAbsent": true,
       "$gemini.thinkingConfigExtra": {
         "thinkingBudget": -1

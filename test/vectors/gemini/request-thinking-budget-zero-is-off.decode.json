@@ -37,7 +37,6 @@
     },
     "stream": false,
     "extensions": {
-      "$gemini.modelIsAbsent": true,
       "$gemini.includeThoughts": false
     }
   }

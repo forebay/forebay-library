@@ -10,7 +10,7 @@
  * its finish, and the refusals of both handles.
  */
 
-#define STREAM_VECTOR_COUNT 8
+#define STREAM_VECTOR_COUNT 13
 
 static cJSON *parse(const char *text) {
     return json_of(text, strlen(text));
@@ -150,9 +150,14 @@ static const stream_case DECODE_CASES[] = {
      "[{\"event\":\"message_start\"}]"},
 };
 
+/** No case holds a `message_stop`, so each ends in the error event that says so, after the events it is about. */
+#define ENDED_EVENT                                                                                                 \
+    "{\"event\":\"error\",\"errorType\":\"invalid_stream\",\"message\":\"the stream ended before its message_stop\"}"
+
 static void run_decode_cases(void) {
     for (size_t index = 0; index < sizeof DECODE_CASES / sizeof DECODE_CASES[0]; index++) {
         cJSON *expected = parse(DECODE_CASES[index].expected);
+        cJSON_AddItemToArray(expected, parse(ENDED_EVENT));
         anthropic_input input = {0};
         if (expected == NULL || !input_of_text(DECODE_CASES[index].text, &input)) {
             support_fail(DECODE_CASES[index].label, "the case could not be read");
@@ -198,9 +203,9 @@ static void a_decoder_keeps_its_own_stream_and_starts_anew_after_finishing(void)
     expect_events("first, half a frame", first, "data: {\"type\":\"message_", 0, 0);
     expect_events("second, a frame of its own", second, STOP_FRAME "\n\n", 0, 1);
     expect_events("first, the rest of its frame", first, "stop\"}\n\n", 0, 1);
-    expect_events("second, half a frame then the end", second, "data: {\"type\":\"message_", 1, 0);
-    expect_events("second, a new stream after its finish", second, "stop\"}\n\n", 1, 0);
-    expect_events("second, a whole frame after its finish", second, STOP_FRAME, 1, 1);
+    expect_events("second, half a frame then the end", second, "data: {\"type\":\"message_", 1, 1);
+    expect_events("second, a new stream after its finish, cut", second, "stop\"}\n\n", 1, 1);
+    expect_events("second, a whole frame after its finish, cut too", second, STOP_FRAME, 1, 2);
     expect_events("first, a last piece given to the finish", first, STOP_FRAME, 1, 1);
     anthropic_definition()->release_stream_decoder(NULL, first);
     anthropic_definition()->release_stream_decoder(NULL, second);

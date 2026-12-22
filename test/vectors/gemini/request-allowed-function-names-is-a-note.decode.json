@@ -35,9 +35,6 @@
       }
     ],
     "stream": false,
-    "extensions": {
-      "$gemini.modelIsAbsent": true
-    },
     "toolChoice": {
       "type": "any",
       "extensions": {

@@ -1,6 +1,7 @@
 #include <string.h>
 
 #include "anthropic_decode.h"
+#include "event_feed.h"
 #include "sse_frames.h"
 #include "anthropic_operations.h"
 #include "definition_support.h"
@@ -10,9 +11,12 @@
 #define DECODE_SHAPE SPISOR_SHAPE_THROUGH(forebay_anthropic_stream_decode_argument, length)
 #define EVENTS_ANSWER_SHAPE SPISOR_SHAPE_THROUGH(forebay_anthropic_events_answer, storage)
 
-/** A stream being read: the SSE text not yet read. */
+#define ENDED_BEFORE_STOP "the stream ended before its message_stop"
+
+/** A stream being read: the SSE text not yet read, and whether a `message_stop` or an error frame has ended it. */
 struct forebay_anthropic_stream_decoder {
     sse_pending pending;
+    int ended;
 };
 
 spisor_status anthropic_stream_decoder_open(void *context, forebay_anthropic_stream_decoder **decoder,
@@ -64,18 +68,31 @@ static int decode_frame(wire_reader *reader, const sse_frame_scan *scan, const s
     return decoded;
 }
 
-/** The events of every frame the scan completes, into the reader's storage; 0 once memory has run out. */
-static int decode_frames(wire_reader *reader, sse_frame_scan *scan,
+static int ends_stream(const forebay_ir_event *event) {
+    return event->kind == FOREBAY_IR_EVENT_MESSAGE_STOP || event->kind == FOREBAY_IR_EVENT_ERROR;
+}
+
+/**
+ * The events of every frame the scan completes, into the reader's storage, then, when `last` is 1 and nothing has
+ * ended the stream, the error that says so; `*ended` is set by what ends it. 0 once memory has run out.
+ */
+static int decode_frames(wire_reader *reader, sse_frame_scan *scan, int last, int *ended,
                          forebay_anthropic_events_answer *answer) {
-    forebay_ir_event *events = wire_take(reader, frame_count(scan), sizeof *events);
+    forebay_ir_event *events = wire_take(reader, frame_count(scan) + (size_t)last, sizeof *events);
     size_t count = 0;
     sse_frame frame;
     while (!reader->out_of_memory && sse_frames_next(scan, &frame)) {
         if (decode_frame(reader, scan, &frame, &events[count])) {
+            *ended |= ends_stream(&events[count]);
             count++;
         } else {
             memset(&events[count], 0, sizeof events[count]);
         }
+    }
+    if (last && !*ended && !reader->out_of_memory) {
+        events[count].kind = FOREBAY_IR_EVENT_ERROR;
+        events[count].error_type = EVENT_FEED_INVALID_STREAM;
+        events[count++].message = ENDED_BEFORE_STOP;
     }
     answer->events = count == 0 ? NULL : events;
     answer->event_count = count;
@@ -103,11 +120,13 @@ static spisor_status decode_piece(const forebay_anthropic_stream_decode_argument
     void *storage = NULL;
     wire_reader reader = {&storage, 0, ANTHROPIC_EXTENSION_EXTRA};
     forebay_anthropic_events_answer decoded = {0};
-    if (!decode_frames(&reader, &scan, &decoded)) {
+    int ended = argument->decoder->ended;
+    if (!decode_frames(&reader, &scan, ends, &ended, &decoded)) {
         forebay_storage_release(storage);
         return SPISOR_OUT_OF_MEMORY;
     }
     sse_frames_commit(&argument->decoder->pending, &scan);
+    argument->decoder->ended = ended && !ends;
     answer->events = decoded.events;
     answer->event_count = decoded.event_count;
     answer->storage = storage;

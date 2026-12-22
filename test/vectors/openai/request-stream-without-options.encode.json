@@ -1,0 +1,34 @@
+{
+  "direction": "encodeRequest",
+  "input": {
+    "model": "gpt-5",
+    "messages": [
+      {
+        "role": "user",
+        "content": [
+          {
+            "kind": "text",
+            "text": "hi"
+          }
+        ],
+        "extensions": {
+          "$openai.contentIsString": true
+        }
+      }
+    ],
+    "stream": true,
+    "extensions": {
+      "$openai.streamOptionsIsAbsent": true
+    }
+  },
+  "output": {
+    "model": "gpt-5",
+    "messages": [
+      {
+        "role": "user",
+        "content": "hi"
+      }
+    ],
+    "stream": true
+  }
+}

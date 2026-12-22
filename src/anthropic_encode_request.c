@@ -2,6 +2,14 @@
 
 #include "anthropic_encode.h"
 
+/**
+ * The maximum of a request that names none, since Anthropic requires one: no more than any model Anthropic still serves
+ * itself may be asked for, 64000 being the least of them.
+ */
+#define DEFAULT_MAX_TOKENS 32000u
+/** The room past a thinking budget such a request is left, since the maximum must be above the budget. */
+#define ROOM_PAST_BUDGET 4096u
+
 static cJSON *encode_message(wire_writer *writer, const forebay_ir_message *message) {
     cJSON *wire = wire_new_object(writer);
     wire_set_text(writer, wire, "role", message->role);
@@ -118,10 +126,24 @@ static void set_system(wire_writer *writer, cJSON *wire, const forebay_ir_reques
                           request->system, request->system_count);
 }
 
-static void set_scalars(wire_writer *writer, cJSON *wire, const forebay_ir_request *request) {
+static uint64_t default_max_tokens(const forebay_ir_thinking *thinking) {
+    int has_budget = thinking != NULL && thinking->enabled && thinking->has_budget_tokens;
+    return has_budget && thinking->budget_tokens > DEFAULT_MAX_TOKENS - ROOM_PAST_BUDGET
+               ? thinking->budget_tokens + ROOM_PAST_BUDGET
+               : DEFAULT_MAX_TOKENS;
+}
+
+/** The request's maximum, else the default, and none for an Anthropic body that had none, whose api says so itself. */
+static void set_max_tokens(wire_writer *writer, cJSON *wire, const forebay_ir_request *request) {
     if (request->has_max_tokens) {
         wire_set_count(writer, wire, "max_tokens", request->max_tokens);
+    } else if (!wire_extension_flag_is_set(request->extensions, ANTHROPIC_EXTENSION_MAX_TOKENS_IS_ABSENT)) {
+        wire_set_count(writer, wire, "max_tokens", default_max_tokens(request->thinking));
     }
+}
+
+static void set_scalars(wire_writer *writer, cJSON *wire, const forebay_ir_request *request) {
+    set_max_tokens(writer, wire, request);
     if (request->has_temperature) {
         wire_set_number(writer, wire, "temperature", request->temperature);
     }
@@ -164,6 +186,8 @@ static void set_thinking(wire_writer *writer, cJSON *wire, const forebay_ir_requ
     if (request->thinking->has_budget_tokens && (recorded != NULL || strcmp(type, "enabled") == 0)) {
         wire_set_count(writer, thinking, "budget_tokens", request->thinking->budget_tokens);
     }
+    wire_set_record(writer, thinking, wire_extension_of(request->extensions, ANTHROPIC_EXTENSION_THINKING_EXTRA),
+                    ANTHROPIC_EXTENSION_THINKING_EXTRA);
     wire_set(writer, wire, "thinking", thinking);
 }
 

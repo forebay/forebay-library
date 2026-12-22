@@ -15,7 +15,6 @@
     ],
     "stream": false,
     "extensions": {
-      "$gemini.modelIsAbsent": true,
       "$gemini.systemInstructionExtra": {
         "role": "system"
       }

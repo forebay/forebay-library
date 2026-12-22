@@ -2,13 +2,13 @@
 #define GEMINI_KEYS_H
 
 /** The notes the gemini service puts on an IR value, each its own, for what the IR has no member for. */
-#define GEMINI_EXTENSION_MODEL_IS_ABSENT "$gemini.modelIsAbsent"
 #define GEMINI_EXTENSION_ROLE_IS_ABSENT "$gemini.roleIsAbsent"
 #define GEMINI_EXTENSION_ROLE_RAW "$gemini.roleRaw"
 #define GEMINI_EXTENSION_PARTS_IS_ABSENT "$gemini.partsIsAbsent"
 #define GEMINI_EXTENSION_SYSTEM_INSTRUCTION_EXTRA "$gemini.systemInstructionExtra"
 #define GEMINI_EXTENSION_TOOLS_EXTRA "$gemini.toolsExtra"
 #define GEMINI_EXTENSION_TOOLS_LAYOUT "$gemini.toolsLayout"
+#define GEMINI_EXTENSION_PARAMETERS_IS_SCHEMA "$gemini.parametersIsSchema"
 #define GEMINI_EXTENSION_ALLOWED_FUNCTION_NAMES "$gemini.allowedFunctionNames"
 #define GEMINI_EXTENSION_TOOL_CONFIG_EXTRA "$gemini.toolConfigExtra"
 #define GEMINI_EXTENSION_MODE_RAW "$gemini.modeRaw"
