@@ -9,6 +9,7 @@
 
 #define MID_STREAM_ERROR_TYPE "api_error"
 #define RETRY_AFTER "retry-after"
+#define SHOULD_RETRY "x-should-retry"
 
 cJSON *routing_kind_step(const char *kind) {
     cJSON *step = cJSON_CreateObject();
@@ -40,6 +41,22 @@ cJSON *routing_reply_step(const char *kind, int status, const char *message) {
         return NULL;
     }
     return step_carrying("reply", "reply", reply);
+}
+
+/** @implNote The clients of Anthropic and OpenAI repeat a 503 for over a minute, showing nothing, unless told so. */
+cJSON *routing_final_reply_step(const char *kind, int status, const char *message) {
+    cJSON *step = routing_reply_step(kind, status, message);
+    cJSON *headers = cJSON_CreateObject();
+    if (step == NULL || headers == NULL || cJSON_AddStringToObject(headers, SHOULD_RETRY, "false") == NULL) {
+        cJSON_Delete(headers);
+        cJSON_Delete(step);
+        return NULL;
+    }
+    if (!service_add(cJSON_GetObjectItemCaseSensitive(step, "reply"), "headers", headers)) {
+        cJSON_Delete(step);
+        return NULL;
+    }
+    return step;
 }
 
 cJSON *routing_end_stream_step(const char *message) {

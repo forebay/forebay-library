@@ -22,7 +22,7 @@ struct forebay_walk {
 
 static uint32_t step_kind_of(const char *kind) {
     static const char *const kinds[] = {"passThrough", "refreshModels", "callProvider",  "reply",
-                                        "endStream",   "done",          "estimateTokens"};
+                                        "endStream",   "done",          "estimateTokens", "answerHere"};
     for (uint32_t index = 0; kind != NULL && index < sizeof kinds / sizeof kinds[0]; index++) {
         if (strcmp(kinds[index], kind) == 0) {
             return FOREBAY_STEP_PASS_THROUGH + index;
@@ -149,7 +149,7 @@ static uint32_t operation_of(const forebay_step_argument *argument) {
 }
 
 static cJSON *request_json(const forebay_step_argument *argument) {
-    static const char *const operations[] = {"message", "countTokens", "otherPrompt"};
+    static const char *const operations[] = {"message", "countTokens", "otherPrompt", "answeredHere"};
     cJSON *request = cJSON_CreateObject();
     if (request == NULL ||
         cJSON_AddStringToObject(request, "operation",
@@ -231,7 +231,7 @@ static int is_report(const forebay_report *report) {
 static int is_first_step(const forebay_step_argument *argument) {
     return routing_is_profile(argument->profile, 0) && routing_are_slots(argument->slots, argument->slot_count) &&
            routing_is_catalog(argument->catalog, argument->catalog_count) && argument->login_command != NULL &&
-           argument->settings_file != NULL && operation_of(argument) <= FOREBAY_OPERATION_OTHER_PROMPT;
+           argument->settings_file != NULL && operation_of(argument) <= FOREBAY_OPERATION_ANSWERED_HERE;
 }
 
 spisor_status routing_step(void *context, const forebay_step_argument *argument, forebay_step_answer *answer,

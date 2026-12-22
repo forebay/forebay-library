@@ -15,12 +15,16 @@ typedef struct catalog_kept {
     void *storage;
 } catalog_kept;
 
-/** A round of asks: the implementations it asked, in order, which of them settled, and whether it closed. */
+/**
+ * A round of asks: the implementations it asked, in order, since when each was asked without a break, which of them
+ * settled, and whether it closed.
+ */
 typedef struct catalog_round {
     uint64_t id;
     double started;
     int closed;
     const char **implementations;
+    double *asked_since;
     unsigned char *settled;
     size_t count;
     void *storage;
@@ -42,6 +46,8 @@ struct forebay_catalog {
     int has_nameless_gone;
     catalog_round *round;
     uint64_t first_waiting;
+    /** When the latest event was, as its host said. */
+    double now;
     cJSON *map;
     /**
      * Why no map can be derived, a text, or NULL.
@@ -54,6 +60,7 @@ struct forebay_catalog {
 
 /** What an event does to the catalog, decided before anything is allocated. */
 typedef struct catalog_plan {
+    double now;
     int starts;
     int supersedes;
     int waits;
@@ -112,7 +119,8 @@ int routing_catalog_warn(cJSON *log, const char *prefix, const char *text);
 
 /**
  * The model map over the answers `round` would read with the prepared answer kept, into `prepared->map`; a derivation
- * `model_map` refuses leaves it NULL, appends its warning to `log` and puts why into `prepared->unreadable`. OK, or OUT_OF_MEMORY.
+ * `model_map` refuses leaves it NULL, puts why into `prepared->unreadable` and the first time appends its warning to
+ * `log`. OK, or OUT_OF_MEMORY.
  */
 spisor_status routing_catalog_derive(const forebay_catalog *catalog, const catalog_round *round,
                                      catalog_prepared *prepared, cJSON *log);

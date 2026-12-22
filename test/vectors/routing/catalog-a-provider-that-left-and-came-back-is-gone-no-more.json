@@ -158,7 +158,9 @@
           "$routing.gone": [
             "alpha/large-1"
           ],
-          "$routing.unanswered": []
+          "$routing.unanswered": [
+            "/asking"
+          ]
         },
         "entries": []
       },

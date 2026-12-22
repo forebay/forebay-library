@@ -18,8 +18,11 @@
 /** The slot of the models a provider listed before it left, held once one did. */
 #define ROUTING_GONE_SLOT ROUTING_RESERVED_SLOTS "gone"
 
-/** The empty slot held while a provider offered has never answered which models it serves. */
+/** The slot held while a provider offered has never answered, empty or with one assignment saying more of it. */
 #define ROUTING_UNANSWERED_SLOT ROUTING_RESERVED_SLOTS "unanswered"
+/** What the unanswered slot's one assignment says: an open round asks for it, or it is past its wait. */
+#define ROUTING_ASKING "asking"
+#define ROUTING_SILENT "silent"
 
 /** The slot held while no model map could be derived, its one assignment's model saying why. */
 #define ROUTING_UNREADABLE_SLOT ROUTING_RESERVED_SLOTS "unreadable"

@@ -46,12 +46,13 @@ static int asks_again(const catalog_round *round, const forebay_catalog_event_ar
     return event->kind != FOREBAY_CATALOG_NO_MODEL || !is_within_the_interval(round, event->now);
 }
 
+/** @implNote The map is derived as the round starts, since an implementation that left serves no slot any more. */
 static void start_round(const catalog_round *round, const forebay_catalog_event_argument *event, catalog_plan *plan) {
     plan->starts = 1;
+    plan->derives = 1;
     plan->supersedes = is_open(round);
     if (event->implementation_count == 0) {
         plan->closes = 1;
-        plan->derives = 1;
         plan->warns_none_runs = round == NULL || round->count > 0;
     } else {
         plan->waits = is_request(event);
@@ -113,12 +114,10 @@ static spisor_status decide_answered(const catalog_round *round, const forebay_c
     plan->settles = 1;
     plan->settled = index;
     plan->stores = !event->failed;
-    if (round->closed) {
-        plan->derives = !event->failed;
-    } else if (is_last_awaited(round, index)) {
+    plan->derives = !event->failed;
+    if (!round->closed && is_last_awaited(round, index)) {
         plan->closes = 1;
         plan->clears_close_timer = 1;
-        plan->derives = 1;
     }
     return SPISOR_OK;
 }
@@ -136,16 +135,14 @@ static spisor_status decide_timer(const forebay_catalog *catalog, const forebay_
     if (!is_started(round, event->round)) {
         return forebay_refuse_member(refusal, "round", ROUND_RULE);
     }
-    if (event->round == round->id && !round->closed) {
-        plan->closes = 1;
-        plan->derives = 1;
-    }
+    plan->closes = event->round == round->id && !round->closed;
     return SPISOR_OK;
 }
 
 spisor_status routing_catalog_decide(const forebay_catalog *catalog, const forebay_catalog_event_argument *event,
                                      catalog_plan *plan, spisor_refusal *refusal) {
     memset(plan, 0, sizeof *plan);
+    plan->now = event->now;
     switch (event->kind) {
     case FOREBAY_CATALOG_ANSWERED:
         return decide_answered(catalog->round, event, plan, refusal);
