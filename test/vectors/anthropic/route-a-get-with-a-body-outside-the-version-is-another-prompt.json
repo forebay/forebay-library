@@ -1,0 +1,14 @@
+{
+  "direction": "routeRequest",
+  "input": {
+    "method": "GET",
+    "path": "/api/oauth/profile",
+    "body": true
+  },
+  "output": {
+    "kind": "otherPrompt",
+    "keyHeaders": [
+      "x-api-key"
+    ]
+  }
+}

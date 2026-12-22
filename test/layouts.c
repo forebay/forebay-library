@@ -558,6 +558,7 @@ static void print_anthropic_layouts(void) {
     FIELD(forebay_anthropic_route_argument, size);
     FIELD(forebay_anthropic_route_argument, method);
     FIELD(forebay_anthropic_route_argument, path);
+    FIELD(forebay_anthropic_route_argument, has_body);
     SIZE(forebay_anthropic_route_argument);
     FIELD(forebay_anthropic_route_answer, size);
     FIELD(forebay_anthropic_route_answer, kind);

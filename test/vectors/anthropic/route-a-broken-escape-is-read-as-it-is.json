@@ -1,8 +1,8 @@
 {
   "direction": "routeRequest",
   "input": {
-    "method": "POST",
-    "path": "/api/%zz%4"
+    "method": "GET",
+    "path": "/api/%zz%4?limit=20"
   },
   "output": {
     "kind": "passThrough",

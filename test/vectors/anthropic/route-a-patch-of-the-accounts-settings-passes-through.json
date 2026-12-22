@@ -1,0 +1,14 @@
+{
+  "direction": "routeRequest",
+  "input": {
+    "method": "PATCH",
+    "path": "/api/oauth/account/settings",
+    "body": true
+  },
+  "output": {
+    "kind": "passThrough",
+    "keyHeaders": [
+      "x-api-key"
+    ]
+  }
+}

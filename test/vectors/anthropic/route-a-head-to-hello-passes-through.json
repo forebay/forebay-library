@@ -1,0 +1,13 @@
+{
+  "direction": "routeRequest",
+  "input": {
+    "method": "HEAD",
+    "path": "/api/hello"
+  },
+  "output": {
+    "kind": "passThrough",
+    "keyHeaders": [
+      "x-api-key"
+    ]
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "direction": "routeRequest",
+  "input": {
+    "method": "DELETE",
+    "path": "/v1/other",
+    "body": true
+  },
+  "output": {
+    "kind": "otherPrompt",
+    "keyHeaders": [
+      "x-api-key"
+    ]
+  }
+}

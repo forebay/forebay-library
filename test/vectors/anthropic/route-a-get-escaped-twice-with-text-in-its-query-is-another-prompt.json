@@ -1,0 +1,13 @@
+{
+  "direction": "routeRequest",
+  "input": {
+    "method": "GET",
+    "path": "/%2576%31/%256dessages?prompt=hi"
+  },
+  "output": {
+    "kind": "otherPrompt",
+    "keyHeaders": [
+      "x-api-key"
+    ]
+  }
+}
