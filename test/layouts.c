@@ -254,6 +254,7 @@ static void print_routing_layouts(void) {
     FIELD(forebay_step_argument, settings_file);
     FIELD(forebay_step_argument, report);
     FIELD(forebay_step_argument, operation);
+    FIELD(forebay_step_argument, served_by);
     SIZE(forebay_step_argument);
     FIELD(forebay_log_line, level);
     FIELD(forebay_log_line, message);

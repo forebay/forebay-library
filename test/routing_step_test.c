@@ -122,12 +122,13 @@ static cJSON *step_json(const forebay_step_answer *answer) {
 }
 
 static cJSON *notices_json(const forebay_step_answer *answer) {
-    static const char *const kinds[] = {"(none)", "model_switched", "healed", "fallback", "rate_limited"};
+    static const char *const kinds[] = {"(none)", "model_switched", "healed", "fallback", "rate_limited",
+                                        "provider_changed"};
     cJSON *notices = cJSON_CreateArray();
     for (size_t index = 0; index < answer->notice_count; index++) {
         const forebay_notice *notice = &answer->notices[index];
         cJSON *json = cJSON_CreateObject();
-        cJSON_AddStringToObject(json, "kind", notice->kind <= 4 ? kinds[notice->kind] : "(unknown)");
+        cJSON_AddStringToObject(json, "kind", notice->kind <= 5 ? kinds[notice->kind] : "(unknown)");
         cJSON_AddStringToObject(json, "model", notice->model);
         cJSON_AddStringToObject(json, "text", notice->text);
         cJSON_AddItemToArray(notices, json);
@@ -184,6 +185,7 @@ static step_result first_step_over(const char *profile, const char *map, const c
     argument.model = routing_text_of(request_json, "model");
     argument.pass_through = cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(request_json, "passThrough")) ? 1u : 0u;
     argument.operation = operation_named(routing_text_of(request_json, "operation"));
+    argument.served_by = routing_text_of(request_json, "servedBy");
     argument.refreshed = (uint32_t)refreshed;
     argument.login_command = LOGIN_COMMAND;
     argument.settings_file = SETTINGS_FILE;
@@ -529,6 +531,27 @@ static void a_model_another_answer_may_move_waits_for_the_round_once(void) {
     expect_while_asking("{" ALPHA_DERIVED "," ASKING "}", ALPHA_OFFERS, ALPHA, REQUESTED, 1, CALLS_ALPHA("alpha-large"), label);
     expect_while_asking("{" ALPHA_THEN_BETA "," ASKING "}", ALPHA_OFFERS, ALPHA, REQUESTED, 0, WAITS, label);
     expect_while_asking("{" ALPHA_ALONE "," ASKING "}", "{\"beta\":{\"models\":{\"" REQUESTED "\":{}}}}", "[\"beta\"]", REQUESTED, 0, WAITS, label);
+}
+
+/** Two providers offer it and the user mapped it to neither: which one serves it is told when it changes, and only then. */
+static void a_model_that_moves_to_another_provider_is_told_of(void) {
+    const char *label = "a_model_that_moves_to_another_provider_is_told_of";
+    static const char MOVED[] =
+        "[{\"kind\":\"provider_changed\",\"model\":\"alpha-large\",\"text\":\"alpha serves alpha-large from now on, which "
+        "beta served before: map the model to one of them in routing.modelMap to keep it there.\"}]";
+    static const char LOG[] = "[{\"level\":\"info\",\"message\":\"alpha serves alpha-large, which beta served before\"}]";
+    static const char FROM_BETA[] = "{\"model\":\"alpha-large\",\"servedBy\":\"beta\"}";
+    step_result moved = first_step_over("{}", "{}", ALPHA_OFFERS, BOTH_RUNNING, FROM_BETA, 0);
+    release_walk(expect_noticed_step(&moved, CALLS_ALPHA("alpha-large"), LOG, MOVED, 1, label));
+    step_result kept = first_step_over("{}", "{}", ALPHA_OFFERS, BOTH_RUNNING,
+                                       "{\"model\":\"alpha-large\",\"servedBy\":\"alpha\"}", 0);
+    release_walk(expect_step(&kept, CALLS_ALPHA("alpha-large"), "[]", 1, label));
+    step_result mapped = first_step_over("{}", "{" ALPHA_ALONE "}", ALPHA_OFFERS, BOTH_RUNNING, FROM_BETA, 0);
+    release_walk(expect_step(&mapped, CALLS_ALPHA("alpha-large"), "[]", 1, label));
+    step_result counted =
+        first_step_over("{}", "{}", ALPHA_OFFERS, BOTH_RUNNING,
+                        "{\"model\":\"alpha-large\",\"servedBy\":\"beta\",\"operation\":\"countTokens\"}", 0);
+    release_walk(expect_step(&counted, "{\"kind\":\"estimateTokens\"}", NULL, 0, label));
 }
 
 static void what_the_proxy_answers_itself_goes_upstream_from_a_bare_session_alone(void) {
@@ -1153,6 +1176,7 @@ int main(void) {
     a_provider_silent_past_its_wait_is_the_users_to_end();
     a_model_whose_provider_answered_waits_for_no_other();
     a_model_another_answer_may_move_waits_for_the_round_once();
+    a_model_that_moves_to_another_provider_is_told_of();
     what_the_proxy_answers_itself_goes_upstream_from_a_bare_session_alone();
     an_unreadable_map_refuses_every_prompt_saying_why();
     a_count_of_a_served_model_is_estimated_and_logged_so();

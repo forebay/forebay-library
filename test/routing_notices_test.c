@@ -147,7 +147,7 @@ static void refuses_a_malformed_ask(void) {
     expect_malformed(NULL, FOREBAY_NOTICE_FALLBACK, "acme-large-1", 1000, "a NULL ledger");
     expect_malformed(notices, FOREBAY_NOTICE_FALLBACK, NULL, 1000, "a NULL model");
     expect_malformed(notices, 0, "acme-large-1", 1000, "kind 0");
-    expect_malformed(notices, FOREBAY_NOTICE_RATE_LIMITED + 1, "acme-large-1", 1000, "a kind past the last");
+    expect_malformed(notices, FOREBAY_NOTICE_PROVIDER_CHANGED + 1, "acme-large-1", 1000, "a kind past the last");
     expect_malformed(notices, FOREBAY_NOTICE_FALLBACK, "acme-large-1", NAN, "a now that is not a number");
     expect_malformed(notices, FOREBAY_NOTICE_FALLBACK, "acme-large-1", INFINITY, "an infinite now");
     expect_due(notices, FOREBAY_NOTICE_FALLBACK, "acme-large-1", 1000, 1, "a malformed ask recorded nothing");

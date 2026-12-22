@@ -300,6 +300,11 @@ typedef struct forebay_step_argument {
     const forebay_report *report;
     /** A forebay_operation, or 0. */
     uint32_t operation;
+    /**
+     * The provider that last answered a request for `model` in this session, as the host noted it from its reports of a
+     * response or a stream, NULL for none. An argument whose size ends before it names none.
+     */
+    const char *served_by;
 } forebay_step_argument;
 
 /** What the caller does next. Append-only: a published value keeps its number. */
@@ -337,7 +342,9 @@ typedef enum forebay_notice_kind {
     FOREBAY_NOTICE_MODEL_SWITCHED = 1,
     FOREBAY_NOTICE_HEALED = 2,
     FOREBAY_NOTICE_FALLBACK = 3,
-    FOREBAY_NOTICE_RATE_LIMITED = 4
+    FOREBAY_NOTICE_RATE_LIMITED = 4,
+    /** Another provider serves a model the user mapped to none than did before, as `served_by` says. */
+    FOREBAY_NOTICE_PROVIDER_CHANGED = 5
 } forebay_notice_kind;
 
 /**

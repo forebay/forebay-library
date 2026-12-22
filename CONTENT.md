@@ -85,8 +85,9 @@ limited, carrying the last limited entry's headers and the latest reset any of t
 before its first byte, a thrown call or a rate-limited failure falls to the next entry. An entry whose
 provider is not in `providers` is skipped and logged, never called. A step also answers the `notices` an
 application may show its user, each its kind, the model the request asked for and one plain sentence: `model_switched`
-and `healed` as the first step's resolve lists them, `fallback` when an entry after the first served, and
-`rate_limited` when the request is refused as rate limited. A step answering refresh models raises no resolve
+and `healed` as the first step's resolve lists them, `fallback` when an entry after the first served,
+`provider_changed` when another provider serves a model the user mapped to none than did before, and `rate_limited`
+when the request is refused as rate limited. A step answering refresh models raises no resolve
 notice, since the refresh may find the model offered; `healed` is not raised when the model serving is the one the
 request names.
 **A prompt goes upstream only from a bare session: the user mapped no model, and no provider runs, was offered without
@@ -101,6 +102,9 @@ map cannot be read every prompt is a 503 saying why.
 for over a minute without a word. One whose provider has not answered yet does not, until each such provider is silent.
 **A model whose provider answered waits for no other**: one the user's slot serves, once every provider of its chain runs,
 and one served as itself. A derived slot waits for the open round, since the answer may move it.
+**Of two providers that offer a model no slot of the user names, the first in order serves it**, but the other does
+until the first has answered. The host hands a step the provider that last answered the model as `served_by`, and a step
+that moves it says so once, in the log and as the notice `provider_changed`; a slot in the model map keeps it at one.
 So a host waits for no round before a first step, which says when it must. What a step reads this from are slots `catalog_read` answers after
 the map's, which serve no request: `$routing.gone` (the models of each provider that left, until one of its name answers
 again), `$routing.unanswered`, whose one assignment says `asking` while an open round asks

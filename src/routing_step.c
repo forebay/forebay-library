@@ -338,6 +338,29 @@ static cJSON *estimated(step_walk *walk) {
 }
 
 /**
+ * Tells that another provider serves the model than did before, when the user mapped it to none.
+ *
+ * @implNote Of two that offer a model the first in order serves it, but until it has answered the other does, and one
+ * conversation then goes on at another vendor.
+ */
+static int raise_change(step_walk *walk, const cJSON *resolution, const service_call *call) {
+    const cJSON *request = cJSON_GetObjectItemCaseSensitive(call->argument, "request");
+    const char *before = cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(request, "servedBy"));
+    const char *now = routing_walk_entry_member(walk, 0, "provider");
+    int is_users_choice =
+        routing_is_mapped(walk->chain) && !cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(resolution, "isOffered"));
+    if (before == NULL || is_users_choice || strcmp(before, now) == 0) {
+        return 1;
+    }
+    return routing_walk_log(walk, "info", "%s serves %s, which %s served before", now, routing_walk_asked_for(walk),
+                            before) &&
+           routing_walk_notice(walk, "provider_changed",
+                               "%s serves %s from now on, which %s served before: map the model to one of them in "
+                               "routing.modelMap to keep it there.",
+                               now, routing_walk_asked_for(walk), before);
+}
+
+/**
  * @implNote A refresh step and a refused model raise no resolve notice: the refresh may find the model offered, and the
  * ledger would hold back the true notice that follows; a refused model is served by nothing a notice could name.
  */
@@ -355,7 +378,9 @@ static cJSON *walk_over(step_walk *walk, const cJSON *resolution, const routing_
         if (is_operation(call, "countTokens")) {
             return estimated(walk);
         }
-        return raise_resolve_notices(walk, notices) ? next_entry(walk, session->providers, 0) : NULL;
+        return raise_resolve_notices(walk, notices) && raise_change(walk, resolution, call)
+                   ? next_entry(walk, session->providers, 0)
+                   : NULL;
     }
     return unserved(walk, session, notices, cJSON_GetObjectItemCaseSensitive(call->argument, "wording"));
 }

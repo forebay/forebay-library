@@ -169,7 +169,8 @@ static cJSON *answer_for(const resolution *resolved) {
     if (result == NULL ||
         !service_add(result, "chain",
                      resolved->chain == NULL ? cJSON_CreateArray() : cJSON_Duplicate(resolved->chain, 1)) ||
-        !add_notices(result, resolved)) {
+        !add_notices(result, resolved) ||
+        cJSON_AddBoolToObject(result, "isOffered", resolved->owned_chain != NULL) == NULL) {
         cJSON_Delete(result);
         return NULL;
     }
