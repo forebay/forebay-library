@@ -449,8 +449,7 @@ typedef struct forebay_anthropic_definition {
      * id. Every other path is read as an upstream may read it, its escapes decoded once, a backslash as a slash and
      * empty and `.` segments left out: a POST to `/v1/messages` is MESSAGES and one to `/v1/messages/count_tokens`
      * COUNT_TOKENS. OTHER_PROMPT is anything below `/v1/messages/batches`; every request with a body, and every one
-     * but a GET, HEAD, OPTIONS or DELETE, to any path but the few writes Claude Code needs, named one by one in
-     * `src/anthropic_route.c`; and a request with a query other than `beta=true` to a path that holds a segment
+     * but a GET, HEAD, OPTIONS or DELETE, to whatever path; and a request with a query other than `beta=true` to a path that holds a segment
      * `messages` or `complete`, climbs with `..`, is escaped twice or does not begin with a slash. Anything else is
      * PASS_THROUGH. Every kind carries the key headers routing's pass_through takes as its `placeholder_key_headers`. MALFORMED, naming the member, for a
      * NULL or empty `method` and a NULL `path`.

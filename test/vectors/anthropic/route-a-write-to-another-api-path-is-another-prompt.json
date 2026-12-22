@@ -1,12 +1,12 @@
 {
   "direction": "routeRequest",
   "input": {
-    "method": "PATCH",
-    "path": "/api/oauth/account/settings",
+    "method": "POST",
+    "path": "/api/event_logging/batch",
     "body": true
   },
   "output": {
-    "kind": "passThrough",
+    "kind": "otherPrompt",
     "keyHeaders": [
       "x-api-key"
     ]

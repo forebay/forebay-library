@@ -123,33 +123,10 @@ static int may_query_hold_text(const route_request *request) {
     return query[0] != '\0' && strcmp(query, "?") != 0 && strcmp(query, "?beta=true") != 0;
 }
 
-/**
- * Whether Claude Code needs to write there and no such body holds a conversation: its telemetry, its login and its
- * account's settings.
- *
- * @implNote `/api/claude_cli_feedback` and the shared transcripts are left out, since both carry one.
- */
-static int is_needed_write(const route_request *request) {
-    static const char *const paths[] = {
-        "/api/event_logging/batch",          "/api/event_logging/v2/batch",
-        "/api/claude_code/metrics",          "/api/oauth/claude_cli/create_api_key",
-        "/api/oauth/account/settings",       "/api/oauth/account/grove_notice_viewed",
-    };
-    for (size_t index = 0; index < sizeof paths / sizeof paths[0]; index++) {
-        if (is_path(request->path, request->length, paths[index])) {
-            return 1;
-        }
-    }
-    return 0;
-}
-
 /** Whether the request may carry a prompt: one that only might is never sent to an upstream as if it did not. */
 static int may_carry_prompt(const route_request *request, const path_reading *reading) {
-    if (is_below_messages(reading, "batches")) {
+    if (is_below_messages(reading, "batches") || request->has_body || !is_read(request->method)) {
         return 1;
-    }
-    if (request->has_body || !is_read(request->method)) {
-        return !is_needed_write(request);
     }
     return (!reading->is_plain || reading->names_prompt) && may_query_hold_text(request);
 }
