@@ -5,6 +5,7 @@
 #include "routing_catalog_state.h"
 #include "routing_limits.h"
 #include "routing_model_entries.h"
+#include "routing_support.h"
 
 #define MOST_TIMERS 3
 
@@ -114,7 +115,21 @@ static int is_offered(const catalog_round *round, const char *implementation) {
     return 0;
 }
 
-/** Frees every kept answer of an implementation `round` does not offer. */
+/** Frees the gone answers of the provider `name`, which answered again or left again. */
+static void forget_gone(forebay_catalog *catalog, const char *name) {
+    catalog_kept **link = &catalog->gone;
+    while (*link != NULL) {
+        catalog_kept *gone = *link;
+        if (strcmp(gone->provider.provider, name) == 0) {
+            *link = gone->next;
+            routing_catalog_free_kept(gone);
+        } else {
+            link = &gone->next;
+        }
+    }
+}
+
+/** Moves every kept answer of an implementation `round` does not offer to the gone ones. */
 static void drop_unoffered(forebay_catalog *catalog, const catalog_round *round) {
     catalog_kept **link = &catalog->kept;
     while (*link != NULL) {
@@ -123,7 +138,9 @@ static void drop_unoffered(forebay_catalog *catalog, const catalog_round *round)
             link = &kept->next;
         } else {
             *link = kept->next;
-            routing_catalog_free_kept(kept);
+            forget_gone(catalog, kept->provider.provider);
+            kept->next = catalog->gone;
+            catalog->gone = kept;
         }
     }
 }
@@ -138,6 +155,7 @@ static void keep(forebay_catalog *catalog, catalog_kept *fresh) {
         *link = replaced->next;
         routing_catalog_free_kept(replaced);
     }
+    forget_gone(catalog, fresh->provider.provider);
     fresh->next = catalog->kept;
     catalog->kept = fresh;
 }
@@ -195,9 +213,58 @@ static int fill_read_providers(const forebay_catalog *catalog, forebay_catalog_r
     return 1;
 }
 
+static size_t count_gone_models(const forebay_catalog *catalog) {
+    size_t count = 0;
+    for (const catalog_kept *gone = catalog->gone; gone != NULL; gone = gone->next) {
+        count += gone->provider.model_count;
+    }
+    return count;
+}
+
+static int fill_gone_chain(const forebay_catalog *catalog, void **storage, forebay_slot *slot) {
+    size_t total = count_gone_models(catalog);
+    forebay_assignment *chain = forebay_storage_array(storage, total, sizeof *chain);
+    if (total > 0 && chain == NULL) {
+        return 0;
+    }
+    for (const catalog_kept *gone = catalog->gone; gone != NULL; gone = gone->next) {
+        for (size_t index = 0; index < gone->provider.model_count; index++) {
+            forebay_assignment *assignment = &chain[slot->count++];
+            if (!forebay_storage_text(storage, gone->provider.provider, &assignment->provider) ||
+                !forebay_storage_text(storage, gone->provider.models[index].id, &assignment->model)) {
+                return 0;
+            }
+        }
+    }
+    slot->chain = chain;
+    return forebay_storage_text(storage, ROUTING_GONE_SLOT, &slot->slot);
+}
+
+/** The model map's slots, with the gone providers' models as one of their own after them. */
+static int fill_slots(const forebay_catalog *catalog, forebay_catalog_read_answer *answer) {
+    if (!routing_read_slots(&answer->storage, catalog->map, &answer->slots, &answer->slot_count)) {
+        return 0;
+    }
+    if (count_gone_models(catalog) == 0) {
+        return 1;
+    }
+    forebay_slot *slots = forebay_storage_array(&answer->storage, answer->slot_count + 1, sizeof *slots);
+    if (slots == NULL) {
+        return 0;
+    }
+    if (answer->slot_count > 0) {
+        memcpy(slots, answer->slots, answer->slot_count * sizeof *slots);
+    }
+    if (!fill_gone_chain(catalog, &answer->storage, &slots[answer->slot_count])) {
+        return 0;
+    }
+    answer->slots = slots;
+    answer->slot_count++;
+    return 1;
+}
+
 int routing_catalog_fill_read(const forebay_catalog *catalog, forebay_catalog_read_answer *answer) {
-    return fill_read_providers(catalog, answer) &&
-           routing_read_slots(&answer->storage, catalog->map, &answer->slots, &answer->slot_count) &&
+    return fill_read_providers(catalog, answer) && fill_slots(catalog, answer) &&
            routing_fill_model_entries(&answer->storage, &catalog->defaults, answer->providers, answer->provider_count,
                                       &answer->entries, &answer->entry_count);
 }

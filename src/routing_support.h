@@ -12,6 +12,9 @@
 /** The model map slot a request falls back to when it names no other. */
 #define ROUTING_DEFAULT_SLOT "default"
 
+/** The slot of the models a provider listed before it left: no request is served by it, since none of them runs. */
+#define ROUTING_GONE_SLOT "$routing.gone"
+
 /** The cause of a refusal; a NULL return with refused clear means memory ran out. */
 typedef struct routing_refusal {
     int refused;

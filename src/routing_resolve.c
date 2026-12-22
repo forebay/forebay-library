@@ -12,6 +12,7 @@ typedef struct resolution {
     int healed;
 } resolution;
 
+/** The map with every chain as a list, without the gone models, which no chain serves. */
 static cJSON *normalized_map(const cJSON *map) {
     cJSON *normalized = cJSON_CreateObject();
     const cJSON *chain = NULL;
@@ -19,7 +20,8 @@ static cJSON *normalized_map(const cJSON *map) {
         return NULL;
     }
     cJSON_ArrayForEach(chain, map) {
-        if (!service_add(normalized, chain->string, routing_normalize_chain(chain))) {
+        if (strcmp(chain->string, ROUTING_GONE_SLOT) != 0 &&
+            !service_add(normalized, chain->string, routing_normalize_chain(chain))) {
             cJSON_Delete(normalized);
             return NULL;
         }
@@ -73,6 +75,26 @@ static cJSON *single_chain(const cJSON *entry) {
     return chain;
 }
 
+static int primary_is_derived(const cJSON *chain) {
+    return chain != NULL && chain->child != NULL &&
+           cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(chain->child, "derived"));
+}
+
+cJSON *routing_gone_chain(const cJSON *map, const char *requested) {
+    cJSON *listed = routing_normalize_chain(cJSON_GetObjectItemCaseSensitive(map, ROUTING_GONE_SLOT));
+    const cJSON *offered = catalog_entry_for(listed, requested);
+    cJSON *chain = NULL;
+    if (listed != NULL) {
+        chain = offered == NULL ? cJSON_CreateArray() : single_chain(offered);
+    }
+    cJSON_Delete(listed);
+    return chain;
+}
+
+int routing_is_mapped(const cJSON *chain) {
+    return cJSON_GetArraySize(chain) > 0 && !primary_is_derived(chain);
+}
+
 static int matches_native(const routing_pattern *native, const char *requested) {
     return native != NULL && routing_pattern_find(native, requested, NULL, NULL);
 }
@@ -83,11 +105,6 @@ static const cJSON *slot_chain_or_default(const cJSON *map, const char *slot) {
         return chain;
     }
     return cJSON_GetObjectItemCaseSensitive(map, ROUTING_DEFAULT_SLOT);
-}
-
-static int primary_is_derived(const cJSON *chain) {
-    return chain != NULL && chain->child != NULL &&
-           cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(chain->child, "derived"));
 }
 
 /**

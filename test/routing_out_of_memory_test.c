@@ -240,6 +240,8 @@ static const forebay_assignment chain[] = {{"alpha", "alpha-large", "Alpha Large
                                            {"beta", "beta-large", "Beta Large", 0}};
 static const forebay_slot slots[] = {{"large", chain, 2}};
 static const forebay_slot default_slots[] = {{"default", chain, 2}};
+static const forebay_assignment gone[] = {{"gamma", "acme-large-1", NULL, 0}};
+static const forebay_slot gone_slots[] = {{"$routing.gone", gone, 1}};
 static const char *const running[] = {"alpha", "beta"};
 static const forebay_catalog_model alpha_models[] = {{"alpha-large", "Alpha Large", 0, 0, 1, 8192}};
 static const forebay_catalog_provider catalog[] = {{"alpha", alpha_models, 1, 0, NULL, 0, NULL}};
@@ -365,6 +367,20 @@ static void every_failure_of_the_noticed_steps(const forebay_walk *walk, allocat
     routing->release_step_answer(NULL, &answer);
 }
 
+/** With no provider running: a model mapped to two, one a provider listed before it left, and one of nobody's. */
+static void every_failure_of_the_steps_of_the_gone(allocation_failure_mode mode) {
+    forebay_step_argument mapped = first_step();
+    mapped.provider_count = 0;
+    mapped.catalog_count = 0;
+    forebay_step_argument listed = mapped;
+    listed.slots = gone_slots;
+    forebay_step_argument unmapped = listed;
+    unmapped.model = "other-1";
+    every_failure_of_step(&mapped, FOREBAY_STEP_REPLY, "first step, a mapped model's providers gone", mode);
+    every_failure_of_step(&listed, FOREBAY_STEP_REPLY, "first step, a listed model's provider gone", mode);
+    every_failure_of_step(&unmapped, FOREBAY_STEP_PASS_THROUGH, "first step, nobody's model", mode);
+}
+
 static void every_failure_of_the_steps(allocation_failure_mode mode) {
     const forebay_routing_definition *routing = routing_definition();
     forebay_step_argument first = first_step();
@@ -374,6 +390,7 @@ static void every_failure_of_the_steps(allocation_failure_mode mode) {
     unnamed.model = NULL;
     every_failure_of_step(&first, FOREBAY_STEP_CALL_PROVIDER, "first step", mode);
     every_failure_of_step(&unnamed, FOREBAY_STEP_REFRESH_MODELS, "first step naming no model", mode);
+    every_failure_of_the_steps_of_the_gone(mode);
     if (routing->step(NULL, &first, &answer, &refusal) != SPISOR_OK || answer.walk == NULL) {
         support_fail("later step", "the first step answered no walk");
         return;

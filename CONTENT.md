@@ -68,12 +68,13 @@ profile never serves it.
 `step` walks a request's chain without ever calling into the plugin: the plugin performs each step,
 reports what happened, and hands back the walk it was given, an opaque `forebay_walk` the library owns, present
 exactly when a report is expected. A walk never changes once answered, so it may be handed back more than once
-and from any thread, and `release_walk` frees it only after every step it was handed to has returned. A step is pass through (no provider runs, or the request decoded as a pass-through),
+and from any thread, and `release_walk` frees it only after every step it was handed to has returned. A step is pass through (the request decoded as a pass-through, or no provider
+runs and the model is nobody's: no slot the user stored serves it, and no provider listed it before it left),
 refresh models (the chain is empty and the call was not `refreshed`), call provider (`provider`, `model`,
 and `output`, the model's output limit from its catalog entry or else the profile's `default_output`, which a
 request naming no maximum takes, since Anthropic's format requires one), end stream (an IR error `event` to write after a stream failed past its first byte), reply or done.
 A reply is `proxyError` 502 once every entry failed, or `apiError` 503 when nothing serves the model after a
-refresh, each with a `message` the wire format encodes; provider failure (`status`, and the `headers`
+refresh, or when no provider that would serve it runs, naming them, each with a `message` the wire format encodes; provider failure (`status`, and the `headers`
 `reply_headers` answers for a rewritten body, `retry-after` replaced by the wait the report names, in whole
 seconds rounded up, when it names one) when a provider fails without rate limiting, sent with the
 failure's own body; or rate limited (`headers`, its reset) in place of the 502 once any entry was rate
@@ -87,6 +88,12 @@ and `healed` as the first step's resolve lists them, `fallback` when an entry af
 `rate_limited` when the request is refused as rate limited. A step answering refresh models raises no resolve
 notice, since the refresh may find the model offered; `healed` is not raised when the model serving is the one the
 request names.
+**A model a user mapped, or a provider listed, never goes upstream because its provider is gone**: the request and its
+prompt would reach a vendor the user did not choose for it. Routing's own fallback comes first, the chain's other entries
+and a default that runs; when none is left the step is the 503. The catalog keeps what a provider listed when it leaves,
+until one of its name answers again, and `catalog_read` answers those models as a slot `$routing.gone` after the map's,
+which `step` reads and no request is served by. A host hands the slots on as they come, and needs nothing else for it. A
+catalog whose implementations are none, at its first event or after the last one left, warns once that no provider runs.
 The step argument gives the login command and settings file the 503 names. The hop-by-hop set is one policy for both directions: `connection`, `keep-alive`, `proxy-connection`,
 `transfer-encoding`, `upgrade`, `te`, `trailer`, every name starting `proxy-` and every name the `connection`
 header lists, all compared ignoring case.

@@ -36,6 +36,8 @@ struct forebay_catalog {
     cJSON *settings;
     forebay_routing_profile defaults;
     catalog_kept *kept;
+    /** The last answer of every provider that left, the latest first, each until one of its name answers again. */
+    catalog_kept *gone;
     catalog_round *round;
     uint64_t first_waiting;
     cJSON *map;
@@ -53,6 +55,7 @@ typedef struct catalog_plan {
     int clears_close_timer;
     int derives;
     int warns_failure;
+    int warns_none_runs;
     int sets_period;
 } catalog_plan;
 
@@ -86,6 +89,9 @@ void routing_catalog_free_round(catalog_round *round);
 catalog_kept *routing_catalog_new_kept(const char *implementation, const forebay_catalog_provider *provider);
 
 void routing_catalog_free_kept(catalog_kept *kept);
+
+/** Frees the answer and every one after it. */
+void routing_catalog_free_list(catalog_kept *first);
 
 /** The kept answer of `implementation`, `fresh` before the catalog's own when it is that implementation's. */
 const catalog_kept *routing_catalog_kept_of(const forebay_catalog *catalog, const catalog_kept *fresh,

@@ -31,6 +31,16 @@
 #define DEFAULT_ENTRY \
     "{\"default\":[{\"provider\":\"alpha\",\"model\":\"alpha-large\",\"name\":\"Alpha Large\",\"derived\":false}]}"
 
+/** A map whose only slot holds `model` as one the provider gamma listed before it left, with `rest` after it. */
+#define GAMMA_LEFT_WITH(model, rest)                                                                             \
+    "{\"$routing.gone\":[{\"provider\":\"gamma\",\"model\":\"" model "\",\"derived\":false}]" \
+    rest "}"
+#define GAMMA_LEFT(model) GAMMA_LEFT_WITH(model, "")
+/** The refusal of a model no running provider serves. */
+#define NOT_RUNNING(why)                                                                                         \
+    "{\"kind\":\"reply\",\"reply\":{\"kind\":\"apiError\",\"status\":503,\"message\":\"" why                      \
+    ", or set routing.modelMap in " SETTINGS_FILE "\"}}"
+
 /**
  * What one step answered: the step, the log and the notices as JSON, the walk handle, and the status with its
  * refusal.
@@ -333,9 +343,75 @@ static void a_fallback_stream_failing_after_bytes_counts_as_served(void) {
     release_walk(walk);
 }
 
-static void no_running_provider_passes_through(void) {
-    step_result answer = requested_step(TWO_ENTRIES, "[]");
-    release_walk(expect_step(&answer, "{\"kind\":\"passThrough\"}", "[]", 0, "no_running_provider_passes_through"));
+static void no_running_provider_passes_a_model_nobody_mapped_through(void) {
+    const char *label = "no_running_provider_passes_a_model_nobody_mapped_through";
+    static const char *const MAPS[] = {"{}", "{\"large\":[],\"default\":[]}", DERIVED_DEFAULT, GAMMA_LEFT("other-1")};
+    for (size_t index = 0; index < sizeof MAPS / sizeof MAPS[0]; index++) {
+        step_result answer = requested_step(MAPS[index], "[]");
+        release_walk(expect_step(&answer, "{\"kind\":\"passThrough\"}", "[]", 0, label));
+    }
+    step_result unnamed = first_step("{}", TWO_ENTRIES, "[]", "{}", 0);
+    release_walk(expect_step(&unnamed, "{\"kind\":\"passThrough\"}", "[]", 0, label));
+}
+
+/** @implNote Sent upstream, the request and its prompt would reach a vendor the user did not choose for it. */
+static void a_mapped_model_whose_provider_is_gone_is_refused_naming_it(void) {
+    const char *label = "a_mapped_model_whose_provider_is_gone_is_refused_naming_it";
+    static const char SKIPPED_ALPHA[] = "[{\"level\":\"warn\",\"message\":\"no running plugin provides alpha, which "
+                                        "routing chose to serve alpha-large\"}]";
+    static const char ALPHA_ALONE[] = "{\"large\":[{\"provider\":\"alpha\",\"model\":\"alpha-large\","
+                                      "\"name\":\"Alpha Large\",\"derived\":false}]}";
+    step_result by_slot = requested_step(ALPHA_ALONE, "[]");
+    release_walk(expect_step(&by_slot,
+                             NOT_RUNNING("the provider alpha is not running, and no other is, so nothing serves "
+                                         REQUESTED ": start it"),
+                             SKIPPED_ALPHA, 0, label));
+    step_result by_id = first_step("{}", ALPHA_ALONE, "[]", "{\"model\":\"alpha-large\"}", 0);
+    release_walk(expect_step(&by_id,
+                             NOT_RUNNING("the provider alpha is not running, and no other is, so nothing serves "
+                                         "alpha-large: start it"),
+                             SKIPPED_ALPHA, 0, label));
+    step_result by_default = first_step("{}", DEFAULT_ENTRY, "[]", "{\"model\":\"unknown\"}", 0);
+    release_walk(expect_step(&by_default,
+                             NOT_RUNNING("the provider alpha is not running, and no other is, so nothing serves "
+                                         "unknown: start it"),
+                             "[{\"level\":\"info\",\"message\":\"routing unknown: model_switched\"},"
+                             "{\"level\":\"warn\",\"message\":\"no running plugin provides alpha, which routing chose to "
+                             "serve alpha-large\"}]",
+                             0, label));
+}
+
+static void a_model_a_provider_listed_before_it_left_is_refused_naming_it(void) {
+    const char *label = "a_model_a_provider_listed_before_it_left_is_refused_naming_it";
+    static const char SKIPPED_GAMMA[] = "[{\"level\":\"warn\",\"message\":\"no running plugin provides gamma, which "
+                                        "routing chose to serve " REQUESTED "\"}]";
+    step_result alone = requested_step(GAMMA_LEFT(REQUESTED), "[]");
+    release_walk(expect_step(&alone,
+                             NOT_RUNNING("the provider gamma is not running, and no other is, so nothing serves "
+                                         REQUESTED ": start it"),
+                             SKIPPED_GAMMA, 0, label));
+    step_result unrefreshed = requested_step(GAMMA_LEFT(REQUESTED), BOTH_RUNNING);
+    release_walk(expect_step(&unrefreshed, "{\"kind\":\"refreshModels\"}",
+                             "[{\"level\":\"info\",\"message\":\"routing " REQUESTED ": model_switched\"}]", 0, label));
+    step_result refreshed = first_step("{}", GAMMA_LEFT(REQUESTED), BOTH_RUNNING, "{\"model\":\"" REQUESTED "\"}", 1);
+    release_walk(expect_step(&refreshed,
+                             NOT_RUNNING("the provider gamma is not running, so nothing serves " REQUESTED
+                                         ": start it"),
+                             SKIPPED_GAMMA, 0, label));
+}
+
+/** Routing's own fallback comes first: with a default that runs, a model whose provider left is switched to it. */
+static void a_model_whose_provider_left_falls_to_a_default_that_runs(void) {
+    step_result answer = requested_step(
+        GAMMA_LEFT_WITH(REQUESTED, ",\"default\":[{\"provider\":\"alpha\",\"model\":\"alpha-large\",\"name\":"
+                                   "\"Alpha Large\",\"derived\":false}]"),
+        BOTH_RUNNING);
+    release_walk(expect_noticed_step(
+        &answer, "{\"kind\":\"callProvider\",\"provider\":\"alpha\",\"model\":\"alpha-large\"}",
+        "[{\"level\":\"info\",\"message\":\"routing " REQUESTED ": model_switched\"}]",
+        "[{\"kind\":\"model_switched\",\"model\":\"" REQUESTED "\",\"text\":\"No provider offers " REQUESTED
+        ", so the default model alpha-large serves it in its place.\"}]",
+        1, "a_model_whose_provider_left_falls_to_a_default_that_runs"));
 }
 
 static void a_decoded_pass_through_passes_through(void) {
@@ -522,21 +598,20 @@ static void milliseconds_win_over_retry_after_in_a_report(void) {
 static void a_missing_provider_is_skipped_without_a_call(void) {
     step_result answer = requested_step(TWO_ENTRIES, "[\"beta\"]");
     release_walk(expect_step(&answer, "{\"kind\":\"callProvider\",\"provider\":\"beta\",\"model\":\"beta-large\"}",
-                             "[{\"level\":\"warn\",\"message\":\"no running plugin provides alpha, which the model map "
-                             "names for alpha-large\"}]",
+                             "[{\"level\":\"warn\",\"message\":\"no running plugin provides alpha, which routing "
+                             "chose to serve alpha-large\"}]",
                              1, "a_missing_provider_is_skipped_without_a_call"));
 }
 
 static void a_chain_of_missing_providers_never_calls_one(void) {
     step_result answer = requested_step(TWO_ENTRIES, "[\"gamma\"]");
     release_walk(expect_step(&answer,
-                             "{\"kind\":\"reply\",\"reply\":{\"kind\":\"proxyError\",\"status\":502,"
-                             "\"message\":\"no chain entry could serve the request: no running plugin provides beta, "
-                             "which the model map names for beta-large\"}}",
-                             "[{\"level\":\"warn\",\"message\":\"no running plugin provides alpha, which the model map "
-                             "names for alpha-large\"},"
-                             "{\"level\":\"warn\",\"message\":\"no running plugin provides beta, which the model map "
-                             "names for beta-large\"}]",
+                             NOT_RUNNING("the providers alpha, beta are not running, so nothing serves " REQUESTED
+                                         ": start one of them"),
+                             "[{\"level\":\"warn\",\"message\":\"no running plugin provides alpha, which routing "
+                             "chose to serve alpha-large\"},"
+                             "{\"level\":\"warn\",\"message\":\"no running plugin provides beta, which routing "
+                             "chose to serve beta-large\"}]",
                              0, "a_chain_of_missing_providers_never_calls_one"));
 }
 
@@ -885,7 +960,10 @@ int main(void) {
     a_stream_failing_after_bytes_ends_with_an_ir_error_event();
     a_stream_failing_before_bytes_falls_to_the_next_entry();
     a_fallback_stream_failing_after_bytes_counts_as_served();
-    no_running_provider_passes_through();
+    no_running_provider_passes_a_model_nobody_mapped_through();
+    a_mapped_model_whose_provider_is_gone_is_refused_naming_it();
+    a_model_a_provider_listed_before_it_left_is_refused_naming_it();
+    a_model_whose_provider_left_falls_to_a_default_that_runs();
     a_decoded_pass_through_passes_through();
     a_served_first_entry_is_done_without_a_notice();
     a_thrown_entry_falls_through();

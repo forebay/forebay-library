@@ -83,6 +83,14 @@ void routing_catalog_free_kept(catalog_kept *kept) {
     }
 }
 
+void routing_catalog_free_list(catalog_kept *first) {
+    while (first != NULL) {
+        catalog_kept *next = first->next;
+        routing_catalog_free_kept(first);
+        first = next;
+    }
+}
+
 const catalog_kept *routing_catalog_kept_of(const forebay_catalog *catalog, const catalog_kept *fresh,
                                             const char *implementation) {
     if (fresh != NULL && strcmp(fresh->implementation, implementation) == 0) {

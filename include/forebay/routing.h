@@ -251,8 +251,9 @@ typedef struct forebay_report {
 
 /**
  * A first step when `walk` is NULL, which reads everything up to `settings_file`: `model` the model asked for, NULL
- * when the request names none, and `pass_through` 1 to send it upstream undecoded. A later step hands back the walk an
- * answer gave and the `report` of how its entry went. First shape ends at `report`.
+ * when the request names none, and `pass_through` 1 to send it upstream undecoded; `slots` as a catalog_read answered
+ * them. A later step hands back the walk an answer gave and the `report` of how its entry went. First shape ends at
+ * `report`.
  */
 typedef struct forebay_step_argument {
     uint32_t size;
@@ -495,8 +496,9 @@ typedef struct forebay_catalog_read_argument {
 
 /**
  * The catalog as it stands: every implementation the latest round asked that has an answer kept, in that round's
- * order, beside its answer at the same index of `providers`, the catalog a step reads; the model map last derived;
- * and the entries `model_entries` lists over those providers. First shape ends at `storage`.
+ * order, beside its answer at the same index of `providers`, the catalog a step reads; the model map last derived,
+ * after it, when a provider left, a slot `$routing.gone` of the models it had listed, which a step reads to refuse them
+ * by its name; and the entries `model_entries` lists over those providers. First shape ends at `storage`.
  */
 typedef struct forebay_catalog_read_answer {
     uint32_t size;
@@ -740,24 +742,25 @@ typedef struct forebay_routing_definition {
      * What a host does about an event of its catalog, which keeps the rounds, so the host keeps only the asks, the
      * timers and the requests waiting. A round asks every implementation offered at its start within `limits`'
      * `models_budget_milliseconds`, the round close timer's, and closes once every ask settled or that timer fired,
-     * whichever is first; its close derives the model map again over the answers kept, in its order, and releases
-     * its waiting requests, and those of every round it superseded, in the same answer. A change always starts a new
-     * round: a READ, a NO_MODEL or a period whose ordered list differs from the one the latest round asked, a
-     * reordering included, since `model_entries` lists a model as the first provider offers it, asks a new round
-     * whether or not one is open, and an open round it supersedes has its timer cleared and its requests wait for the
-     * new one. Otherwise a READ waits while a round is open and reads now when none is; a period asks again unless a
-     * round is open; and a NO_MODEL waits while a round is open, reads now while the latest round began less than
-     * `limits`' `rederive_interval_milliseconds` ago, and asks again otherwise. A period re-sets its own timer. A new
-     * round drops the answers of every implementation no longer offered. A failed ask keeps that implementation's
-     * last models and warns `a provider answered no models: <message>`; an answer after its round closed derives the
-     * map again, a failed one never. Only the latest round keeps answers and derives: an answer or a timer of an
-     * older round is ignored, a failed answer of one still warned. A derivation `model_map` refuses keeps the last map
-     * and warns `the model map could not be derived, so routing keeps the last one: <detail>`. MALFORMED, leaving the
-     * catalog as it was, for a NULL `catalog`, a `now` that is not finite, a kind the header does not name, a list
-     * holding a NULL or one implementation twice, a round the catalog never started, a period timer naming a round, an
-     * answer of the latest round from an implementation whose ask it does not wait on, a failed answer without a
-     * message and models that are no complete catalog provider. For an event answered anything but OK, which leaves
-     * the catalog as it was, the host logs the refusal and does one more thing by its kind: a READ or NO_MODEL's
+     * whichever is first; its close derives the model map again over the answers kept, in its order, and releases its
+     * waiting requests, and those of every round it superseded, in the same answer. A change always starts a new round:
+     * a READ, a NO_MODEL or a period whose ordered list differs from the one the latest round asked, a reordering
+     * included, since `model_entries` lists a model as the first provider offers it, asks a new round whether or not
+     * one is open, and an open round it supersedes has its timer cleared and its requests wait for the new one.
+     * Otherwise a READ waits while a round is open and reads now when none is; a period asks again unless a round is
+     * open; and a NO_MODEL waits while a round is open, reads now while the latest round began less than `limits`'
+     * `rederive_interval_milliseconds` ago, and asks again otherwise. A period re-sets its own timer. A new round drops
+     * the answers of every implementation no longer offered, whose models catalog_read answers as gone, and a round of
+     * none, when it is the first or follows one that had some, warns that no provider is running. A failed ask keeps
+     * that implementation's last models and warns `a provider answered no models: <message>`; an answer after its round
+     * closed derives the map again, a failed one never. Only the latest round keeps answers and derives: an answer or a
+     * timer of an older round is ignored, a failed answer of one still warned. A derivation `model_map` refuses keeps
+     * the last map and warns `the model map could not be derived, so routing keeps the last one: <detail>`. MALFORMED,
+     * leaving the catalog as it was, for a NULL `catalog`, a `now` that is not finite, a kind the header does not name,
+     * a list holding a NULL or one implementation twice, a round the catalog never started, a period timer naming a
+     * round, an answer of the latest round from an implementation whose ask it does not wait on, a failed answer
+     * without a message and models that are no complete catalog provider. For an event answered anything but OK, which
+     * leaves the catalog as it was, the host logs the refusal and does one more thing by its kind: a READ or NO_MODEL's
      * request reads the catalog as it stands through `catalog_read`; a TIMER answered OUT_OF_MEMORY is reported again
      * at once with a fresh `now`, until it is answered otherwise or the catalog is released, since nothing else closes
      * its round or re-sets the period, while a TIMER answered MALFORMED or REFUSED is the host's misuse, only logged

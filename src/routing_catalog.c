@@ -20,17 +20,16 @@
 #define CATALOG_RULE "a catalog catalog_open answered"
 
 static const char NO_MODELS_WARNING[] = "a provider answered no models: ";
+static const char NONE_RUNS_WARNING[] =
+    "no provider is running: a model mapped to one is answered with an error, and every other goes to the upstream";
 
 void routing_release_catalog(void *context, forebay_catalog *catalog) {
     (void)context;
     if (catalog == NULL) {
         return;
     }
-    while (catalog->kept != NULL) {
-        catalog_kept *next = catalog->kept->next;
-        routing_catalog_free_kept(catalog->kept);
-        catalog->kept = next;
-    }
+    routing_catalog_free_list(catalog->kept);
+    routing_catalog_free_list(catalog->gone);
     routing_catalog_free_round(catalog->round);
     cJSON_Delete(catalog->map);
     cJSON_Delete(catalog->profile);
@@ -159,6 +158,9 @@ static spisor_status prepare(const forebay_catalog *catalog, const catalog_plan 
                              const forebay_catalog_event_argument *event, catalog_prepared *prepared, cJSON *log) {
     uint64_t next = catalog->round == NULL ? 1 : catalog->round->id + 1;
     if (log == NULL || (plan->warns_failure && !routing_catalog_warn(log, NO_MODELS_WARNING, event->message))) {
+        return SPISOR_OUT_OF_MEMORY;
+    }
+    if (plan->warns_none_runs && !routing_catalog_warn(log, NONE_RUNS_WARNING, "")) {
         return SPISOR_OUT_OF_MEMORY;
     }
     if (plan->starts) {

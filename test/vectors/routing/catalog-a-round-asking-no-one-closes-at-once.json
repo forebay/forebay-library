@@ -98,6 +98,12 @@
         },
         "released": [
           2
+        ],
+        "log": [
+          {
+            "level": "warn",
+            "message": "no provider is running: a model mapped to one is answered with an error, and every other goes to the upstream"
+          }
         ]
       },
       {
@@ -106,7 +112,10 @@
         "map": {
           "large": [],
           "small": [],
-          "default": []
+          "default": [],
+          "$routing.gone": [
+            "alpha/large-1"
+          ]
         },
         "entries": []
       }
