@@ -226,10 +226,10 @@ typedef struct forebay_accounts_definition {
     spisor_status (*acquire)(void *context, const forebay_accounts_acquire_argument *argument,
                              forebay_accounts_acquire_answer *answer, spisor_refusal *refusal);
     /**
-     * Records how a request on the account went: success clears its cooldown; a rate limit sets the lane's reset, or
-     * without a lane cools the whole account; an error cools it by the jittered backoff unless a reset on the same
-     * lane is still running; disabled turns it off with the reason; quota stores the reading. No cooldown already
-     * running is ever shortened.
+     * Records how a request on the account went: success clears a cooldown that is over; a rate limit sets the lane's
+     * reset, or without a lane cools the whole account; an error cools it by the jittered backoff unless a reset on
+     * the same lane is still running; disabled turns it off with the reason; quota stores the reading. No cooldown
+     * already running is ever shortened.
      *
      * @return OK; MALFORMED for a NULL id, an unknown outcome, a random outside [0, 1), a negative bound, or a QUOTA
      * outcome without a record; REFUSED for a quota carrying a token member, before the store is opened.

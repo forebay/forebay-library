@@ -46,18 +46,27 @@ static int set_cooldown(cJSON *account, double until, const char *reason) {
            accounts_set_text(account, "cooldownReason", reason);
 }
 
-/** AccountManager.reportSuccess: clears the cooldown and marks the account just used. */
-static int apply_success(cJSON *account, const report_request *request, int *changed) {
-    *changed = 1;
-    cJSON_DeleteItemFromObjectCaseSensitive(account, "cooldownReason");
-    return accounts_set_number(account, "coolingDownUntil", 0) &&
-           accounts_set_number(account, "lastUsed", request->now);
-}
-
 /** Whether a cooldown still running at now already lasts until until or longer. */
 static int running_cooldown_covers(const cJSON *account, double until, double now) {
     const cJSON *running = cJSON_GetObjectItemCaseSensitive(account, "coolingDownUntil");
     return cJSON_IsNumber(running) && running->valuedouble > now && running->valuedouble >= until;
+}
+
+static int clear_cooldown(cJSON *account) {
+    cJSON_DeleteItemFromObjectCaseSensitive(account, "cooldownReason");
+    return accounts_set_number(account, "coolingDownUntil", 0);
+}
+
+/**
+ * Marks the account just used and clears a cooldown that is over.
+ *
+ * @implNote An account is claimed only while it does not cool, so a success that finds a cooldown running was asked for
+ * before the limit, and clearing it would send the next request into that limit.
+ */
+static int apply_success(cJSON *account, const report_request *request, int *changed) {
+    *changed = 1;
+    return accounts_set_number(account, "lastUsed", request->now) &&
+           (running_cooldown_covers(account, request->now, request->now) || clear_cooldown(account));
 }
 
 /**

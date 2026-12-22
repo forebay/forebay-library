@@ -114,7 +114,7 @@ provider. Time and randomness are arguments (`now`, `random` in [0, 1)).
 | `has_capacity` | whether any pool has a remaining fraction above 0 |
 
 Backoff is `floor(raw / 2 + random * raw / 2)` with `raw = min(maxMilliseconds, baseMilliseconds * 2^attempt)`;
-`random` defaults to 0.5. An `error` on a lane that holds an active reset changes nothing, and no `error` or `rate-limited` report shortens a cooldown already running, and a
+`random` defaults to 0.5. An `error` on a lane that holds an active reset changes nothing, and no report shortens a cooldown already running, a success among them, since it can only be of a request sent before the limit, and a
 `rate-limited` report with no lane becomes an account-wide cooldown, because selection only reads a lane's
 reset for a named lane.
 
