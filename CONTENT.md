@@ -191,6 +191,13 @@ cache read) and every other count in the usage's `extensions`, and a stream that
 after a finish reason or reports the truncation. The finish reasons, the usage counts and the data URL split are each
 decided once, in `stop_reason_map`, `usage_map` and `data_url`, which `anthropic` shares where it reads the same thing.
 
+A request of another format names its maximum as `max_completion_tokens`, since OpenAI deprecated `max_tokens` and its
+reasoning models reject it, and a stream asks for its usage with `stream_options`. **A compatible server that knows only
+the older members** may refuse either or ignore the maximum. Both names cannot be sent, since OpenAI refuses the old one,
+and a body cannot know its server, so the caller says it: `$openai.maxTokensField` as `max_tokens` and
+`$openai.streamOptionsIsAbsent` as true in the request's `extensions` write the older body, the notes an OpenAI body that
+was written so reads as.
+
 `test/vectors/openai/` holds every case of the translator's JUnit and TypeScript suites as a vector, and one or more for
 each fix; a vector the service refuses says `refused` in place of an `output`. `openai_test` runs each through the
 definition, a stream decode also split in two at every byte and fed a byte at a time, and `openai_out_of_memory_test`

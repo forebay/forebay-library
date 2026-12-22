@@ -77,7 +77,8 @@
     "stream": false,
     "extensions": {
       "$openai.stopIsString": true,
-      "$openai.systemIsString": true
+      "$openai.systemIsString": true,
+      "$openai.maxTokensField": "max_tokens"
     }
   },
   "output": {

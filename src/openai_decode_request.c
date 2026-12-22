@@ -5,7 +5,7 @@
 #include "spisor/javascript.h"
 #include "wire_read.h"
 
-/** $stopIsString, $systemIsString, $systemLayout, $maxTokensField and $streamIsAbsent. */
+/** $stopIsString, $systemIsString, $systemLayout, $maxTokensField, and $streamIsAbsent or $streamOptionsIsAbsent. */
 #define REQUEST_TRANSLATOR_KEYS 5
 /** $contentIsString, $contentIsNull, $contentIsAbsent or $contentIsParts. */
 #define CONTENT_TRANSLATOR_KEYS 1
@@ -349,9 +349,8 @@ static void decode_members(body_reading *reading, const cJSON *root, forebay_ir_
         wire_member(root, "max_tokens") == NULL && wire_member(root, "max_completion_tokens") != NULL;
     request->has_max_tokens = (uint32_t)wire_integer(
         wire_member(root, reads_completion ? "max_completion_tokens" : "max_tokens"), &request->max_tokens);
-    if (reads_completion) {
-        spisor_value field = {SPISOR_VALUE_TEXT, 0, 0, "max_completion_tokens", strlen("max_completion_tokens"),
-                              NULL, NULL, 0};
+    if (wire_member(root, "max_tokens") != NULL) {
+        spisor_value field = {SPISOR_VALUE_TEXT, 0, 0, "max_tokens", strlen("max_tokens"), NULL, NULL, 0};
         wire_extensions_put_value(reader, &extensions, OPENAI_EXTENSION_MAX_TOKENS_FIELD, &field);
     }
     request->has_temperature = (uint32_t)wire_number(wire_member(root, "temperature"), &request->temperature);
@@ -360,6 +359,8 @@ static void decode_members(body_reading *reading, const cJSON *root, forebay_ir_
     wire_boolean(wire_member(root, "stream"), &request->stream);
     if (wire_member(root, "stream") == NULL) {
         wire_extensions_put_flag(reader, &extensions, OPENAI_EXTENSION_STREAM_IS_ABSENT);
+    } else if (request->stream && wire_member(root, "stream_options") == NULL) {
+        wire_extensions_put_flag(reader, &extensions, OPENAI_EXTENSION_STREAM_OPTIONS_IS_ABSENT);
     }
     const cJSON *messages = wire_list(wire_member(root, "messages"));
     decode_system(reader, messages, request, &extensions);

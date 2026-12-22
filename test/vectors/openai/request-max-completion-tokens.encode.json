@@ -19,7 +19,6 @@
     "maxTokens": 100,
     "stream": false,
     "extensions": {
-      "$openai.maxTokensField": "max_completion_tokens",
       "$openai.streamIsAbsent": true
     }
   },

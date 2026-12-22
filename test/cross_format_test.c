@@ -298,7 +298,8 @@ static const char *known_request_members(const service *target) {
                "thinking,metadata";
     }
     if (strcmp(target->name, "openai") == 0) {
-        return "model,messages,tools,tool_choice,max_tokens,max_completion_tokens,temperature,top_p,stop,stream";
+        return "model,messages,tools,tool_choice,max_tokens,max_completion_tokens,temperature,top_p,stop,stream,"
+               "stream_options";
     }
     return "contents,systemInstruction,tools,toolConfig,generationConfig";
 }

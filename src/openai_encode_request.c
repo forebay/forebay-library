@@ -250,12 +250,25 @@ static void set_stop(wire_writer *writer, cJSON *wire, const forebay_ir_request 
     wire_set(writer, wire, "stop", stop);
 }
 
-/** `max_completion_tokens` when the body named the maximum so, else `max_tokens`. */
+/**
+ * `max_tokens` when $maxTokensField names it, else `max_completion_tokens`, which OpenAI put in its place: its reasoning
+ * models reject `max_tokens`.
+ */
 static const char *max_tokens_key_of(const forebay_ir_request *request) {
     const spisor_value *field = wire_value_of_kind(
         wire_extension_of(request->extensions, OPENAI_EXTENSION_MAX_TOKENS_FIELD), SPISOR_VALUE_TEXT);
-    return field != NULL && strcmp(field->text, "max_completion_tokens") == 0 ? "max_completion_tokens"
-                                                                              : "max_tokens";
+    return field != NULL && strcmp(field->text, "max_tokens") == 0 ? "max_tokens" : "max_completion_tokens";
+}
+
+/** Asks a stream to report its usage, which it otherwise leaves out, unless $streamOptionsIsAbsent says not to. */
+static void set_stream_options(wire_writer *writer, cJSON *wire, const forebay_ir_request *request) {
+    if (!request->stream ||
+        wire_extension_flag_is_set(request->extensions, OPENAI_EXTENSION_STREAM_OPTIONS_IS_ABSENT)) {
+        return;
+    }
+    cJSON *options = wire_new_object(writer);
+    wire_set_flag(writer, options, "include_usage", 1);
+    wire_set(writer, wire, "stream_options", options);
 }
 
 cJSON *openai_encode_request_object(wire_writer *writer, const forebay_ir_request *request) {
@@ -281,6 +294,7 @@ cJSON *openai_encode_request_object(wire_writer *writer, const forebay_ir_reques
     if (request->stream || !wire_extension_flag_is_set(request->extensions, OPENAI_EXTENSION_STREAM_IS_ABSENT)) {
         wire_set_flag(writer, wire, "stream", request->stream);
     }
+    set_stream_options(writer, wire, request);
     wire_set_extensions(writer, wire, request->extensions, OPENAI_EXTENSION_EXTRA);
     return wire;
 }
