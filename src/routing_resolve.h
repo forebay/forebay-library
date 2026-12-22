@@ -13,9 +13,6 @@
 cJSON *routing_resolution(const routing_profile *profile, const cJSON *map, const cJSON *models, const char *requested,
                           routing_refusal *refusal);
 
-/** A chain of the one gone provider that listed the requested model, empty for none; NULL when memory runs out. */
-cJSON *routing_gone_chain(const cJSON *map, const char *requested);
-
 /** Whether the user, not routing, chose the resolved chain, whose primary is then no derived one. */
 int routing_is_mapped(const cJSON *chain);
 

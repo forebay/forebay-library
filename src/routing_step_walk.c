@@ -63,6 +63,10 @@ void routing_walk_discard(step_walk *walk) {
     cJSON_Delete(walk->notices);
 }
 
+const char *routing_walk_asked_for(const step_walk *walk) {
+    return walk->requested == NULL || walk->requested[0] == '\0' ? "the request" : walk->requested;
+}
+
 const char *routing_walk_entry_member(const step_walk *walk, int index, const char *name) {
     return cJSON_GetObjectItemCaseSensitive(cJSON_GetArrayItem(walk->chain, index), name)->valuestring;
 }

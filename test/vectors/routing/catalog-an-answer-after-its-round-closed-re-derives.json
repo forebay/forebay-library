@@ -145,7 +145,8 @@
           "small": [],
           "default": [
             "alpha/large-1"
-          ]
+          ],
+          "$routing.unanswered": []
         },
         "entries": [
           "large-1"

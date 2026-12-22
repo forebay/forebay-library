@@ -1,5 +1,5 @@
 {
-  "source": "ModelMap.pick: a fully stale chain heals only inside the provider it named",
+  "source": "a fully stale chain heals only inside the provider it named, and stays as stored when it cannot",
   "function": "modelMap",
   "argument": {
     "profile": {
@@ -56,10 +56,26 @@
     "map": {
       "opus": [],
       "sonnet": [],
-      "haiku": [],
+      "haiku": [
+        {
+          "provider": "zed",
+          "model": "old",
+          "name": "old",
+          "derived": false
+        }
+      ],
       "fable": [],
-      "default": []
+      "default": [
+        {
+          "provider": "zed",
+          "model": "old",
+          "name": "old",
+          "derived": true
+        }
+      ]
     },
-    "healed": []
+    "healed": [
+      "default"
+    ]
   }
 }

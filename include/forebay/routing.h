@@ -114,7 +114,9 @@ typedef struct forebay_tiers_answer {
 
 /**
  * The model map a profile derives over a catalog, kept where `settings`, the user's settings record, chose a slot
- * the catalog still serves; the tier members of `profile` are required. First shape ends at `provider_count`.
+ * the catalog still serves; the tier members of `profile` are required. Every slot stored under `routing.modelMap` is
+ * kept, one no tier names too, and is found whatever the case of its letters; one whose models the catalog dropped is
+ * healed inside its provider or stays as it was stored. First shape ends at `provider_count`.
  */
 typedef struct forebay_model_map_argument {
     uint32_t size;
@@ -137,7 +139,11 @@ typedef struct forebay_model_map_answer {
     void *storage;
 } forebay_model_map_answer;
 
-/** The chain that serves `requested_model`. First shape ends at `requested_model`. */
+/**
+ * The chain that serves `requested_model`: one that serves the exact id, else the slot whose name the id contains
+ * whatever the case, one the user filled before a derived one and the longest name first, else the model's own offer,
+ * else `default`. First shape ends at `requested_model`.
+ */
 typedef struct forebay_resolve_argument {
     uint32_t size;
     const forebay_routing_profile *profile;
@@ -249,11 +255,27 @@ typedef struct forebay_report {
     double now;
 } forebay_report;
 
+/** What a request asks for, as a route answered it. Append-only: a published value keeps its number. */
+typedef enum forebay_operation {
+    FOREBAY_OPERATION_MESSAGE = 1,
+    /** How many tokens a message would take. */
+    FOREBAY_OPERATION_COUNT_TOKENS = 2,
+    /** A request that carries a prompt and that no provider takes, such as a batch. */
+    FOREBAY_OPERATION_OTHER_PROMPT = 3
+} forebay_operation;
+
 /**
- * A first step when `walk` is NULL, which reads everything up to `settings_file`: `model` the model asked for, NULL
- * when the request names none, and `pass_through` 1 to send it upstream undecoded; `slots` as a catalog_read answered
- * them. A later step hands back the walk an answer gave and the `report` of how its entry went. First shape ends at
- * `report`.
+ * A first step when `walk` is NULL, which reads everything up to `settings_file` and `operation`: `model` the model
+ * asked for, NULL when the request names none, `pass_through` 1 to send it upstream undecoded whatever the session
+ * holds, for a request that carries no prompt, `slots` as a catalog_read answered them, its `$routing.` ones among
+ * them, and `operation`, a message for 0 and for an argument whose size ends before it. A later step hands back the
+ * walk an answer gave and the `report` of how its entry went. First shape ends at `report`.
+ *
+ * A request goes upstream only when the user mapped no model and the session has no provider: none runs, none is
+ * offered without having answered, and none left since the catalog was opened. In every other session a model no running
+ * provider serves is answered 503 with a reply naming the provider and every way out, one that has not answered as not
+ * having, after one refresh; every request is answered 503 while the stored map cannot be read; a count of tokens is
+ * the caller's to estimate, when the model is served; and any other prompt is refused as an invalid request.
  */
 typedef struct forebay_step_argument {
     uint32_t size;
@@ -271,6 +293,8 @@ typedef struct forebay_step_argument {
     const char *login_command;
     const char *settings_file;
     const forebay_report *report;
+    /** A forebay_operation, or 0. */
+    uint32_t operation;
 } forebay_step_argument;
 
 /** What the caller does next. Append-only: a published value keeps its number. */
@@ -280,7 +304,9 @@ typedef enum forebay_step_kind {
     FOREBAY_STEP_CALL_PROVIDER = 3,
     FOREBAY_STEP_REPLY = 4,
     FOREBAY_STEP_END_STREAM = 5,
-    FOREBAY_STEP_DONE = 6
+    FOREBAY_STEP_DONE = 6,
+    /** Answer the count of tokens with an estimate, as anthropic's estimate_tokens; the step's log says it is one. */
+    FOREBAY_STEP_ESTIMATE_TOKENS = 7
 } forebay_step_kind;
 
 /** A log line's level. Append-only: a published value keeps its number. */
@@ -497,8 +523,9 @@ typedef struct forebay_catalog_read_argument {
 /**
  * The catalog as it stands: every implementation the latest round asked that has an answer kept, in that round's
  * order, beside its answer at the same index of `providers`, the catalog a step reads; the model map last derived,
- * after it, when a provider left, a slot `$routing.gone` of the models it had listed, which a step reads to refuse them
- * by its name; and the entries `model_entries` lists over those providers. First shape ends at `storage`.
+ * after it the slots a step reads to tell what the session holds: `$routing.gone` once a provider left, of the models it
+ * had listed, `$routing.unanswered` while one offered has never answered or none was asked for, and
+ * `$routing.unreadable` while no map could be derived, its one assignment's `model` saying why; and the entries `model_entries` lists over those providers. First shape ends at `storage`.
  */
 typedef struct forebay_catalog_read_answer {
     uint32_t size;
@@ -685,7 +712,10 @@ typedef struct forebay_routing_definition {
     /** REFUSED for a tier regex the matcher cannot run. */
     spisor_status (*tiers)(void *context, const forebay_tiers_argument *argument, forebay_tiers_answer *answer,
                            spisor_refusal *refusal);
-    /** REFUSED for a pattern the matcher cannot run; MALFORMED for settings that are not a record. */
+    /**
+     * REFUSED for a pattern the matcher cannot run and for a stored map of another shape or with a slot no id can be
+     * matched to, naming the slot; MALFORMED for settings that are not a record.
+     */
     spisor_status (*model_map)(void *context, const forebay_model_map_argument *argument,
                                forebay_model_map_answer *answer, spisor_refusal *refusal);
     /** REFUSED for a pattern the matcher cannot run. */
@@ -754,8 +784,9 @@ typedef struct forebay_routing_definition {
      * none, when it is the first or follows one that had some, warns that no provider is running. A failed ask keeps
      * that implementation's last models and warns `a provider answered no models: <message>`; an answer after its round
      * closed derives the map again, a failed one never. Only the latest round keeps answers and derives: an answer or a
-     * timer of an older round is ignored, a failed answer of one still warned. A derivation `model_map` refuses keeps
-     * the last map and warns `the model map could not be derived, so routing keeps the last one: <detail>`. MALFORMED,
+     * timer of an older round is ignored, a failed answer of one still warned. A derivation `model_map` refuses, as
+     * it then refuses each, leaves no map and warns `the model map could not be derived, so every model is refused:
+     * <detail>`. MALFORMED,
      * leaving the catalog as it was, for a NULL `catalog`, a `now` that is not finite, a kind the header does not name,
      * a list holding a NULL or one implementation twice, a round the catalog never started, a period timer naming a
      * round, an answer of the latest round from an implementation whose ask it does not wait on, a failed answer

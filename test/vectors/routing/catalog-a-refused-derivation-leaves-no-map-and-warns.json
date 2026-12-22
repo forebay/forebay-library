@@ -1,5 +1,5 @@
 {
-  "source": "claude-code-proxy 389ed5d src/catalog.ts: a derivation model_map refuses keeps the last map and warns",
+  "source": "a derivation model_map refuses leaves no map, and the snapshot says why",
   "function": "catalog",
   "argument": {
     "open": {
@@ -87,7 +87,7 @@
         "log": [
           {
             "level": "warn",
-            "message": "the model map could not be derived, so routing keeps the last one: tier_regex uses an unsupported construct: alternation with |"
+            "message": "the model map could not be derived, so every model is refused: tier_regex uses an unsupported construct: alternation with |"
           }
         ]
       },
@@ -98,7 +98,11 @@
         "providers": [
           "alpha"
         ],
-        "map": {},
+        "map": {
+          "$routing.unreadable": [
+            "/tier_regex uses an unsupported construct: alternation with |"
+          ]
+        },
         "entries": [
           "large-1"
         ]

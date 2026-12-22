@@ -1,0 +1,53 @@
+{
+  "source": "a slot of a whole id is closer than its tier's",
+  "function": "resolve",
+  "argument": {
+    "profile": {
+      "tierSourceProvider": "source",
+      "tierOrder": [
+        "opus",
+        "sonnet",
+        "haiku",
+        "fable"
+      ],
+      "tierFallback": [
+        "opus",
+        "sonnet",
+        "haiku"
+      ],
+      "tierRegex": "^claude-([a-z]+)-\\d"
+    },
+    "map": {
+      "sonnet": [
+        {
+          "provider": "a",
+          "model": "m",
+          "name": "m",
+          "derived": false
+        }
+      ],
+      "claude-sonnet-4-5": [
+        {
+          "provider": "b",
+          "model": "n",
+          "name": "n",
+          "derived": false
+        }
+      ],
+      "default": []
+    },
+    "models": {},
+    "requestedModel": "claude-sonnet-4-5-20250929"
+  },
+  "result": {
+    "chain": [
+      {
+        "provider": "b",
+        "model": "n",
+        "name": "n",
+        "derived": false
+      }
+    ],
+    "notices": []
+  }
+}

@@ -8,6 +8,7 @@
 #include "routing_support.h"
 
 #define MOST_TIMERS 3
+#define RESERVED_SLOTS 3
 
 const catalog_round *routing_catalog_acted_round(const forebay_catalog *catalog, const catalog_prepared *prepared) {
     return prepared->round != NULL ? prepared->round : catalog->round;
@@ -160,13 +161,39 @@ static void keep(forebay_catalog *catalog, catalog_kept *fresh) {
     catalog->kept = fresh;
 }
 
+/** Whether the closing `round` asked an implementation the next one lacks that never answered, so left no name. */
+static int leaves_nameless(const forebay_catalog *catalog, const catalog_round *next) {
+    const catalog_round *round = catalog->round;
+    for (size_t index = 0; round != NULL && index < round->count; index++) {
+        const char *implementation = round->implementations[index];
+        if (!is_offered(next, implementation) && routing_catalog_kept_of(catalog, NULL, implementation) == NULL) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+static void start_prepared_round(forebay_catalog *catalog, const catalog_plan *plan, catalog_prepared *prepared) {
+    catalog->first_waiting = first_waiting(catalog, plan);
+    catalog->has_nameless_gone |= leaves_nameless(catalog, prepared->round);
+    routing_catalog_free_round(catalog->round);
+    catalog->round = prepared->round;
+    prepared->round = NULL;
+    drop_unoffered(catalog, catalog->round);
+}
+
+/** Moves a prepared tree over the one held, when there is one. */
+static void take_tree(cJSON **held, cJSON **prepared) {
+    if (*prepared != NULL) {
+        cJSON_Delete(*held);
+        *held = *prepared;
+        *prepared = NULL;
+    }
+}
+
 void routing_catalog_commit(forebay_catalog *catalog, const catalog_plan *plan, catalog_prepared *prepared) {
     if (plan->starts) {
-        catalog->first_waiting = first_waiting(catalog, plan);
-        routing_catalog_free_round(catalog->round);
-        catalog->round = prepared->round;
-        prepared->round = NULL;
-        drop_unoffered(catalog, catalog->round);
+        start_prepared_round(catalog, plan, prepared);
     }
     if (plan->settles) {
         catalog->round->settled[plan->settled] = 1;
@@ -175,11 +202,8 @@ void routing_catalog_commit(forebay_catalog *catalog, const catalog_plan *plan, 
         keep(catalog, prepared->kept);
         prepared->kept = NULL;
     }
-    if (prepared->map != NULL) {
-        cJSON_Delete(catalog->map);
-        catalog->map = prepared->map;
-        prepared->map = NULL;
-    }
+    take_tree(&catalog->unreadable, &prepared->unreadable);
+    take_tree(&catalog->map, &prepared->map);
     if (plan->closes) {
         catalog->round->closed = 1;
         catalog->first_waiting = 0;
@@ -213,25 +237,31 @@ static int fill_read_providers(const forebay_catalog *catalog, forebay_catalog_r
     return 1;
 }
 
-static size_t count_gone_models(const forebay_catalog *catalog) {
+/** How many entries a gone provider has in its slot: one a model, and one without a model for a provider of none. */
+static size_t gone_entries_of(const catalog_kept *gone) {
+    return gone->provider.model_count == 0 ? 1 : gone->provider.model_count;
+}
+
+static size_t count_gone_entries(const forebay_catalog *catalog) {
     size_t count = 0;
     for (const catalog_kept *gone = catalog->gone; gone != NULL; gone = gone->next) {
-        count += gone->provider.model_count;
+        count += gone_entries_of(gone);
     }
     return count;
 }
 
-static int fill_gone_chain(const forebay_catalog *catalog, void **storage, forebay_slot *slot) {
-    size_t total = count_gone_models(catalog);
+static int fill_gone_slot(const forebay_catalog *catalog, void **storage, forebay_slot *slot) {
+    size_t total = count_gone_entries(catalog);
     forebay_assignment *chain = forebay_storage_array(storage, total, sizeof *chain);
     if (total > 0 && chain == NULL) {
         return 0;
     }
     for (const catalog_kept *gone = catalog->gone; gone != NULL; gone = gone->next) {
-        for (size_t index = 0; index < gone->provider.model_count; index++) {
+        for (size_t index = 0; index < gone_entries_of(gone); index++) {
+            const char *model = gone->provider.model_count == 0 ? "" : gone->provider.models[index].id;
             forebay_assignment *assignment = &chain[slot->count++];
             if (!forebay_storage_text(storage, gone->provider.provider, &assignment->provider) ||
-                !forebay_storage_text(storage, gone->provider.models[index].id, &assignment->model)) {
+                !forebay_storage_text(storage, model, &assignment->model)) {
                 return 0;
             }
         }
@@ -240,26 +270,60 @@ static int fill_gone_chain(const forebay_catalog *catalog, void **storage, foreb
     return forebay_storage_text(storage, ROUTING_GONE_SLOT, &slot->slot);
 }
 
-/** The model map's slots, with the gone providers' models as one of their own after them. */
-static int fill_slots(const forebay_catalog *catalog, forebay_catalog_read_answer *answer) {
-    if (!routing_read_slots(&answer->storage, catalog->map, &answer->slots, &answer->slot_count)) {
+static int fill_unreadable_slot(const forebay_catalog *catalog, void **storage, forebay_slot *slot) {
+    forebay_assignment *why = forebay_storage_array(storage, 1, sizeof *why);
+    if (why == NULL || !forebay_storage_text(storage, "", &why->provider) ||
+        !forebay_storage_text(storage, catalog->unreadable->valuestring, &why->model)) {
         return 0;
     }
-    if (count_gone_models(catalog) == 0) {
-        return 1;
+    slot->chain = why;
+    slot->count = 1;
+    return forebay_storage_text(storage, ROUTING_UNREADABLE_SLOT, &slot->slot);
+}
+
+/** Whether an implementation offered has no answer kept; a catalog no one asked yet knows of none either way. */
+static int is_any_unanswered(const forebay_catalog *catalog) {
+    const catalog_round *round = catalog->round;
+    for (size_t index = 0; round != NULL && index < round->count; index++) {
+        if (routing_catalog_kept_of(catalog, NULL, round->implementations[index]) == NULL) {
+            return 1;
+        }
     }
-    forebay_slot *slots = forebay_storage_array(&answer->storage, answer->slot_count + 1, sizeof *slots);
+    return round == NULL;
+}
+
+/** Fills the slots routing keeps for itself that the catalog's state calls for; 0 when memory runs out. */
+static int fill_reserved_slots(const forebay_catalog *catalog, void **storage, forebay_slot *slots, size_t *count) {
+    if ((catalog->gone != NULL || catalog->has_nameless_gone) &&
+        !fill_gone_slot(catalog, storage, &slots[(*count)++])) {
+        return 0;
+    }
+    if (is_any_unanswered(catalog) &&
+        !forebay_storage_text(storage, ROUTING_UNANSWERED_SLOT, &slots[(*count)++].slot)) {
+        return 0;
+    }
+    return catalog->unreadable == NULL || fill_unreadable_slot(catalog, storage, &slots[(*count)++]);
+}
+
+/** The model map's slots, then those routing keeps for itself. */
+static int fill_slots(const forebay_catalog *catalog, forebay_catalog_read_answer *answer) {
+    const forebay_slot *mapped = NULL;
+    size_t count = 0;
+    if (!routing_read_slots(&answer->storage, catalog->map, &mapped, &count)) {
+        return 0;
+    }
+    forebay_slot *slots = forebay_storage_array(&answer->storage, count + RESERVED_SLOTS, sizeof *slots);
     if (slots == NULL) {
         return 0;
     }
-    if (answer->slot_count > 0) {
-        memcpy(slots, answer->slots, answer->slot_count * sizeof *slots);
+    if (count > 0) {
+        memcpy(slots, mapped, count * sizeof *slots);
     }
-    if (!fill_gone_chain(catalog, &answer->storage, &slots[answer->slot_count])) {
+    if (!fill_reserved_slots(catalog, &answer->storage, slots, &count)) {
         return 0;
     }
     answer->slots = slots;
-    answer->slot_count++;
+    answer->slot_count = count;
     return 1;
 }
 

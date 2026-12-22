@@ -102,7 +102,7 @@
         "log": [
           {
             "level": "warn",
-            "message": "no provider is running: a model mapped to one is answered with an error, and every other goes to the upstream"
+            "message": "no provider is running: a request goes to the upstream only while the user mapped no model and no provider was offered since the start, and is answered with an error otherwise"
           }
         ]
       },

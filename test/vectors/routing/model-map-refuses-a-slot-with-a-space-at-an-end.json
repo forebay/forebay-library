@@ -1,0 +1,38 @@
+{
+  "source": "no id holds a space, so the slot would never serve",
+  "function": "modelMap",
+  "argument": {
+    "profile": {
+      "tierSourceProvider": "source",
+      "tierOrder": [
+        "opus",
+        "sonnet",
+        "haiku",
+        "fable"
+      ],
+      "tierFallback": [
+        "opus",
+        "sonnet",
+        "haiku"
+      ],
+      "tierRegex": "^claude-([a-z]+)-\\d"
+    },
+    "settings": {
+      "routing": {
+        "modelMap": {
+          "sonnet ": [
+            {
+              "provider": "a",
+              "model": "m"
+            }
+          ]
+        }
+      }
+    },
+    "models": {}
+  },
+  "result": {
+    "refused": "the stored model map routing.modelMap holds the slot \"sonnet \" with a space at an end of its name",
+    "fix": "store routing.modelMap as an object of tiers to lists of {provider, model, name}"
+  }
+}

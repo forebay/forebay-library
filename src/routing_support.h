@@ -12,8 +12,17 @@
 /** The model map slot a request falls back to when it names no other. */
 #define ROUTING_DEFAULT_SLOT "default"
 
-/** The slot of the models a provider listed before it left: no request is served by it, since none of them runs. */
-#define ROUTING_GONE_SLOT "$routing.gone"
+/** What the name of every slot routing keeps for itself begins with; none of them serves a request. */
+#define ROUTING_RESERVED_SLOTS "$routing."
+
+/** The slot of the models a provider listed before it left, held once one did. */
+#define ROUTING_GONE_SLOT ROUTING_RESERVED_SLOTS "gone"
+
+/** The empty slot held while a provider offered has never answered which models it serves. */
+#define ROUTING_UNANSWERED_SLOT ROUTING_RESERVED_SLOTS "unanswered"
+
+/** The slot held while no model map could be derived, its one assignment's model saying why. */
+#define ROUTING_UNREADABLE_SLOT ROUTING_RESERVED_SLOTS "unreadable"
 
 /** The cause of a refusal; a NULL return with refused clear means memory ran out. */
 typedef struct routing_refusal {
@@ -46,6 +55,8 @@ int routing_read_profile(const cJSON *profile, int need, routing_profile *read, 
 
 /** {provider, model, name, derived}, or NULL when memory runs out. */
 cJSON *routing_assignment(const char *provider, const char *model, const char *name, int derived);
+
+int routing_is_reserved_slot(const char *slot);
 
 /** One assignment becomes a chain of one, a list keeps its valid entries. */
 cJSON *routing_normalize_chain(const cJSON *raw);
