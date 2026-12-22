@@ -186,7 +186,8 @@ Four operations write the proxy's own replies; the first three answer a `forebay
 
 `estimate_tokens` answers a `/v1/messages/count_tokens` body from the request's text alone, for a caller that keeps the
 prompt from the vendor whose tokenizer would count it. It comes out high on purpose, since a count that is too low lets a
-context overflow: 58 and 769 for the two requests Anthropic's documentation counts as 14 and 403. A document counts a token
+context overflow: 58 and 769 for the two requests Anthropic's documentation counts as 14 and 403, and for a longer text
+about 1.5 to 2 times the count, reckoned from its bytes and not from a tokenizer. A document counts a token
 for each character of its base64, which for a scan is far too high, and one named by a URL or a file id only 4800.
 
 `reset_time` is the one reading of when an upstream reply's limit resets, which `rate_limit_reply` uses and a
