@@ -1,0 +1,14 @@
+{
+  "direction": "encodeRequest",
+  "input": {
+    "model": "m",
+    "messages": [],
+    "stream": false
+  },
+  "output": {
+    "model": "m",
+    "messages": [],
+    "stream": false,
+    "max_tokens": 32000
+  }
+}

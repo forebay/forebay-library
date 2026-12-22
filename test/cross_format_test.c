@@ -405,12 +405,6 @@ static void cross_request(const char *path, const service *source, const cJSON *
         snprintf(label, sizeof label, "%s to %s", path, target->name);
         written body = {NULL, 0, NULL};
         spisor_status status = target->encode_request(read.request, &body, detail, sizeof detail);
-        int refused_for_max_tokens = status == SPISOR_MALFORMED && strcmp(target->name, "anthropic") == 0 &&
-                                     !read.request->has_max_tokens && strstr(detail, "max_tokens") != NULL;
-        if (refused_for_max_tokens) {
-            target->release_body(&body);
-            continue;
-        }
         if (status != SPISOR_OK) {
             support_failf(label, "encode_request refused a valid IR: %d %s", (int)status, detail);
         } else {
