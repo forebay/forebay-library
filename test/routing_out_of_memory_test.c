@@ -413,6 +413,25 @@ static void every_failure_of_the_unrouted_steps(allocation_failure_mode mode) {
     every_failure_of_step(&batch, FOREBAY_STEP_REPLY, "first step, another prompt", mode);
 }
 
+/** A model another provider served before, asked for and answered, which tells of the change. */
+static void every_failure_of_a_change(allocation_failure_mode mode) {
+    const forebay_routing_definition *routing = routing_definition();
+    forebay_step_argument moved = first_step();
+    forebay_step_answer answer = SPISOR_INIT(forebay_step_answer);
+    moved.slot_count = 0;
+    moved.model = "alpha-large";
+    moved.served_by = "beta";
+    every_failure_of_step(&moved, FOREBAY_STEP_CALL_PROVIDER, "first step, a model another provider served", mode);
+    if (routing->step(NULL, &moved, &answer, NULL) != SPISOR_OK || answer.walk == NULL) {
+        support_fail("a change", "the first step answered no walk");
+        return;
+    }
+    every_failure_of_a_report(answer.walk, FOREBAY_REPORT_RESPONSE, NULL, FOREBAY_STEP_DONE,
+                              "later step, a model another provider served", mode);
+    routing->release_walk(NULL, answer.walk);
+    routing->release_step_answer(NULL, &answer);
+}
+
 static void every_failure_of_the_steps(allocation_failure_mode mode) {
     const forebay_routing_definition *routing = routing_definition();
     forebay_step_argument first = first_step();
@@ -420,12 +439,8 @@ static void every_failure_of_the_steps(allocation_failure_mode mode) {
     forebay_step_answer answer = SPISOR_INIT(forebay_step_answer);
     spisor_refusal refusal = SPISOR_INIT(spisor_refusal);
     unnamed.model = NULL;
-    forebay_step_argument moved = first_step();
-    moved.slot_count = 0;
-    moved.model = "alpha-large";
-    moved.served_by = "beta";
     every_failure_of_step(&first, FOREBAY_STEP_CALL_PROVIDER, "first step", mode);
-    every_failure_of_step(&moved, FOREBAY_STEP_CALL_PROVIDER, "first step, a model another provider served", mode);
+    every_failure_of_a_change(mode);
     every_failure_of_step(&unnamed, FOREBAY_STEP_REFRESH_MODELS, "first step naming no model", mode);
     every_failure_of_the_steps_of_the_gone(mode);
     every_failure_of_the_unrouted_steps(mode);

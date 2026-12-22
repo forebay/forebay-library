@@ -533,25 +533,74 @@ static void a_model_another_answer_may_move_waits_for_the_round_once(void) {
     expect_while_asking("{" ALPHA_ALONE "," ASKING "}", "{\"beta\":{\"models\":{\"" REQUESTED "\":{}}}}", "[\"beta\"]", REQUESTED, 0, WAITS, label);
 }
 
+/** Expects no word of another provider in the step's log and notices. */
+static void expect_no_change_told(const step_result *result, const char *label) {
+    char *log = cJSON_PrintUnformatted(result->log);
+    char *notices = cJSON_PrintUnformatted(result->notices);
+    if (result->status != SPISOR_OK || strstr(log, "served before") != NULL ||
+        strstr(notices, "provider_changed") != NULL) {
+        support_failf(label, "told of a change: %s %s", log, notices);
+    }
+    cJSON_free(log);
+    cJSON_free(notices);
+}
+
+/** Expects alpha to be called and its answer to be told of to nobody. */
+static void expect_served_untold(step_result *first, const char *label) {
+    forebay_walk *walk = expect_step(first, CALLS_ALPHA("alpha-large"), "[]", 1, label);
+    step_result answered = reported_step(walk, BOTH_RUNNING, "{\"kind\":\"response\"}");
+    release_walk(expect_step(&answered, "{\"kind\":\"done\"}", "[]", 0, label));
+    release_walk(walk);
+}
+
 /** Two providers offer it and the user mapped it to neither: which one serves it is told when it changes, and only then. */
 static void a_model_that_moves_to_another_provider_is_told_of(void) {
     const char *label = "a_model_that_moves_to_another_provider_is_told_of";
     static const char MOVED[] =
-        "[{\"kind\":\"provider_changed\",\"model\":\"alpha-large\",\"text\":\"alpha serves alpha-large from now on, which "
-        "beta served before: map the model to one of them in routing.modelMap to keep it there.\"}]";
-    static const char LOG[] = "[{\"level\":\"info\",\"message\":\"alpha serves alpha-large, which beta served before\"}]";
+        "[{\"kind\":\"provider_changed\",\"model\":\"alpha-large\",\"text\":\"alpha served alpha-large, which beta "
+        "served before: map the model to one of them in routing.modelMap to keep it there.\"}]";
+    static const char LOG[] = "[{\"level\":\"info\",\"message\":\"alpha served alpha-large, which beta served before\"}]";
     static const char FROM_BETA[] = "{\"model\":\"alpha-large\",\"servedBy\":\"beta\"}";
     step_result moved = first_step_over("{}", "{}", ALPHA_OFFERS, BOTH_RUNNING, FROM_BETA, 0);
-    release_walk(expect_noticed_step(&moved, CALLS_ALPHA("alpha-large"), LOG, MOVED, 1, label));
+    forebay_walk *walk = expect_step(&moved, CALLS_ALPHA("alpha-large"), "[]", 1, label);
+    step_result answered = reported_step(walk, BOTH_RUNNING, "{\"kind\":\"response\"}");
+    release_walk(expect_noticed_step(&answered, "{\"kind\":\"done\"}", LOG, MOVED, 0, label));
+    release_walk(walk);
     step_result kept = first_step_over("{}", "{}", ALPHA_OFFERS, BOTH_RUNNING,
                                        "{\"model\":\"alpha-large\",\"servedBy\":\"alpha\"}", 0);
-    release_walk(expect_step(&kept, CALLS_ALPHA("alpha-large"), "[]", 1, label));
+    expect_served_untold(&kept, label);
     step_result mapped = first_step_over("{}", "{" ALPHA_ALONE "}", ALPHA_OFFERS, BOTH_RUNNING, FROM_BETA, 0);
-    release_walk(expect_step(&mapped, CALLS_ALPHA("alpha-large"), "[]", 1, label));
+    expect_served_untold(&mapped, label);
     step_result counted =
         first_step_over("{}", "{}", ALPHA_OFFERS, BOTH_RUNNING,
                         "{\"model\":\"alpha-large\",\"servedBy\":\"beta\",\"operation\":\"countTokens\"}", 0);
     release_walk(expect_step(&counted, "{\"kind\":\"estimateTokens\"}", NULL, 0, label));
+}
+
+/** The chain's first entry is asked at every request, and only one that answers has taken the model over. */
+static void a_model_the_same_fallback_serves_again_has_not_moved(void) {
+    const char *label = "a_model_the_same_fallback_serves_again_has_not_moved";
+    static const char DERIVED[] = "{\"large\":[{\"provider\":\"alpha\",\"model\":\"alpha-large\",\"derived\":true},"
+                                  "{\"provider\":\"beta\",\"model\":\"beta-large\",\"derived\":true}]}";
+    static const char FROM_BETA[] = "{\"model\":\"" REQUESTED "\",\"servedBy\":\"beta\"}";
+    static const char *const RUNNING[] = {BOTH_RUNNING, "[\"beta\"]"};
+    for (size_t index = 0; index < 2; index++) {
+        step_result first = first_step("{}", DERIVED, RUNNING[index], FROM_BETA, 0);
+        expect_no_change_told(&first, label);
+        forebay_walk *walk = first.walk;
+        discard_result_json(&first);
+        if (index == 0) {
+            step_result limited = reported_step(walk, RUNNING[index], "{\"kind\":\"failure\",\"status\":429,\"now\":1000}");
+            expect_no_change_told(&limited, label);
+            discard_result_json(&limited);
+            release_walk(walk);
+            walk = limited.walk;
+        }
+        step_result answered = reported_step(walk, RUNNING[index], "{\"kind\":\"response\"}");
+        expect_no_change_told(&answered, label);
+        discard_result_json(&answered);
+        release_walk(walk);
+    }
 }
 
 static void what_the_proxy_answers_itself_goes_upstream_from_a_bare_session_alone(void) {
@@ -1177,6 +1226,7 @@ int main(void) {
     a_model_whose_provider_answered_waits_for_no_other();
     a_model_another_answer_may_move_waits_for_the_round_once();
     a_model_that_moves_to_another_provider_is_told_of();
+    a_model_the_same_fallback_serves_again_has_not_moved();
     what_the_proxy_answers_itself_goes_upstream_from_a_bare_session_alone();
     an_unreadable_map_refuses_every_prompt_saying_why();
     a_count_of_a_served_model_is_estimated_and_logged_so();

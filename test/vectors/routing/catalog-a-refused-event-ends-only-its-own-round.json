@@ -1,5 +1,5 @@
 {
-  "source": "task 6 fix round 3 item 3: a refused event leaves the catalog as it was and ends no round; the round it named closes at its own budget timer, releasing its waiters and those of the round it superseded; one that owes an earlier round its answer is not asked again (spisor S-183)",
+  "source": "spisor S-183: a malformed answer settles its own ask as a failed one and nothing else; the round closes once the others settled, releasing its waiters and those of the round it superseded",
   "function": "catalog",
   "argument": {
     "open": {
@@ -150,16 +150,20 @@
         "message": "message is not the failure's text, for a failed answer",
         "fix": "set message to the failure's text, for a failed answer"
       },
-      {},
-      {
-        "wait": 2
-      },
       {
         "released": [
           1,
           2
+        ],
+        "timers": [
+          {
+            "clear": "roundClose",
+            "round": 2
+          }
         ]
       },
+      {},
+      {},
       {
         "implementations": [
           "b"

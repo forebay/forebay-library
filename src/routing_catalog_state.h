@@ -102,6 +102,12 @@ typedef struct catalog_prepared {
 spisor_status routing_catalog_decide(const forebay_catalog *catalog, const forebay_catalog_event_argument *event,
                                      catalog_plan *plan, spisor_refusal *refusal);
 
+/**
+ * Settles the ask a malformed answer names as a failed one, when it is owed. Its round closes with the next answer it
+ * waits for or at its timer, since a refused event answers no round as closed.
+ */
+void routing_catalog_settle_malformed(forebay_catalog *catalog, const forebay_catalog_event_argument *event);
+
 /** The round the event starts or the latest one, which its plan acts on. */
 const catalog_round *routing_catalog_acted_round(const forebay_catalog *catalog, const catalog_prepared *prepared);
 

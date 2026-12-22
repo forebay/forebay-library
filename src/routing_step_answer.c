@@ -150,6 +150,8 @@ static cJSON *walk_json(const step_walk *walk) {
         !service_add(json, "chain", cJSON_Duplicate(walk->chain, 1)) ||
         cJSON_AddNumberToObject(json, "index", walk->index) == NULL ||
         (walk->failure != NULL && cJSON_AddStringToObject(json, "failure", walk->failure) == NULL) ||
+        (walk->served_before != NULL &&
+         cJSON_AddStringToObject(json, "servedBefore", walk->served_before) == NULL) ||
         (walk->limited_headers != NULL && !service_add(json, "limited", limited_json(walk)))) {
         cJSON_Delete(json);
         return NULL;

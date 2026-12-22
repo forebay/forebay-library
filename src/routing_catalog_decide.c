@@ -140,6 +140,19 @@ static spisor_status decide_answered(const catalog_round *round, const forebay_c
     return SPISOR_OK;
 }
 
+void routing_catalog_settle_malformed(forebay_catalog *catalog, const forebay_catalog_event_argument *event) {
+    catalog_round *round = catalog->round;
+    size_t index = round == NULL || event->implementation == NULL ? 0 : index_of(round, event->implementation);
+    if (round == NULL || event->implementation == NULL || index == round->count) {
+        return;
+    }
+    catalog_ask *ask = &round->asks[index];
+    if (event->round == ask->round && ask->is_out) {
+        ask->is_out = 0;
+        ask->is_settled = 1;
+    }
+}
+
 static spisor_status decide_timer(const forebay_catalog *catalog, const forebay_catalog_event_argument *event,
                                   catalog_plan *plan, spisor_refusal *refusal) {
     const catalog_round *round = catalog->round;

@@ -67,12 +67,6 @@
         }
       },
       {
-        "event": "answered",
-        "now": 10,
-        "round": 1,
-        "implementation": "a"
-      },
-      {
         "event": "timer",
         "now": 10,
         "timer": "period",
@@ -159,10 +153,6 @@
       {
         "message": "implementation is not an implementation whose ask the round awaits",
         "fix": "set implementation to an implementation whose ask the round awaits"
-      },
-      {
-        "message": "models is not a complete catalog provider, for an answer that did not fail",
-        "fix": "set models to a complete catalog provider, for an answer that did not fail"
       },
       {
         "message": "round is not a round the catalog started, or 0 for a period timer",

@@ -343,7 +343,7 @@ typedef enum forebay_notice_kind {
     FOREBAY_NOTICE_HEALED = 2,
     FOREBAY_NOTICE_FALLBACK = 3,
     FOREBAY_NOTICE_RATE_LIMITED = 4,
-    /** Another provider serves a model the user mapped to none than did before, as `served_by` says. */
+    /** The first entry answered a model the user mapped to none and another provider served before, as `served_by` says. */
     FOREBAY_NOTICE_PROVIDER_CHANGED = 5
 } forebay_notice_kind;
 
@@ -811,13 +811,14 @@ typedef struct forebay_routing_definition {
      * leaving the catalog as it was, for a NULL `catalog`, a `now` that is not finite, a kind the header does not name,
      * a list holding a NULL or one implementation twice, a round the catalog never started, a period timer naming a
      * round, an answer of the latest round from an implementation whose ask it does not wait on, a failed answer
-     * without a message and models that are no complete catalog provider. For an event answered anything but OK, which
-     * leaves the catalog as it was, the host logs the refusal and does one more thing by its kind: a READ or NO_MODEL's
+     * without a message and models that are no complete catalog provider; of those last two the ask they name counts as
+     * failed, so it is asked again after the usual pause. For an event answered anything but OK, which
+     * leaves the catalog as it was but for that, the host logs the refusal and does one more thing by its kind: a READ or NO_MODEL's
      * request reads the catalog as it stands through `catalog_read`; a TIMER answered OUT_OF_MEMORY is reported again
      * at once with a fresh `now`, until it is answered otherwise or the catalog is released, since nothing else closes
      * its round or re-sets the period, while a TIMER answered MALFORMED or REFUSED is the host's misuse, only logged
-     * and never reported again; an ANSWERED is only logged, its round closing at its own round close timer, and no
-     * other round ends.
+     * and never reported again; an ANSWERED that carried models is reported once more as failed, with what refused
+     * it as its `message`, since what refused it may stand before the library, and only logged when that is refused too.
      */
     spisor_status (*catalog_event)(void *context, const forebay_catalog_event_argument *argument,
                                    forebay_catalog_event_answer *answer, spisor_refusal *refusal);

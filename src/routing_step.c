@@ -92,9 +92,28 @@ static int announce_fallback(step_walk *walk) {
                                routing_walk_entry_member(walk, walk->index, "provider"), serving);
 }
 
+/**
+ * Tells that the chain's first entry answered a model another provider served before.
+ *
+ * @implNote Of two that offer a model the first in order serves it, but until it has answered the other does, and one
+ * conversation then goes on at another vendor. Told once it answered, since one that is asked may still fall through.
+ */
+static int announce_change(step_walk *walk) {
+    const char *now = routing_walk_entry_member(walk, 0, "provider");
+    if (walk->served_before == NULL || strcmp(walk->served_before, now) == 0) {
+        return 1;
+    }
+    return routing_walk_log(walk, "info", "%s served %s, which %s served before", now, routing_walk_asked_for(walk),
+                            walk->served_before) &&
+           routing_walk_notice(walk, "provider_changed",
+                               "%s served %s, which %s served before: map the model to one of them in "
+                               "routing.modelMap to keep it there.",
+                               now, routing_walk_asked_for(walk), walk->served_before);
+}
+
 /** @implNote A fallback serving is always logged: the user asked for one model and is answered by another. */
 static cJSON *served(step_walk *walk, cJSON *step) {
-    if (walk->index > 0 && !announce_fallback(walk)) {
+    if (!(walk->index > 0 ? announce_fallback(walk) : announce_change(walk))) {
         cJSON_Delete(step);
         return NULL;
     }
@@ -337,27 +356,13 @@ static cJSON *estimated(step_walk *walk) {
     return routing_answer_of(walk, routing_kind_step("estimateTokens"), 0);
 }
 
-/**
- * Tells that another provider serves the model than did before, when the user mapped it to none.
- *
- * @implNote Of two that offer a model the first in order serves it, but until it has answered the other does, and one
- * conversation then goes on at another vendor.
- */
-static int raise_change(step_walk *walk, const cJSON *resolution, const service_call *call) {
+/** Has the walk remember who served the model before, unless the user mapped it. */
+static void remember_served_before(step_walk *walk, const cJSON *resolution, const service_call *call) {
     const cJSON *request = cJSON_GetObjectItemCaseSensitive(call->argument, "request");
-    const char *before = cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(request, "servedBy"));
-    const char *now = routing_walk_entry_member(walk, 0, "provider");
     int is_users_choice =
         routing_is_mapped(walk->chain) && !cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(resolution, "isOffered"));
-    if (before == NULL || is_users_choice || strcmp(before, now) == 0) {
-        return 1;
-    }
-    return routing_walk_log(walk, "info", "%s serves %s, which %s served before", now, routing_walk_asked_for(walk),
-                            before) &&
-           routing_walk_notice(walk, "provider_changed",
-                               "%s serves %s from now on, which %s served before: map the model to one of them in "
-                               "routing.modelMap to keep it there.",
-                               now, routing_walk_asked_for(walk), before);
+    walk->served_before =
+        is_users_choice ? NULL : cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(request, "servedBy"));
 }
 
 /**
@@ -378,9 +383,8 @@ static cJSON *walk_over(step_walk *walk, const cJSON *resolution, const routing_
         if (is_operation(call, "countTokens")) {
             return estimated(walk);
         }
-        return raise_resolve_notices(walk, notices) && raise_change(walk, resolution, call)
-                   ? next_entry(walk, session->providers, 0)
-                   : NULL;
+        remember_served_before(walk, resolution, call);
+        return raise_resolve_notices(walk, notices) ? next_entry(walk, session->providers, 0) : NULL;
     }
     return unserved(walk, session, notices, cJSON_GetObjectItemCaseSensitive(call->argument, "wording"));
 }

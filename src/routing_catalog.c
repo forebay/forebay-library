@@ -146,7 +146,11 @@ static spisor_status check_event(const forebay_catalog_event_argument *event, sp
         return forebay_refuse_member(refusal, "implementations", "a list naming each implementation once");
     }
     if (event->kind == FOREBAY_CATALOG_ANSWERED) {
-        return check_answered(event, refusal);
+        spisor_status status = check_answered(event, refusal);
+        if (status != SPISOR_OK) {
+            routing_catalog_settle_malformed(event->catalog, event);
+        }
+        return status;
     }
     if (event->kind == FOREBAY_CATALOG_TIMER && event->timer != FOREBAY_CATALOG_ROUND_CLOSE &&
         event->timer != FOREBAY_CATALOG_PERIOD) {
