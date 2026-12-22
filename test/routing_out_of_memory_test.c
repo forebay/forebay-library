@@ -322,6 +322,18 @@ static void every_failure_of_a_report(const forebay_walk *walk, uint32_t kind, c
     every_failure_of_step(&later, whole_kind, name, mode);
 }
 
+static void every_failure_of_a_waiting_failure(const forebay_walk *walk, allocation_failure_mode mode) {
+    static const forebay_pair headers[] = {{"Retry-After", "30"}, {"x-trace", "t"}};
+    forebay_report report = report_of(FOREBAY_REPORT_FAILURE, NULL);
+    forebay_step_argument later = later_step(walk, &report);
+    report.status = 503;
+    report.headers = headers;
+    report.header_count = 2;
+    report.has_retry_after = 1;
+    report.retry_after_milliseconds = 1500;
+    every_failure_of_step(&later, FOREBAY_STEP_REPLY, "later step, a failure naming its wait", mode);
+}
+
 /**
  * The steps raising a notice: a switch onto an empty default and onto a default it calls, whose walk is taken after
  * its notices are filled, then, from the walk at the second entry, a fallback serving and a rate limit refusing the
@@ -372,6 +384,7 @@ static void every_failure_of_the_steps(allocation_failure_mode mode) {
                               "later step, a throw with no message", mode);
     every_failure_of_a_report(answer.walk, FOREBAY_REPORT_STREAM_FAILED, NULL, FOREBAY_STEP_END_STREAM,
                               "later step, a failed stream with no message", mode);
+    every_failure_of_a_waiting_failure(answer.walk, mode);
     every_failure_of_the_noticed_steps(answer.walk, mode);
     routing->release_walk(NULL, answer.walk);
     routing->release_step_answer(NULL, &answer);

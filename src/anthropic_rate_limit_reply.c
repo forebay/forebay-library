@@ -153,7 +153,7 @@ static int copy_headers(void **storage, const header_set *set, const forebay_pai
 static void set_reply_headers(const forebay_anthropic_rate_limit_argument *argument, double reset, header_set *set,
                               char *retry_after, char *reset_seconds) {
     double retry_seconds =
-        reset > argument->now ? floor((reset - argument->now) / 1000 + 0.5) : FALLBACK_RETRY_AFTER_SECONDS;
+        reset > argument->now ? ceil((reset - argument->now) / 1000) : FALLBACK_RETRY_AFTER_SECONDS;
     print_whole_number(retry_seconds, retry_after);
     print_whole_number(floor((reset > 0 ? reset : argument->now) / 1000), reset_seconds);
     set_header(set, "content-type", "application/json");

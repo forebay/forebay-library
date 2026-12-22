@@ -319,8 +319,9 @@ typedef struct forebay_notice {
 
 /**
  * What a step answers. Call provider fills `provider` and `model`. Reply fills `reply_kind`: a proxy or API error its
- * `status` and `message`, a provider failure its `status` and the `headers` to forward, a rate limit those headers and,
- * when `has_reset_at` is 1, `reset_at`. End stream fills `error_type` and `message`. `walk` is set when the step
+ * `status` and `message`, a provider failure its `status` and the `headers` to forward, whose `retry-after` is the wait
+ * its report named, in whole seconds rounded up, when that is above 0, a rate limit those headers and, when
+ * `has_reset_at` is 1, `reset_at`. End stream fills `error_type` and `message`. `walk` is set when the step
  * expects a report, and is the caller's to hand back and to release apart from this answer. First shape ends at
  * `storage`. In an answer whose size reaches `output`, call provider also fills the model's output limit, present when
  * `has_output` is 1: its catalog entry's, else the profile's `default_output` when the first step's profile reaches it.
