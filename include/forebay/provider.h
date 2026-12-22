@@ -114,21 +114,24 @@ typedef struct forebay_provider_definition {
     /** One request served; REFUSED only for a call the caller must repair. @blocking it waits for its upstream. */
     spisor_status (*handle)(void *context, const forebay_provider_handle_argument *argument,
                             forebay_provider_handle_answer *answer, spisor_refusal *refusal);
-    /** The next of a stream a handle answered. @blocking it waits for its upstream. */
+    /** The next of a stream a handle answered. @blocking it waits for its upstream, until `cancel` ends the call. */
     spisor_status (*next)(void *context, forebay_provider_stream *stream, forebay_provider_next_answer *answer);
-    /** Frees a stream, NULL doing nothing, ending it upstream when it has not ended. */
+    /** Frees a stream no `next` runs on, NULL doing nothing, ending it upstream when it has not ended. */
     void (*release_stream)(void *context, forebay_provider_stream *stream);
     void (*release_models_answer)(void *context, forebay_provider_models_answer *answer);
     void (*release_handle_answer)(void *context, forebay_provider_handle_answer *answer);
     void (*release_refusal)(void *context, spisor_refusal *refusal);
     /**
-     * Ends what the call with that token started, its upstream request or a stream not yet handed back, and that
-     * `handle` returns early with an answer the consumer discards. It may run on another thread while `handle` runs,
-     * so an implementation guards its own token table; a stream already handed back is ended by `release_stream`. A
-     * token the provider does not know, because its call has not registered it yet or has already answered, is a
-     * no-op. It answers OK for every well-formed token and MALFORMED for an argument absent or short of its first
-     * shape, and the rules of this contract never make it REFUSED. It never blocks: a provider that cannot cancel
-     * answers OK and lets the call run.
+     * Ends what the call with that token started: its upstream request, so that a running `handle` returns early with
+     * an answer the consumer discards, and the stream it answered, so that a waiting `next` soon returns
+     * NEXT_FAILURE, as every later one does once the events already received are handed out. The stream is still freed
+     * by `release_stream`.
+     *
+     * A call's token is valid until its stream is released, or until `handle` returns when it answers none. After
+     * that, and for a token the provider does not know, a cancel does nothing. It runs on any thread, also while
+     * `handle` or `next` does, so an implementation guards its own token table, and it never waits for them. It
+     * answers OK for every well-formed token and MALFORMED for an argument absent or short of its first shape, and the
+     * rules of this contract never make it REFUSED.
      */
     spisor_status (*cancel)(void *context, const forebay_provider_cancel_argument *argument, spisor_refusal *refusal);
 } forebay_provider_definition;
