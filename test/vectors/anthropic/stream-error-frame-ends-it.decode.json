@@ -1,0 +1,20 @@
+{
+  "direction": "decodeStream",
+  "input": [
+    "event: message_start\ndata: {\"type\":\"message_start\",\"message\":{\"id\":\"m\",\"role\":\"assistant\",\"model\":\"o\"}}\n\n",
+    "event: error\ndata: {\"type\":\"error\",\"error\":{\"type\":\"overloaded_error\",\"message\":\"Overloaded\"}}\n\n"
+  ],
+  "output": [
+    {
+      "event": "message_start",
+      "id": "m",
+      "model": "o",
+      "role": "assistant"
+    },
+    {
+      "event": "error",
+      "errorType": "overloaded_error",
+      "message": "Overloaded"
+    }
+  ]
+}

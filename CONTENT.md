@@ -137,6 +137,10 @@ one `release_body`.
 | `decode_response` | a response body to a `forebay_ir_response`: a stop reason the translator knows is kept and any other, or none, is `error`, with the wire's own in `$stopReasonRaw` beside `$stopSequenceRaw`, `$typeRaw` and `$roleRaw`; usage counts read as the request's counts do; a JSON root that is no object is the empty response |
 | `encode_response` | an IR response to a body, `id`, `type`, `role`, `content`, `model`, `stop_reason`, `stop_sequence`, `usage`, then the wire members of `extensions`; the raw extensions restore what was decoded and `$` keys never reach the body |
 
+What a stream loses, since the IR has no event for it: a block of a kind the IR does not name (a server tool's call or
+result) is opened as a text block without its members, a redacted thinking block loses its `data`, and
+`citations_delta` and every other delta of another type yield nothing. A whole response keeps all of these.
+
 A stream is read and written through a handle the caller opens and releases, one thread at a time:
 `forebay_anthropic_stream_decoder` keeps the text of the frame not yet ended, so a piece may end anywhere, inside a
 line, a frame or a CRLF. A feed that runs out of memory leaves its handle as it was, so the same piece may be fed again.
@@ -145,7 +149,7 @@ line, a frame or a CRLF. A feed that runs out of memory leaves its handle as it 
 | --- | --- |
 | `stream_decoder_open`, `release_stream_decoder` | a new decoder, answered into the caller's empty handle (a NULL handle or one already set is refused MALFORMED); freeing one, NULL doing nothing |
 | `stream_decode` | a piece of SSE text to the events of the frames it completed, as the translator's decoder reads them: a line ends at LF with one CR before it dropped, a frame at a blank line, its `data:` lines joined; comments, other fields, `ping`, frames of another type or of no JSON and deltas of another type yield nothing; a message delta keeps its stop sequence in `$stopSequenceRaw` |
-| `stream_decode_finish` | a last piece, then the end: an unterminated last line and last frame yield as complete ones; the decoder is left empty for a new stream |
+| `stream_decode_finish` | a last piece, then the end: an unterminated last line and last frame yield as complete ones; a stream that by then had neither a `message_stop` nor an error frame ends in an error event, so one that was cut, is empty or is no event stream never reads as a complete answer; the decoder is left empty for a new stream |
 | `stream_encoder_open`, `release_stream_encoder` | a new encoder, answered as a decoder is; freeing one |
 | `stream_encode`, `stream_encode_finish` | IR events to SSE text, `event:`, `data:` and a blank line each, with the translator's defaults for what an event leaves out; an event of a kind the header does not name is refused MALFORMED |
 

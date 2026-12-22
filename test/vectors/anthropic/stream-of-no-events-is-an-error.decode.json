@@ -1,0 +1,13 @@
+{
+  "direction": "decodeStream",
+  "input": [
+    "<html>\n<body>login</body>\n\n</html>\n"
+  ],
+  "output": [
+    {
+      "event": "error",
+      "errorType": "invalid_stream",
+      "message": "the stream ended before its message_stop"
+    }
+  ]
+}

@@ -1,0 +1,13 @@
+{
+  "direction": "decodeStream",
+  "input": [
+    ""
+  ],
+  "output": [
+    {
+      "event": "error",
+      "errorType": "invalid_stream",
+      "message": "the stream ended before its message_stop"
+    }
+  ]
+}
