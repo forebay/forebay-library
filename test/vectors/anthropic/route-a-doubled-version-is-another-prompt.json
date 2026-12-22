@@ -1,11 +1,11 @@
 {
   "direction": "routeRequest",
   "input": {
-    "method": "PUT",
-    "path": "/v1/messages"
+    "method": "POST",
+    "path": "/v1/v1/messages"
   },
   "output": {
-    "kind": "passThrough",
+    "kind": "otherPrompt",
     "keyHeaders": [
       "x-api-key"
     ]

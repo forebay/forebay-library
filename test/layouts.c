@@ -603,6 +603,7 @@ static void print_anthropic_layouts(void) {
     FIELD(forebay_anthropic_definition, release_route);
     FIELD(forebay_anthropic_definition, reset_time);
     SIZE(forebay_anthropic_definition);
+    FIELD(forebay_anthropic_definition, estimate_tokens);
 }
 
 static void print_ir_layouts(void) {

@@ -1,0 +1,25 @@
+{
+  "source": "a picture counts the most one takes, not its base64",
+  "direction": "estimateTokens",
+  "input": {
+    "model": "m",
+    "messages": [
+      {
+        "role": "user",
+        "content": [
+          {
+            "type": "image",
+            "source": {
+              "type": "base64",
+              "media_type": "image/png",
+              "data": "QUJDRA=="
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "output": {
+    "input_tokens": 4852
+  }
+}

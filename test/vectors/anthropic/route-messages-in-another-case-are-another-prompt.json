@@ -1,0 +1,13 @@
+{
+  "direction": "routeRequest",
+  "input": {
+    "method": "POST",
+    "path": "/V1/Messages"
+  },
+  "output": {
+    "kind": "otherPrompt",
+    "keyHeaders": [
+      "x-api-key"
+    ]
+  }
+}

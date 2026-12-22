@@ -10,8 +10,8 @@
  * @file
  * The anthropic service's translation through its definition: every `request-*` and `response-*` vector in both
  * directions (a decode vector's `input` as bytes against its `output`, an encode vector's `input` against its
- * `output`) and every `rate-limit-*`, `reset-time-*`, `decode-*`, `route-*` and `envelope-*` one, then the cases no
- * vector writes: wire members of the wrong type, bytes that are not JSON, a root that is not an object, an IR that
+ * `output`) and every `rate-limit-*`, `reset-time-*`, `decode-*`, `route-*`, `estimate-*` and `envelope-*` one, then
+ * the cases no vector writes: wire members of the wrong type, bytes that are not JSON, a root that is not an object, an IR that
  * breaks its header, and the byte form of a body.
  */
 
@@ -19,7 +19,8 @@
 #define RESPONSE_VECTOR_COUNT 16
 #define RATE_LIMIT_VECTOR_COUNT 22
 #define DECODE_VECTOR_COUNT 41
-#define ROUTE_VECTOR_COUNT 20
+#define ROUTE_VECTOR_COUNT 37
+#define ESTIMATE_VECTOR_COUNT 5
 #define ERROR_ENVELOPE_VECTOR_COUNT 7
 #define REPLY_VECTOR_COUNT 7
 #define RESET_TIME_VECTOR_COUNT 20
@@ -1252,6 +1253,31 @@ static void an_answer_short_of_the_reply_gets_the_body_alone(void) {
     anthropic_definition()->release_refusal(NULL, &refusal);
 }
 
+static void expect_no_estimate(const char *label, const char *body) {
+    forebay_anthropic_body_argument argument = SPISOR_INIT(forebay_anthropic_body_argument);
+    forebay_anthropic_body_answer answer = SPISOR_INIT(forebay_anthropic_body_answer);
+    spisor_refusal refusal = SPISOR_INIT(spisor_refusal);
+    argument.bytes = (const uint8_t *)body;
+    argument.length = body == NULL ? 0 : strlen(body);
+    spisor_status status = anthropic_definition()->estimate_tokens(NULL, &argument, &answer, &refusal);
+    if (status != SPISOR_MALFORMED || refusal.detail == NULL || strstr(refusal.detail, "bytes") == NULL ||
+        answer.bytes != NULL) {
+        support_failf(label, "answered %d, not MALFORMED naming the bytes", (int)status);
+    }
+    anthropic_definition()->release_body(NULL, &answer);
+    anthropic_definition()->release_refusal(NULL, &refusal);
+}
+
+static void an_estimate_of_no_object_is_malformed(void) {
+    forebay_anthropic_body_answer answer = SPISOR_INIT(forebay_anthropic_body_answer);
+    if (anthropic_definition()->estimate_tokens(NULL, NULL, &answer, NULL) != SPISOR_MALFORMED) {
+        support_fail("a NULL estimate argument", "it was not refused");
+    }
+    expect_no_estimate("an estimate of no bytes", NULL);
+    expect_no_estimate("an estimate of a list", "[]");
+    expect_no_estimate("an estimate of no JSON", "{\"messages\":");
+}
+
 int main(void) {
     spisor_json_use_library_allocator();
     int vectors = run_vectors("request-");
@@ -1278,6 +1304,10 @@ int main(void) {
     if (route_vectors != ROUTE_VECTOR_COUNT) {
         support_failf("route vectors", "%d files, expected %d", route_vectors, ROUTE_VECTOR_COUNT);
     }
+    int estimate_vectors = run_vectors("estimate-");
+    if (estimate_vectors != ESTIMATE_VECTOR_COUNT) {
+        support_failf("estimate vectors", "%d files, expected %d", estimate_vectors, ESTIMATE_VECTOR_COUNT);
+    }
     int error_envelope_vectors = run_vectors("envelope-");
     if (error_envelope_vectors != ERROR_ENVELOPE_VECTOR_COUNT) {
         support_failf("error-envelope vectors", "%d files, expected %d", error_envelope_vectors,
@@ -1298,6 +1328,7 @@ int main(void) {
     an_answer_of_the_first_shape_gets_the_request_and_no_forwarded_headers();
     a_decode_that_breaks_its_header_is_malformed();
     a_route_call_that_breaks_its_header_is_malformed();
+    an_estimate_of_no_object_is_malformed();
     a_number_that_is_not_finite_is_written_as_null();
     bytes_that_are_no_json_are_malformed_to_a_response_and_invalid_to_a_request();
     a_string_holding_nul_is_refused_as_unreadable_json();

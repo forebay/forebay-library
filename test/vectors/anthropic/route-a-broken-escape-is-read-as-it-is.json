@@ -1,0 +1,13 @@
+{
+  "direction": "routeRequest",
+  "input": {
+    "method": "POST",
+    "path": "/api/%zz%4"
+  },
+  "output": {
+    "kind": "passThrough",
+    "keyHeaders": [
+      "x-api-key"
+    ]
+  }
+}

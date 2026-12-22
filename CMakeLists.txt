@@ -44,6 +44,7 @@ add_library(forebay_objects OBJECT
     src/anthropic_encode_request.c
     src/anthropic_encode_response.c
     src/anthropic_encode_stream.c
+    src/anthropic_estimate.c
     src/anthropic_forwarded_headers.c
     src/anthropic_rate_limit_reply.c
     src/anthropic_reply_head.c

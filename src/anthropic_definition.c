@@ -2,12 +2,14 @@
 
 #include "anthropic_decode.h"
 #include "anthropic_encode.h"
+#include "anthropic_estimate.h"
 #include "anthropic_operations.h"
 #include "anthropic_rate_limit_reply.h"
 #include "anthropic_request_answer.h"
 #include "anthropic_reset_time.h"
 #include "anthropic_route.h"
 #include "body_read.h"
+#include "definition_support.h"
 #include "forebay/anthropic.h"
 #include "spisor/allocation.h"
 #include "spisor/definition.h"
@@ -144,6 +146,26 @@ static spisor_status encode_response(void *context, const forebay_anthropic_enco
     return anthropic_finish_reply(&writer, wire, OK_STATUS, answer, refusal);
 }
 
+static spisor_status estimate_tokens(void *context, const forebay_anthropic_body_argument *argument,
+                                     forebay_anthropic_body_answer *answer, spisor_refusal *refusal) {
+    (void)context;
+    if (argument == NULL || !spisor_has_shape(argument->size, BODY_SHAPE) || !anthropic_body_answer_is_empty(answer)) {
+        return spisor_refuse_shape(refusal, "anthropic's estimate_tokens");
+    }
+    cJSON *root = NULL;
+    spisor_status status = parse_body(argument, &root, refusal);
+    if (status == SPISOR_NONE || (status == SPISOR_OK && !cJSON_IsObject(root))) {
+        status = forebay_refuse_member(refusal, "bytes", "the JSON object of a request");
+    } else if (status == SPISOR_OK) {
+        wire_writer writer = {SPISOR_OK, NULL};
+        cJSON *wire = wire_new_object(&writer);
+        wire_set_number(&writer, wire, "input_tokens", anthropic_estimated_tokens(root));
+        status = anthropic_finish_reply(&writer, wire, OK_STATUS, answer, refusal);
+    }
+    cJSON_Delete(root);
+    return status;
+}
+
 static ANTHROPIC_RELEASE_ANSWER(release_response, forebay_anthropic_response_answer, RESPONSE_ANSWER_SHAPE)
 
 static const forebay_anthropic_definition definition = {
@@ -175,6 +197,7 @@ static const forebay_anthropic_definition definition = {
     anthropic_route_request,
     anthropic_release_route,
     anthropic_reset_time,
+    estimate_tokens,
 };
 
 FOREBAY_DEFINITION_API const void *forebay_anthropic_definition_of(void) {

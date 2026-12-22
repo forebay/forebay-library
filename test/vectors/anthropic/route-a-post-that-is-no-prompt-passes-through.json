@@ -2,7 +2,7 @@
   "direction": "routeRequest",
   "input": {
     "method": "POST",
-    "path": "/v1/messages/"
+    "path": "/api/event_logging/batch"
   },
   "output": {
     "kind": "passThrough",

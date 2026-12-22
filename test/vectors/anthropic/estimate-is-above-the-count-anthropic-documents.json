@@ -1,0 +1,17 @@
+{
+  "source": "Anthropic counts 14 (docs, token counting)",
+  "direction": "estimateTokens",
+  "input": {
+    "model": "claude-opus-4-6",
+    "system": "You are a scientist",
+    "messages": [
+      {
+        "role": "user",
+        "content": "Hello, Claude"
+      }
+    ]
+  },
+  "output": {
+    "input_tokens": 58
+  }
+}

@@ -23,9 +23,9 @@
  * `output` the `forwardedHeaders` in order and either the
  * `model` of the request read or the `reply` (`kind`, `status`, `message`) of a body that is no object. A
  * `routeRequest` vector's `input` is the `method` and `path`, and its `output` the `kind` (`messages`, `modelList`,
- * `modelLookup` or `passThrough`), the `modelId` of a lookup and the `keyHeaders` of every route. A `resetTime`
+ * `modelLookup`, `passThrough`, `countTokens` or `otherPrompt`), the `modelId` of a lookup and the `keyHeaders` of every route. A `resetTime`
  * vector's `input` is the upstream `headers` and `now`, and its `output` `hasResetAt` and `resetAt`, 0 when there is
- * none.
+ * none. An `estimateTokens` vector's `input` is the wire body and its `output` the reply's.
  */
 
 static inline const forebay_anthropic_definition *anthropic_definition(void) {
@@ -613,6 +613,14 @@ static inline spisor_status anthropic_call_model_listing(const anthropic_input *
     return anthropic_definition()->model_listing(NULL, &input->listing, &answer->body, refusal);
 }
 
+static inline spisor_status anthropic_call_estimate_tokens(const anthropic_input *input, anthropic_answer *answer,
+                                                           spisor_refusal *refusal) {
+    forebay_anthropic_body_argument argument = SPISOR_INIT(forebay_anthropic_body_argument);
+    argument.bytes = (const uint8_t *)input->text;
+    argument.length = strlen(input->text);
+    return anthropic_definition()->estimate_tokens(NULL, &argument, &answer->body, refusal);
+}
+
 /** A rate-limit vector's input: the headers in order, `resetAt` when present, `now`, the offset and both zone names. */
 static inline int anthropic_read_rate_limit_input(const cJSON *json, anthropic_input *input) {
     *input = (anthropic_input){0};
@@ -792,10 +800,11 @@ static inline int anthropic_key_headers_match(const forebay_anthropic_route_answ
 }
 
 static inline int anthropic_route_matches(const anthropic_answer *answer, const cJSON *expected) {
-    static const char *const kinds[] = {"messages", "modelList", "modelLookup", "passThrough"};
+    static const char *const kinds[] = {"messages", "modelList", "modelLookup",
+                                        "passThrough", "countTokens", "otherPrompt"};
     const char *kind = cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(expected, "kind"));
     const char *model_id = cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(expected, "modelId"));
-    int same = kind != NULL && answer->route.kind >= 1 && answer->route.kind <= 4 &&
+    int same = kind != NULL && answer->route.kind >= 1 && answer->route.kind <= sizeof kinds / sizeof kinds[0] &&
                strcmp(kinds[answer->route.kind - 1], kind) == 0;
     return same && anthropic_key_headers_match(&answer->route, expected) &&
            (model_id == NULL ? answer->route.model_id == NULL
@@ -867,6 +876,8 @@ static inline const anthropic_direction *anthropic_direction_named(const char *n
          anthropic_call_rate_limit_reply, anthropic_reply_matches, anthropic_release_reply},
         {"decodeRequestWithHeaders", (uint32_t)sizeof(forebay_anthropic_request_answer), anthropic_read_headed_body,
          anthropic_call_decode_headed_request, anthropic_headed_request_matches, anthropic_release_request},
+        {"estimateTokens", (uint32_t)sizeof(forebay_anthropic_body_answer), anthropic_read_wire_text,
+         anthropic_call_estimate_tokens, anthropic_body_matches, anthropic_release_body},
         {"routeRequest", (uint32_t)sizeof(forebay_anthropic_route_answer), anthropic_read_route_input,
          anthropic_call_route_request, anthropic_route_matches, anthropic_release_route_answer},
         {"resetTime", (uint32_t)sizeof(forebay_anthropic_reset_answer), anthropic_read_reset_input,
