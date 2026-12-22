@@ -107,7 +107,7 @@
       {
         "event": "answered",
         "now": 20030,
-        "round": 3,
+        "round": 1,
         "implementation": "a",
         "models": {
           "alpha": {
@@ -187,9 +187,7 @@
       {
         "ask": {
           "round": 2,
-          "implementations": [
-            "a"
-          ],
+          "implementations": [],
           "budgetMilliseconds": 2000
         },
         "timers": [
@@ -249,7 +247,6 @@
         "ask": {
           "round": 3,
           "implementations": [
-            "a",
             "b"
           ],
           "budgetMilliseconds": 2000

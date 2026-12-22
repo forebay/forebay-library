@@ -780,8 +780,9 @@ typedef struct forebay_routing_definition {
                                   forebay_catalog_open_answer *answer, spisor_refusal *refusal);
     /**
      * What a host does about an event of its catalog, which keeps the rounds, so the host keeps only the asks, the
-     * timers and the requests waiting. A round asks every implementation offered at its start within `limits`'
-     * `models_budget_milliseconds`, the round close timer's, and closes once every ask settled or that timer fired,
+     * timers and the requests waiting. A round asks every implementation offered at its start, but one that still owes
+     * an earlier round its answer, asked less than 60 seconds ago, within `limits`' `models_budget_milliseconds`, the
+     * round close timer's, and closes once every ask settled or that timer fired,
      * whichever is first; its close releases its waiting requests, and those of every round it superseded, in the same
      * answer. The model map is derived over the answers kept, in the round's order, as a round starts and at each
      * answer the latest round keeps, so a read never waits for it. A change always starts a new round:
@@ -794,8 +795,10 @@ typedef struct forebay_routing_definition {
      * the answers of every implementation no longer offered, whose models catalog_read answers as gone, and a round of
      * none, when it is the first or follows one that had some, warns that no provider is running. A failed ask keeps
      * that implementation's last models and warns `a provider answered no models: <message>`; an answer after its round
-     * closed counts too, a failed one never. Only the latest round keeps answers and derives: an answer or a
-     * timer of an older round is ignored, a failed answer of one still warned. A derivation `model_map` refuses, as
+     * closed counts too, a failed one never. An answer of an older round counts while the latest one waits for that
+     * implementation, unless a newer one of it is kept, so one that takes longer than the rounds are apart is still
+     * heard; the ask of a newer round then still counts over it. Any other answer and the timer of an older round are
+     * ignored, a failed answer still warned. A derivation `model_map` refuses, as
      * it then refuses each, leaves no map and warns once `the model map could not be derived, so every model is
      * refused: <detail>`. MALFORMED,
      * leaving the catalog as it was, for a NULL `catalog`, a `now` that is not finite, a kind the header does not name,

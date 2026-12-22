@@ -75,44 +75,62 @@ static int is_started(const catalog_round *round, uint64_t id) {
     return id != 0 && round != NULL && id <= round->id;
 }
 
-/** The index of `implementation` among the round's asks still waited on, or the round's count for none. */
-static size_t awaited_index(const catalog_round *round, const char *implementation) {
-    for (size_t index = 0; index < round->count; index++) {
-        if (!round->settled[index] && strcmp(round->implementations[index], implementation) == 0) {
-            return index;
-        }
+/** The index of `implementation` among those the round waits for, or the round's count for none. */
+static size_t index_of(const catalog_round *round, const char *implementation) {
+    size_t index = 0;
+    while (index < round->count && strcmp(round->implementations[index], implementation) != 0) {
+        index++;
     }
-    return round->count;
+    return index;
 }
 
-static int is_last_awaited(const catalog_round *round, size_t settled) {
+static int is_last_awaited(const catalog_round *round, size_t answered) {
     for (size_t index = 0; index < round->count; index++) {
-        if (index != settled && !round->settled[index]) {
+        if (index != answered && !round->asks[index].is_settled) {
             return 0;
         }
     }
-    return 1;
+    return !round->asks[answered].is_settled;
+}
+
+/** Whether the answer is to an ask the catalog made and has no answer to yet, as far as it still knows. */
+static int is_owed(const catalog_round *round, size_t index, uint64_t asked_in) {
+    if (index == round->count) {
+        return asked_in < round->id;
+    }
+    const catalog_ask *ask = &round->asks[index];
+    return asked_in < ask->round || (asked_in == ask->round && ask->is_out);
 }
 
 /**
- * @implNote An answer of an older round is only warned: for an implementation the latest round also asks, that
- * round's own answer is the one that counts, and a derivation over the older list would drop the newer providers.
+ * Whether an answer that is owed counts: one to the last ask always, and one to an older ask while the round waits for
+ * the implementation and no newer one is kept.
+ *
+ * @implNote An implementation that needs longer than the rounds are apart would else never be heard.
  */
+static int counts(const catalog_round *round, size_t index, const forebay_catalog_event_argument *event) {
+    if (index == round->count || event->round == round->asks[index].round) {
+        return index < round->count;
+    }
+    return !event->failed && !round->asks[index].is_settled && event->round > round->asks[index].answered;
+}
+
 static spisor_status decide_answered(const catalog_round *round, const forebay_catalog_event_argument *event,
                                      catalog_plan *plan, spisor_refusal *refusal) {
     if (!is_started(round, event->round)) {
         return forebay_refuse_member(refusal, "round", ROUND_RULE);
     }
-    plan->warns_failure = event->failed != 0;
-    if (event->round < round->id) {
-        return SPISOR_OK;
-    }
-    size_t index = awaited_index(round, event->implementation);
-    if (index == round->count) {
+    size_t index = index_of(round, event->implementation);
+    if (!is_owed(round, index, event->round)) {
         return forebay_refuse_member(refusal, "implementation", AWAITED_RULE);
     }
-    plan->settles = 1;
-    plan->settled = index;
+    plan->warns_failure = event->failed != 0;
+    if (!counts(round, index, event)) {
+        return SPISOR_OK;
+    }
+    plan->answers = 1;
+    plan->answered = index;
+    plan->answered_round = event->round;
     plan->stores = !event->failed;
     plan->derives = !event->failed;
     if (!round->closed && is_last_awaited(round, index)) {

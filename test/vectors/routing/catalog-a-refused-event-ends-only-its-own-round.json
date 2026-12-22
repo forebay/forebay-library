@@ -1,5 +1,5 @@
 {
-  "source": "task 6 fix round 3 item 3: a refused event leaves the catalog as it was and ends no round; the round it named closes at its own budget timer, releasing its waiters and those of the round it superseded",
+  "source": "task 6 fix round 3 item 3: a refused event leaves the catalog as it was and ends no round; the round it named closes at its own budget timer, releasing its waiters and those of the round it superseded; one that owes an earlier round its answer is not asked again (spisor S-183)",
   "function": "catalog",
   "argument": {
     "open": {
@@ -122,7 +122,6 @@
         "ask": {
           "round": 2,
           "implementations": [
-            "a",
             "b"
           ],
           "budgetMilliseconds": 2000

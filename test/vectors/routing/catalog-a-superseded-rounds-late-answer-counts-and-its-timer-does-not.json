@@ -1,5 +1,5 @@
 {
-  "source": "task 6 fix round 4 item 2: the superseded round's late answer for an implementation the new round also asks is never kept, nor is its stale timer obeyed",
+  "source": "spisor S-183: the superseded round's answer counts for an implementation the new round waits for, while its stale timer is not obeyed",
   "function": "catalog",
   "argument": {
     "open": {
@@ -35,21 +35,6 @@
           "a",
           "b"
         ]
-      },
-      {
-        "event": "answered",
-        "now": 200,
-        "round": 2,
-        "implementation": "a",
-        "models": {
-          "alpha": {
-            "models": {
-              "large-1": {
-                "name": "Large 1"
-              }
-            }
-          }
-        }
       },
       {
         "event": "answered",
@@ -122,7 +107,6 @@
         "ask": {
           "round": 2,
           "implementations": [
-            "a",
             "b"
           ],
           "budgetMilliseconds": 2000
@@ -140,7 +124,6 @@
         ],
         "wait": 2
       },
-      {},
       {},
       {},
       {
@@ -166,17 +149,17 @@
         ],
         "map": {
           "large": [
-            "alpha/large-1"
+            "alpha/large-9"
           ],
           "small": [
             "beta/small-2"
           ],
           "default": [
-            "alpha/large-1"
+            "alpha/large-9"
           ]
         },
         "entries": [
-          "large-1",
+          "large-9",
           "small-2"
         ]
       }

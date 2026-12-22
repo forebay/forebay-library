@@ -34,29 +34,48 @@ int routing_catalog_copy_provider(void **storage, const forebay_catalog_provider
            forebay_storage_text(storage, from->default_model, &to->default_model);
 }
 
-catalog_round *routing_catalog_new_round(uint64_t id, double started, const char *const *implementations,
-                                         size_t count) {
+/** @implNote Longer than any ask that still comes to an end, so a provider that lost one is asked again. */
+#define ASK_LOST_AFTER_MILLISECONDS 60000
+
+/** The ask of `implementation` as a round `id` starts at `now` after `previous`: the one still out, or a new one. */
+static catalog_ask ask_of(const catalog_round *previous, const char *implementation, uint64_t id, double now) {
+    catalog_ask fresh = {now, id, now, 1, 0, 0};
+    for (size_t index = 0; previous != NULL && index < previous->count; index++) {
+        const catalog_ask *before = &previous->asks[index];
+        if (strcmp(previous->implementations[index], implementation) != 0) {
+            continue;
+        }
+        fresh.since = before->since;
+        fresh.answered = before->answered;
+        if (before->is_out && now - before->asked < ASK_LOST_AFTER_MILLISECONDS) {
+            fresh.round = before->round;
+            fresh.asked = before->asked;
+        }
+    }
+    return fresh;
+}
+
+catalog_round *routing_catalog_new_round(const catalog_round *previous, const forebay_catalog_event_argument *event) {
+    size_t count = event->implementation_count;
     void *storage = NULL;
     catalog_round *round = forebay_storage_allocate(&storage, sizeof *round);
     const char **names = forebay_storage_array(&storage, count, sizeof *names);
-    double *asked_since = forebay_storage_array(&storage, count, sizeof *asked_since);
-    unsigned char *settled = forebay_storage_array(&storage, count, 1);
-    if (round == NULL || (count > 0 && (names == NULL || asked_since == NULL || settled == NULL))) {
+    catalog_ask *asks = forebay_storage_array(&storage, count, sizeof *asks);
+    if (round == NULL || (count > 0 && (names == NULL || asks == NULL))) {
         forebay_storage_release(storage);
         return NULL;
     }
+    round->id = previous == NULL ? 1 : previous->id + 1;
     for (size_t index = 0; index < count; index++) {
-        if (!forebay_storage_text(&storage, implementations[index], &names[index])) {
+        if (!forebay_storage_text(&storage, event->implementations[index], &names[index])) {
             forebay_storage_release(storage);
             return NULL;
         }
-        asked_since[index] = started;
+        asks[index] = ask_of(previous, names[index], round->id, event->now);
     }
-    round->id = id;
-    round->started = started;
+    round->started = event->now;
     round->implementations = names;
-    round->asked_since = asked_since;
-    round->settled = settled;
+    round->asks = asks;
     round->count = count;
     round->storage = storage;
     return round;

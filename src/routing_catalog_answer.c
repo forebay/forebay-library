@@ -66,6 +66,7 @@ static int fill_timers(const forebay_catalog *catalog, const catalog_plan *plan,
     return 1;
 }
 
+/** The implementations the acted round asks itself, which those that still owe an earlier one an answer are not. */
 static int fill_asks(const catalog_round *acted, forebay_catalog_event_answer *answer) {
     forebay_limits_answer limits = SPISOR_INIT(forebay_limits_answer);
     const char **asks = forebay_storage_array(&answer->storage, acted->count, sizeof *asks);
@@ -73,14 +74,16 @@ static int fill_asks(const catalog_round *acted, forebay_catalog_event_answer *a
         return 0;
     }
     for (size_t index = 0; index < acted->count; index++) {
-        if (!forebay_storage_text(&answer->storage, acted->implementations[index], &asks[index])) {
+        if (acted->asks[index].round != acted->id) {
+            continue;
+        }
+        if (!forebay_storage_text(&answer->storage, acted->implementations[index], &asks[answer->ask_count++])) {
             return 0;
         }
     }
     routing_read_limits(&limits);
     answer->ask_round = acted->id;
     answer->asks = asks;
-    answer->ask_count = acted->count;
     answer->budget_milliseconds = limits.models_budget_milliseconds;
     return 1;
 }
@@ -176,21 +179,9 @@ static int leaves_nameless(const forebay_catalog *catalog, const catalog_round *
     return 0;
 }
 
-/** Keeps since when the next round's implementations were asked, for those the catalog's round asks too. */
-static void carry_asked_since(const catalog_round *round, catalog_round *next) {
-    for (size_t index = 0; round != NULL && index < round->count; index++) {
-        for (size_t match = 0; match < next->count; match++) {
-            if (strcmp(next->implementations[match], round->implementations[index]) == 0) {
-                next->asked_since[match] = round->asked_since[index];
-            }
-        }
-    }
-}
-
 static void start_prepared_round(forebay_catalog *catalog, const catalog_plan *plan, catalog_prepared *prepared) {
     catalog->first_waiting = first_waiting(catalog, plan);
     catalog->has_nameless_gone |= leaves_nameless(catalog, prepared->round);
-    carry_asked_since(catalog->round, prepared->round);
     routing_catalog_free_round(catalog->round);
     catalog->round = prepared->round;
     prepared->round = NULL;
@@ -206,13 +197,19 @@ static void take_tree(cJSON **held, cJSON **prepared) {
     }
 }
 
+static void settle(catalog_ask *ask, const catalog_plan *plan) {
+    ask->is_settled = 1;
+    ask->is_out = ask->is_out && plan->answered_round != ask->round;
+    ask->answered = plan->stores ? plan->answered_round : ask->answered;
+}
+
 void routing_catalog_commit(forebay_catalog *catalog, const catalog_plan *plan, catalog_prepared *prepared) {
     catalog->now = plan->now;
     if (plan->starts) {
         start_prepared_round(catalog, plan, prepared);
     }
-    if (plan->settles) {
-        catalog->round->settled[plan->settled] = 1;
+    if (plan->answers) {
+        settle(&catalog->round->asks[plan->answered], plan);
     }
     if (plan->stores) {
         keep(catalog, prepared->kept);
@@ -315,7 +312,7 @@ static const char *unanswered_state(const forebay_catalog *catalog) {
     for (size_t index = 0; round != NULL && index < round->count; index++) {
         if (routing_catalog_kept_of(catalog, NULL, round->implementations[index]) == NULL) {
             unanswered++;
-            silent += catalog->now - round->asked_since[index] >= SILENT_AFTER_MILLISECONDS;
+            silent += catalog->now - round->asks[index].since >= SILENT_AFTER_MILLISECONDS;
         }
     }
     if (round == NULL || unanswered == 0) {
