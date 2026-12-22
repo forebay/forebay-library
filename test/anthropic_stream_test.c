@@ -10,7 +10,7 @@
  * its finish, and the refusals of both handles.
  */
 
-#define STREAM_VECTOR_COUNT 13
+#define STREAM_VECTOR_COUNT 15
 
 static cJSON *parse(const char *text) {
     return json_of(text, strlen(text));
@@ -137,9 +137,9 @@ static const stream_case DECODE_CASES[] = {
      "data: {\"type\":\"content_block_delta\",\"delta\":{\"type\":\"input_json_delta\",\"partial_json\":\"{\"}}\n\n",
      "[{\"event\":\"text_delta\",\"index\":1},{\"event\":\"tool_input_delta\",\"index\":0,\"partialJson\":\"{\"}]"},
     {"a message delta keeps a wire key named like a note as a wire member",
-     "data: {\"type\":\"message_delta\",\"delta\":{\"stop_reason\":\"tool_use\",\"$anthropic.stopSequenceRaw\":1,"
+     "data: {\"type\":\"message_delta\",\"delta\":{\"$anthropic.stopSequenceRaw\":1,"
      "\"stop_sequence\":\"s\"},\"usage\":[]}\n\n",
-     "[{\"event\":\"message_delta\",\"stopReason\":\"tool_use\",\"extensions\":{\"$anthropic.stopSequenceRaw\":\"s\","
+     "[{\"event\":\"message_delta\",\"stopReason\":\"error\",\"extensions\":{\"$anthropic.stopSequenceRaw\":\"s\","
      "\"$anthropic.extra\":{\"$anthropic.stopSequenceRaw\":1}}}]"},
     {"a text delta holding a 2-byte and a 4-byte character is whole however it is split",
      "data: {\"type\":\"content_block_delta\",\"index\":0,\"delta\":{\"type\":\"text_delta\",\"text\":\"x"
@@ -150,7 +150,7 @@ static const stream_case DECODE_CASES[] = {
      "[{\"event\":\"message_start\"}]"},
 };
 
-/** No case holds a `message_stop`, so each ends in the error event that says so, after the events it is about. */
+/** No case holds a stop reason or a `message_stop`, so each ends in the error event that says so, after the events it is about. */
 #define ENDED_EVENT                                                                                                 \
     "{\"event\":\"error\",\"errorType\":\"invalid_stream\",\"message\":\"the stream ended before its message_stop\"}"
 

@@ -351,8 +351,8 @@ typedef struct forebay_anthropic_definition {
     /**
      * Feeds a last piece, possibly empty, then ends the stream: an unterminated last line and a frame with no blank
      * line after it yield their event as a complete one would. A stream that had neither a `message_stop` nor an error
-     * frame by then ends in an error event of type `invalid_stream`, so one that was cut, is empty or is no event
-     * stream never reads as a complete answer.
+     * frame by then ends in a message stop when a message delta gave its stop reason, and else in an error event of
+     * type `invalid_stream`, so one that was cut, is empty or is no event stream never reads as a complete answer.
      */
     spisor_status (*stream_decode_finish)(void *context, const forebay_anthropic_stream_decode_argument *argument,
                                           forebay_anthropic_events_answer *answer, spisor_refusal *refusal);
