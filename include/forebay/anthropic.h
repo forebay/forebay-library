@@ -409,7 +409,7 @@ typedef struct forebay_anthropic_definition {
      * without `content-encoding`, `content-length`, `x-hub-rate-limited` and `x-hub-retry-after-ms`; the reset the
      * latest of `reset_at` (0 when absent or negative) and the one `reset_time` reads from the upstream headers with
      * `now`; `content-type` set to `application/json` and `retry-after` to the seconds from `now` to the reset,
-     * rounded, or 60 when the reset is not after `now`; `anthropic-ratelimit-unified-status` set to `rejected` and
+     * rounded up, or 60 when the reset is not after `now`; `anthropic-ratelimit-unified-status` set to `rejected` and
      * `anthropic-ratelimit-unified-reset` to the reset in whole seconds (`now` when there is none) only when the
      * upstream sent none. A header set again keeps its position and one added follows the others. The body is
      * `{"type":"error","error":{"type": "rate_limit_error","message":...}}`, the message "You've hit your usage limit",
