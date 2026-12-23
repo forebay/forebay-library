@@ -142,6 +142,8 @@ step then answers call own service, and the bytes go up as they came (`pass_thro
 let the next entry answer while its provider runs; with nobody left, and at any other status from 400 on, the step answers
 answer own service, and the client gets the held answer as it came. A 429 that names its reset is answered as `rest_until`, which the
 host hands back with later requests for the model, so the login is passed over until then while another entry can answer.
+A provider's model beside the login gets `most_output`, since the application measures its replies for its own model: a
+maximum above it is lowered.
 The default slot takes the login over only when the user put it first in the first filled slot; behind a provider it is that
 model's alone, and a stale model before it does not move it up. A count goes the same way, and a batch when every model in
 it is set there.

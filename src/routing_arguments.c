@@ -192,6 +192,7 @@ cJSON *routing_count_json(uint64_t count) {
 static cJSON *model_json(const forebay_catalog_model *model) {
     cJSON *object = cJSON_CreateObject();
     if (object == NULL || (model->name != NULL && cJSON_AddStringToObject(object, "name", model->name) == NULL) ||
+        (model->has_context && !routing_add_json(object, "context", routing_count_json(model->context))) ||
         (model->has_output && !routing_add_json(object, "output", routing_count_json(model->output)))) {
         cJSON_Delete(object);
         return NULL;

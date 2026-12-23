@@ -29,10 +29,17 @@ static cJSON *normalized_map(const cJSON *map) {
     return normalized;
 }
 
-static const cJSON *chain_serving_model(const cJSON *map, const char *requested) {
+/**
+ * The first chain that holds the model `requested`; not one of the own login for a name that login answers itself, which a
+ * provider's model of the same name would else lead to it.
+ */
+static const cJSON *chain_serving_model(const cJSON *map, const char *requested, int is_native) {
     const cJSON *chain = NULL;
     cJSON_ArrayForEach(chain, map) {
         const cJSON *assignment = NULL;
+        if (is_native && routing_holds_own_login(chain)) {
+            continue;
+        }
         cJSON_ArrayForEach(assignment, chain) {
             const char *model = cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(assignment, "model"));
             if (model != NULL && strcmp(model, requested) == 0) {
@@ -112,8 +119,8 @@ static const cJSON *slot_chain_or_default(const cJSON *map, const char *slot) {
 }
 
 /** The chain already serving the exact id, unless it is routing's own and the user filled a slot for the id. */
-static const cJSON *chain_for_exact_id(const cJSON *map, const char *requested) {
-    const cJSON *serving = requested[0] == '\0' ? NULL : chain_serving_model(map, requested);
+static const cJSON *chain_for_exact_id(const cJSON *map, const char *requested, int is_native) {
+    const cJSON *serving = requested[0] == '\0' ? NULL : chain_serving_model(map, requested, is_native);
     const cJSON *slot = cJSON_GetObjectItemCaseSensitive(map, slot_for_model(map, requested));
     int is_overruled = primary_is_derived(serving) && strcmp(slot_for_model(map, requested), ROUTING_DEFAULT_SLOT) != 0 &&
                        routing_is_mapped(slot);
@@ -128,8 +135,8 @@ static const cJSON *chain_for_exact_id(const cJSON *map, const char *requested) 
  * the profile says the id is the application's own.
  */
 static int resolve_chain(const cJSON *map, const cJSON *catalog, const char *requested,
-                         const routing_pattern *native, resolution *resolved) {
-    resolved->chain = chain_for_exact_id(map, requested);
+                         int is_native, const routing_pattern *native, resolution *resolved) {
+    resolved->chain = chain_for_exact_id(map, requested, is_native);
     resolved->owned_chain = NULL;
     resolved->switched = 0;
     resolved->healed = 0;
@@ -194,8 +201,9 @@ static cJSON *resolution_over(const cJSON *map_json, const cJSON *models, const 
     cJSON *catalog = routing_catalog(models, unserved);
     resolution resolved;
     cJSON *result = NULL;
-    if (map != NULL && catalog != NULL && resolve_chain(map, catalog, requested, native, &resolved)) {
-        result = answer_for(&resolved, native == NULL || matches_native(native, requested));
+    int is_native = native == NULL || matches_native(native, requested);
+    if (map != NULL && catalog != NULL && resolve_chain(map, catalog, requested, is_native, native, &resolved)) {
+        result = answer_for(&resolved, is_native);
         cJSON_Delete(resolved.owned_chain);
     }
     cJSON_Delete(map);

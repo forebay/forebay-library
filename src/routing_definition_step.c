@@ -19,7 +19,7 @@
 #define STEP_ANSWER_SHAPE SPISOR_SHAPE_THROUGH(forebay_step_answer, storage)
 #define STEP_OUTPUT_SHAPE SPISOR_SHAPE_THROUGH(forebay_step_answer, output)
 #define STEP_NOTICES_SHAPE SPISOR_SHAPE_THROUGH(forebay_step_answer, notice_count)
-#define STEP_REST_SHAPE SPISOR_SHAPE_THROUGH(forebay_step_answer, rest_until)
+#define STEP_OWN_SHAPE SPISOR_SHAPE_THROUGH(forebay_step_answer, most_output)
 #define REPORT_SHAPE SPISOR_SHAPE_THROUGH(forebay_report, now)
 
 struct forebay_walk {
@@ -80,8 +80,8 @@ static int take_walk(cJSON *result, forebay_step_answer *answer) {
 
 /** How far an answer reaches: through the last member its size does, else through its first shape. */
 static size_t answer_shape(const forebay_step_answer *answer) {
-    if (spisor_has_shape(answer->size, STEP_REST_SHAPE)) {
-        return STEP_REST_SHAPE;
+    if (spisor_has_shape(answer->size, STEP_OWN_SHAPE)) {
+        return STEP_OWN_SHAPE;
     }
     if (spisor_has_shape(answer->size, STEP_NOTICES_SHAPE)) {
         return STEP_NOTICES_SHAPE;
@@ -139,10 +139,13 @@ static void fill_output(const cJSON *step, forebay_step_answer *answer) {
     }
 }
 
-/** Until when the own service is limited, into an answer reaching it; filled last, as the output is. */
-static void fill_rest(const cJSON *result, forebay_step_answer *answer) {
+/** What a request of a model set to the own login needs, into an answer reaching it; filled last, as the output is. */
+static void fill_own(const cJSON *result, const cJSON *step, forebay_step_answer *answer) {
+    const char *most = cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(step, "mostOutput"));
     const cJSON *rest_until = cJSON_GetObjectItemCaseSensitive(result, "restUntil");
-    if (answer_shape(answer) >= STEP_REST_SHAPE) {
+    if (answer_shape(answer) >= STEP_OWN_SHAPE) {
+        answer->has_most_output = most != NULL ? 1u : 0u;
+        answer->most_output = most != NULL ? strtoull(most, NULL, 10) : 0;
         answer->has_rest_until = rest_until != NULL ? 1u : 0u;
         answer->rest_until = rest_until != NULL ? rest_until->valuedouble : 0;
     }
@@ -159,7 +162,7 @@ static int fill_step(const cJSON *result, void *filled) {
         return 0;
     }
     fill_output(step, answer);
-    fill_rest(result, answer);
+    fill_own(result, step, answer);
     return 1;
 }
 

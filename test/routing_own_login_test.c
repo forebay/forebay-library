@@ -188,6 +188,91 @@ static void a_login_is_needed_and_told_from_the_placeholder(void) {
     routing()->release_walk(NULL, answer.walk);
 }
 
+/** The most a provider beside the login, or alone, is asked to write, 0 for as much as the application named. */
+static double most_output_of(const forebay_assignment *chain, size_t count, forebay_catalog_model model) {
+    scenario asked = asking(chain, count);
+    forebay_own_service own = own_service_of(&asked);
+    forebay_slot slot = {"large", chain, count};
+    forebay_catalog_provider offered = {"beta", &model, 1, 0, NULL, 0, NULL};
+    forebay_routing_profile profile = SPISOR_INIT(forebay_routing_profile);
+    forebay_step_argument argument = SPISOR_INIT(forebay_step_argument);
+    forebay_step_answer answer = SPISOR_INIT(forebay_step_answer);
+    profile.default_output = 64000;
+    profile.native_model_pattern = "^acme-";
+    own.header_count = 0;
+    argument.login_command = "log in";
+    argument.settings_file = "/settings.json";
+    argument.providers = RUNNING;
+    argument.provider_count = 1;
+    argument.profile = &profile;
+    argument.slots = &slot;
+    argument.slot_count = 1;
+    argument.catalog = &offered;
+    argument.catalog_count = 1;
+    argument.model = OWN_MODEL;
+    argument.operation = FOREBAY_OPERATION_MESSAGE;
+    argument.own_service = &own;
+    int is_called = routing()->step(NULL, &argument, &answer, NULL) == SPISOR_OK && answer.kind == FOREBAY_STEP_CALL_PROVIDER;
+    double most = !is_called ? -1 : answer.has_most_output ? (double)answer.most_output : 0;
+    routing()->release_walk(NULL, answer.walk);
+    routing()->release_step_answer(NULL, &answer);
+    return most;
+}
+
+static void a_reply_measured_for_the_applications_own_model_is_lowered(void) {
+    const forebay_catalog_model small = {"beta-large", NULL, 1, 65536, 0, 0};
+    const forebay_catalog_model brief = {"beta-large", NULL, 1, 131072, 1, 8192};
+    const forebay_catalog_model untold = {"beta-large", NULL, 0, 0, 0, 0};
+    if (most_output_of(OWN_FIRST, 2, small) != 16384 || most_output_of(OWN_LAST, 2, brief) != 8192 ||
+        most_output_of(OWN_FIRST, 2, untold) != 64000) {
+        support_fail("beside the login", "another most than the model's limit or a quarter of its context");
+    }
+    if (most_output_of(&BETA, 1, brief) != 0) {
+        support_fail("without the login", "a maximum the application named for the model was lowered");
+    }
+}
+
+/**
+ * What a request for `model` goes to with these slots, `beta` offering `offered`.
+ */
+static void expect_routed(const forebay_slot *slots, size_t count, const char *offered, const char *model, const char *expected) {
+    scenario asked = asking(NULL, 0);
+    forebay_own_service own = own_service_of(&asked);
+    forebay_catalog_model held = {offered, NULL, 0, 0, 0, 0};
+    forebay_catalog_provider catalog = {"beta", &held, 1, 0, NULL, 0, NULL};
+    forebay_routing_profile profile = SPISOR_INIT(forebay_routing_profile);
+    forebay_session_plan plan = SPISOR_INIT(forebay_session_plan);
+    forebay_step_argument argument = SPISOR_INIT(forebay_step_argument);
+    profile.native_model_pattern = "^acme-";
+    argument.providers = RUNNING;
+    argument.provider_count = 1;
+    argument.profile = &profile;
+    argument.slots = slots;
+    argument.slot_count = count;
+    argument.catalog = &catalog;
+    argument.catalog_count = 1;
+    argument.model = model;
+    argument.refreshed = 1;
+    argument.operation = FOREBAY_OPERATION_MESSAGE;
+    argument.login_command = "log in";
+    argument.settings_file = "/settings.json";
+    argument.session = &plan;
+    argument.own_service = &own;
+    told answer = step_with(&argument);
+    expect_text(answer.step, expected, model);
+    routing()->release_walk(NULL, answer.walk);
+}
+
+/** A provider may offer a model under the very name the application asks its own service for. */
+static void a_providers_model_behind_the_login_leads_no_other_name_to_it(void) {
+    static const forebay_assignment behind[2] = {{NULL, NULL, NULL, 0}, {"beta", "acme-small-1", "Small", 0}};
+    static const forebay_assignment alone[1] = {{"beta", "acme-small-1", "Small", 0}};
+    static const forebay_slot both[2] = {{"large", behind, 2}, {"small", alone, 1}};
+    expect_routed(both, 2, "acme-small-1", "acme-small-1", "provider beta acme-small-1");
+    expect_routed(both, 1, "acme-small-1", "acme-small-1", "provider beta acme-small-1");
+    expect_routed(both, 2, "acme-small-1", "acme-large-1", "own");
+}
+
 static void only_a_model_of_the_applications_own_is_sent_there(void) {
     static const forebay_assignment chain[2] = {{"beta", "beta-large", "Beta Large", 0}, {NULL, NULL, NULL, 0}};
     scenario asked = asking(chain, 2);
@@ -355,6 +440,8 @@ static void a_lookup_goes_where_its_model_goes_first(void) {
 }
 
 int main(void) {
+    a_providers_model_behind_the_login_leads_no_other_name_to_it();
+    a_reply_measured_for_the_applications_own_model_is_lowered();
     the_chain_is_followed_in_the_users_order();
     what_the_user_did_not_set_never_reaches_it();
     a_login_is_needed_and_told_from_the_placeholder();

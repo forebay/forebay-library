@@ -312,6 +312,8 @@ static void print_routing_layouts(void) {
     FIELD(forebay_step_answer, notice_count);
     FIELD(forebay_step_answer, has_rest_until);
     FIELD(forebay_step_answer, rest_until);
+    FIELD(forebay_step_answer, has_most_output);
+    FIELD(forebay_step_answer, most_output);
     SIZE(forebay_step_answer);
     FIELD(forebay_limits_answer, size);
     FIELD(forebay_limits_answer, max_request_bytes);

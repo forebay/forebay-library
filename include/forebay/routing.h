@@ -448,9 +448,12 @@ typedef struct forebay_notice {
  * reaches `notice_count`, `notices` are what this step has its user told, in the order raised: a switch to the default
  * model and a healed choice, raised by a first step acting on what it resolved and never by one answering refresh
  * models, a healed choice only when the model serving is not the one asked for; a fallback when an entry after the
- * first served; and a rate limit when the request is refused as rate limited. In an answer whose size reaches `rest_until`,
- * that is, when `has_rest_until` is 1, the time until which the application's own service is limited for the model asked
- * for, epoch milliseconds, which the host hands back in `own_service` with every later request for it.
+ * first served; and a rate limit when the request is refused as rate limited. In an answer whose size reaches `most_output`,
+ * `rest_until` is, when `has_rest_until` is 1, the time until which the application's own service is limited for the model asked
+ * for, epoch milliseconds, which the host hands back in `own_service` with every later request for it. For a
+ * provider beside that service call provider also fills `most_output`, when `has_most_output` is 1: the model's output
+ * limit or a quarter of its context, whichever is less, down to which a larger maximum is lowered, since the application
+ * named it for the model of its own it asked for.
  */
 typedef struct forebay_step_answer {
     uint32_t size;
@@ -477,6 +480,8 @@ typedef struct forebay_step_answer {
     size_t notice_count;
     uint32_t has_rest_until;
     double rest_until;
+    uint32_t has_most_output;
+    uint64_t most_output;
 } forebay_step_answer;
 
 /**
