@@ -1,0 +1,20 @@
+{
+  "direction": "decodeStream",
+  "input": [
+    "event: response.created\ndata: {\"type\":\"response.created\",\"response\":{\"id\":\"resp_1\",\"object\":\"response\",\"model\":\"m\",\"status\":\"in_progress\",\"output\":[]},\"sequence_number\":0}\n\n",
+    "event: error\ndata: {\"type\":\"error\",\"code\":\"rate_limit_exceeded\",\"message\":\"slow down\",\"param\":null,\"sequence_number\":1}\n\n"
+  ],
+  "output": [
+    {
+      "event": "message_start",
+      "id": "resp_1",
+      "model": "m",
+      "role": "assistant"
+    },
+    {
+      "event": "error",
+      "errorType": "rate_limit_exceeded",
+      "message": "slow down"
+    }
+  ]
+}

@@ -297,11 +297,11 @@ static void check_known_members(const char *label, const cJSON *body, const char
 static const char *known_request_members(const service *target) {
     if (strcmp(target->name, "anthropic") == 0) {
         return "model,messages,system,max_tokens,temperature,top_p,top_k,stop_sequences,stream,tools,tool_choice,"
-               "thinking,metadata";
+               "thinking,metadata,output_config";
     }
     if (strcmp(target->name, "openai") == 0) {
         return "model,messages,tools,tool_choice,max_tokens,max_completion_tokens,temperature,top_p,stop,stream,"
-               "stream_options";
+               "stream_options,reasoning_effort";
     }
     return "contents,systemInstruction,tools,toolConfig,generationConfig";
 }

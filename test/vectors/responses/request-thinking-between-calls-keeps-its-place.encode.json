@@ -1,0 +1,125 @@
+{
+  "direction": "encodeRequest",
+  "input": {
+    "model": "m",
+    "stream": true,
+    "messages": [
+      {
+        "role": "user",
+        "content": [
+          {
+            "kind": "text",
+            "text": "hi"
+          }
+        ]
+      },
+      {
+        "role": "assistant",
+        "content": [
+          {
+            "kind": "thinking",
+            "text": "",
+            "signature": "$responses:{\"origin\":\"here\",\"item\":{\"id\":\"rs_1\",\"type\":\"reasoning\",\"summary\":[],\"encrypted_content\":\"gAAA+/=\"}}"
+          },
+          {
+            "kind": "tool_use",
+            "id": "c",
+            "name": "f",
+            "input": {}
+          },
+          {
+            "kind": "thinking",
+            "text": "a",
+            "signature": "$responses:{\"origin\":\"here\",\"item\":{\"id\":\"rs_2\",\"type\":\"reasoning\",\"summary\":[{\"type\":\"summary_text\",\"text\":\"a\"}],\"encrypted_content\":\"B\",\"status\":\"completed\"}}"
+          },
+          {
+            "kind": "tool_use",
+            "id": "d",
+            "name": "f",
+            "input": {}
+          }
+        ]
+      },
+      {
+        "role": "user",
+        "content": [
+          {
+            "kind": "tool_result",
+            "toolUseId": "c",
+            "content": [
+              {
+                "kind": "text",
+                "text": "r"
+              }
+            ]
+          },
+          {
+            "kind": "tool_result",
+            "toolUseId": "d",
+            "content": []
+          }
+        ]
+      }
+    ]
+  },
+  "output": {
+    "body": {
+      "model": "m",
+      "input": [
+        {
+          "type": "message",
+          "role": "user",
+          "content": [
+            {
+              "type": "input_text",
+              "text": "hi"
+            }
+          ]
+        },
+        {
+          "id": "rs_1",
+          "type": "reasoning",
+          "summary": [],
+          "encrypted_content": "gAAA+/="
+        },
+        {
+          "type": "function_call",
+          "call_id": "c",
+          "name": "f",
+          "arguments": "{}"
+        },
+        {
+          "id": "rs_2",
+          "type": "reasoning",
+          "summary": [
+            {
+              "type": "summary_text",
+              "text": "a"
+            }
+          ],
+          "encrypted_content": "B",
+          "status": "completed"
+        },
+        {
+          "type": "function_call",
+          "call_id": "d",
+          "name": "f",
+          "arguments": "{}"
+        },
+        {
+          "type": "function_call_output",
+          "call_id": "c",
+          "output": "r"
+        },
+        {
+          "type": "function_call_output",
+          "call_id": "d",
+          "output": ""
+        }
+      ],
+      "store": false,
+      "stream": true
+    },
+    "givesBackThinking": true
+  }
+}

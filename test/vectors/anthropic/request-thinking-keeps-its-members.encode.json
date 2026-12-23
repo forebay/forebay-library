@@ -16,7 +16,8 @@
           "prefix_mismatch_behavior": "drop_block"
         }
       }
-    }
+    },
+    "showsThinking": true
   },
   "output": {
     "model": "m",

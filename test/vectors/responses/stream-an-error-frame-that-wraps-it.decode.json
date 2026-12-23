@@ -1,0 +1,13 @@
+{
+  "direction": "decodeStream",
+  "input": [
+    "event: error\ndata: {\"type\":\"error\",\"error\":{\"type\":\"server_error\",\"message\":\"x\"},\"sequence_number\":0}\n\n"
+  ],
+  "output": [
+    {
+      "event": "error",
+      "errorType": "server_error",
+      "message": "x"
+    }
+  ]
+}

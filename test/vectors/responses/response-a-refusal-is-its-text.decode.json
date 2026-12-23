@@ -1,0 +1,34 @@
+{
+  "direction": "decodeResponse",
+  "input": {
+    "id": "resp_1",
+    "object": "response",
+    "model": "m",
+    "status": "completed",
+    "output": [
+      {
+        "id": "msg_1",
+        "type": "message",
+        "status": "completed",
+        "role": "assistant",
+        "content": [
+          {
+            "type": "refusal",
+            "refusal": "I cannot."
+          }
+        ]
+      }
+    ]
+  },
+  "output": {
+    "id": "resp_1",
+    "model": "m",
+    "stopReason": "end_turn",
+    "content": [
+      {
+        "kind": "text",
+        "text": "I cannot."
+      }
+    ]
+  }
+}

@@ -10,7 +10,7 @@
  * strings hold no NUL. Every text, array and value tree it fills is copied into the arena, so the structs outlive the
  * cJSON tree and live until ir_json_arena_release. A reader answers OK; MALFORMED, having printed the member to stderr,
  * for JSON the structs cannot hold, such as a required member absent, a member of the wrong kind or a kind the header
- * does not name; and OUT_OF_MEMORY. A null member reads as an absent one, except under the five opaque keys, whose
+ * does not name; and OUT_OF_MEMORY. A null member reads as an absent one, except under the six opaque keys, whose
  * value is kept exactly, a null included.
  *
  * A writer answers OK with a new cJSON tree the caller frees with cJSON_Delete, writing a NULL text, an absent count
@@ -59,8 +59,8 @@ spisor_status ir_json_write_failure(const forebay_ir_failure *failure, cJSON **j
 
 /**
  * A copy of `node` in the IR schema's form, the caller's to cJSON_Delete; NULL only when memory runs out. An object
- * member that is null is dropped, except that the five opaque keys `extensions`, `raw`, `input`, `inputSchema` and
- * `metadata` keep their value exactly, nulls inside it and a null value included. A thinking block's null `text`
+ * member that is null is dropped, except that the six opaque keys `extensions`, `raw`, `input`, `inputSchema`,
+ * `metadata` and `outputSchema` keep their value exactly, nulls inside it and a null value included. A thinking block's null `text`
  * becomes "", an image block's null `mediaType` "", and a tool result block's null `content` []. An array keeps its
  * null items. Nothing else changes.
  *

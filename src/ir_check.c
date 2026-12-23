@@ -1,5 +1,6 @@
 #include "ir_check.h"
 
+#include "ir_request.h"
 #include "spisor/definition.h"
 
 #define REQUEST_SHAPE SPISOR_SHAPE_THROUGH(forebay_ir_request, extensions)
@@ -151,6 +152,9 @@ spisor_status ir_check_request(const forebay_ir_request *request, ir_problem *pr
     spisor_status status = require(request->model != NULL, problem, "model", "set");
     if (status == SPISOR_OK) {
         status = check_value(request->extensions, "the request's extensions", problem);
+    }
+    if (status == SPISOR_OK) {
+        status = check_value(ir_output_schema_of(request), "output_schema", problem);
     }
     if (status == SPISOR_OK) {
         status = check_tool_choice(request, problem);

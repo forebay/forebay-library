@@ -9,10 +9,14 @@
 #include "wire_reader.h"
 #include "wire_refusal.h"
 
-/** One read of a wire body into the reader's storage, and why the body is refused, NULL while it is not. */
+/**
+ * One read of a wire body into the reader's storage, why the body is refused, NULL while it is not, and who gave it,
+ * for a service whose blocks say so, else NULL.
+ */
 typedef struct body_reading {
     wire_reader reader;
     const wire_refusal_reason *refused;
+    const char *origin;
 } body_reading;
 
 /** Reads a parsed body into IR in the reading's storage, answering the IR; NULL once memory has run out. */
@@ -27,5 +31,16 @@ typedef const void *(*body_reader)(body_reading *reading, const cJSON *root);
  */
 spisor_status body_read(const uint8_t *bytes, size_t length, body_reader read, const char *extra_key,
                         const void **result, void **storage, spisor_refusal *refusal);
+
+/** body_read of a body `origin` gave, with nothing it does not consume kept. */
+spisor_status body_read_of(const uint8_t *bytes, size_t length, body_reader read, const char *origin,
+                           const void **result, void **storage, spisor_refusal *refusal);
+
+/**
+ * The input of a tool call's arguments text, read as JSON, "" the empty object a tool called with no arguments gets;
+ * NULL, the reading refused with `unreadable`, for text that is no JSON this library can read.
+ */
+const spisor_value *body_read_arguments(body_reading *reading, const char *arguments,
+                                        const wire_refusal_reason *unreadable);
 
 #endif

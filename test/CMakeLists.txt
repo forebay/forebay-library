@@ -105,12 +105,22 @@ forebay_definition_test(openai_out_of_memory_test spisor_allocator_counting ${fo
 target_link_libraries(openai_test PRIVATE forebay_ir_json)
 target_link_libraries(openai_out_of_memory_test PRIVATE forebay_ir_json)
 
+forebay_vector_list(responses)
+set(forebay_responses_vectors RESPONSES_VECTOR_LIST="${CMAKE_CURRENT_BINARY_DIR}/responses_vectors.txt")
+forebay_definition_test(responses_test spisor_allocator ${forebay_responses_vectors})
+forebay_definition_test(responses_out_of_memory_test spisor_allocator_counting ${forebay_responses_vectors})
+target_link_libraries(responses_test PRIVATE forebay_ir_json)
+target_link_libraries(responses_out_of_memory_test PRIVATE forebay_ir_json)
+
 forebay_vector_list(gemini)
 set(forebay_gemini_vectors GEMINI_VECTOR_LIST="${CMAKE_CURRENT_BINARY_DIR}/gemini_vectors.txt")
 forebay_definition_test(gemini_test spisor_allocator ${forebay_gemini_vectors})
 forebay_definition_test(gemini_out_of_memory_test spisor_allocator_counting ${forebay_gemini_vectors})
 target_link_libraries(gemini_test PRIVATE forebay_ir_json)
 target_link_libraries(gemini_out_of_memory_test PRIVATE forebay_ir_json)
+
+forebay_definition_test(left_out_test spisor_allocator)
+target_link_libraries(left_out_test PRIVATE forebay_ir_json)
 
 forebay_definition_test(ir_schema_test spisor_allocator IR_VECTOR_LIST="${CMAKE_CURRENT_BINARY_DIR}/ir_vectors.txt"
     IR_SCHEMA_PATH="${PROJECT_SOURCE_DIR}/contracts/ir.schema.json")

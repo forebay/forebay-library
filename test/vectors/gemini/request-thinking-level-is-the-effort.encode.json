@@ -1,0 +1,42 @@
+{
+  "direction": "encodeRequest",
+  "input": {
+    "model": "",
+    "stream": false,
+    "messages": [
+      {
+        "role": "user",
+        "content": [
+          {
+            "kind": "text",
+            "text": "hi"
+          }
+        ]
+      }
+    ],
+    "thinking": {
+      "enabled": true
+    },
+    "effort": "high",
+    "extensions": {
+      "$gemini.includeThoughtsIsAbsent": true
+    }
+  },
+  "output": {
+    "contents": [
+      {
+        "role": "user",
+        "parts": [
+          {
+            "text": "hi"
+          }
+        ]
+      }
+    ],
+    "generationConfig": {
+      "thinkingConfig": {
+        "thinkingLevel": "HIGH"
+      }
+    }
+  }
+}

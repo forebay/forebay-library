@@ -1,5 +1,6 @@
 #include <string.h>
 
+#include "ascii_case.h"
 #include "gemini_codec.h"
 #include "gemini_snake_case.h"
 #include "spisor/allocation.h"
@@ -302,6 +303,19 @@ static void decode_stop_sequences(wire_reader *reader, const cJSON *list, foreba
     request->stop_sequence_count = count;
 }
 
+/** The effort a thinking level is, in the IR's spelling; NULL for none and for the level that names none. */
+static const char *effort_of(wire_reader *reader, const char *level) {
+    if (level == NULL || strcmp(level, "THINKING_LEVEL_UNSPECIFIED") == 0) {
+        return NULL;
+    }
+    size_t length = strlen(level);
+    char *effort = wire_take(reader, length + 1, 1);
+    for (size_t index = 0; effort != NULL && index < length; index++) {
+        effort[index] = ascii_lower(level[index]);
+    }
+    return effort;
+}
+
 static void decode_thinking(wire_reader *reader, const cJSON *config, forebay_ir_request *request,
                             wire_extension_list *extensions) {
     forebay_ir_thinking *thinking = wire_take(reader, 1, sizeof *thinking);
@@ -318,8 +332,12 @@ static void decode_thinking(wire_reader *reader, const cJSON *config, forebay_ir
     } else if (cJSON_IsBool(include)) {
         wire_extensions_put_json(reader, extensions, GEMINI_EXTENSION_INCLUDE_THOUGHTS, include);
     }
-    const char *read[2];
+    request->effort = effort_of(reader, wire_string(wire_member(config, "thinkingLevel")));
+    const char *read[3];
     size_t read_count = 0;
+    if (request->effort != NULL) {
+        read[read_count++] = "thinkingLevel";
+    }
     if (thinking->has_budget_tokens) {
         read[read_count++] = "thinkingBudget";
     }

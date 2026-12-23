@@ -1,0 +1,35 @@
+{
+  "direction": "encodeRequest",
+  "input": {
+    "model": "m",
+    "stream": false,
+    "messages": [
+      {
+        "role": "user",
+        "content": [
+          {
+            "kind": "text",
+            "text": "hi"
+          }
+        ]
+      }
+    ],
+    "effort": "high"
+  },
+  "output": {
+    "model": "m",
+    "messages": [
+      {
+        "role": "user",
+        "content": [
+          {
+            "type": "text",
+            "text": "hi"
+          }
+        ]
+      }
+    ],
+    "stream": false,
+    "reasoning_effort": "high"
+  }
+}

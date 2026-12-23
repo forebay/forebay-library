@@ -1,0 +1,240 @@
+{
+  "direction": "encodeRequest",
+  "input": {
+    "model": "m",
+    "stream": true,
+    "messages": [
+      {
+        "role": "user",
+        "content": [
+          {
+            "kind": "text",
+            "text": "hi"
+          }
+        ]
+      },
+      {
+        "role": "assistant",
+        "content": [
+          {
+            "kind": "thinking",
+            "text": "",
+            "signature": "$responses:{\"origin\":\"here\",\"item\":{\"id\":\"rs_1\",\"type\":\"reasoning\",\"summary\":[],\"encrypted_content\":\"gAAA+/=\"}}"
+          },
+          {
+            "kind": "thinking",
+            "text": "",
+            "signature": "$responses:{\"origin\":\"here\",\"item\":{\"type\":\"message\",\"id\":\"msg_1\",\"phase\":\"commentary\"}}"
+          },
+          {
+            "kind": "text",
+            "text": "I look."
+          },
+          {
+            "kind": "tool_use",
+            "id": "call_1",
+            "name": "read",
+            "input": {
+              "path": "a"
+            }
+          },
+          {
+            "kind": "tool_use",
+            "id": "call_2",
+            "name": "now",
+            "input": {}
+          }
+        ]
+      },
+      {
+        "role": "user",
+        "content": [
+          {
+            "kind": "tool_result",
+            "toolUseId": "call_1",
+            "content": [
+              {
+                "kind": "text",
+                "text": "one"
+              }
+            ]
+          },
+          {
+            "kind": "tool_result",
+            "toolUseId": "call_2",
+            "content": [
+              {
+                "kind": "text",
+                "text": "two"
+              },
+              {
+                "kind": "text",
+                "text": "three"
+              }
+            ]
+          },
+          {
+            "kind": "text",
+            "text": "go on"
+          }
+        ]
+      }
+    ],
+    "system": [
+      {
+        "kind": "text",
+        "text": "be brief"
+      },
+      {
+        "kind": "text",
+        "text": "in English"
+      }
+    ],
+    "maxTokens": 32000,
+    "tools": [
+      {
+        "name": "read",
+        "description": "reads",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "path": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      {
+        "name": "now",
+        "inputSchema": {
+          "type": "object"
+        }
+      }
+    ],
+    "toolChoice": {
+      "type": "auto"
+    }
+  },
+  "output": {
+    "body": {
+      "model": "m",
+      "input": [
+        {
+          "type": "message",
+          "role": "developer",
+          "content": [
+            {
+              "type": "input_text",
+              "text": "be brief"
+            },
+            {
+              "type": "input_text",
+              "text": "in English"
+            }
+          ]
+        },
+        {
+          "type": "message",
+          "role": "user",
+          "content": [
+            {
+              "type": "input_text",
+              "text": "hi"
+            }
+          ]
+        },
+        {
+          "id": "rs_1",
+          "type": "reasoning",
+          "summary": [],
+          "encrypted_content": "gAAA+/="
+        },
+        {
+          "type": "message",
+          "id": "msg_1",
+          "phase": "commentary",
+          "role": "assistant",
+          "status": "completed",
+          "content": [
+            {
+              "type": "output_text",
+              "text": "I look.",
+              "annotations": [],
+              "logprobs": []
+            }
+          ]
+        },
+        {
+          "type": "function_call",
+          "call_id": "call_1",
+          "name": "read",
+          "arguments": "{\"path\":\"a\"}"
+        },
+        {
+          "type": "function_call",
+          "call_id": "call_2",
+          "name": "now",
+          "arguments": "{}"
+        },
+        {
+          "type": "function_call_output",
+          "call_id": "call_1",
+          "output": "one"
+        },
+        {
+          "type": "function_call_output",
+          "call_id": "call_2",
+          "output": [
+            {
+              "type": "input_text",
+              "text": "two"
+            },
+            {
+              "type": "input_text",
+              "text": "three"
+            }
+          ]
+        },
+        {
+          "type": "message",
+          "role": "user",
+          "content": [
+            {
+              "type": "input_text",
+              "text": "go on"
+            }
+          ]
+        }
+      ],
+      "store": false,
+      "stream": true,
+      "max_output_tokens": 32000,
+      "tool_choice": "auto",
+      "tools": [
+        {
+          "type": "function",
+          "name": "read",
+          "description": "reads",
+          "parameters": {
+            "type": "object",
+            "properties": {
+              "path": {
+                "type": "string"
+              }
+            }
+          },
+          "strict": false
+        },
+        {
+          "type": "function",
+          "name": "now",
+          "parameters": {
+            "type": "object"
+          },
+          "strict": false
+        }
+      ]
+    },
+    "givesBackThinking": true
+  }
+}

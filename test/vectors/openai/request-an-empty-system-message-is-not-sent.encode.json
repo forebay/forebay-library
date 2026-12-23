@@ -1,0 +1,44 @@
+{
+  "direction": "encodeRequest",
+  "input": {
+    "model": "m",
+    "stream": false,
+    "messages": [
+      {
+        "role": "user",
+        "content": [
+          {
+            "kind": "text",
+            "text": "hi"
+          }
+        ]
+      },
+      {
+        "role": "system",
+        "content": [],
+        "extensions": {
+          "$anthropic.extra": {
+            "output_config": {
+              "effort": "low"
+            }
+          }
+        }
+      }
+    ]
+  },
+  "output": {
+    "model": "m",
+    "messages": [
+      {
+        "role": "user",
+        "content": [
+          {
+            "type": "text",
+            "text": "hi"
+          }
+        ]
+      }
+    ],
+    "stream": false
+  }
+}

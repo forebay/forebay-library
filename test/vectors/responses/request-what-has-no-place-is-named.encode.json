@@ -1,0 +1,124 @@
+{
+  "direction": "encodeRequest",
+  "input": {
+    "model": "m",
+    "stream": true,
+    "messages": [
+      {
+        "role": "user",
+        "content": [
+          {
+            "kind": "text",
+            "text": "hi"
+          },
+          {
+            "kind": "unknown",
+            "raw": {
+              "type": "document",
+              "title": "d"
+            }
+          },
+          {
+            "kind": "unknown",
+            "raw": {
+              "type": "document"
+            }
+          }
+        ]
+      },
+      {
+        "role": "assistant",
+        "content": [
+          {
+            "kind": "tool_use",
+            "id": "c",
+            "name": "f",
+            "input": {}
+          }
+        ]
+      },
+      {
+        "role": "user",
+        "content": [
+          {
+            "kind": "tool_result",
+            "toolUseId": "c",
+            "content": [
+              {
+                "kind": "unknown",
+                "raw": {
+                  "type": "tool_reference"
+                }
+              }
+            ],
+            "isError": true
+          }
+        ]
+      }
+    ],
+    "topK": 5,
+    "stopSequences": [
+      "x"
+    ],
+    "metadata": {
+      "user_id": "u"
+    },
+    "thinking": {
+      "enabled": true,
+      "budgetTokens": 900
+    },
+    "extensions": {
+      "$anthropic.extra": {
+        "context_management": {
+          "edits": []
+        },
+        "speed": "fast"
+      },
+      "$anthropic.outputConfigExtra": {
+        "task_budget": {}
+      },
+      "$anthropic.thinkingType": "enabled",
+      "service_tier": "flex"
+    },
+    "toolChoice": {
+      "type": "auto",
+      "extensions": {
+        "$anthropic.extra": {
+          "disable_parallel_tool_use": true
+        }
+      }
+    }
+  },
+  "output": {
+    "body": {
+      "model": "m",
+      "input": [
+        {
+          "type": "message",
+          "role": "user",
+          "content": [
+            {
+              "type": "input_text",
+              "text": "hi"
+            }
+          ]
+        },
+        {
+          "type": "function_call",
+          "call_id": "c",
+          "name": "f",
+          "arguments": "{}"
+        },
+        {
+          "type": "function_call_output",
+          "call_id": "c",
+          "output": ""
+        }
+      ],
+      "store": false,
+      "stream": true,
+      "service_tier": "flex"
+    },
+    "leftOut": "content of type document, content of type tool_reference, thinking budget, top_k, stop sequences, metadata, the error mark of a tool result, context_management, speed, output_config.task_budget, disable_parallel_tool_use"
+  }
+}

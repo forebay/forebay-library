@@ -1,0 +1,10 @@
+{
+  "direction": "decodeResponse",
+  "input": [],
+  "output": {
+    "id": "",
+    "model": "",
+    "stopReason": "error",
+    "content": []
+  }
+}

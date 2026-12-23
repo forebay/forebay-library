@@ -32,14 +32,14 @@ The rest is for people who work on this repository or build on it.
 ## What this is
 
 The forebay ecosystem's C library, `forebay-library`. `library.json` declares it in the weivel standard's
-format, `forebay-library` 0.4.0, with five services, `routing`, `accounts`, `anthropic`, `openai` and `gemini`, each one function of kind
+format, `forebay-library` 0.4.0, with six services, `routing`, `accounts`, `anthropic`, `openai`, `responses` and `gemini`, each one function of kind
 `definition` and its `description`, `forebay_<service>_definition_description`: the function's exported symbol
 (`forebay_routing_definition_of`, `forebay_accounts_definition_of`, `forebay_anthropic_definition_of`,
-`forebay_openai_definition_of`, `forebay_gemini_definition_of`)
+`forebay_openai_definition_of`, `forebay_responses_definition_of`, `forebay_gemini_definition_of`)
 answers a static C struct that begins with its `size`, then the provider's `context`, then one function pointer
 per operation and one release per kind of answer, living until the library is unloaded. The structs are declared
 in `include/forebay/routing.h`, `include/forebay/accounts.h`, `include/forebay/anthropic.h` and
-`include/forebay/openai.h` and `include/forebay/gemini.h`, which document every operation, what it takes
+`include/forebay/openai.h`, `include/forebay/responses.h` and `include/forebay/gemini.h`, which document every operation, what it takes
 and answers, and every refusal; this file says what they decide. No JSON crosses the boundary. The reply kinds both
 `routing` and `anthropic` answer with are `include/forebay/reply.h`'s.
 
@@ -333,6 +333,36 @@ was written so reads as.
 each fix; a vector the service refuses says `refused` in place of an `output`. `openai_test` runs each through the
 definition, a stream decode also split in two at every byte and fed a byte at a time, and `openai_out_of_memory_test`
 fails each allocation of every vector, singly and from that one on.
+
+## The responses service
+
+`responses` asks a server that speaks OpenAI's Responses format, which OpenAI's models from GPT-5.4 on need for tools and
+thinking together: it writes the request and reads the answer, whole or streamed. It does not serve an application that
+speaks the format itself.
+
+- **The system prompt is the first item of `input`, a `developer` message**, not `instructions`: from GPT-6.2 on the vendor
+  puts those behind the input and bills them uncached every time. Nothing before the newest turn is ever rewritten, since a
+  change there costs the cache and the thinking after it.
+- **Nothing is stored by the vendor** (`store` false), so its encrypted `reasoning` items have to come back unchanged. Each
+  travels to the application in the `signature` of a thinking block, `$responses:{"origin":...,"item":...}`, and is taken
+  out again for a request to the same `origin`, the caller's word for who can read it. A message's `phase`, which the vendor
+  asks for back too, travels in an empty thinking block before the message.
+- **Tools are sent with `strict` false.** Left out, the vendor would rewrite a schema until it fits its strict mode.
+
+`test/vectors/responses/` is written from OpenAI's reference as of 2026-12-24; `responses_test` and
+`responses_out_of_memory_test` run it as `openai`'s are run.
+
+## Effort, and what a format has no place for
+
+`effort` of a request is one word in all formats: Anthropic's `output_config.effort`, `reasoning_effort` of `openai`,
+`reasoning.effort` of `responses`, and Gemini's `thinkingLevel`, which takes the place of a thinking budget. An encoder
+writes the word it is given: which words a model takes is the caller's to know. Anthropic's effort can change inside a
+conversation, by a system turn; `decode_request` reads the one the last turn runs at. `output_schema`, the JSON Schema an
+answer must follow, is written by `anthropic` and `responses`.
+
+No encoder leaves anything out without saying so: `encode_request` of every format answers `left_out`, the names of what
+the request held and the format has no place for, which `left_out_test` checks. Cache marks are the exception, since the
+other vendors cache by themselves.
 
 ## The gemini service
 

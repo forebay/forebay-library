@@ -18,6 +18,7 @@
     }
 
 #define OPENAI_BODY_ANSWER_SHAPE SPISOR_SHAPE_THROUGH(forebay_openai_body_answer, storage)
+#define OPENAI_LEFT_OUT_SHAPE SPISOR_SHAPE_THROUGH(forebay_openai_body_answer, left_out)
 
 spisor_status openai_stream_decoder_open(void *context, forebay_openai_stream_decoder **decoder,
                                          spisor_refusal *refusal);

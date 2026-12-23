@@ -1,6 +1,7 @@
 #include <string.h>
 
 #include "data_url.h"
+#include "ir_request.h"
 #include "openai_codec.h"
 #include "spisor/allocation.h"
 #include "naula/json.h"
@@ -246,7 +247,7 @@ openai_empty_content openai_empty_content_of(const spisor_value *extensions, ope
 void openai_set_assistant_members(wire_writer *writer, cJSON *message, const forebay_ir_block *blocks, size_t count,
                                   openai_string_rule rule, openai_empty_content empty) {
     const forebay_ir_block *reasoning = reasoning_of(blocks, count);
-    if (reasoning != NULL) {
+    if (reasoning != NULL && (reasoning->text[0] != '\0' || !ir_is_noted_thinking(reasoning))) {
         wire_set_text(writer, message, "reasoning_content", reasoning->text);
     }
     set_content_without(writer, message, blocks, count, reasoning, rule, empty);

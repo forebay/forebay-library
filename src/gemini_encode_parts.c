@@ -2,6 +2,7 @@
 
 #include "byte_buffer.h"
 #include "gemini_codec.h"
+#include "ir_request.h"
 #include "spisor/allocation.h"
 #include "spisor/json_write.h"
 
@@ -205,7 +206,9 @@ cJSON *gemini_encode_parts(wire_writer *writer, const forebay_ir_block *blocks, 
                            const gemini_tool_names *names) {
     cJSON *parts = wire_new_array(writer);
     for (size_t index = 0; index < count; index++) {
-        wire_append(writer, parts, gemini_encode_part(writer, &blocks[index], names));
+        if (!ir_is_noted_thinking(&blocks[index])) {
+            wire_append(writer, parts, gemini_encode_part(writer, &blocks[index], names));
+        }
     }
     return parts;
 }
