@@ -2,6 +2,7 @@
 
 #include "byte_buffer.h"
 #include "anthropic_encode.h"
+#include "anthropic_marks.h"
 #include "anthropic_operations.h"
 #include "definition_support.h"
 #include "spisor/allocation.h"
@@ -9,6 +10,7 @@
 #include "wire_body.h"
 
 #define ENCODE_SHAPE SPISOR_SHAPE_THROUGH(forebay_anthropic_stream_encode_argument, event_count)
+#define SHARES_SHAPE SPISOR_SHAPE_THROUGH(forebay_anthropic_stream_encode_argument, shares_conversation)
 #define STREAM_STATUS 200u
 
 /**
@@ -53,10 +55,11 @@ static int append_frame(byte_buffer *text, const cJSON *data) {
 /** Writes every event's frame into `text`; OK, MALFORMED with the writer's problem, or OUT_OF_MEMORY. */
 static spisor_status write_frames(const forebay_anthropic_stream_encode_argument *argument,
                                   byte_buffer *text, ir_problem *problem) {
+    int is_shared = spisor_has_shape(argument->size, SHARES_SHAPE) && argument->shares_conversation;
     for (size_t index = 0; index < argument->event_count; index++) {
         wire_writer writer = {SPISOR_OK, NULL};
         cJSON *data = anthropic_encode_stream_event(&writer, &argument->events[index]);
-        int appended = writer.status == SPISOR_OK && append_frame(text, data);
+        int appended = writer.status == SPISOR_OK && (!is_shared || anthropic_mark_frame(data)) && append_frame(text, data);
         cJSON_Delete(data);
         if (writer.status == SPISOR_MALFORMED) {
             wire_writer_problem(&writer, problem);

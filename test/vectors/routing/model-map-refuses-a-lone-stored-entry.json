@@ -36,7 +36,7 @@
     "models": {}
   },
   "result": {
-    "refused": "the stored model map routing.modelMap holds opus as no list of {provider, model, name}",
-    "fix": "store routing.modelMap as an object of tiers to lists of {provider, model, name}"
+    "refused": "the stored model map routing.modelMap holds opus as no list of {provider, model, name} or {ownLogin: true}",
+    "fix": "store routing.modelMap as an object of tiers to lists of {provider, model, name} or {ownLogin: true}"
   }
 }

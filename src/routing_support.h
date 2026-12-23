@@ -59,6 +59,14 @@ int routing_read_profile(const cJSON *profile, int need, routing_profile *read, 
 /** {provider, model, name, derived}, or NULL when memory runs out. */
 cJSON *routing_assignment(const char *provider, const char *model, const char *name, int derived);
 
+/** The application's own login as a target, {ownLogin: true, derived}, or NULL when memory runs out. */
+cJSON *routing_own_login(int derived);
+
+int routing_is_own_login(const cJSON *assignment);
+
+/** Whether one of the chain's targets is the application's own login. */
+int routing_holds_own_login(const cJSON *chain);
+
 int routing_is_reserved_slot(const char *slot);
 
 /** One assignment becomes a chain of one, a list keeps its valid entries. */

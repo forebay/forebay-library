@@ -170,8 +170,10 @@ static void keep_detail(const spisor_refusal *refusal, char *detail, size_t size
     }                                                                                                                  \
     static spisor_status NAME##_stream_encode(void *encoder, const decoded *events, int last, written *body,           \
                                               char *detail, size_t size) {                                             \
-        forebay_##NAME##_stream_encode_argument argument = {sizeof argument, encoder, events->events,                  \
-                                                            events->event_count};                                      \
+        forebay_##NAME##_stream_encode_argument argument = SPISOR_INIT(forebay_##NAME##_stream_encode_argument);       \
+        argument.encoder = encoder;                                                                                    \
+        argument.events = events->events;                                                                              \
+        argument.event_count = events->event_count;                                                                    \
         forebay_##NAME##_body_answer answer = {.size = sizeof answer};                                                 \
         spisor_refusal refusal = SPISOR_INIT(spisor_refusal);                                                          \
         spisor_status status = last ? NAME##_operations()->stream_encode_finish(NULL, &argument, &answer, &refusal)    \

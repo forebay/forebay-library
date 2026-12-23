@@ -110,13 +110,38 @@ cJSON *routing_assignment(const char *provider, const char *model, const char *n
     return assignment;
 }
 
+cJSON *routing_own_login(int derived) {
+    cJSON *assignment = cJSON_CreateObject();
+    if (assignment == NULL || cJSON_AddTrueToObject(assignment, "ownLogin") == NULL ||
+        cJSON_AddBoolToObject(assignment, "derived", derived) == NULL) {
+        cJSON_Delete(assignment);
+        return NULL;
+    }
+    return assignment;
+}
+
+int routing_is_own_login(const cJSON *assignment) {
+    return cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(assignment, "ownLogin"));
+}
+
+int routing_holds_own_login(const cJSON *chain) {
+    const cJSON *assignment = NULL;
+    cJSON_ArrayForEach(assignment, chain) {
+        if (routing_is_own_login(assignment)) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
 static int is_usable_text(const cJSON *value) {
     return cJSON_IsString(value) && value->valuestring[0] != '\0';
 }
 
 static int is_valid_entry(const cJSON *raw) {
-    return cJSON_IsObject(raw) && is_usable_text(cJSON_GetObjectItemCaseSensitive(raw, "provider")) &&
-           is_usable_text(cJSON_GetObjectItemCaseSensitive(raw, "model"));
+    return routing_is_own_login(raw) ||
+           (cJSON_IsObject(raw) && is_usable_text(cJSON_GetObjectItemCaseSensitive(raw, "provider")) &&
+            is_usable_text(cJSON_GetObjectItemCaseSensitive(raw, "model")));
 }
 
 static cJSON *assignment_from(const cJSON *raw) {
@@ -124,6 +149,9 @@ static cJSON *assignment_from(const cJSON *raw) {
     const cJSON *model = cJSON_GetObjectItemCaseSensitive(raw, "model");
     const cJSON *name = cJSON_GetObjectItemCaseSensitive(raw, "name");
     int derived = cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(raw, "derived"));
+    if (routing_is_own_login(raw)) {
+        return routing_own_login(derived);
+    }
     return routing_assignment(provider->valuestring, model->valuestring,
                               is_usable_text(name) ? name->valuestring : model->valuestring, derived);
 }

@@ -39,6 +39,6 @@
   },
   "result": {
     "refused": "the stored model map routing.modelMap holds the slot \"Sonnet\" twice, whatever the case of its letters",
-    "fix": "store routing.modelMap as an object of tiers to lists of {provider, model, name}"
+    "fix": "store routing.modelMap as an object of tiers to lists of {provider, model, name} or {ownLogin: true}"
   }
 }

@@ -52,6 +52,9 @@ static cJSON *assignment_from_entry(const cJSON *entry, int derived) {
 }
 
 static int keep_stored(cJSON *kept, const cJSON *catalog, const cJSON *stored_entry) {
+    if (routing_is_own_login(stored_entry)) {
+        return service_push(kept, routing_own_login(0));
+    }
     const char *provider = text_of(stored_entry, "provider");
     const char *model = text_of(stored_entry, "model");
     const cJSON *found = find_entry(catalog, provider, model);
@@ -146,30 +149,45 @@ static int set_slot(cJSON *map, const char *slot, cJSON *chain) {
     return 1;
 }
 
-static const cJSON *first_filled_slot(const cJSON *map) {
-    const cJSON *chain = NULL;
-    cJSON_ArrayForEach(chain, map) {
-        if (cJSON_GetArraySize(chain) > 0) {
-            return chain;
-        }
-    }
-    return NULL;
+/** Whether the user put the application's own login first in the slot, whatever the catalog left of its chain. */
+static int is_own_login_first(const cJSON *stored_map, const char *slot) {
+    const cJSON *stored = slot_named(stored_map, slot);
+    return routing_is_own_login(cJSON_IsArray(stored) ? stored->child : stored);
 }
 
-static cJSON *derived_copy(const cJSON *chain) {
+static cJSON *derived_assignment(const cJSON *entry) {
+    return routing_is_own_login(entry)
+               ? routing_own_login(1)
+               : routing_assignment(text_of(entry, "provider"), text_of(entry, "model"), text_of(entry, "name"), 1);
+}
+
+/** The chain as no one's choice, with the application's own login only when `takes_own_login`. */
+static cJSON *derived_copy(const cJSON *chain, int takes_own_login) {
     cJSON *copy = cJSON_CreateArray();
     if (copy == NULL) {
         return NULL;
     }
     const cJSON *entry = NULL;
     cJSON_ArrayForEach(entry, chain) {
-        if (!service_push(copy, routing_assignment(text_of(entry, "provider"), text_of(entry, "model"),
-                                                   text_of(entry, "name"), 1))) {
+        if ((takes_own_login || !routing_is_own_login(entry)) && !service_push(copy, derived_assignment(entry))) {
             cJSON_Delete(copy);
             return NULL;
         }
     }
     return copy;
+}
+
+/** What answers a model nobody mapped: a copy of the first slot that has something for it, empty for none. */
+static cJSON *copy_of_first(const cJSON *map, const cJSON *stored_map) {
+    const cJSON *chain = NULL;
+    cJSON_ArrayForEach(chain, map) {
+        cJSON *copy = derived_copy(chain, is_own_login_first(stored_map, chain->string));
+        if (copy == NULL || cJSON_GetArraySize(copy) > 0) {
+            return copy;
+        }
+        cJSON_Delete(copy);
+    }
+    return cJSON_CreateArray();
 }
 
 static cJSON *default_chain(const cJSON *map, const cJSON *catalog, const cJSON *stored_map,
@@ -179,8 +197,7 @@ static cJSON *default_chain(const cJSON *map, const cJSON *catalog, const cJSON 
         return own;
     }
     cJSON_Delete(own);
-    const cJSON *first = first_filled_slot(map);
-    return first == NULL ? cJSON_CreateArray() : derived_copy(first);
+    return copy_of_first(map, stored_map);
 }
 
 /** Adds every stored slot no tier names, since the user mapped it; 0 when memory runs out. */
@@ -290,7 +307,7 @@ static const char *name_fault(const cJSON *stored, const cJSON *slot) {
 }
 
 static spisor_status refuse_map(const char *cause, service_reply *reply) {
-    return service_refuse(cause, "store routing.modelMap as an object of tiers to lists of {provider, model, name}",
+    return service_refuse(cause, "store routing.modelMap as an object of tiers to lists of {provider, model, name} or {ownLogin: true}",
                           reply);
 }
 
@@ -326,7 +343,8 @@ static int refuses_stored_map(const cJSON *stored, service_reply *reply, spisor_
     if (!cJSON_IsObject(stored)) {
         snprintf(cause, sizeof cause, "the stored model map routing.modelMap is no object of tiers to lists of models");
     } else {
-        snprintf(cause, sizeof cause, "the stored model map routing.modelMap holds %.200s as no list of {provider, model, name}",
+        snprintf(cause, sizeof cause, "the stored model map routing.modelMap holds %.200s as no list of {provider, model, name} "
+                                       "or {ownLogin: true}",
                  fault);
     }
     *status = refuse_map(cause, reply);

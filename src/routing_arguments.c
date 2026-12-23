@@ -3,6 +3,7 @@
 #include <stdio.h>
 
 #include "definition_support.h"
+#include "routing_support.h"
 
 #define PROFILE_SHAPE SPISOR_SHAPE_THROUGH(forebay_routing_profile, unserved_model_pattern)
 #define PROFILE_DEFAULTS_SHAPE SPISOR_SHAPE_THROUGH(forebay_routing_profile, default_output)
@@ -32,7 +33,7 @@ int routing_are_pairs(const forebay_pair *pairs, size_t count) {
 }
 
 static int is_assignment(const forebay_assignment *assignment) {
-    return assignment->provider != NULL && assignment->model != NULL;
+    return (assignment->provider == NULL) == (assignment->model == NULL);
 }
 
 int routing_are_slots(const forebay_slot *slots, size_t count) {
@@ -146,6 +147,9 @@ cJSON *routing_texts_json(const char *const *texts, size_t count) {
 }
 
 static cJSON *assignment_json(const forebay_assignment *assignment) {
+    if (assignment->provider == NULL) {
+        return routing_own_login(assignment->derived != 0);
+    }
     cJSON *object = cJSON_CreateObject();
     if (object == NULL || cJSON_AddStringToObject(object, "provider", assignment->provider) == NULL ||
         cJSON_AddStringToObject(object, "model", assignment->model) == NULL ||
@@ -188,6 +192,7 @@ cJSON *routing_count_json(uint64_t count) {
 static cJSON *model_json(const forebay_catalog_model *model) {
     cJSON *object = cJSON_CreateObject();
     if (object == NULL || (model->name != NULL && cJSON_AddStringToObject(object, "name", model->name) == NULL) ||
+        (model->has_context && !routing_add_json(object, "context", routing_count_json(model->context))) ||
         (model->has_output && !routing_add_json(object, "output", routing_count_json(model->output)))) {
         cJSON_Delete(object);
         return NULL;

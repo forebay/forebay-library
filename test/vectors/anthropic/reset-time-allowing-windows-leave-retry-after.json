@@ -1,0 +1,15 @@
+{
+  "direction": "resetTime",
+  "input": {
+    "headers": {
+      "anthropic-ratelimit-unified-status": "allowed",
+      "anthropic-ratelimit-unified-reset": "1700000000",
+      "retry-after": "3"
+    },
+    "now": 1000
+  },
+  "output": {
+    "hasResetAt": true,
+    "resetAt": 4000
+  }
+}

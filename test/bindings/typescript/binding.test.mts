@@ -53,7 +53,7 @@ const firstStep = {
     },
   ],
   model: requested,
-  login_command: "host-cli action session",
+  interface_command: "host-cli ui",
   settings_file: "/home/settings.json",
 };
 

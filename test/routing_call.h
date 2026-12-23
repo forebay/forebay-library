@@ -151,7 +151,7 @@ static inline int routing_read_pass_through(const cJSON *argument, forebay_pass_
 
 static inline int routing_read_port(const cJSON *argument, routing_call *call) {
     const cJSON *failure = routing_member(argument, "failure");
-    call->port.settings_file = routing_text_of(argument, "settingsFile");
+    call->port.interface_command = routing_text_of(argument, "interfaceCommand");
     call->port_failure.in_use = cJSON_IsTrue(routing_member(failure, "inUse")) ? 1u : 0u;
     call->port_failure.detail = routing_text_of(failure, "detail");
     call->port.failure = failure == NULL ? NULL : &call->port_failure;

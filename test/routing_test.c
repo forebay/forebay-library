@@ -115,7 +115,7 @@ static void refuses_malformed_failures_and_ports(void) {
     expect_malformed(routing->failure(NULL, &failure, &failed, &refusal), &refusal, "failure of an unknown reason");
     failure.reason = FOREBAY_UPSTREAM_UNREACHABLE;
     expect_malformed(routing->failure(NULL, &failure, &failed, &refusal), &refusal, "unreachable without upstream");
-    port.settings_file = "/s.json";
+    port.interface_command = "host-cli ui";
     expect_malformed(routing->port(NULL, &port, &ported, &refusal), &refusal, "port without a value");
 }
 
@@ -128,9 +128,8 @@ static void refuses_malformed_steps(void) {
     forebay_arrival_answer arrived = SPISOR_INIT(forebay_arrival_answer);
     forebay_pair unnamed = {NULL, "x"};
     step.profile = &tier_profile;
-    step.login_command = "forebay";
-    expect_malformed(routing->step(NULL, &step, &stepped, &refusal), &refusal, "a first step without settings_file");
-    step.settings_file = "/s.json";
+    expect_malformed(routing->step(NULL, &step, &stepped, &refusal), &refusal, "a first step without interface_command");
+    step.interface_command = "forebay";
     step.provider_count = 1;
     expect_malformed(routing->step(NULL, &step, &stepped, &refusal), &refusal, "a step, a count at no providers");
     arrival.path = "/";

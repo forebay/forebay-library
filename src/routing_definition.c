@@ -330,12 +330,12 @@ static spisor_status port(void *context, const forebay_port_argument *argument, 
         !SPISOR_IS_EMPTY_ANSWER(answer, PORT_ANSWER_SHAPE)) {
         return spisor_refuse_shape(refusal, "routing's port");
     }
-    if (argument->value == NULL || argument->settings_file == NULL || !is_port_failure(argument->failure)) {
-        return forebay_refuse_member(refusal, "value, settings_file or failure", "complete, with every text set");
+    if (argument->value == NULL || argument->interface_command == NULL || !is_port_failure(argument->failure)) {
+        return forebay_refuse_member(refusal, "value, interface_command or failure", "complete, with every text set");
     }
     spisor_status converted = SPISOR_OK;
-    static const char *const names[] = {"value", "settingsFile", "failure"};
-    cJSON *items[] = {settings_json(argument->value, &converted), cJSON_CreateString(argument->settings_file),
+    static const char *const names[] = {"value", "interfaceCommand", "failure"};
+    cJSON *items[] = {settings_json(argument->value, &converted), cJSON_CreateString(argument->interface_command),
                       argument->failure == NULL ? NULL : port_failure_json(argument->failure)};
     cJSON *call = object_of(argument->failure == NULL ? 2 : 3, names, items);
     if (converted == SPISOR_MALFORMED) {

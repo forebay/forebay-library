@@ -5,6 +5,9 @@
 #include <stdarg.h>
 #include <stdlib.h>
 
+/** @implNote A sentence begins with a provider's id as it is, so this one, which may begin it too, has no article. */
+#define OWN_LOGIN "your own login"
+
 int routing_walk_start(step_walk *walk) {
     walk->log = cJSON_CreateArray();
     walk->notices = cJSON_CreateArray();
@@ -51,8 +54,9 @@ int routing_walk_remember_failure(step_walk *walk, char *message) {
 }
 
 void routing_walk_remember_limit(step_walk *walk, const cJSON *headers, double reset_at) {
-    walk->limited_headers = headers;
-    if (reset_at > walk->limited_reset_at) {
+    int is_known = walk->limited_headers != NULL && walk->limited_reset_at > 0;
+    if (!is_known || (reset_at > 0 && reset_at < walk->limited_reset_at)) {
+        walk->limited_headers = headers;
         walk->limited_reset_at = reset_at;
     }
 }
@@ -67,8 +71,26 @@ const char *routing_walk_asked_for(const step_walk *walk) {
     return walk->requested == NULL || walk->requested[0] == '\0' ? "the request" : walk->requested;
 }
 
-const char *routing_walk_entry_member(const step_walk *walk, int index, const char *name) {
+int routing_walk_is_own(const step_walk *walk, int index) {
+    return routing_is_own_login(cJSON_GetArrayItem(walk->chain, index));
+}
+
+static const char *member_of_entry(const step_walk *walk, int index, const char *name) {
     return cJSON_GetObjectItemCaseSensitive(cJSON_GetArrayItem(walk->chain, index), name)->valuestring;
+}
+
+const char *routing_walk_provider(const step_walk *walk, int index) {
+    return routing_walk_is_own(walk, index) ? OWN_LOGIN : member_of_entry(walk, index, "provider");
+}
+
+const char *routing_walk_model(const step_walk *walk, int index) {
+    return routing_walk_is_own(walk, index) ? walk->requested : member_of_entry(walk, index, "model");
+}
+
+char *routing_walk_target(const step_walk *walk, int index) {
+    return routing_walk_is_own(walk, index)
+               ? routing_formatted("%s", OWN_LOGIN)
+               : routing_formatted("%s's %s", routing_walk_provider(walk, index), routing_walk_model(walk, index));
 }
 
 static void read_limited(const cJSON *limited, step_walk *walk) {
@@ -87,5 +109,7 @@ int routing_walk_read(const cJSON *json, step_walk *walk) {
     walk->chain = cJSON_GetObjectItemCaseSensitive(json, "chain");
     walk->index = (int)cJSON_GetObjectItemCaseSensitive(json, "index")->valuedouble;
     walk->served_before = cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(json, "servedBefore"));
+    walk->is_own_model = cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(json, "isOwnModel"));
+    walk->is_count = cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(json, "isCount"));
     return failure == NULL || routing_walk_remember_failure(walk, routing_formatted("%s", failure->valuestring));
 }

@@ -23,8 +23,8 @@ cJSON *routing_provider_failure_step(const cJSON *failure);
 cJSON *routing_rate_limited_step(const step_walk *walk);
 
 /**
- * {step, walk?, log, notices} with step consumed and the log and notices taken out of the walk; the walk goes along
- * when a report is expected.
+ * {step, walk?, log, notices, restUntil?} with step consumed and the log and notices taken out of the walk; the walk goes
+ * along when a report is expected.
  */
 cJSON *routing_answer_of(step_walk *walk, cJSON *step, int expects_report);
 

@@ -14,4 +14,10 @@ spisor_status routing_reply_headers_call(const cJSON *argument, service_reply *r
  */
 cJSON *routing_end_to_end_headers(const cJSON *headers, int rewritten);
 
+/**
+ * Whether a header's value is the placeholder a client was handed: the whole `placeholder` authorization, or, in any header
+ * but `authorization`, the key it carries too.
+ */
+int routing_is_placeholder(const char *name, const char *value, const char *placeholder);
+
 #endif

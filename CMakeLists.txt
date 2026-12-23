@@ -35,6 +35,7 @@ add_library(forebay_objects OBJECT
     src/accounts_token.c
     src/answer_storage.c
     src/anthropic_body.c
+    src/anthropic_cut.c
     src/anthropic_decode_blocks.c
     src/anthropic_decode_request.c
     src/anthropic_decode_response.c
@@ -46,6 +47,8 @@ add_library(forebay_objects OBJECT
     src/anthropic_encode_stream.c
     src/anthropic_estimate.c
     src/anthropic_forwarded_headers.c
+    src/anthropic_marks.c
+    src/anthropic_prompt_models.c
     src/anthropic_rate_limit_reply.c
     src/anthropic_reply_head.c
     src/anthropic_request_answer.c
@@ -77,6 +80,7 @@ add_library(forebay_objects OBJECT
     src/gemini_tables.c
     src/index_map.c
     src/ir_check.c
+    src/json_scan.c
     src/openai_decode_parts.c
     src/openai_decode_request.c
     src/openai_decode_response.c
@@ -107,6 +111,8 @@ add_library(forebay_objects OBJECT
     src/routing_outcome.c
     src/routing_pattern.c
     src/routing_resolve.c
+    src/routing_own_service.c
+    src/routing_plan.c
     src/routing_session.c
     src/routing_step.c
     src/routing_step_answer.c
@@ -118,6 +124,7 @@ add_library(forebay_objects OBJECT
     src/service_support.c
     src/sse_frames.c
     src/stop_reason_map.c
+    src/told_line.c
     src/usage_map.c
     src/wire_body.c
     src/wire_read.c

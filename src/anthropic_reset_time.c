@@ -13,6 +13,8 @@
 #define MILLISECONDS_PER_SECOND 1000u
 #define MILLISECOND_DIGITS 3
 
+#define UNIFIED_STATUS_HEADER "anthropic-ratelimit-unified-status"
+
 static const char *const UNIFIED_RESET_HEADERS[] = {"anthropic-ratelimit-unified-5h-reset",
                                                     "anthropic-ratelimit-unified-reset"};
 static const char RETRY_AFTER_HEADER[] = "retry-after";
@@ -134,6 +136,16 @@ static const char *header_value(const forebay_pair *headers, size_t header_count
     return value;
 }
 
+/**
+ * Whether the unified windows are what refused the request: their status says so, or is not told at all.
+ *
+ * @implNote An answer can name when the windows end though they allow the request, which another limit refused for a moment.
+ */
+static int is_window_used_up(const forebay_pair *headers, size_t header_count) {
+    const char *status = header_value(headers, header_count, UNIFIED_STATUS_HEADER);
+    return status == NULL || ascii_equals_ignoring_case(status, "rejected");
+}
+
 /** The latest unified reset header's milliseconds in `*latest`; 0 when neither holds a value. */
 static int latest_unified_reset(const forebay_pair *headers, size_t header_count, uint64_t *latest) {
     int found = 0;
@@ -150,7 +162,7 @@ static int latest_unified_reset(const forebay_pair *headers, size_t header_count
 
 int anthropic_read_reset(const forebay_pair *headers, size_t header_count, double now, double *reset_at) {
     uint64_t milliseconds = 0;
-    if (latest_unified_reset(headers, header_count, &milliseconds)) {
+    if (is_window_used_up(headers, header_count) && latest_unified_reset(headers, header_count, &milliseconds)) {
         *reset_at = (double)milliseconds;
         return 1;
     }

@@ -26,8 +26,9 @@ extern "C" {
 #endif
 
 /**
- * One provider's model a model-map slot is served by: `name` its display name, NULL in an argument for the model id,
- * and `derived` 1 when no one chose it.
+ * One target a model-map slot is served by. A provider's model: `name` its display name, NULL in an argument for the model
+ * id, and `derived` 1 when no one chose it. With `provider`, `model` and `name` NULL it is the application's own service on
+ * the login the application itself sends, which answers the model asked for and no other.
  */
 typedef struct forebay_assignment {
     const char *provider;
@@ -116,7 +117,10 @@ typedef struct forebay_tiers_answer {
  * The model map a profile derives over a catalog, kept where `settings`, the user's settings record, chose a slot
  * the catalog still serves; the tier members of `profile` are required. Every slot stored under `routing.modelMap` is
  * kept, one no tier names too, and is found whatever the case of its letters; one whose models the catalog dropped is
- * healed inside its provider or stays as it was stored. First shape ends at `provider_count`.
+ * healed inside its provider or stays as it was stored. A slot stored with the application's own login, `{"ownLogin":
+ * true}`, keeps it where it stands. The default slot, when none is stored, is a copy of the first filled one, in which the own login stays
+ * only when it comes first: whoever put it behind a provider allowed it for that model and no other. First shape ends at
+ * `provider_count`.
  */
 typedef struct forebay_model_map_argument {
     uint32_t size;
@@ -267,20 +271,90 @@ typedef enum forebay_operation {
 } forebay_operation;
 
 /**
+ * One provider the session was to run, as the host that runs it tells: its `id`, whether it is serving, whether it is
+ * not yet but may be without anybody doing something, whether it was enabled only after the session began, which runs it
+ * from the next one on, whether the user switched it off although it runs, so that nothing new is sent to it, and
+ * `reason`, one line for the user on how it stands. Appended to by no later version.
+ */
+typedef struct forebay_planned_provider {
+    const char *id;
+    uint32_t is_serving;
+    uint32_t is_awaited;
+    uint32_t is_next_session;
+    uint32_t is_switched_off;
+    const char *reason;
+} forebay_planned_provider;
+
+/**
+ * Every provider the session was to run, none for a session without one, or, when that cannot be told, `unknown`, why
+ * not, with what the user can do about it in `unknown_fix`, NULL for nothing known; both NULL otherwise. First shape ends
+ * at `unknown_fix`.
+ */
+typedef struct forebay_session_plan {
+    uint32_t size;
+    const forebay_planned_provider *providers;
+    size_t provider_count;
+    const char *unknown;
+    const char *unknown_fix;
+} forebay_session_plan;
+
+/**
+ * What a step needs to send a request to the application's own service: the request's `headers` as the application sent
+ * them, with the placeholder and the names of the headers a key is carried in as pass_through takes them, from which it
+ * tells whether the application sent a login of its own and which it keeps nowhere; `now`, epoch milliseconds; `rest_until`,
+ * when `has_rest_until` is 1, the time an answer to a step for the same model gave last; and, for
+ * FOREBAY_OPERATION_OTHER_PROMPT, the `models` the request names, each once, and whether it came with a body. For a login the
+ * service refuses, `refused_at` is when a step last answered `is_login_refused` to this login, or to another one in the
+ * same window, which this one may have renewed, 0 for never or since the window had an answer that was none,
+ * `is_refused_login` whether it was this login, and `sign_in` what the user does in the application to sign in again, as
+ * `type /login`, in one line and without the end of a sentence in it. First shape ends at `sign_in`.
+ */
+typedef struct forebay_own_service {
+    uint32_t size;
+    const forebay_pair *headers;
+    size_t header_count;
+    const char *placeholder_authorization;
+    const char *const *placeholder_key_headers;
+    size_t placeholder_key_header_count;
+    double now;
+    uint32_t has_rest_until;
+    double rest_until;
+    const char *const *models;
+    size_t model_count;
+    uint32_t has_body;
+    double refused_at;
+    uint32_t is_refused_login;
+    const char *sign_in;
+} forebay_own_service;
+
+/**
  * A first step when `walk` is NULL, which reads everything up to `settings_file` and `operation`: `model` the model
  * asked for, NULL when the request names none, `pass_through` 1 to send it upstream undecoded whatever the session
  * holds, for a request that carries no prompt, `slots` as a catalog_read answered them, its `$routing.` ones among
  * them, and `operation`, a message for 0 and for an argument whose size ends before it. A later step hands back the
- * walk an answer gave and the `report` of how its entry went. First shape ends at `report`.
+ * walk an answer gave and the `report` of how its entry went. `settings_file` is the file a user edits the model map in,
+ * NULL when it is in none meant for that, as the interface `interface_command` opens then stands alone. First shape ends
+ * at `report`.
  *
  * A request goes upstream only when the user mapped no model and the session has no provider: none runs, none is
- * offered without having answered, and none left since the catalog was opened. In every other session a model no running
+ * offered without having answered, none left since the catalog was opened, and `session` is known to hold none but such
+ * as are enabled for the next one. Before a step would send one there, and before it refuses a model nothing serves, it
+ * answers ask session when `session` is NULL, so that a request which is served costs its host no look at the session.
+ * In every other session a model no running
  * provider serves is answered 503 with a reply naming the provider and every way out, one that has not answered as not
  * having, after one refresh; every request is answered 503 while the stored map cannot be read; a count of tokens is
  * the caller's to estimate, when the model is served; what the proxy answers itself is its own to answer; and any other
  * prompt is refused as an invalid request. While a round is open that asks a provider which has never answered, a model
  * is served at once only when no other answer could change by whom: by the slot the user filled, every provider of its
  * chain running, or as itself; for any other the step answers refresh models once, which waits for the round.
+ *
+ * The application's own service is asked besides only as the target a chain names, with `own_service` set, a login in it and
+ * a model `native_model_pattern` matches; else that target is passed over, and is refused when no other is left. A 401
+ * is its client's first, which can renew the login and ask again; one for a login refused before, or within a minute of a refusal,
+ * lets the walk go on. It lets the walk go on too when it answers 402, 403, 429, 502, 503, 504 or 529 or is reported as thrown, and only while a
+ * later entry's provider runs; while it rests it is passed over then too. A count of its model's tokens is its own, one it
+ * fails estimated; a lookup, FOREBAY_OPERATION_ANSWERED_HERE with a `model`, passes through when it is that model's first
+ * target; another prompt passes through when the chain of every model it names holds it, and one without a body when any does.
  */
 typedef struct forebay_step_argument {
     uint32_t size;
@@ -295,7 +369,7 @@ typedef struct forebay_step_argument {
     const char *model;
     uint32_t pass_through;
     uint32_t refreshed;
-    const char *login_command;
+    const char *interface_command;
     const char *settings_file;
     const forebay_report *report;
     /** A forebay_operation, or 0. */
@@ -305,6 +379,10 @@ typedef struct forebay_step_argument {
      * response or a stream, NULL for none. An argument whose size ends before it names none.
      */
     const char *served_by;
+    /** The session's providers as they stand now, NULL while they were not asked for; also NULL when `size` ends before it. */
+    const forebay_session_plan *session;
+    /** NULL for a host that cannot send to the application's own service; also NULL when `size` ends before it. */
+    const forebay_own_service *own_service;
 } forebay_step_argument;
 
 /** What the caller does next. Append-only: a published value keeps its number. */
@@ -318,7 +396,17 @@ typedef enum forebay_step_kind {
     /** Answer the count of tokens with an estimate, as anthropic's estimate_tokens; the step's log says it is one. */
     FOREBAY_STEP_ESTIMATE_TOKENS = 7,
     /** Answer the request itself, as it came with FOREBAY_OPERATION_ANSWERED_HERE. */
-    FOREBAY_STEP_ANSWER_HERE = 8
+    FOREBAY_STEP_ANSWER_HERE = 8,
+    /** Ask the host which providers this session was to run and make the same first step again with `session` set. */
+    FOREBAY_STEP_ASK_SESSION = 9,
+    /**
+     * Send the request to the application's own service as pass_through answers it. An answer with a status below 400 goes to
+     * the client as it comes and is reported as a response; any other is held back and reported as a failure with its
+     * headers and the wait until its limit resets, and a service that cannot be reached as thrown.
+     */
+    FOREBAY_STEP_CALL_OWN_SERVICE = 10,
+    /** Hand the client the answer of the application's own service that was held back, as it came. */
+    FOREBAY_STEP_ANSWER_OWN_SERVICE = 11
 } forebay_step_kind;
 
 /** A log line's level. Append-only: a published value keeps its number. */
@@ -344,7 +432,12 @@ typedef enum forebay_notice_kind {
     FOREBAY_NOTICE_FALLBACK = 3,
     FOREBAY_NOTICE_RATE_LIMITED = 4,
     /** The first entry answered a model the user mapped to none and another provider served before, as `served_by` says. */
-    FOREBAY_NOTICE_PROVIDER_CHANGED = 5
+    FOREBAY_NOTICE_PROVIDER_CHANGED = 5,
+    /**
+     * The application's own service refuses the user's login, so another entry answers. A host may write its text as a
+     * block of its own before the answer: anthropic's decode_request and own_service_body leave it out of the conversation.
+     */
+    FOREBAY_NOTICE_LOGIN_REFUSED = 6
 } forebay_notice_kind;
 
 /**
@@ -371,7 +464,14 @@ typedef struct forebay_notice {
  * reaches `notice_count`, `notices` are what this step has its user told, in the order raised: a switch to the default
  * model and a healed choice, raised by a first step acting on what it resolved and never by one answering refresh
  * models, a healed choice only when the model serving is not the one asked for; a fallback when an entry after the
- * first served; and a rate limit when the request is refused as rate limited.
+ * first served; and a rate limit when the request is refused as rate limited. In an answer whose size reaches `closes_connection`,
+ * `rest_until` is, when `has_rest_until` is 1, the time until which the application's own service is limited for the model asked
+ * for, epoch milliseconds, which the host hands back in `own_service` with every later request for it. `is_login_refused` is 1
+ * once that service refused the login of a message. `closes_connection` is 1 for a call that stands in for a provider
+ * which does not run: the host then ends the connection with the answer, as a provider that is late joins only while nobody
+ * is connected. In a session with that service in its map call provider also fills `most_output`, when `has_most_output` is 1: the model's output
+ * limit or a quarter of its context, whichever is less, down to which a larger maximum is lowered, since the application
+ * named it for the model of its own it asked for.
  */
 typedef struct forebay_step_answer {
     uint32_t size;
@@ -396,6 +496,12 @@ typedef struct forebay_step_answer {
     uint64_t output;
     const forebay_notice *notices;
     size_t notice_count;
+    uint32_t has_rest_until;
+    double rest_until;
+    uint32_t has_most_output;
+    uint64_t most_output;
+    uint32_t is_login_refused;
+    uint32_t closes_connection;
 } forebay_step_answer;
 
 /**
@@ -672,13 +778,14 @@ typedef struct forebay_port_failure {
 } forebay_port_failure;
 
 /**
- * The `proxy.port` setting as `settings_file` holds it, any value, and the failure listening on it, NULL for none.
+ * The `proxy.port` setting, any value, the command that opens the interface, which a refusal says to change it in, and the
+ * failure listening on it, NULL for none.
  * First shape ends at `failure`.
  */
 typedef struct forebay_port_argument {
     uint32_t size;
     const spisor_value *value;
-    const char *settings_file;
+    const char *interface_command;
     const forebay_port_failure *failure;
 } forebay_port_argument;
 

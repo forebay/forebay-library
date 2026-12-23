@@ -7,7 +7,8 @@
 #define ROUTING_RESOLUTION_NEEDS (NEEDS_NATIVE_PATTERN | NEEDS_UNSERVED_PATTERN)
 
 /**
- * {chain, notices, isOffered} for the requested model, the last true for one served as itself, no slot serving it; or
+ * {chain, notices, isOffered, isNative} for the requested model, `isOffered` true for one served as itself, no slot serving
+ * it, and `isNative` for one of the application's own, any when the profile declares no pattern of them; or
  * NULL with refusal filled when a profile pattern is refused, or with it clear when memory runs out.
  */
 cJSON *routing_resolution(const routing_profile *profile, const cJSON *map, const cJSON *models, const char *requested,
