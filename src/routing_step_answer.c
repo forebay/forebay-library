@@ -89,7 +89,7 @@ cJSON *routing_list_accounts_step(const step_walk *walk) {
 
 cJSON *routing_call_provider_step(const step_walk *walk) {
     cJSON *step = entry_step("callProvider", walk);
-    const char *account = routing_walk_account(walk);
+    const char *account = routing_failed_account(walk);
     const cJSON *output = cJSON_GetObjectItemCaseSensitive(cJSON_GetArrayItem(walk->chain, walk->index), "output");
     const cJSON *most = cJSON_GetObjectItemCaseSensitive(cJSON_GetArrayItem(walk->chain, walk->index), "mostOutput");
     if (step == NULL || (account != NULL && cJSON_AddStringToObject(step, "account", account) == NULL) ||
@@ -164,6 +164,7 @@ cJSON *routing_rate_limited_step(const step_walk *walk) {
 /** Adds what the walk knows of its entry's accounts; 0 when memory runs out. */
 static int add_accounts(cJSON *json, const step_walk *walk) {
     return cJSON_AddNumberToObject(json, "accountIndex", walk->account_index) != NULL &&
+           cJSON_AddBoolToObject(json, "hasWaited", walk->has_waited) != NULL &&
            (walk->entry_limited_headers == NULL ||
             service_add(json, "entryLimited", limited_json(walk->entry_limited_headers, walk->entry_limited_reset_at))) &&
            (walk->picked_account == NULL || cJSON_AddStringToObject(json, "pickedAccount", walk->picked_account) != NULL) &&

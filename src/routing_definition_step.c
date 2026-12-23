@@ -22,6 +22,7 @@
 #define STEP_NOTICES_SHAPE SPISOR_SHAPE_THROUGH(forebay_step_answer, notice_count)
 #define STEP_OWN_SHAPE SPISOR_SHAPE_THROUGH(forebay_step_answer, closes_connection)
 #define STEP_ACCOUNT_SHAPE SPISOR_SHAPE_THROUGH(forebay_step_answer, account)
+#define STEP_WAIT_SHAPE SPISOR_SHAPE_THROUGH(forebay_step_answer, wait_milliseconds)
 #define REPORT_SHAPE SPISOR_SHAPE_THROUGH(forebay_report, now)
 #define REPORT_ACCOUNTS_SHAPE SPISOR_SHAPE_THROUGH(forebay_report, account_count)
 
@@ -85,6 +86,9 @@ static int take_walk(cJSON *result, forebay_step_answer *answer) {
 
 /** How far an answer reaches: through the last member its size does, else through its first shape. */
 static size_t answer_shape(const forebay_step_answer *answer) {
+    if (spisor_has_shape(answer->size, STEP_WAIT_SHAPE)) {
+        return STEP_WAIT_SHAPE;
+    }
     if (spisor_has_shape(answer->size, STEP_ACCOUNT_SHAPE)) {
         return STEP_ACCOUNT_SHAPE;
     }
@@ -168,6 +172,13 @@ static int fill_account(const cJSON *step, forebay_step_answer *answer) {
            routing_read_text(&answer->storage, step, "account", &answer->account);
 }
 
+static void fill_wait(const cJSON *step, forebay_step_answer *answer) {
+    const cJSON *wait = cJSON_GetObjectItemCaseSensitive(step, "wait");
+    if (wait != NULL && answer_shape(answer) >= STEP_WAIT_SHAPE) {
+        answer->wait_milliseconds = wait->valuedouble;
+    }
+}
+
 static int fill_step(const cJSON *result, void *filled) {
     forebay_step_answer *answer = filled;
     const cJSON *step = cJSON_GetObjectItemCaseSensitive(result, "step");
@@ -179,6 +190,7 @@ static int fill_step(const cJSON *result, void *filled) {
         return 0;
     }
     fill_output(step, answer);
+    fill_wait(step, answer);
     fill_own(result, step, answer);
     return 1;
 }

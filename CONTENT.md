@@ -126,6 +126,9 @@ and what they put in may be asked. The walk names what it asked and goes on over
 the work, so a second call could be paid for twice. A target the host did not ask is reported as `unasked` with the reason,
 which a 503 repeats when nobody is left. An entry whose
 provider is not in `providers` is skipped and logged, never called.
+**A limit that ends within five seconds is waited out**, once a request and on the same account: call provider then carries
+`wait_milliseconds`. Another account or model has the whole conversation to read anew, which costs the user more. A longer limit
+is left at once, and the first account serves again as soon as it is over.
 **Before a provider's 401, 402, 403 or 429 counts for its entry, its other accounts are asked.** Such a failure names the
 `account` it happened on, as the provider answered it. The step then answers list accounts (`provider`, `model`), once an
 entry, the host reports what the provider's `accounts` operation answers (`FOREBAY_REPORT_ACCOUNTS`), and call provider names

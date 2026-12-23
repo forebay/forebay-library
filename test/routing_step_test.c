@@ -106,6 +106,9 @@ static cJSON *step_json(const forebay_step_answer *answer) {
     if (answer->account != NULL) {
         cJSON_AddStringToObject(step, "account", answer->account);
     }
+    if (answer->wait_milliseconds > 0) {
+        cJSON_AddNumberToObject(step, "wait", answer->wait_milliseconds);
+    }
     if (answer->kind == FOREBAY_STEP_CALL_PROVIDER || answer->kind == FOREBAY_STEP_LIST_ACCOUNTS) {
         cJSON_AddStringToObject(step, "provider", answer->provider);
         cJSON_AddStringToObject(step, "model", answer->model);
@@ -1238,9 +1241,9 @@ static void the_reset_of_who_answers_again_first_is_kept(void) {
                            "\"resetAt\":31000}}",
                            exhausted_log, label);
     expect_exhausted_reply(walk_after_alpha_limited(first, label),
-                           "{\"kind\":\"failure\",\"status\":429,\"headers\":{\"retry-after\":\"5\"},\"now\":2000}",
+                           "{\"kind\":\"failure\",\"status\":429,\"headers\":{\"retry-after\":\"15\"},\"now\":2000}",
                            "{\"kind\":\"reply\",\"reply\":{\"kind\":\"rateLimited\",\"headers\":{\"retry-after\":"
-                           "\"5\"},\"resetAt\":7000}}",
+                           "\"15\"},\"resetAt\":17000}}",
                            exhausted_log, label);
 }
 
@@ -1248,11 +1251,11 @@ static void milliseconds_win_over_retry_after_in_a_report(void) {
     const char *label = "milliseconds_win_over_retry_after_in_a_report";
     forebay_walk *walk =
         walk_after_alpha_limited("{\"kind\":\"failure\",\"status\":429,\"headers\":{\"retry-after\":\"30\"},"
-                                 "\"retryAfterMilliseconds\":500,\"now\":1000}",
+                                 "\"retryAfterMilliseconds\":5500,\"now\":1000}",
                                  label);
     expect_exhausted_reply(walk, "{\"kind\":\"thrown\",\"message\":\"bust\"}",
                            "{\"kind\":\"reply\",\"reply\":{\"kind\":\"rateLimited\",\"headers\":{\"retry-after\":"
-                           "\"30\"},\"resetAt\":1500}}",
+                           "\"30\"},\"resetAt\":6500}}",
                            "[{\"level\":\"warn\",\"message\":\"beta failed beta-large, and no chain entry is left to "
                            "serve " REQUESTED ": bust\"}]",
                            label);
@@ -1397,12 +1400,45 @@ static void a_moments_failure_is_not_told_as_the_limit_of_another_account(void) 
     }
     forebay_walk *walk = walk_listing_alpha(ALPHA_ALONE_RUNS, LIMITED_ON("a", "18000"), "a model that went");
     walk = followed(walk, ALPHA_ALONE_RUNS, ACCOUNTS(FREE("b")), ALPHA_ON("b"), NULL, 1, "a model that went");
-    release_walk(followed(walk, ALPHA_ALONE_RUNS, ON_ACCOUNT("b", 410), "{\"kind\":\"refreshModels\"}", "[]", 0, "a model that went"));
+    release_walk(followed(walk, ALPHA_ALONE_RUNS, ON_ACCOUNT("b", 410), "{\"kind\":\"refreshModels\"}", "[]", 1, "a model that went"));
     walk = walk_listing_alpha(ALPHA_ALONE_RUNS, LIMITED_ON("a", "18000"), "a reset connection");
     walk = followed(walk, ALPHA_ALONE_RUNS, ACCOUNTS(FREE("b")), ALPHA_ON("b"), NULL, 1, "a reset connection");
     release_walk(followed(walk, ALPHA_ALONE_RUNS, "{\"kind\":\"thrown\",\"message\":\"reset\",\"account\":\"b\"}",
                           "{\"kind\":\"reply\",\"reply\":{\"kind\":\"proxyError\",\"status\":502,\"message\":\"no chain entry could serve "
                           "the request: no running plugin provides beta, which routing chose to serve beta-large\"}}", NULL, 0, "a reset connection"));
+}
+
+#define ALPHA_AFTER(milliseconds) \
+    "{\"kind\":\"callProvider\",\"provider\":\"alpha\",\"model\":\"alpha-large\",\"account\":\"a\",\"wait\":" milliseconds "}"
+
+/** Another account has the whole conversation to read anew, which costs more than a moment. */
+static void a_limit_of_a_moment_is_waited_out_once_on_the_same_account(void) {
+    const char *label = "a_limit_of_a_moment_is_waited_out_once_on_the_same_account";
+    forebay_walk *walk = followed(walk_calling_alpha(label), BOTH_RUNNING, LIMITED_ON("a", "5"), ALPHA_AFTER("5000"),
+                                  "[{\"level\":\"info\",\"message\":\"alpha limits alpha-large for 5000 ms, which is waited out\"}]",
+                                  1, label);
+    walk = followed(walk, BOTH_RUNNING, LIMITED_ON("a", "2"), LIST_ALPHA, "[]", 1, "limited again");
+    walk = followed(walk, BOTH_RUNNING, ACCOUNTS(FREE("b")), ALPHA_ON("b"), MOVED("a", "429", "b"), 1, "the next one");
+    release_walk(followed(walk, BOTH_RUNNING, LIMITED_ON("b", "3"), BETA_CALLED, NULL, 1, "one wait a request"));
+    release_walk(followed(walk_calling_alpha(label), BOTH_RUNNING, LIMITED_ON("a", "6"), LIST_ALPHA, "[]", 1, "a longer one"));
+    release_walk(followed(walk_calling_alpha(label), BOTH_RUNNING, "{\"kind\":\"failure\",\"now\":1000,\"status\":429,\"headers\":{\"retry-after\":\"4\"}}",
+                          "{\"kind\":\"callProvider\",\"provider\":\"alpha\",\"model\":\"alpha-large\",\"wait\":4000}", NULL, 1,
+                          "no account named"));
+}
+
+/** What the user takes out of the map while it is asked gets nothing any more, on none of its accounts. */
+static void a_target_taken_out_is_asked_on_no_other_account(void) {
+    const char *label = "a_target_taken_out_is_asked_on_no_other_account";
+    static const char *const WITHOUT_ALPHA = "{\"large\":[" BETA_ENTRY "]}";
+    forebay_walk *walk = walk_listing_alpha(BOTH_RUNNING, LIMITED_ON("a", "60"), label);
+    standing_map = WITHOUT_ALPHA;
+    release_walk(followed(walk, BOTH_RUNNING, ACCOUNTS(FREE("b")), BETA_CALLED, NULL, 1, label));
+    walk = walk_calling_alpha(label);
+    standing_map = WITHOUT_ALPHA;
+    release_walk(followed(walk, BOTH_RUNNING, LIMITED_ON("a", "60"), BETA_CALLED, NULL, 1, "before its accounts are listed"));
+    walk = walk_calling_alpha(label);
+    standing_map = WITHOUT_ALPHA;
+    release_walk(followed(walk, BOTH_RUNNING, LIMITED_ON("a", "2"), BETA_CALLED, NULL, 1, "nor waited for"));
 }
 
 /** What the vendor said on the last account asked is the client's, as it is with one account. */
@@ -1863,6 +1899,8 @@ int main(void) {
     limited_accounts_end_with_the_limit_that_ends_first();
     a_refused_key_is_told_naming_its_account();
     a_moments_failure_is_not_told_as_the_limit_of_another_account();
+    a_limit_of_a_moment_is_waited_out_once_on_the_same_account();
+    a_target_taken_out_is_asked_on_no_other_account();
     a_failure_of_the_last_account_is_the_clients();
     a_request_at_fault_is_the_clients_behind_a_limit_too();
     the_next_entry_has_accounts_of_its_own();

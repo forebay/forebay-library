@@ -23,6 +23,11 @@ const char *routing_walk_account(const step_walk *walk) {
     return walk->account_index < 0 ? NULL : id_of(cJSON_GetArrayItem(walk->accounts, walk->account_index));
 }
 
+const char *routing_failed_account(const step_walk *walk) {
+    const char *asked = routing_walk_account(walk);
+    return asked == NULL ? walk->picked_account : asked;
+}
+
 /** Whether the request failed on the account before: on the provider's own pick, or on one listed further up. */
 static int was_asked(const step_walk *walk, int index) {
     const char *id = id_of(cJSON_GetArrayItem(walk->accounts, index));

@@ -21,6 +21,9 @@ int routing_walk_next_account(step_walk *walk);
 /** The account the walk asks, NULL while the provider picks. */
 const char *routing_walk_account(const step_walk *walk);
 
+/** The account the entry was last asked on, whoever picked it; NULL for an entry not asked yet or that named none. */
+const char *routing_failed_account(const step_walk *walk);
+
 /**
  * Gives the walk the accounts its provider listed. A limit among them counts as the entry's own, so what the client is told
  * at last is when the first of them ends.

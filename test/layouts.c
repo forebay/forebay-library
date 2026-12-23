@@ -326,6 +326,7 @@ static void print_routing_layouts(void) {
     FIELD(forebay_step_answer, is_login_refused);
     FIELD(forebay_step_answer, closes_connection);
     FIELD(forebay_step_answer, account);
+    FIELD(forebay_step_answer, wait_milliseconds);
     SIZE(forebay_step_answer);
     FIELD(forebay_limits_answer, size);
     FIELD(forebay_limits_answer, max_request_bytes);
