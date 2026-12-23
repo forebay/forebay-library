@@ -115,7 +115,7 @@ static void refuses_malformed_failures_and_ports(void) {
     expect_malformed(routing->failure(NULL, &failure, &failed, &refusal), &refusal, "failure of an unknown reason");
     failure.reason = FOREBAY_UPSTREAM_UNREACHABLE;
     expect_malformed(routing->failure(NULL, &failure, &failed, &refusal), &refusal, "unreachable without upstream");
-    port.settings_file = "/s.json";
+    port.interface_command = "host-cli ui";
     expect_malformed(routing->port(NULL, &port, &ported, &refusal), &refusal, "port without a value");
 }
 

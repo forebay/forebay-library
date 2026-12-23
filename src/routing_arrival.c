@@ -83,10 +83,10 @@ spisor_status routing_decide_arrival(const forebay_arrival_argument *argument, f
     return SPISOR_OK;
 }
 
-static spisor_status refuse_the_setting(const cJSON *value, const char *settings_file, service_reply *reply) {
+static spisor_status refuse_the_setting(const cJSON *value, const char *interface_command, service_reply *reply) {
     char *printed = cJSON_PrintUnformatted(value);
     char *cause = printed == NULL ? NULL : routing_formatted("proxy.port is %s, which is no port", printed);
-    char *fix = routing_formatted("set proxy.port in %s to a port from 1 to 65535", settings_file);
+    char *fix = routing_formatted("set proxy.port to a port from 1 to 65535 with %s loader settings", interface_command);
     spisor_status status =
         cause == NULL || fix == NULL ? service_out_of_memory(reply) : service_refuse(cause, fix, reply);
     spisor_memory_release(printed);
@@ -95,7 +95,7 @@ static spisor_status refuse_the_setting(const cJSON *value, const char *settings
     return status;
 }
 
-static spisor_status refuse_the_listen(int port, const cJSON *failure, const char *settings_file,
+static spisor_status refuse_the_listen(int port, const cJSON *failure, const char *interface_command,
                                        service_reply *reply) {
     const char *detail = cJSON_GetObjectItemCaseSensitive(failure, "detail")->valuestring;
     int in_use = cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(failure, "inUse"));
@@ -105,8 +105,8 @@ static spisor_status refuse_the_listen(int port, const cJSON *failure, const cha
         return service_out_of_memory(reply);
     }
     char *cause = routing_formatted("port %d on " LOOPBACK_ADDRESS " %s, so the proxy cannot listen", port, reason);
-    char *fix =
-        routing_formatted("stop what listens on port %d, or set proxy.port in %s to a free port", port, settings_file);
+    char *fix = routing_formatted("stop what listens on port %d, or choose a free one as proxy.port with %s loader settings",
+                                  port, interface_command);
     spisor_status status =
         cause == NULL || fix == NULL ? service_out_of_memory(reply) : service_refuse(cause, fix, reply);
     spisor_memory_release(reason);
@@ -125,19 +125,19 @@ static spisor_status answer_the_port(int port, service_reply *reply) {
     return service_answer(answer, reply);
 }
 
-static spisor_status decide_the_port(const cJSON *value, const char *settings_file, const cJSON *failure,
+static spisor_status decide_the_port(const cJSON *value, const char *interface_command, const cJSON *failure,
                                      service_reply *reply) {
     if (!routing_is_port(value)) {
-        return refuse_the_setting(value, settings_file, reply);
+        return refuse_the_setting(value, interface_command, reply);
     }
     if (failure != NULL) {
-        return refuse_the_listen((int)value->valuedouble, failure, settings_file, reply);
+        return refuse_the_listen((int)value->valuedouble, failure, interface_command, reply);
     }
     return answer_the_port((int)value->valuedouble, reply);
 }
 
 spisor_status routing_port_call(const cJSON *argument, service_reply *reply) {
     return decide_the_port(cJSON_GetObjectItemCaseSensitive(argument, "value"),
-                           cJSON_GetObjectItemCaseSensitive(argument, "settingsFile")->valuestring,
+                           cJSON_GetObjectItemCaseSensitive(argument, "interfaceCommand")->valuestring,
                            cJSON_GetObjectItemCaseSensitive(argument, "failure"), reply);
 }

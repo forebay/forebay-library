@@ -758,13 +758,14 @@ typedef struct forebay_port_failure {
 } forebay_port_failure;
 
 /**
- * The `proxy.port` setting as `settings_file` holds it, any value, and the failure listening on it, NULL for none.
+ * The `proxy.port` setting, any value, the command that opens the interface, which a refusal says to change it in, and the
+ * failure listening on it, NULL for none.
  * First shape ends at `failure`.
  */
 typedef struct forebay_port_argument {
     uint32_t size;
     const spisor_value *value;
-    const char *settings_file;
+    const char *interface_command;
     const forebay_port_failure *failure;
 } forebay_port_argument;
 

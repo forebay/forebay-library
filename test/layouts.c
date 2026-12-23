@@ -437,7 +437,7 @@ static void print_routing_layouts(void) {
     SIZE(forebay_port_failure);
     FIELD(forebay_port_argument, size);
     FIELD(forebay_port_argument, value);
-    FIELD(forebay_port_argument, settings_file);
+    FIELD(forebay_port_argument, interface_command);
     FIELD(forebay_port_argument, failure);
     SIZE(forebay_port_argument);
     FIELD(forebay_port_answer, size);
