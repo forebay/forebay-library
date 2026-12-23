@@ -125,7 +125,15 @@ one failed and hands every later step the map, so what the user took out meanwhi
 and what they put in may be asked. The walk names what it asked and goes on over a refresh: after a 504 a vendor may have done
 the work, so a second call could be paid for twice. A target the host did not ask is reported as `unasked` with the reason,
 which a 503 repeats when nobody is left. An entry whose
-provider is not in `providers` is skipped and logged, never called. A step also answers the `notices` an
+provider is not in `providers` is skipped and logged, never called.
+**Before a provider's 401, 402, 403 or 429 counts for its entry, its other accounts are asked.** Such a failure names the
+`account` it happened on, as the provider answered it. The step then answers list accounts (`provider`, `model`), once an
+entry, the host reports what the provider's `accounts` operation answers (`FOREBAY_REPORT_ACCOUNTS`), and call provider names
+the `account` to serve on: the next available one in the provider's order, which is the user's, each once a request. There is
+no other strategy here, and no other fault moves to the next account, since a vendor that is down is down for all of them.
+With none left the last failure counts for the entry as above, but an entry with a limited account counts as limited until the
+first of them frees, one that was not asked included. The user is told nothing of a switch; the log names both accounts, and
+the one that served. A step also answers the `notices` an
 application may show its user, each its kind, the model the request asked for and one plain sentence: `model_switched`
 and `healed` as the first step's resolve lists them, `fallback` when an entry after the first served,
 `provider_changed` when another provider serves a model the user mapped to none than did before, and `rate_limited`
@@ -211,7 +219,7 @@ provider. Time and randomness are arguments (`now`, `random` in [0, 1)).
 | `list` | the accounts; a missing or unreadable store lists as empty |
 | `upsert` | whether the account was added, updated or unchanged, matched by `id`, members the store does not know kept, compared with key order ignored and array order kept |
 | `remove` | whether an account was removed |
-| `acquire` | the claimed account's `id` and whether it is available now, after writing the cursor and `lastUsed` (not available, with its time, when hybrid claimed the soonest-free account while every account is cooling), else none and the next time any account frees, when one ever does; round-robin, sticky, hybrid, and any other strategy as hybrid |
+| `acquire` | the claimed account's `id` and whether it is available now, after writing the cursor and `lastUsed` (not available, with its time, when hybrid claimed the soonest-free account while every account is cooling), else none and the next time any account frees, when one ever does; round-robin, sticky, hybrid, and any other strategy as hybrid; with an `id` that account alone, available or none with the time it frees, by no strategy and moving no cursor |
 | `report` | whether a success, a rate limit (its reset, else the backoff), an error, a disable (with its reason) or a quota reading changed the store |
 | `token_expired` | whether a token has no expiry or expires within the skew of now, 60000 ms by default |
 | `has_capacity` | whether any pool has a remaining fraction above 0 |

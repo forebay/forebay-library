@@ -10,6 +10,7 @@
 #define OWN_LOGIN "your own login"
 
 int routing_walk_start(step_walk *walk) {
+    walk->account_index = -1;
     walk->log = cJSON_CreateArray();
     walk->notices = cJSON_CreateArray();
     walk->asked = cJSON_CreateArray();
@@ -158,6 +159,11 @@ int routing_walk_read(const cJSON *json, step_walk *walk) {
     walk->is_count = cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(json, "isCount"));
     walk->is_refreshed = cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(json, "isRefreshed"));
     walk->interface_command = cJSON_GetObjectItemCaseSensitive(json, "interfaceCommand")->valuestring;
+    walk->picked_account = cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(json, "pickedAccount"));
+    walk->accounts = cJSON_GetObjectItemCaseSensitive(json, "accounts");
+    walk->account_index = (int)cJSON_GetObjectItemCaseSensitive(json, "accountIndex")->valuedouble;
+    walk->failed = cJSON_GetObjectItemCaseSensitive(json, "failed");
+    walk->is_entry_limited = cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(json, "isEntryLimited"));
     walk->is_slot_name = cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(json, "isSlotName"));
     walk->lacks_login = cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(json, "lacksLogin"));
     walk->has_failed = cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(json, "hasFailed"));

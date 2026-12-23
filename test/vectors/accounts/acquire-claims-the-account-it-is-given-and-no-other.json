@@ -1,0 +1,73 @@
+{
+  "source": "the account a caller names",
+  "before": {
+    "version": 1,
+    "accounts": [
+      {
+        "id": "a"
+      },
+      {
+        "id": "b",
+        "coolingDownUntil": 5000
+      },
+      {
+        "id": "c"
+      }
+    ],
+    "activeIndex": 0,
+    "activeIndexByLane": {}
+  },
+  "function": "acquire",
+  "argument": {
+    "now": 1000,
+    "id": "c",
+    "strategy": "sticky"
+  },
+  "result": {
+    "id": "c",
+    "available": true
+  },
+  "then": [
+    {
+      "function": "acquire",
+      "argument": {
+        "now": 1000,
+        "id": "b",
+        "strategy": "sticky"
+      },
+      "result": {
+        "none": true,
+        "nextAvailableAt": 5000
+      }
+    },
+    {
+      "function": "acquire",
+      "argument": {
+        "now": 1000,
+        "id": "gone",
+        "strategy": "sticky"
+      },
+      "result": {
+        "none": true
+      },
+      "after": {
+        "version": 1,
+        "accounts": [
+          {
+            "id": "a"
+          },
+          {
+            "id": "b",
+            "coolingDownUntil": 5000
+          },
+          {
+            "id": "c",
+            "lastUsed": 1000
+          }
+        ],
+        "activeIndex": 0,
+        "activeIndexByLane": {}
+      }
+    }
+  ]
+}

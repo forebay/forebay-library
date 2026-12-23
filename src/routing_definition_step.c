@@ -21,7 +21,9 @@
 #define STEP_OUTPUT_SHAPE SPISOR_SHAPE_THROUGH(forebay_step_answer, output)
 #define STEP_NOTICES_SHAPE SPISOR_SHAPE_THROUGH(forebay_step_answer, notice_count)
 #define STEP_OWN_SHAPE SPISOR_SHAPE_THROUGH(forebay_step_answer, closes_connection)
+#define STEP_ACCOUNT_SHAPE SPISOR_SHAPE_THROUGH(forebay_step_answer, account)
 #define REPORT_SHAPE SPISOR_SHAPE_THROUGH(forebay_report, now)
+#define REPORT_ACCOUNTS_SHAPE SPISOR_SHAPE_THROUGH(forebay_report, account_count)
 
 #define REFUSED_REQUEST 403
 
@@ -32,7 +34,7 @@ struct forebay_walk {
 static uint32_t step_kind_of(const char *kind) {
     static const char *const kinds[] = {"passThrough", "refreshModels", "callProvider",  "reply",
                                         "endStream",   "done",          "estimateTokens", "answerHere", "askSession",
-                                        "callOwnService", "answerOwnService"};
+                                        "callOwnService", "answerOwnService", "listAccounts"};
     for (uint32_t index = 0; kind != NULL && index < sizeof kinds / sizeof kinds[0]; index++) {
         if (strcmp(kinds[index], kind) == 0) {
             return FOREBAY_STEP_PASS_THROUGH + index;
@@ -83,6 +85,9 @@ static int take_walk(cJSON *result, forebay_step_answer *answer) {
 
 /** How far an answer reaches: through the last member its size does, else through its first shape. */
 static size_t answer_shape(const forebay_step_answer *answer) {
+    if (spisor_has_shape(answer->size, STEP_ACCOUNT_SHAPE)) {
+        return STEP_ACCOUNT_SHAPE;
+    }
     if (spisor_has_shape(answer->size, STEP_OWN_SHAPE)) {
         return STEP_OWN_SHAPE;
     }
@@ -157,10 +162,16 @@ static void fill_own(const cJSON *result, const cJSON *step, forebay_step_answer
     }
 }
 
+/** The account a call is to be served on, into an answer reaching it; 0 when memory runs out. */
+static int fill_account(const cJSON *step, forebay_step_answer *answer) {
+    return answer_shape(answer) < STEP_ACCOUNT_SHAPE ||
+           routing_read_text(&answer->storage, step, "account", &answer->account);
+}
+
 static int fill_step(const cJSON *result, void *filled) {
     forebay_step_answer *answer = filled;
     const cJSON *step = cJSON_GetObjectItemCaseSensitive(result, "step");
-    if (!fill_kind(&answer->storage, step, answer) ||
+    if (!fill_kind(&answer->storage, step, answer) || !fill_account(step, answer) ||
         !routing_read_log(&answer->storage, cJSON_GetObjectItemCaseSensitive(result, "log"), &answer->log,
                           &answer->log_count) ||
         !fill_notices(&answer->storage, cJSON_GetObjectItemCaseSensitive(result, "notices"), answer) ||
@@ -293,8 +304,42 @@ static int add_message(cJSON *json, const forebay_report *report) {
     return added;
 }
 
+static int reaches_accounts(const forebay_report *report) {
+    return spisor_has_shape(report->size, REPORT_ACCOUNTS_SHAPE);
+}
+
+static cJSON *account_json(const forebay_provider_account *account) {
+    cJSON *json = cJSON_CreateObject();
+    if (json == NULL || cJSON_AddStringToObject(json, "id", account->id) == NULL ||
+        cJSON_AddBoolToObject(json, "available", account->available != 0) == NULL ||
+        (account->knows_available_at != 0 &&
+         cJSON_AddNumberToObject(json, "availableAt", account->available_at) == NULL)) {
+        cJSON_Delete(json);
+        return NULL;
+    }
+    return json;
+}
+
+static cJSON *accounts_json(const forebay_report *report) {
+    cJSON *json = cJSON_CreateArray();
+    for (size_t index = 0; json != NULL && index < report->account_count; index++) {
+        if (!service_push(json, account_json(&report->accounts[index]))) {
+            cJSON_Delete(json);
+            return NULL;
+        }
+    }
+    return json;
+}
+
+/** Adds the account and the accounts of a report reaching them; 0 when memory runs out. */
+static int add_accounts(cJSON *json, const forebay_report *report) {
+    return !reaches_accounts(report) ||
+           ((report->account == NULL || cJSON_AddStringToObject(json, "account", report->account) != NULL) &&
+            (report->kind != FOREBAY_REPORT_ACCOUNTS || routing_add_json(json, "accounts", accounts_json(report))));
+}
+
 static cJSON *report_json(const forebay_report *report) {
-    static const char *const kinds[] = {"response", "streamed", "streamFailed", "thrown", "failure", "unasked"};
+    static const char *const kinds[] = {"response", "streamed", "streamFailed", "thrown", "failure", "unasked", "accounts"};
     cJSON *json = cJSON_CreateObject();
     if (json == NULL || cJSON_AddStringToObject(json, "kind", kinds[report->kind - FOREBAY_REPORT_RESPONSE]) == NULL ||
         cJSON_AddBoolToObject(json, "afterBytes", report->after_bytes != 0) == NULL ||
@@ -303,7 +348,7 @@ static cJSON *report_json(const forebay_report *report) {
         !routing_add_json(json, "headers", routing_pairs_json(report->headers, report->header_count)) ||
         (report->has_retry_after &&
          cJSON_AddNumberToObject(json, "retryAfterMilliseconds", report->retry_after_milliseconds) == NULL) ||
-        cJSON_AddNumberToObject(json, "now", report->now) == NULL) {
+        cJSON_AddNumberToObject(json, "now", report->now) == NULL || !add_accounts(json, report)) {
         cJSON_Delete(json);
         return NULL;
     }
@@ -327,9 +372,30 @@ static int is_http_status(uint32_t status) {
     return status == 0 || (status >= 100 && status <= 599);
 }
 
+static int are_accounts(const forebay_report *report) {
+    if (!reaches_accounts(report)) {
+        return report->kind != FOREBAY_REPORT_ACCOUNTS;
+    }
+    if (report->accounts == NULL && report->account_count > 0) {
+        return 0;
+    }
+    for (size_t index = 0; index < report->account_count; index++) {
+        if (report->accounts[index].id == NULL || !forebay_is_finite(report->accounts[index].available_at)) {
+            return 0;
+        }
+    }
+    return 1;
+}
+
+/** Whether the report is of what the walk's last step asked for: the accounts, or how a call went. */
+static int is_what_was_asked(const forebay_walk *walk, const forebay_report *report) {
+    int were_accounts_asked = cJSON_GetObjectItemCaseSensitive(walk->tree, "failed") != NULL;
+    return were_accounts_asked == (report->kind == FOREBAY_REPORT_ACCOUNTS);
+}
+
 static int is_report(const forebay_report *report) {
     return report != NULL && spisor_has_shape(report->size, REPORT_SHAPE) && report->kind >= FOREBAY_REPORT_RESPONSE &&
-           report->kind <= FOREBAY_REPORT_UNASKED && routing_are_pairs(report->headers, report->header_count) &&
+           report->kind <= FOREBAY_REPORT_ACCOUNTS && are_accounts(report) && routing_are_pairs(report->headers, report->header_count) &&
            is_http_status(report->status) && forebay_is_finite(report->retry_after_milliseconds) &&
            forebay_is_finite(report->now);
 }
@@ -358,7 +424,7 @@ static int is_map(const forebay_step_argument *argument) {
 static int is_later_step(const forebay_step_argument *argument) {
     int is_resumed = argument->report == NULL && argument->refreshed &&
                      cJSON_GetObjectItemCaseSensitive(argument->walk->tree, "gone") != NULL;
-    return is_map(argument) && (is_resumed || is_report(argument->report));
+    return is_map(argument) && (is_resumed || (is_report(argument->report) && is_what_was_asked(argument->walk, argument->report)));
 }
 
 static int is_first_step(const forebay_step_argument *argument) {
@@ -383,7 +449,7 @@ spisor_status routing_step(void *context, const forebay_step_argument *argument,
         (argument->walk == NULL ? !is_first_step(argument) : !is_later_step(argument))) {
         return forebay_refuse_member(refusal, argument->walk == NULL ? "a first step's members" : "the map or report",
                                      argument->walk == NULL ? "complete, with every text set"
-                                                            : "complete, with a forebay_report of a kind the header names "
+                                                            : "complete, with a forebay_report of what the step asked for "
                                                               "and every number in range, or none once `refreshed`");
     }
     cJSON *call = argument->walk == NULL ? first_step_json(argument) : later_step_json(argument);

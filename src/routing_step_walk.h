@@ -16,7 +16,10 @@
  * far, each at most once for a request, `gone` the report of the one that no longer offered its model, NULL for none,
  * `is_slot_name` whether the model asked for is the name of a slot, as a window is handed it in place of the application's
  * own, and `lacks_login` whether the own login was passed over because the window was opened without it. `has_failed` is whether one that was asked
- * failed, and `unasked` why the host did not ask the entry this step reads of, NULL for one it asked. The borrowed members point into the call being answered.
+ * failed, and `unasked` why the host did not ask the entry this step reads of, NULL for one it asked. Of the entry last called,
+ * `picked_account` is the account its provider chose and failed on, NULL for none, `accounts` those it listed since, NULL before
+ * it was asked, `account_index` the one of them that was called, -1 for none, `failed` the report that stands when no other
+ * account is left, set only while the accounts are asked for, and `is_entry_limited` whether one of them is limited. The borrowed members point into the call being answered.
  */
 typedef struct step_walk {
     const char *requested;
@@ -40,6 +43,11 @@ typedef struct step_walk {
     int lacks_login;
     int has_failed;
     const char *unasked;
+    const char *picked_account;
+    const cJSON *accounts;
+    int account_index;
+    const cJSON *failed;
+    int is_entry_limited;
     cJSON *log;
     cJSON *notices;
 } step_walk;

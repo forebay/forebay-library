@@ -386,6 +386,40 @@ static void every_failure_of_the_noticed_steps(const forebay_walk *walk, allocat
     routing->release_step_answer(NULL, &answer);
 }
 
+/** The walk a step has to answer, NULL once it did not. */
+static forebay_walk *walk_after(const forebay_step_argument *argument, const char *label) {
+    forebay_step_answer answer = SPISOR_INIT(forebay_step_answer);
+    if (routing_definition()->step(NULL, argument, &answer, NULL) != SPISOR_OK || answer.walk == NULL) {
+        support_fail(label, "the step answered no walk");
+    }
+    forebay_walk *walk = answer.walk;
+    routing_definition()->release_step_answer(NULL, &answer);
+    return walk;
+}
+
+/** A limited account: its provider asked for the others, the next one called, that one serving and that one limited too. */
+static void every_failure_of_the_next_account(const forebay_walk *walk, allocation_failure_mode mode) {
+    static const forebay_provider_account listed[] = {
+        {"1", NULL, 0, 1, 61000}, {"2", NULL, 0, 1, 21000}, {"3", "acme.api-key", 1, 0, 0}};
+    forebay_report limited = report_of(FOREBAY_REPORT_FAILURE, NULL);
+    forebay_report accounts = report_of(FOREBAY_REPORT_ACCOUNTS, NULL);
+    limited.account = "1";
+    accounts.accounts = listed;
+    accounts.account_count = 3;
+    forebay_step_argument after_limit = later_step(walk, &limited);
+    every_failure_of_step(&after_limit, FOREBAY_STEP_LIST_ACCOUNTS, "later step, a limited account", mode);
+    forebay_walk *listing = walk_after(&after_limit, "a limited account");
+    forebay_step_argument after_list = later_step(listing, &accounts);
+    every_failure_of_step(&after_list, FOREBAY_STEP_CALL_PROVIDER, "later step, the next account", mode);
+    forebay_walk *moved = walk_after(&after_list, "the next account");
+    every_failure_of_a_report(moved, FOREBAY_REPORT_STREAMED, NULL, FOREBAY_STEP_DONE, "later step, an account serving", mode);
+    limited.account = "3";
+    forebay_step_argument after_last = later_step(moved, &limited);
+    every_failure_of_step(&after_last, FOREBAY_STEP_CALL_PROVIDER, "later step, no account left", mode);
+    routing_definition()->release_walk(NULL, moved);
+    routing_definition()->release_walk(NULL, listing);
+}
+
 /** With no provider running: a model mapped to two, one of a provider that left, one nobody lists, and a bare session. */
 static void every_failure_of_the_steps_of_the_gone(allocation_failure_mode mode) {
     forebay_step_argument mapped = first_step();
@@ -572,6 +606,7 @@ static void every_failure_of_the_steps(allocation_failure_mode mode) {
     every_failure_of_a_report(answer.walk, FOREBAY_REPORT_STREAM_FAILED, NULL, FOREBAY_STEP_END_STREAM,
                               "later step, a failed stream with no message", mode);
     every_failure_of_a_waiting_failure(answer.walk, mode);
+    every_failure_of_the_next_account(answer.walk, mode);
     every_failure_of_the_noticed_steps(answer.walk, mode);
     every_failure_after_the_map_changed(answer.walk, mode);
     routing->release_walk(NULL, answer.walk);
