@@ -34,7 +34,8 @@ static const cJSON *chain_serving_model(const cJSON *map, const char *requested)
     cJSON_ArrayForEach(chain, map) {
         const cJSON *assignment = NULL;
         cJSON_ArrayForEach(assignment, chain) {
-            if (strcmp(cJSON_GetObjectItemCaseSensitive(assignment, "model")->valuestring, requested) == 0) {
+            const char *model = cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(assignment, "model"));
+            if (model != NULL && strcmp(model, requested) == 0) {
                 return chain;
             }
         }
@@ -164,13 +165,14 @@ static int add_notices(cJSON *result, const resolution *resolved) {
     return service_add(result, "notices", notices);
 }
 
-static cJSON *answer_for(const resolution *resolved) {
+static cJSON *answer_for(const resolution *resolved, int is_native) {
     cJSON *result = cJSON_CreateObject();
     if (result == NULL ||
         !service_add(result, "chain",
                      resolved->chain == NULL ? cJSON_CreateArray() : cJSON_Duplicate(resolved->chain, 1)) ||
         !add_notices(result, resolved) ||
-        cJSON_AddBoolToObject(result, "isOffered", resolved->owned_chain != NULL) == NULL) {
+        cJSON_AddBoolToObject(result, "isOffered", resolved->owned_chain != NULL) == NULL ||
+        cJSON_AddBoolToObject(result, "isNative", is_native) == NULL) {
         cJSON_Delete(result);
         return NULL;
     }
@@ -193,7 +195,7 @@ static cJSON *resolution_over(const cJSON *map_json, const cJSON *models, const 
     resolution resolved;
     cJSON *result = NULL;
     if (map != NULL && catalog != NULL && resolve_chain(map, catalog, requested, native, &resolved)) {
-        result = answer_for(&resolved);
+        result = answer_for(&resolved, native == NULL || matches_native(native, requested));
         cJSON_Delete(resolved.owned_chain);
     }
     cJSON_Delete(map);

@@ -250,6 +250,19 @@ static void print_routing_layouts(void) {
     FIELD(forebay_session_plan, unknown);
     FIELD(forebay_session_plan, unknown_fix);
     SIZE(forebay_session_plan);
+    FIELD(forebay_own_service, size);
+    FIELD(forebay_own_service, headers);
+    FIELD(forebay_own_service, header_count);
+    FIELD(forebay_own_service, placeholder_authorization);
+    FIELD(forebay_own_service, placeholder_key_headers);
+    FIELD(forebay_own_service, placeholder_key_header_count);
+    FIELD(forebay_own_service, now);
+    FIELD(forebay_own_service, has_rest_until);
+    FIELD(forebay_own_service, rest_until);
+    FIELD(forebay_own_service, models);
+    FIELD(forebay_own_service, model_count);
+    FIELD(forebay_own_service, has_body);
+    SIZE(forebay_own_service);
     FIELD(forebay_step_argument, size);
     FIELD(forebay_step_argument, providers);
     FIELD(forebay_step_argument, provider_count);
@@ -268,6 +281,7 @@ static void print_routing_layouts(void) {
     FIELD(forebay_step_argument, operation);
     FIELD(forebay_step_argument, served_by);
     FIELD(forebay_step_argument, session);
+    FIELD(forebay_step_argument, own_service);
     SIZE(forebay_step_argument);
     FIELD(forebay_log_line, level);
     FIELD(forebay_log_line, message);
@@ -296,6 +310,8 @@ static void print_routing_layouts(void) {
     FIELD(forebay_step_answer, output);
     FIELD(forebay_step_answer, notices);
     FIELD(forebay_step_answer, notice_count);
+    FIELD(forebay_step_answer, has_rest_until);
+    FIELD(forebay_step_answer, rest_until);
     SIZE(forebay_step_answer);
     FIELD(forebay_limits_answer, size);
     FIELD(forebay_limits_answer, max_request_bytes);
@@ -485,6 +501,7 @@ static void print_anthropic_layouts(void) {
     FIELD(forebay_anthropic_body_argument, length);
     FIELD(forebay_anthropic_body_argument, headers);
     FIELD(forebay_anthropic_body_argument, header_count);
+    FIELD(forebay_anthropic_body_argument, shares_conversation);
     SIZE(forebay_anthropic_body_argument);
     FIELD(forebay_anthropic_request_answer, size);
     FIELD(forebay_anthropic_request_answer, request);
@@ -504,6 +521,7 @@ static void print_anthropic_layouts(void) {
     SIZE(forebay_anthropic_response_answer);
     FIELD(forebay_anthropic_encode_response_argument, size);
     FIELD(forebay_anthropic_encode_response_argument, response);
+    FIELD(forebay_anthropic_encode_response_argument, shares_conversation);
     SIZE(forebay_anthropic_encode_response_argument);
     FIELD(forebay_anthropic_body_answer, size);
     FIELD(forebay_anthropic_body_answer, bytes);
@@ -528,6 +546,7 @@ static void print_anthropic_layouts(void) {
     FIELD(forebay_anthropic_stream_encode_argument, encoder);
     FIELD(forebay_anthropic_stream_encode_argument, events);
     FIELD(forebay_anthropic_stream_encode_argument, event_count);
+    FIELD(forebay_anthropic_stream_encode_argument, shares_conversation);
     SIZE(forebay_anthropic_stream_encode_argument);
     FIELD(forebay_anthropic_error_argument, size);
     FIELD(forebay_anthropic_error_argument, reply_kind);
@@ -590,6 +609,17 @@ static void print_anthropic_layouts(void) {
     FIELD(forebay_anthropic_reset_answer, has_reset_at);
     FIELD(forebay_anthropic_reset_answer, reset_at);
     SIZE(forebay_anthropic_reset_answer);
+    FIELD(forebay_anthropic_own_body_answer, size);
+    FIELD(forebay_anthropic_own_body_answer, is_cut);
+    FIELD(forebay_anthropic_own_body_answer, bytes);
+    FIELD(forebay_anthropic_own_body_answer, length);
+    FIELD(forebay_anthropic_own_body_answer, storage);
+    SIZE(forebay_anthropic_own_body_answer);
+    FIELD(forebay_anthropic_prompt_models_answer, size);
+    FIELD(forebay_anthropic_prompt_models_answer, models);
+    FIELD(forebay_anthropic_prompt_models_answer, model_count);
+    FIELD(forebay_anthropic_prompt_models_answer, storage);
+    SIZE(forebay_anthropic_prompt_models_answer);
     FIELD(forebay_anthropic_definition, size);
     FIELD(forebay_anthropic_definition, context);
     FIELD(forebay_anthropic_definition, decode_request);
@@ -619,6 +649,10 @@ static void print_anthropic_layouts(void) {
     FIELD(forebay_anthropic_definition, release_route);
     FIELD(forebay_anthropic_definition, reset_time);
     FIELD(forebay_anthropic_definition, estimate_tokens);
+    FIELD(forebay_anthropic_definition, own_service_body);
+    FIELD(forebay_anthropic_definition, release_own_service_body);
+    FIELD(forebay_anthropic_definition, prompt_models);
+    FIELD(forebay_anthropic_definition, release_prompt_models);
     SIZE(forebay_anthropic_definition);
 }
 

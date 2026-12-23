@@ -1,0 +1,370 @@
+#include "support.h"
+
+#include "forebay/routing.h"
+#include "spisor/definition.h"
+
+/**
+ * @file
+ * A model the user set to the application's own login: who answers a request for it, what becomes of an answer of the
+ * application's own service, and that nothing the user did not set reaches it. Each case is one step, written as the words
+ * step_text gives it.
+ */
+
+#define OWN_MODEL "acme-large-1"
+#define NOW 1000000.0
+#define LATER 5000000.0
+
+static const forebay_assignment OWN = {NULL, NULL, NULL, 0};
+static const forebay_assignment BETA = {"beta", "beta-large", "Beta Large", 0};
+static const forebay_assignment OWN_FIRST[2] = {{NULL, NULL, NULL, 0}, {"beta", "beta-large", "Beta Large", 0}};
+static const forebay_assignment OWN_LAST[2] = {{"beta", "beta-large", "Beta Large", 0}, {NULL, NULL, NULL, 0}};
+static const forebay_assignment OWN_BETWEEN[3] = {
+    {"alpha", "alpha-large", "Alpha Large", 0}, {NULL, NULL, NULL, 0}, {"beta", "beta-large", "Beta Large", 0}};
+
+static const forebay_pair LOGIN = {"Authorization", "Bearer the-users-own"};
+static const forebay_pair PLACEHOLDER = {"authorization", "Bearer placeholder"};
+static const char *const KEY_HEADERS[1] = {"x-api-key"};
+static const char *const RUNNING[1] = {"beta"};
+
+typedef struct scenario {
+    const forebay_assignment *chain;
+    size_t chain_count;
+    const char *model;
+    uint32_t operation;
+    const forebay_pair *login;
+    int is_beta_running;
+    double rest_until;
+    const char *const *models;
+    size_t model_count;
+    uint32_t has_body;
+} scenario;
+
+static scenario asking(const forebay_assignment *chain, size_t count) {
+    return (scenario){chain, count, OWN_MODEL, FOREBAY_OPERATION_MESSAGE, &LOGIN, 1, 0, NULL, 0, 1};
+}
+
+/** One step's answer as words, its reply's or log's text after a bar. */
+typedef struct told {
+    char step[1024];
+    char log[1024];
+    char notice[512];
+    double rest_until;
+    forebay_walk *walk;
+} told;
+
+static const forebay_routing_definition *routing(void) {
+    return forebay_routing_definition_of();
+}
+
+static void write_step(const forebay_step_answer *answer, char *text, size_t room) {
+    static const char *const kinds[] = {"none", "pass", "refresh", "provider", "reply", "end", "done", "estimate", "here", "session", "own", "own's answer"};
+    const char *kind = answer->kind <= 11 ? kinds[answer->kind] : "unknown";
+    if (answer->kind == FOREBAY_STEP_CALL_PROVIDER) {
+        snprintf(text, room, "%s %s %s", kind, answer->provider, answer->model);
+    } else if (answer->kind == FOREBAY_STEP_REPLY) {
+        snprintf(text, room, "%s %u of %u|%s", kind, answer->status, answer->reply_kind, answer->message == NULL ? "" : answer->message);
+    } else {
+        snprintf(text, room, "%s", kind);
+    }
+}
+
+static told step_with(const forebay_step_argument *argument) {
+    told result = {"", "", "", 0, NULL};
+    forebay_step_answer answer = SPISOR_INIT(forebay_step_answer);
+    spisor_refusal refusal = SPISOR_INIT(spisor_refusal);
+    if (routing()->step(NULL, argument, &answer, &refusal) != SPISOR_OK) {
+        snprintf(result.step, sizeof result.step, "refused|%s", refusal.detail == NULL ? "" : refusal.detail);
+    } else {
+        write_step(&answer, result.step, sizeof result.step);
+        snprintf(result.log, sizeof result.log, "%s", answer.log_count == 0 ? "" : answer.log[answer.log_count - 1].message);
+        snprintf(result.notice, sizeof result.notice, "%s", answer.notice_count == 0 ? "" : answer.notices[0].text);
+        result.rest_until = answer.has_rest_until ? answer.rest_until : 0;
+        result.walk = answer.walk;
+    }
+    routing()->release_step_answer(NULL, &answer);
+    routing()->release_refusal(NULL, &refusal);
+    return result;
+}
+
+static forebay_own_service own_service_of(const scenario *asked) {
+    forebay_own_service own = SPISOR_INIT(forebay_own_service);
+    own.headers = asked->login;
+    own.header_count = asked->login == NULL ? 0 : 1;
+    own.placeholder_authorization = "Bearer placeholder";
+    own.placeholder_key_headers = KEY_HEADERS;
+    own.placeholder_key_header_count = 1;
+    own.now = NOW;
+    own.has_rest_until = asked->rest_until > 0;
+    own.rest_until = asked->rest_until;
+    own.models = asked->models;
+    own.model_count = asked->model_count;
+    own.has_body = asked->has_body;
+    return own;
+}
+
+static told step_of(const scenario *asked, int knows_own_service, const forebay_walk *walk, const forebay_report *report) {
+    forebay_own_service own = own_service_of(asked);
+    forebay_routing_profile profile = SPISOR_INIT(forebay_routing_profile);
+    forebay_session_plan plan = SPISOR_INIT(forebay_session_plan);
+    forebay_slot slot = {"large", asked->chain, asked->chain_count};
+    forebay_step_argument argument = SPISOR_INIT(forebay_step_argument);
+    profile.native_model_pattern = "^acme-";
+    argument.providers = RUNNING;
+    argument.provider_count = asked->is_beta_running ? 1 : 0;
+    argument.profile = &profile;
+    argument.slots = &slot;
+    argument.slot_count = 1;
+    argument.model = asked->model;
+    argument.operation = asked->operation;
+    argument.login_command = "log in";
+    argument.settings_file = "/settings.json";
+    argument.session = &plan;
+    argument.own_service = knows_own_service ? &own : NULL;
+    argument.walk = walk;
+    argument.report = report;
+    return step_with(&argument);
+}
+
+static void expect_text(const char *actual, const char *expected, const char *label) {
+    if (strcmp(actual, expected) != 0) {
+        support_failf(label, "expected \"%s\"\n  got      \"%s\"", expected, actual);
+    }
+}
+
+static void expect_first(scenario asked, const char *expected, const char *label) {
+    told answer = step_of(&asked, 1, NULL, NULL);
+    expect_text(answer.step, expected, label);
+    routing()->release_walk(NULL, answer.walk);
+}
+
+static void the_chain_is_followed_in_the_users_order(void) {
+    expect_first(asking(&OWN, 1), "own", "the login alone");
+    expect_first(asking(OWN_FIRST, 2), "own", "the login first");
+    expect_first(asking(OWN_LAST, 2), "provider beta beta-large", "the login last");
+    scenario away = asking(OWN_LAST, 2);
+    away.is_beta_running = 0;
+    expect_first(away, "own", "the login after a provider that does not run");
+    expect_first(asking(OWN_BETWEEN, 3), "own", "the login between two, the first not running");
+}
+
+static void what_the_user_did_not_set_never_reaches_it(void) {
+    expect_first(asking(&BETA, 1), "provider beta beta-large", "a slot without it");
+    scenario away = asking(&BETA, 1);
+    away.is_beta_running = 0;
+    expect_first(away,
+                 "reply 503 of 2|the provider beta is not running, so nothing serves " OWN_MODEL ": enable it or map the model to "
+                 "another provider in routing.modelMap of /settings.json, then close every window and start again",
+                 "a slot without it whose provider is gone");
+    scenario batch = asking(&BETA, 1);
+    batch.operation = FOREBAY_OPERATION_OTHER_PROMPT;
+    expect_first(batch,
+                 "reply 400 of 5|this session's models are served by its providers, which take no batch and no other request of "
+                 "this kind, and its prompt is not sent to the upstream: send it to /v1/messages",
+                 "a batch where no slot has it");
+}
+
+static void a_login_is_needed_and_told_from_the_placeholder(void) {
+    static const forebay_pair KEY = {"X-Api-Key", "the-users-key"};
+    static const forebay_pair PLACEHOLDER_KEY = {"x-api-key", "placeholder"};
+    static const forebay_pair BLANK = {"authorization", " "};
+    static const forebay_pair OTHER = {"x-app", "cli"};
+    const char *missing =
+        "reply 503 of 2|" OWN_MODEL " goes to your own login, but the application sent no login of its own: sign in to the "
+        "application itself and start it again, or map the model to another target in routing.modelMap of /settings.json, then "
+        "close every window and start again";
+    const forebay_pair *const none[] = {NULL, &PLACEHOLDER, &PLACEHOLDER_KEY, &BLANK, &OTHER};
+    scenario asked = asking(&OWN, 1);
+    asked.login = &KEY;
+    expect_first(asked, "own", "a key of the user's own");
+    for (size_t index = 0; index < sizeof none / sizeof none[0]; index++) {
+        asked.login = none[index];
+        expect_first(asked, missing, "no login");
+    }
+    scenario both = asking(OWN_FIRST, 2);
+    both.login = NULL;
+    told answer = step_of(&both, 1, NULL, NULL);
+    expect_text(answer.step, "provider beta beta-large", "no login, another target");
+    expect_text(answer.log, "your own login was passed over for " OWN_MODEL ": the application sent no login of its own", "and why");
+    routing()->release_walk(NULL, answer.walk);
+}
+
+static void only_a_model_of_the_applications_own_is_sent_there(void) {
+    static const forebay_assignment chain[2] = {{"beta", "beta-large", "Beta Large", 0}, {NULL, NULL, NULL, 0}};
+    scenario asked = asking(chain, 2);
+    asked.model = "beta-large";
+    asked.is_beta_running = 0;
+    expect_first(asked,
+                 "reply 503 of 2|the provider beta is not running, so nothing serves beta-large: enable it or map the model to "
+                 "another provider in routing.modelMap of /settings.json, then close every window and start again",
+                 "a provider's model, though the login follows");
+    asked = asking(&OWN, 1);
+    asked.model = "other-large";
+    expect_first(asked,
+                 "reply 503 of 2|other-large goes to your own login, but it answers only the application's own models, and this is "
+                 "none: map the model to another target in routing.modelMap of /settings.json, then close every window and start again",
+                 "a model of nobody");
+}
+
+static void a_host_that_cannot_send_there_passes_it_over(void) {
+    scenario both = asking(OWN_FIRST, 2);
+    told answer = step_of(&both, 0, NULL, NULL);
+    expect_text(answer.step, "provider beta beta-large", "another target");
+    expect_text(answer.log, "your own login was passed over for " OWN_MODEL ": this proxy cannot send to the application's own service",
+                "and why");
+    routing()->release_walk(NULL, answer.walk);
+}
+
+static told after(scenario asked, uint32_t kind, uint32_t status, double wait) {
+    static const forebay_pair HEADERS[1] = {{"x-from", "upstream"}};
+    forebay_report report = SPISOR_INIT(forebay_report);
+    report.kind = kind;
+    report.status = status;
+    report.headers = HEADERS;
+    report.header_count = 1;
+    report.message = kind == FOREBAY_REPORT_THROWN ? "it could not be reached" : NULL;
+    report.has_retry_after = wait > 0;
+    report.retry_after_milliseconds = wait;
+    report.now = NOW;
+    told first = step_of(&asked, 1, NULL, NULL);
+    expect_text(first.step, "own", "the login is asked");
+    told next = step_of(&asked, 1, first.walk, &report);
+    routing()->release_walk(NULL, first.walk);
+    return next;
+}
+
+static void expect_after(scenario asked, uint32_t status, double wait, const char *expected, double rest_until, const char *label) {
+    told next = after(asked, FOREBAY_REPORT_FAILURE, status, wait);
+    expect_text(next.step, expected, label);
+    if (next.rest_until != rest_until) {
+        support_failf(label, "rests until %.0f, not %.0f", next.rest_until, rest_until);
+    }
+    routing()->release_walk(NULL, next.walk);
+}
+
+static void what_falls_over_and_what_is_the_clients(void) {
+    static const uint32_t OVER[] = {401, 402, 403, 429, 502, 503, 504, 529};
+    static const uint32_t HANDED[] = {400, 404, 413, 422, 500};
+    for (size_t index = 0; index < sizeof OVER / sizeof OVER[0]; index++) {
+        expect_after(asking(OWN_FIRST, 2), OVER[index], 0, "provider beta beta-large", 0, "falls over");
+        expect_after(asking(&OWN, 1), OVER[index], 0, "own's answer", 0, "with nobody after it, its own answer");
+        scenario away = asking(OWN_FIRST, 2);
+        away.is_beta_running = 0;
+        expect_after(away, OVER[index], 0, "own's answer", 0, "with nobody running after it, its own answer");
+    }
+    for (size_t index = 0; index < sizeof HANDED / sizeof HANDED[0]; index++) {
+        expect_after(asking(OWN_FIRST, 2), HANDED[index], 0, "own's answer", 0, "a fault of the request");
+    }
+    told thrown = after(asking(OWN_FIRST, 2), FOREBAY_REPORT_THROWN, 0, 0);
+    expect_text(thrown.step, "provider beta beta-large", "a service that cannot be reached");
+    routing()->release_walk(NULL, thrown.walk);
+}
+
+static void a_limit_is_remembered_and_waited_out(void) {
+    expect_after(asking(OWN_FIRST, 2), 429, LATER - NOW, "provider beta beta-large", LATER, "until its reset");
+    expect_after(asking(&OWN, 1), 429, LATER - NOW, "own's answer", LATER, "with nobody after it too");
+    expect_after(asking(OWN_FIRST, 2), 529, 9000, "provider beta beta-large", 0, "an overload is no limit");
+    scenario resting = asking(OWN_FIRST, 2);
+    resting.rest_until = LATER;
+    told answer = step_of(&resting, 1, NULL, NULL);
+    expect_text(answer.step, "provider beta beta-large", "while it rests");
+    expect_text(answer.log, "your own login is still limited, so the next chain entry serves " OWN_MODEL, "and why");
+    forebay_report failed = SPISOR_INIT(forebay_report);
+    failed.kind = FOREBAY_REPORT_THROWN;
+    failed.message = "gone";
+    told refused = step_of(&resting, 1, answer.walk, &failed);
+    expect_text(refused.step, "reply 0 of 4|", "a limit is what is told when the other fails too");
+    routing()->release_walk(NULL, refused.walk);
+    routing()->release_walk(NULL, answer.walk);
+    resting.is_beta_running = 0;
+    expect_first(resting, "own", "with nobody else it is asked all the same");
+    resting.is_beta_running = 1;
+    resting.rest_until = NOW;
+    expect_first(resting, "own", "once it is over");
+}
+
+static void the_user_is_told_who_answered(void) {
+    told next = after(asking(OWN_FIRST, 2), FOREBAY_REPORT_FAILURE, 429, 1000);
+    forebay_report served = SPISOR_INIT(forebay_report);
+    served.kind = FOREBAY_REPORT_STREAMED;
+    scenario asked = asking(OWN_FIRST, 2);
+    told done = step_of(&asked, 1, next.walk, &served);
+    expect_text(done.step, "done", "served by the other");
+    expect_text(done.notice, "your own login could not serve the request, so beta's beta-large answered in its place.", "the notice");
+    routing()->release_walk(NULL, done.walk);
+    routing()->release_walk(NULL, next.walk);
+}
+
+static void tokens_are_counted_by_whoever_would_answer(void) {
+    scenario count = asking(OWN_FIRST, 2);
+    count.operation = FOREBAY_OPERATION_COUNT_TOKENS;
+    expect_first(count, "own", "by the login's service");
+    expect_after(count, 429, 1000, "estimate", NOW + 1000, "estimated once it is limited");
+    count.rest_until = LATER;
+    expect_first(count, "estimate", "estimated while it rests");
+    scenario alone = asking(&OWN, 1);
+    alone.operation = FOREBAY_OPERATION_COUNT_TOKENS;
+    expect_after(alone, 529, 0, "estimate", 0, "estimated with nobody after it");
+    expect_after(alone, 400, 0, "own's answer", 0, "a fault of the request is told");
+    scenario last = asking(OWN_LAST, 2);
+    last.operation = FOREBAY_OPERATION_COUNT_TOKENS;
+    expect_first(last, "estimate", "estimated for a provider");
+}
+
+static void a_batch_goes_there_when_every_model_in_it_does(void) {
+    static const char *const SET[2] = {OWN_MODEL, "acme-large-2"};
+    static const char *const MIXED[2] = {OWN_MODEL, "acme-small-1"};
+    scenario batch = asking(OWN_LAST, 2);
+    batch.operation = FOREBAY_OPERATION_OTHER_PROMPT;
+    batch.model = NULL;
+    batch.models = SET;
+    batch.model_count = 2;
+    expect_first(batch, "pass", "whatever comes before it");
+    batch.models = MIXED;
+    expect_first(batch,
+                 "reply 400 of 5|a batch, and any other request but /v1/messages, goes to your own login alone, and acme-small-1 is "
+                 "not mapped to it: leave it out or send it to /v1/messages",
+                 "one model in it is not set to it");
+    batch.models = SET;
+    batch.login = &PLACEHOLDER;
+    expect_first(batch,
+                 "reply 400 of 5|this session's models are served by its providers, which take no batch and no other request of "
+                 "this kind, and its prompt is not sent to the upstream: send it to /v1/messages",
+                 "no login");
+    batch.login = &LOGIN;
+    batch.model_count = 0;
+    expect_first(batch,
+                 "reply 400 of 5|this session's models are served by its providers, which take no batch and no other request of "
+                 "this kind, and its prompt is not sent to the upstream: send it to /v1/messages",
+                 "a body that names no model");
+    batch.has_body = 0;
+    expect_first(batch, "pass", "no body, as to read or cancel one");
+}
+
+static void a_lookup_goes_where_its_model_goes_first(void) {
+    scenario lookup = asking(OWN_FIRST, 2);
+    lookup.operation = FOREBAY_OPERATION_ANSWERED_HERE;
+    expect_first(lookup, "pass", "to the login's service");
+    lookup.login = NULL;
+    expect_first(lookup, "here", "without a login");
+    scenario last = asking(OWN_LAST, 2);
+    last.operation = FOREBAY_OPERATION_ANSWERED_HERE;
+    expect_first(last, "here", "where a provider comes first");
+    lookup.login = &LOGIN;
+    lookup.model = NULL;
+    expect_first(lookup, "here", "a listing");
+}
+
+int main(void) {
+    the_chain_is_followed_in_the_users_order();
+    what_the_user_did_not_set_never_reaches_it();
+    a_login_is_needed_and_told_from_the_placeholder();
+    only_a_model_of_the_applications_own_is_sent_there();
+    a_host_that_cannot_send_there_passes_it_over();
+    what_falls_over_and_what_is_the_clients();
+    a_limit_is_remembered_and_waited_out();
+    the_user_is_told_who_answered();
+    tokens_are_counted_by_whoever_would_answer();
+    a_batch_goes_there_when_every_model_in_it_does();
+    a_lookup_goes_where_its_model_goes_first();
+    return support_summary("routing_own_login_test");
+}

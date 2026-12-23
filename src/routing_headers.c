@@ -104,13 +104,15 @@ static int is_key_header(const char *name, const cJSON *key_headers) {
     return 0;
 }
 
+int routing_is_placeholder(const char *name, const char *value, const char *placeholder) {
+    return strcmp(value, placeholder) == 0 ||
+           (!ascii_equals_ignoring_case(name, "authorization") && strcmp(value, placeholder_key(placeholder)) == 0);
+}
+
 static int is_placeholder_credential(const cJSON *entry, const placeholder_credential *placeholder) {
-    if (ascii_equals_ignoring_case(entry->string, "authorization")) {
-        return strcmp(entry->valuestring, placeholder->authorization) == 0;
-    }
-    return is_key_header(entry->string, placeholder->key_headers) &&
-           (strcmp(entry->valuestring, placeholder->authorization) == 0 ||
-            strcmp(entry->valuestring, placeholder_key(placeholder->authorization)) == 0);
+    return (ascii_equals_ignoring_case(entry->string, "authorization") ||
+            is_key_header(entry->string, placeholder->key_headers)) &&
+           routing_is_placeholder(entry->string, entry->valuestring, placeholder->authorization);
 }
 
 static void drop_what_the_proxy_replaces(cJSON *headers, const placeholder_credential *placeholder) {

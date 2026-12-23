@@ -6,6 +6,7 @@
 #include "routing_answers.h"
 #include "routing_arguments.h"
 #include "routing_definition.h"
+#include "routing_own_service.h"
 #include "routing_step.h"
 #include "spisor/allocation.h"
 
@@ -13,10 +14,12 @@
 #define STEP_OPERATION_SHAPE SPISOR_SHAPE_THROUGH(forebay_step_argument, operation)
 #define STEP_SERVED_BY_SHAPE SPISOR_SHAPE_THROUGH(forebay_step_argument, served_by)
 #define STEP_SESSION_SHAPE SPISOR_SHAPE_THROUGH(forebay_step_argument, session)
+#define STEP_OWN_SERVICE_SHAPE SPISOR_SHAPE_THROUGH(forebay_step_argument, own_service)
 #define PLAN_SHAPE SPISOR_SHAPE_THROUGH(forebay_session_plan, unknown_fix)
 #define STEP_ANSWER_SHAPE SPISOR_SHAPE_THROUGH(forebay_step_answer, storage)
 #define STEP_OUTPUT_SHAPE SPISOR_SHAPE_THROUGH(forebay_step_answer, output)
 #define STEP_NOTICES_SHAPE SPISOR_SHAPE_THROUGH(forebay_step_answer, notice_count)
+#define STEP_REST_SHAPE SPISOR_SHAPE_THROUGH(forebay_step_answer, rest_until)
 #define REPORT_SHAPE SPISOR_SHAPE_THROUGH(forebay_report, now)
 
 struct forebay_walk {
@@ -25,7 +28,8 @@ struct forebay_walk {
 
 static uint32_t step_kind_of(const char *kind) {
     static const char *const kinds[] = {"passThrough", "refreshModels", "callProvider",  "reply",
-                                        "endStream",   "done",          "estimateTokens", "answerHere", "askSession"};
+                                        "endStream",   "done",          "estimateTokens", "answerHere", "askSession",
+                                        "callOwnService", "answerOwnService"};
     for (uint32_t index = 0; kind != NULL && index < sizeof kinds / sizeof kinds[0]; index++) {
         if (strcmp(kinds[index], kind) == 0) {
             return FOREBAY_STEP_PASS_THROUGH + index;
@@ -74,8 +78,11 @@ static int take_walk(cJSON *result, forebay_step_answer *answer) {
     return 1;
 }
 
-/** How far an answer reaches: through `notice_count` or `output` when its size does, else through its first shape. */
+/** How far an answer reaches: through the last member its size does, else through its first shape. */
 static size_t answer_shape(const forebay_step_answer *answer) {
+    if (spisor_has_shape(answer->size, STEP_REST_SHAPE)) {
+        return STEP_REST_SHAPE;
+    }
     if (spisor_has_shape(answer->size, STEP_NOTICES_SHAPE)) {
         return STEP_NOTICES_SHAPE;
     }
@@ -84,7 +91,7 @@ static size_t answer_shape(const forebay_step_answer *answer) {
 
 /** The notices an answer already counts, 0 for one whose size stops short of them. */
 static size_t notices_held(const forebay_step_answer *answer) {
-    return answer_shape(answer) == STEP_NOTICES_SHAPE ? answer->notice_count : 0;
+    return answer_shape(answer) >= STEP_NOTICES_SHAPE ? answer->notice_count : 0;
 }
 
 static uint32_t notice_kind_of(const char *kind) {
@@ -103,7 +110,7 @@ static int fill_notices(void **storage, const cJSON *notices, forebay_step_answe
     forebay_notice *read = NULL;
     const cJSON *item = NULL;
     size_t index = 0;
-    if (answer_shape(answer) != STEP_NOTICES_SHAPE) {
+    if (answer_shape(answer) < STEP_NOTICES_SHAPE) {
         return 1;
     }
     read = forebay_storage_array(storage, total, sizeof *read);
@@ -132,6 +139,15 @@ static void fill_output(const cJSON *step, forebay_step_answer *answer) {
     }
 }
 
+/** Until when the own service is limited, into an answer reaching it; filled last, as the output is. */
+static void fill_rest(const cJSON *result, forebay_step_answer *answer) {
+    const cJSON *rest_until = cJSON_GetObjectItemCaseSensitive(result, "restUntil");
+    if (answer_shape(answer) >= STEP_REST_SHAPE) {
+        answer->has_rest_until = rest_until != NULL ? 1u : 0u;
+        answer->rest_until = rest_until != NULL ? rest_until->valuedouble : 0;
+    }
+}
+
 static int fill_step(const cJSON *result, void *filled) {
     forebay_step_answer *answer = filled;
     const cJSON *step = cJSON_GetObjectItemCaseSensitive(result, "step");
@@ -143,6 +159,7 @@ static int fill_step(const cJSON *result, void *filled) {
         return 0;
     }
     fill_output(step, answer);
+    fill_rest(result, answer);
     return 1;
 }
 
@@ -159,6 +176,17 @@ static const char *served_by_of(const forebay_step_argument *argument) {
 /** The session's providers as the host tells them, NULL when it was not asked and for an argument ending before them. */
 static const forebay_session_plan *plan_of(const forebay_step_argument *argument) {
     return spisor_has_shape(argument->size, STEP_SESSION_SHAPE) ? argument->session : NULL;
+}
+
+/** What the host tells of the application's own service, NULL for nothing and for an argument ending before it. */
+static const forebay_own_service *own_service_of(const forebay_step_argument *argument) {
+    return spisor_has_shape(argument->size, STEP_OWN_SERVICE_SHAPE) ? argument->own_service : NULL;
+}
+
+/** Adds the own service to a call when the host told of it; 0 when memory runs out. */
+static int add_own_service(cJSON *call, const forebay_step_argument *argument) {
+    const forebay_own_service *service = own_service_of(argument);
+    return service == NULL || routing_add_json(call, "own", routing_own_service_json(service));
 }
 
 static cJSON *planned_json(const forebay_planned_provider *provider) {
@@ -227,7 +255,7 @@ static cJSON *first_step_json(const forebay_step_argument *argument) {
         !routing_add_json(call, "models", routing_catalog_json(argument->catalog, argument->catalog_count)) ||
         !routing_add_json(call, "request", request_json(argument)) ||
         !routing_add_json(call, "refreshed", cJSON_CreateBool(argument->refreshed != 0)) ||
-        (plan != NULL && !routing_add_json(call, "session", plan_json(plan))) ||
+        (plan != NULL && !routing_add_json(call, "session", plan_json(plan))) || !add_own_service(call, argument) ||
         !routing_add_json(call, "wording", wording_json(argument))) {
         cJSON_Delete(call);
         return NULL;
@@ -257,7 +285,7 @@ static cJSON *later_step_json(const forebay_step_argument *argument) {
     cJSON *call = cJSON_CreateObject();
     if (call == NULL || !routing_add_json(call, "walk", cJSON_CreateObjectReference(argument->walk->tree->child)) ||
         !routing_add_json(call, "providers", routing_texts_json(argument->providers, argument->provider_count)) ||
-        !routing_add_json(call, "report", report_json(argument->report))) {
+        !routing_add_json(call, "report", report_json(argument->report)) || !add_own_service(call, argument)) {
         cJSON_Delete(call);
         return NULL;
     }
@@ -305,6 +333,10 @@ spisor_status routing_step(void *context, const forebay_step_argument *argument,
                                         answer->header_count | answer->log_count | notices_held(answer)) ||
         answer->walk != NULL) {
         return spisor_refuse_shape(refusal, "routing's step");
+    }
+    const forebay_own_service *own_service = own_service_of(argument);
+    if (own_service != NULL && !routing_is_own_service(own_service)) {
+        return forebay_refuse_member(refusal, "own_service", "complete, with every text set and every number finite");
     }
     if (!routing_are_texts(argument->providers, argument->provider_count) ||
         (argument->walk == NULL ? !is_first_step(argument) : !is_report(argument->report))) {

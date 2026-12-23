@@ -74,8 +74,8 @@ cJSON *routing_call_provider_step(const step_walk *walk) {
     cJSON *step = routing_kind_step("callProvider");
     const cJSON *output = cJSON_GetObjectItemCaseSensitive(cJSON_GetArrayItem(walk->chain, walk->index), "output");
     if (step == NULL ||
-        cJSON_AddStringToObject(step, "provider", routing_walk_entry_member(walk, walk->index, "provider")) == NULL ||
-        cJSON_AddStringToObject(step, "model", routing_walk_entry_member(walk, walk->index, "model")) == NULL ||
+        cJSON_AddStringToObject(step, "provider", routing_walk_provider(walk, walk->index)) == NULL ||
+        cJSON_AddStringToObject(step, "model", routing_walk_model(walk, walk->index)) == NULL ||
         (output != NULL && !service_add(step, "output", cJSON_Duplicate(output, 1)))) {
         cJSON_Delete(step);
         return NULL;
@@ -149,6 +149,8 @@ static cJSON *walk_json(const step_walk *walk) {
     if (json == NULL || cJSON_AddStringToObject(json, "requested", walk->requested) == NULL ||
         !service_add(json, "chain", cJSON_Duplicate(walk->chain, 1)) ||
         cJSON_AddNumberToObject(json, "index", walk->index) == NULL ||
+        cJSON_AddBoolToObject(json, "isOwnModel", walk->is_own_model) == NULL ||
+        cJSON_AddBoolToObject(json, "isCount", walk->is_count) == NULL ||
         (walk->failure != NULL && cJSON_AddStringToObject(json, "failure", walk->failure) == NULL) ||
         (walk->served_before != NULL &&
          cJSON_AddStringToObject(json, "servedBefore", walk->served_before) == NULL) ||
@@ -176,6 +178,7 @@ cJSON *routing_answer_of(step_walk *walk, cJSON *step, int expects_report) {
         return NULL;
     }
     if (!service_add(answer, "notices", notices) ||
+        (walk->rest_until > 0 && cJSON_AddNumberToObject(answer, "restUntil", walk->rest_until) == NULL) ||
         (expects_report && !service_add(answer, "walk", walk_json(walk)))) {
         cJSON_Delete(answer);
         return NULL;

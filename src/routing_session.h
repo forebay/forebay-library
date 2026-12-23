@@ -32,6 +32,9 @@ int routing_session_saw_any(const routing_session *session);
  */
 int routing_session_is_bare(const routing_session *session);
 
+/** Whether the user mapped a slot to the application's own login, at any place. */
+int routing_session_maps_own_login(const routing_session *session);
+
 /** Whether one of the chain's providers runs. */
 int routing_session_runs_any(const routing_session *session, const cJSON *chain);
 

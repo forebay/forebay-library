@@ -1,8 +1,10 @@
 #include <string.h>
 
+#include "anthropic_cut.h"
 #include "anthropic_decode.h"
 #include "anthropic_encode.h"
 #include "anthropic_estimate.h"
+#include "anthropic_marks.h"
 #include "anthropic_operations.h"
 #include "anthropic_rate_limit_reply.h"
 #include "anthropic_request_answer.h"
@@ -19,6 +21,8 @@
 #define ENCODE_REQUEST_SHAPE SPISOR_SHAPE_THROUGH(forebay_anthropic_encode_request_argument, request)
 #define RESPONSE_ANSWER_SHAPE SPISOR_SHAPE_THROUGH(forebay_anthropic_response_answer, storage)
 #define ENCODE_RESPONSE_SHAPE SPISOR_SHAPE_THROUGH(forebay_anthropic_encode_response_argument, response)
+#define BODY_SHARES_SHAPE SPISOR_SHAPE_THROUGH(forebay_anthropic_body_argument, shares_conversation)
+#define RESPONSE_SHARES_SHAPE SPISOR_SHAPE_THROUGH(forebay_anthropic_encode_response_argument, shares_conversation)
 #define OK_STATUS 200u
 #define NO_STATUS 0u
 
@@ -71,6 +75,14 @@ static spisor_status read_request_body(const forebay_anthropic_body_argument *ar
     return status;
 }
 
+static int is_shared_request(const forebay_anthropic_body_argument *argument) {
+    return spisor_has_shape(argument->size, BODY_SHARES_SHAPE) && argument->shares_conversation;
+}
+
+static int is_shared_response(const forebay_anthropic_encode_response_argument *argument) {
+    return spisor_has_shape(argument->size, RESPONSE_SHARES_SHAPE) && argument->shares_conversation;
+}
+
 static spisor_status decode_request(void *context, const forebay_anthropic_body_argument *argument,
                                     forebay_anthropic_request_answer *answer, spisor_refusal *refusal) {
     (void)context;
@@ -83,6 +95,8 @@ static spisor_status decode_request(void *context, const forebay_anthropic_body_
     spisor_status status = headers_checked == SPISOR_OK ? parse_body(argument, &root, refusal) : headers_checked;
     if (status == SPISOR_NONE) {
         status = anthropic_answer_invalid_request(answer, ANTHROPIC_UNREADABLE_BODY, refusal);
+    } else if (status == SPISOR_OK && is_shared_request(argument) && !anthropic_take_marks_off(root)) {
+        status = SPISOR_OUT_OF_MEMORY;
     } else if (status == SPISOR_OK) {
         status = cJSON_IsObject(root) ? read_request_body(argument, root, answer)
                                       : anthropic_answer_invalid_request(answer, ANTHROPIC_NO_OBJECT_BODY, refusal);
@@ -143,6 +157,9 @@ static spisor_status encode_response(void *context, const forebay_anthropic_enco
     }
     wire_writer writer = {SPISOR_OK, NULL};
     cJSON *wire = anthropic_encode_response_object(&writer, argument->response);
+    if (writer.status == SPISOR_OK && is_shared_response(argument) && !anthropic_mark_response(wire)) {
+        writer.status = SPISOR_OUT_OF_MEMORY;
+    }
     return anthropic_finish_reply(&writer, wire, OK_STATUS, answer, refusal);
 }
 
@@ -198,6 +215,10 @@ static const forebay_anthropic_definition definition = {
     anthropic_release_route,
     anthropic_reset_time,
     estimate_tokens,
+    anthropic_own_service_body,
+    anthropic_release_own_service_body,
+    anthropic_prompt_models,
+    anthropic_release_prompt_models,
 };
 
 FOREBAY_DEFINITION_API const void *forebay_anthropic_definition_of(void) {

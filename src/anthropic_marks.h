@@ -1,0 +1,28 @@
+#ifndef ANTHROPIC_MARKS_H
+#define ANTHROPIC_MARKS_H
+
+#include "cJSON.h"
+
+/**
+ * @file
+ * What tells the answers of a provider from those of the application's own service in one conversation: a signature of a
+ * provider is written to the client behind a mark, which no signature of that service begins with, and taken off again on
+ * its way back to a provider. A tool id that service would refuse goes the same way in a form it accepts.
+ */
+
+/** What a marked signature begins with. */
+#define ANTHROPIC_SIGNATURE_MARK "forebay:"
+
+/** Marks the blocks of a response about to be written; 0 when memory runs out. */
+int anthropic_mark_response(cJSON *response);
+
+/** Marks the block or signature in the data of a stream's frame about to be written; 0 when memory runs out. */
+int anthropic_mark_frame(cJSON *data);
+
+/**
+ * Takes the marks off a request read from a client, and with them the thinking the own service signed, which no other
+ * can read; 0 when memory runs out.
+ */
+int anthropic_take_marks_off(cJSON *request);
+
+#endif

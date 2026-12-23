@@ -26,8 +26,9 @@ extern "C" {
 #endif
 
 /**
- * One provider's model a model-map slot is served by: `name` its display name, NULL in an argument for the model id,
- * and `derived` 1 when no one chose it.
+ * One target a model-map slot is served by. A provider's model: `name` its display name, NULL in an argument for the model
+ * id, and `derived` 1 when no one chose it. With `provider`, `model` and `name` NULL it is the application's own service on
+ * the login the application itself sends, which answers the model asked for and no other.
  */
 typedef struct forebay_assignment {
     const char *provider;
@@ -116,7 +117,10 @@ typedef struct forebay_tiers_answer {
  * The model map a profile derives over a catalog, kept where `settings`, the user's settings record, chose a slot
  * the catalog still serves; the tier members of `profile` are required. Every slot stored under `routing.modelMap` is
  * kept, one no tier names too, and is found whatever the case of its letters; one whose models the catalog dropped is
- * healed inside its provider or stays as it was stored. First shape ends at `provider_count`.
+ * healed inside its provider or stays as it was stored. A slot stored with the application's own login, `{"ownLogin":
+ * true}`, keeps it where it stands. The default slot, when none is stored, is a copy of the first filled one, in which the own login stays
+ * only when it comes first: whoever put it behind a provider allowed it for that model and no other. First shape ends at
+ * `provider_count`.
  */
 typedef struct forebay_model_map_argument {
     uint32_t size;
@@ -293,6 +297,29 @@ typedef struct forebay_session_plan {
 } forebay_session_plan;
 
 /**
+ * What a step needs to send a request to the application's own service: the request's `headers` as the application sent
+ * them, with the placeholder and the names of the headers a key is carried in as pass_through takes them, from which it
+ * tells whether the application sent a login of its own and which it keeps nowhere; `now`, epoch milliseconds; `rest_until`,
+ * when `has_rest_until` is 1, the time an answer to a step for the same model gave last; and, for
+ * FOREBAY_OPERATION_OTHER_PROMPT, the `models` the request names, each once, and whether it came with a body. First shape
+ * ends at `has_body`.
+ */
+typedef struct forebay_own_service {
+    uint32_t size;
+    const forebay_pair *headers;
+    size_t header_count;
+    const char *placeholder_authorization;
+    const char *const *placeholder_key_headers;
+    size_t placeholder_key_header_count;
+    double now;
+    uint32_t has_rest_until;
+    double rest_until;
+    const char *const *models;
+    size_t model_count;
+    uint32_t has_body;
+} forebay_own_service;
+
+/**
  * A first step when `walk` is NULL, which reads everything up to `settings_file` and `operation`: `model` the model
  * asked for, NULL when the request names none, `pass_through` 1 to send it upstream undecoded whatever the session
  * holds, for a request that carries no prompt, `slots` as a catalog_read answered them, its `$routing.` ones among
@@ -310,6 +337,13 @@ typedef struct forebay_session_plan {
  * prompt is refused as an invalid request. While a round is open that asks a provider which has never answered, a model
  * is served at once only when no other answer could change by whom: by the slot the user filled, every provider of its
  * chain running, or as itself; for any other the step answers refresh models once, which waits for the round.
+ *
+ * The application's own service is asked besides only as the target a chain names, with `own_service` set, a login in it and
+ * a model `native_model_pattern` matches; else that target is passed over, and is refused when no other is left. It lets
+ * the walk go on when it answers 401, 402, 403, 429, 502, 503, 504 or 529 or is reported as thrown, and only while a
+ * later entry's provider runs; while it rests it is passed over then too. A count of its model's tokens is its own, one it
+ * fails estimated; a lookup, FOREBAY_OPERATION_ANSWERED_HERE with a `model`, passes through when it is that model's first
+ * target; another prompt passes through when the chain of every model it names holds it, and one without a body when any does.
  */
 typedef struct forebay_step_argument {
     uint32_t size;
@@ -336,6 +370,8 @@ typedef struct forebay_step_argument {
     const char *served_by;
     /** The session's providers as they stand now, NULL while they were not asked for; also NULL when `size` ends before it. */
     const forebay_session_plan *session;
+    /** NULL for a host that cannot send to the application's own service; also NULL when `size` ends before it. */
+    const forebay_own_service *own_service;
 } forebay_step_argument;
 
 /** What the caller does next. Append-only: a published value keeps its number. */
@@ -351,7 +387,15 @@ typedef enum forebay_step_kind {
     /** Answer the request itself, as it came with FOREBAY_OPERATION_ANSWERED_HERE. */
     FOREBAY_STEP_ANSWER_HERE = 8,
     /** Ask the host which providers this session was to run and make the same first step again with `session` set. */
-    FOREBAY_STEP_ASK_SESSION = 9
+    FOREBAY_STEP_ASK_SESSION = 9,
+    /**
+     * Send the request to the application's own service as pass_through answers it. An answer with a status below 400 goes to
+     * the client as it comes and is reported as a response; any other is held back and reported as a failure with its
+     * headers and the wait until its limit resets, and a service that cannot be reached as thrown.
+     */
+    FOREBAY_STEP_CALL_OWN_SERVICE = 10,
+    /** Hand the client the answer of the application's own service that was held back, as it came. */
+    FOREBAY_STEP_ANSWER_OWN_SERVICE = 11
 } forebay_step_kind;
 
 /** A log line's level. Append-only: a published value keeps its number. */
@@ -404,7 +448,9 @@ typedef struct forebay_notice {
  * reaches `notice_count`, `notices` are what this step has its user told, in the order raised: a switch to the default
  * model and a healed choice, raised by a first step acting on what it resolved and never by one answering refresh
  * models, a healed choice only when the model serving is not the one asked for; a fallback when an entry after the
- * first served; and a rate limit when the request is refused as rate limited.
+ * first served; and a rate limit when the request is refused as rate limited. In an answer whose size reaches `rest_until`,
+ * that is, when `has_rest_until` is 1, the time until which the application's own service is limited for the model asked
+ * for, epoch milliseconds, which the host hands back in `own_service` with every later request for it.
  */
 typedef struct forebay_step_answer {
     uint32_t size;
@@ -429,6 +475,8 @@ typedef struct forebay_step_answer {
     uint64_t output;
     const forebay_notice *notices;
     size_t notice_count;
+    uint32_t has_rest_until;
+    double rest_until;
 } forebay_step_answer;
 
 /**

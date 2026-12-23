@@ -34,6 +34,6 @@
   },
   "result": {
     "refused": "the stored model map routing.modelMap is no object of tiers to lists of models",
-    "fix": "store routing.modelMap as an object of tiers to lists of {provider, model, name}"
+    "fix": "store routing.modelMap as an object of tiers to lists of {provider, model, name} or {ownLogin: true}"
   }
 }

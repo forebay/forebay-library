@@ -62,7 +62,7 @@
           },
           {
             "level": "warn",
-            "message": "the model map could not be derived, so every model is refused: the stored model map routing.modelMap holds large as no list of {provider, model, name}"
+            "message": "the model map could not be derived, so every model is refused: the stored model map routing.modelMap holds large as no list of {provider, model, name} or {ownLogin: true}"
           }
         ]
       },
@@ -71,7 +71,7 @@
         "providers": [],
         "map": {
           "$routing.unreadable": [
-            "/the stored model map routing.modelMap holds large as no list of {provider, model, name}"
+            "/the stored model map routing.modelMap holds large as no list of {provider, model, name} or {ownLogin: true}"
           ]
         },
         "entries": []

@@ -1,0 +1,91 @@
+{
+  "source": "a login the user put behind a provider answers no model they did not map",
+  "function": "modelMap",
+  "argument": {
+    "profile": {
+      "defaultContext": 200000,
+      "defaultOutput": 64000,
+      "upstream": "http://127.0.0.1:1",
+      "tierSourceProvider": "antigravity",
+      "tierOrder": [
+        "opus",
+        "sonnet",
+        "haiku",
+        "fable"
+      ],
+      "tierFallback": [
+        "opus",
+        "sonnet",
+        "haiku",
+        "fable"
+      ],
+      "tierRegex": "^claude-([a-z]+)-\\d",
+      "envPrefix": "ANTHROPIC",
+      "nativeModelPattern": null
+    },
+    "settings": {
+      "routing": {
+        "modelMap": {
+          "sonnet": [
+            {
+              "provider": "groq",
+              "model": "llama-large"
+            },
+            {
+              "ownLogin": true
+            }
+          ],
+          "haiku": [
+            {
+              "ownLogin": true
+            }
+          ]
+        }
+      }
+    },
+    "models": {
+      "groq": {
+        "models": {
+          "llama-large": {
+            "name": "Llama Large"
+          }
+        }
+      }
+    }
+  },
+  "result": {
+    "map": {
+      "opus": [],
+      "sonnet": [
+        {
+          "provider": "groq",
+          "model": "llama-large",
+          "name": "Llama Large",
+          "derived": false
+        },
+        {
+          "ownLogin": true,
+          "derived": false
+        }
+      ],
+      "haiku": [
+        {
+          "ownLogin": true,
+          "derived": false
+        }
+      ],
+      "fable": [],
+      "default": [
+        {
+          "provider": "groq",
+          "model": "llama-large",
+          "name": "Llama Large",
+          "derived": true
+        }
+      ]
+    },
+    "healed": [
+      "default"
+    ]
+  }
+}

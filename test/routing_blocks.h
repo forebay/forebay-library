@@ -175,9 +175,13 @@ static inline cJSON *routing_chain_json_of(const forebay_assignment *chain, size
     cJSON *array = cJSON_CreateArray();
     for (size_t index = 0; index < count; index++) {
         cJSON *assignment = cJSON_CreateObject();
-        cJSON_AddStringToObject(assignment, "provider", chain[index].provider);
-        cJSON_AddStringToObject(assignment, "model", chain[index].model);
-        cJSON_AddStringToObject(assignment, "name", chain[index].name);
+        if (chain[index].provider == NULL) {
+            cJSON_AddTrueToObject(assignment, "ownLogin");
+        } else {
+            cJSON_AddStringToObject(assignment, "provider", chain[index].provider);
+            cJSON_AddStringToObject(assignment, "model", chain[index].model);
+            cJSON_AddStringToObject(assignment, "name", chain[index].name);
+        }
         cJSON_AddBoolToObject(assignment, "derived", chain[index].derived);
         cJSON_AddItemToArray(array, assignment);
     }

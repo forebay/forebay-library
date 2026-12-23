@@ -134,6 +134,17 @@ Routing's own fallback comes first, the chain's other entries and a default that
 which models it serves is told apart from one that does not run, after one refresh, by the answer's words; it has no name
 before its first answer, which is where the contract gives one, so without a slot the answer names none. While the stored
 map cannot be read every prompt is a 503 saying why.
+**A model the user set to their own login goes to the application's own service**, whatever else the session holds: a target
+`{"ownLogin": true}` in the map, an assignment without provider and model here. The host tells in `own_service` what the
+request came with, from which the step tells whether the application sent a login; no answer, walk or log holds it. The
+step then answers call own service, and the bytes go up as they came (`pass_through`), so only a model that
+`native_model_pattern` matches is sent there. 401, 402, 403, 429, 502, 503, 504, 529 and a service that cannot be reached
+let the next entry answer while its provider runs; with nobody left, and at any other status from 400 on, the step answers
+answer own service, and the client gets the held answer as it came. A 429 that names its reset is answered as `rest_until`, which the
+host hands back with later requests for the model, so the login is passed over until then while another entry can answer.
+The default slot takes the login over only when the user put it first in the first filled slot; behind a provider it is that
+model's alone, and a stale model before it does not move it up. A count goes the same way, and a batch when every model in
+it is set there.
 **A 503 only the user can end carries `x-should-retry: false`**, since the clients of Anthropic and OpenAI else repeat it
 for over a minute without a word. One whose provider has not answered yet does not, until each such provider is silent.
 **A model whose provider answered waits for no other**: one the user's slot serves, once every provider of its chain runs,
@@ -221,6 +232,14 @@ its own: `status` (0 where another decision names it, an error body's, or where 
 body's), `content_type` and `headers`. A JSON body is `application/json`; a stream's every feed is a 200
 `text/event-stream` reply with `cache-control: no-cache`; an encoded response and a listing are 200, and a lookup 200
 or 404. An answer short of `header_count` gets the bytes alone.
+
+**One conversation may go to the application's own service and to other providers.** That service refuses a thinking block it
+did not sign, so with `shares_conversation` set a provider's signatures go out marked (`forebay:`) and its tool ids in letters
+that service takes, `decode_request` takes both back and leaves out the thinking the service signed, and
+`own_service_body` cuts the marked and the unsigned thinking out of the bytes on their way to the service. It scans the text
+(`src/json_scan.c`) and copies all else unread; whatever it cannot read for sure it leaves whole. The cut is the same at every
+request, so the service sees one unchanging conversation. `prompt_models` names the models of a batch.
+`anthropic_shared_test` holds the bodies that only look as if something had to go.
 
 Four operations write the proxy's own replies; the first three answer a `forebay_anthropic_body_answer`:
 

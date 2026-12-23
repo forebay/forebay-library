@@ -35,7 +35,9 @@ extern "C" {
 /**
  * A body to read: `bytes` of `length`, which may be NULL only when `length` is 0. `headers` are the client's headers
  * `decode_request` forwards, a later pair with a name already given replacing the earlier one, names compared ignoring
- * case; `decode_response` ignores them. First shape ends at `length`.
+ * case; `decode_response` ignores them. `shares_conversation` is 1 for the request of a client whose conversation may also go
+ * to the application's own service, which `decode_request` then reads as own_service_body says. First shape ends at
+ * `length`.
  */
 typedef struct forebay_anthropic_body_argument {
     uint32_t size;
@@ -43,6 +45,7 @@ typedef struct forebay_anthropic_body_argument {
     size_t length;
     const forebay_pair *headers;
     size_t header_count;
+    uint32_t shares_conversation;
 } forebay_anthropic_body_argument;
 
 /**
@@ -76,10 +79,14 @@ typedef struct forebay_anthropic_response_answer {
     void *storage;
 } forebay_anthropic_response_answer;
 
-/** A response to write as a body, borrowed for the call. First shape ends at `response`. */
+/**
+ * A response to write as a body, borrowed for the call, `shares_conversation` 1 as in forebay_anthropic_body_argument. First
+ * shape ends at `response`.
+ */
 typedef struct forebay_anthropic_encode_response_argument {
     uint32_t size;
     const forebay_ir_response *response;
+    uint32_t shares_conversation;
 } forebay_anthropic_encode_response_argument;
 
 /**
@@ -133,12 +140,16 @@ typedef struct forebay_anthropic_events_answer {
     void *storage;
 } forebay_anthropic_events_answer;
 
-/** The next events of a stream for `encoder`, borrowed for the call. First shape ends at `event_count`. */
+/**
+ * The next events of a stream for `encoder`, borrowed for the call, `shares_conversation` 1 as in
+ * forebay_anthropic_body_argument. First shape ends at `event_count`.
+ */
 typedef struct forebay_anthropic_stream_encode_argument {
     uint32_t size;
     forebay_anthropic_stream_encoder *encoder;
     const forebay_ir_event *events;
     size_t event_count;
+    uint32_t shares_conversation;
 } forebay_anthropic_stream_encode_argument;
 
 /**
@@ -287,6 +298,27 @@ typedef struct forebay_anthropic_reset_answer {
     uint32_t has_reset_at;
     double reset_at;
 } forebay_anthropic_reset_answer;
+
+/**
+ * A request's body as the application's own service takes it: `bytes` of `length`, a NUL after them, the provider's until
+ * release_own_service_body, when `is_cut` is 1, and none when it is 0, the body then to be sent as it came. First shape
+ * ends at `storage`.
+ */
+typedef struct forebay_anthropic_own_body_answer {
+    uint32_t size;
+    uint32_t is_cut;
+    const uint8_t *bytes;
+    size_t length;
+    void *storage;
+} forebay_anthropic_own_body_answer;
+
+/** The models a request names, each once, none when that cannot be told. First shape ends at `storage`. */
+typedef struct forebay_anthropic_prompt_models_answer {
+    uint32_t size;
+    const char *const *models;
+    size_t model_count;
+    void *storage;
+} forebay_anthropic_prompt_models_answer;
 
 /**
  * The anthropic service. Every operation answers MALFORMED, before it allocates, for an argument or an answer absent or
@@ -481,6 +513,32 @@ typedef struct forebay_anthropic_definition {
      */
     spisor_status (*estimate_tokens)(void *context, const forebay_anthropic_body_argument *argument,
                                      forebay_anthropic_body_answer *answer, spisor_refusal *refusal);
+    /**
+     * A request's body for the application's own service, without the thinking other providers left in its conversation,
+     * since that service refuses a thinking block it did not sign.
+     *
+     * What `shares_conversation` does makes them tellable: a provider's answer is written with each signature, and the data
+     * of redacted thinking, behind the mark `forebay:`, and with a tool id that holds more than letters, digits, `_` and `-`
+     * as `forebay-` and its bytes in hex, which decode_request turns back; it also leaves out a thinking block with a
+     * signature and no mark, as only the service that signed it can read it. Here a thinking block of an assistant's
+     * message goes when its signature is missing, null, empty or marked, one of redacted thinking when its data is marked, and
+     * a message that held nothing else goes with them, each with the comma it no longer needs. Every other byte stays as
+     * it was.
+     *
+     * Nothing at all is cut when the body is not read for sure: bytes that are no JSON, a compressed body among them, JSON
+     * nested deeper than 256, a record this looks into that holds a name with an escape or a name it looks for twice, and a
+     * conversation that would be left without a message.
+     */
+    spisor_status (*own_service_body)(void *context, const forebay_anthropic_body_argument *argument,
+                                      forebay_anthropic_own_body_answer *answer, spisor_refusal *refusal);
+    void (*release_own_service_body)(void *context, forebay_anthropic_own_body_answer *answer);
+    /**
+     * The models a prompt names: `params.model` of each of its `requests`, as a batch holds them, or else its own `model`.
+     * None for a body that is no JSON object and for one of whose requests one names no model.
+     */
+    spisor_status (*prompt_models)(void *context, const forebay_anthropic_body_argument *argument,
+                                   forebay_anthropic_prompt_models_answer *answer, spisor_refusal *refusal);
+    void (*release_prompt_models)(void *context, forebay_anthropic_prompt_models_answer *answer);
 } forebay_anthropic_definition;
 
 /** The static forebay_anthropic_definition, living until the library is unloaded. */

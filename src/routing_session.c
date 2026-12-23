@@ -60,10 +60,20 @@ static int is_named_in(const cJSON *names, const char *name) {
     return 0;
 }
 
+int routing_session_maps_own_login(const routing_session *session) {
+    const cJSON *chain = NULL;
+    cJSON_ArrayForEach(chain, session->map) {
+        if (routing_holds_own_login(chain)) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
 int routing_session_runs_any(const routing_session *session, const cJSON *chain) {
     const cJSON *entry = NULL;
     cJSON_ArrayForEach(entry, chain) {
-        if (is_named_in(session->providers, text_of(entry, "provider"))) {
+        if (!routing_is_own_login(entry) && is_named_in(session->providers, text_of(entry, "provider"))) {
             return 1;
         }
     }
@@ -73,12 +83,12 @@ int routing_session_runs_any(const routing_session *session, const cJSON *chain)
 int routing_session_is_settled(const routing_session *session, const step_walk *walk) {
     const cJSON *entry = NULL;
     cJSON_ArrayForEach(entry, walk->chain) {
-        if (!is_named_in(session->providers, text_of(entry, "provider"))) {
+        if (!routing_is_own_login(entry) && !is_named_in(session->providers, text_of(entry, "provider"))) {
             return 0;
         }
     }
     return routing_is_mapped(walk->chain) ||
-           strcmp(routing_walk_entry_member(walk, 0, "model"), walk->requested) == 0;
+           strcmp(routing_walk_model(walk, 0), walk->requested) == 0;
 }
 
 cJSON *routing_unreadable_step(const routing_session *session, const cJSON *wording) {
@@ -100,7 +110,7 @@ cJSON *routing_kept_prompt_step(void) {
 static int name_absent(cJSON *names, const routing_session *session, const cJSON *chain) {
     const cJSON *entry = NULL;
     cJSON_ArrayForEach(entry, chain) {
-        const char *provider = text_of(entry, "provider");
+        const char *provider = routing_is_own_login(entry) ? "" : text_of(entry, "provider");
         if (provider[0] != '\0' && !is_named_in(session->providers, provider) && !is_named_in(names, provider) &&
             !service_push(names, cJSON_CreateString(provider))) {
             return 0;

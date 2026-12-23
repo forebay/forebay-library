@@ -7,8 +7,10 @@
  * One request's way along its chain: the model asked for, the chain, the entry last called, the last
  * failure that let the walk go on, and, once an entry was rate limited, the last limited entry's
  * headers with the latest reset any of them named (0 for none), with the provider that served the model before, NULL
- * for none and for a model the user mapped, and the log lines and the notices this step adds. The borrowed members
- * point into the call being answered.
+ * for none and for a model the user mapped, and the log lines and the notices this step adds. `own` is what the host tells
+ * of the application's own service (routing_own_service.h), NULL for nothing, `is_own_model` whether the model asked for
+ * is one that service answers, `is_count` whether only the tokens are asked for, and `rest_until`, unless 0, until when
+ * this step learned that service is limited. The borrowed members point into the call being answered.
  */
 typedef struct step_walk {
     const char *requested;
@@ -18,6 +20,10 @@ typedef struct step_walk {
     const cJSON *limited_headers;
     double limited_reset_at;
     const char *served_before;
+    const cJSON *own;
+    int is_own_model;
+    int is_count;
+    double rest_until;
     cJSON *log;
     cJSON *notices;
 } step_walk;
@@ -45,7 +51,15 @@ void routing_walk_discard(step_walk *walk);
 /** The model the request asked for, or `the request` for one naming none, as a sentence names it. */
 const char *routing_walk_asked_for(const step_walk *walk);
 
-const char *routing_walk_entry_member(const step_walk *walk, int index, const char *name);
+/** Whether the entry is the application's own login. */
+int routing_walk_is_own(const step_walk *walk, int index);
+
+/** The entry's provider and its model as a sentence names them: the own login, and the model asked for, which it answers. */
+const char *routing_walk_provider(const step_walk *walk, int index);
+const char *routing_walk_model(const step_walk *walk, int index);
+
+/** The entry as a sentence names it, `alpha's alpha-large` or the own login; NULL when memory runs out. */
+char *routing_walk_target(const step_walk *walk, int index);
 
 /** Reads a walk routing.step answered into walk; answers 0 when memory runs out. */
 int routing_walk_read(const cJSON *json, step_walk *walk);

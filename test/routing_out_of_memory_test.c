@@ -430,6 +430,62 @@ static void every_failure_of_the_unrouted_steps(allocation_failure_mode mode) {
     every_failure_of_step(&batch, FOREBAY_STEP_REPLY, "first step, another prompt", mode);
 }
 
+static const forebay_assignment own_chain[] = {{NULL, NULL, NULL, 0}, {"beta", "beta-large", "Beta Large", 0}};
+static const forebay_slot own_slots[] = {{"large", own_chain, 2}};
+static const forebay_slot own_only_slots[] = {{"large", own_chain, 1}};
+static const forebay_pair own_headers[] = {{"authorization", "Bearer the-users-own"}};
+static const char *const prompt_models[] = {"acme-large-1"};
+
+static forebay_own_service own_service(void) {
+    forebay_own_service own = SPISOR_INIT(forebay_own_service);
+    own.headers = own_headers;
+    own.header_count = 1;
+    own.placeholder_authorization = "Bearer placeholder";
+    own.now = 1000;
+    own.models = prompt_models;
+    own.model_count = 1;
+    own.has_body = 1;
+    return own;
+}
+
+/** A model set to the application's own login: asked, limited with and without another after it, resting and missing. */
+static void every_failure_of_the_own_login(allocation_failure_mode mode) {
+    const forebay_routing_definition *routing = routing_definition();
+    forebay_own_service own = own_service();
+    forebay_step_argument asked = first_step();
+    forebay_step_answer answer = SPISOR_INIT(forebay_step_answer);
+    asked.slots = own_slots;
+    asked.own_service = &own;
+    every_failure_of_step(&asked, FOREBAY_STEP_CALL_OWN_SERVICE, "first step, the own login", mode);
+    if (routing->step(NULL, &asked, &answer, NULL) != SPISOR_OK || answer.walk == NULL) {
+        support_fail("the own login", "its first step answered no walk");
+        return;
+    }
+    forebay_report limited = report_of(FOREBAY_REPORT_FAILURE, NULL);
+    limited.has_retry_after = 1;
+    limited.retry_after_milliseconds = 5000;
+    forebay_step_argument after = later_step(answer.walk, &limited);
+    after.own_service = &own;
+    every_failure_of_step(&after, FOREBAY_STEP_CALL_PROVIDER, "later step, the own login limited", mode);
+    limited.status = 529;
+    every_failure_of_step(&after, FOREBAY_STEP_CALL_PROVIDER, "later step, the own service overloaded", mode);
+    after.provider_count = 0;
+    every_failure_of_step(&after, FOREBAY_STEP_ANSWER_OWN_SERVICE, "later step, nobody after the own login", mode);
+    routing->release_walk(NULL, answer.walk);
+    routing->release_step_answer(NULL, &answer);
+    own.has_rest_until = 1;
+    own.rest_until = 9000;
+    every_failure_of_step(&asked, FOREBAY_STEP_CALL_PROVIDER, "first step, the own login resting", mode);
+    asked.operation = FOREBAY_OPERATION_OTHER_PROMPT;
+    every_failure_of_step(&asked, FOREBAY_STEP_PASS_THROUGH, "first step, a batch for the own login", mode);
+    asked.operation = FOREBAY_OPERATION_ANSWERED_HERE;
+    every_failure_of_step(&asked, FOREBAY_STEP_PASS_THROUGH, "first step, a lookup for the own login", mode);
+    asked.operation = FOREBAY_OPERATION_MESSAGE;
+    asked.slots = own_only_slots;
+    own.header_count = 0;
+    every_failure_of_step(&asked, FOREBAY_STEP_REPLY, "first step, no login for the own login", mode);
+}
+
 /** A model another provider served before, asked for and answered, which tells of the change. */
 static void every_failure_of_a_change(allocation_failure_mode mode) {
     const forebay_routing_definition *routing = routing_definition();
@@ -458,6 +514,7 @@ static void every_failure_of_the_steps(allocation_failure_mode mode) {
     unnamed.model = NULL;
     every_failure_of_step(&first, FOREBAY_STEP_CALL_PROVIDER, "first step", mode);
     every_failure_of_a_change(mode);
+    every_failure_of_the_own_login(mode);
     every_failure_of_step(&unnamed, FOREBAY_STEP_REFRESH_MODELS, "first step naming no model", mode);
     every_failure_of_the_steps_of_the_gone(mode);
     every_failure_of_the_unrouted_steps(mode);
