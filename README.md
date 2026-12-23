@@ -110,11 +110,11 @@ tokens (a count of tokens for a model that is served, no provider's contract hav
 and `output`, the model's output limit from its catalog entry or else the profile's `default_output`, which a
 request naming no maximum takes, since Anthropic's format requires one), end stream (an IR error `event` to write after a stream failed past its first byte), reply or done.
 A reply is `proxyError` 502 once every entry failed, or `apiError` 503 when nothing serves the model after a
-refresh, or when no provider that would serve it runs, naming them, or an invalid request 400 for a prompt no provider takes, each with a `message` the wire format encodes; provider failure (`status`, and the `headers`
+refresh, or when no provider that would serve it runs, naming them and, for one the user switched off, how to switch it on, or an invalid request 400 for a prompt no provider takes, each with a `message` the wire format encodes; provider failure (`status`, and the `headers`
 `reply_headers` answers for a rewritten body, `retry-after` replaced by the wait the report names, in whole
 seconds rounded up, when it names one) when a provider fails without rate limiting, sent with the
 failure's own body; or rate limited (`headers`, its reset) in place of the 502 once any entry was rate
-limited, carrying the last limited entry's headers and the latest reset any of them named. A report is
+limited, carrying the headers and the reset of the entry that answers again first. A report is
 `response`, `streamed`, stream failed (`after_bytes`, `message`), `thrown` (`message`) or `failure`
 (`status`, `headers`, `retry_after_milliseconds`, `now`, read as `outcome` reads them); a stream failing
 before its first byte, a thrown call or a rate-limited failure falls to the next entry. An entry whose
@@ -126,13 +126,33 @@ when the request is refused as rate limited. A step answering refresh models rai
 notice, since the refresh may find the model offered; `healed` is not raised when the model serving is the one the
 request names.
 **A prompt goes upstream only from a bare session: the user mapped no model, and no provider runs, was offered without
-answering, or left since the catalog was opened.** In any other the upstream is a vendor the user may not have chosen for
-it, so a model no running provider serves is a 503 that names the provider and every way out: start it, map the model to
-another or remove its slot, and restart, since the gone providers are kept in memory and a host reads the map once.
+answering, or left since the catalog was opened, and the host says that the session was to run none.** A step answers ask
+session before it sends one there and before it refuses a model nothing serves; the host then hands the same step the
+providers the session was to run, each serving, awaited, or neither, with one line why (`forebay_session_plan`). One that
+is awaited makes a 503 another try may end, one that will not come or a session that cannot be told one that only the
+user can, and one enabled for the next session alone keeps no prompt but is named. In any other the upstream
+is a vendor the user may not have chosen for it, so a model no running provider serves is a 503: one sentence that names
+the provider, says why it is not there and what the user can do in that place, which is to close every window and start
+again, and for a model mapped to a provider the session was never to run, to enable that one or map another first.
 Routing's own fallback comes first, the chain's other entries and a default that runs. A provider that has not answered
 which models it serves is told apart from one that does not run, after one refresh, by the answer's words; it has no name
 before its first answer, which is where the contract gives one, so without a slot the answer names none. While the stored
 map cannot be read every prompt is a 503 saying why.
+**A model the user set to their own login goes to the application's own service**, whatever else the session holds: a target
+`{"ownLogin": true}` in the map, an assignment without provider and model here. The host tells in `own_service` what the
+request came with, from which the step tells whether the application sent a login; no answer, walk or log holds it. The
+step then answers call own service, and the bytes go up as they came (`pass_through`), so only a model that
+`native_model_pattern` matches is sent there. 402, 403, 429, 502, 503, 504, 529 and a service that cannot be reached
+let the next entry answer while its provider runs; with nobody left, and at any other status from 400 on, the step answers
+answer own service, and the client gets the held answer as it came. A 401 is handed
+to the client first, which can renew its login; once it had that chance (`refused_at`) the next entry answers and the notice `login_refused` tells
+the user. A 429 to a message that names its reset is answered as `rest_until`, which the
+host hands back with later requests for the model, so the login is passed over until then while another entry can answer.
+A provider's model beside the login gets `most_output`, since the application measures its replies for its own model: a
+maximum above it is lowered.
+The default slot takes the login over only when the user put it first in the first filled slot; behind a provider it is that
+model's alone, and a stale model before it does not move it up. A count goes the same way, and a batch when every model in
+it is set there.
 **A 503 only the user can end carries `x-should-retry: false`**, since the clients of Anthropic and OpenAI else repeat it
 for over a minute without a word. One whose provider has not answered yet does not, until each such provider is silent.
 **A model whose provider answered waits for no other**: one the user's slot serves, once every provider of its chain runs,
@@ -147,7 +167,7 @@ such a provider and `silent` once each was first asked 10 seconds ago or more, a
 what the request is: a message, a count of tokens, or another prompt, as a batch is, which only a bare session lets pass, or what the
 proxy answers itself, a listing of models or a body it cannot read, which a bare session sends upstream too. A
 catalog whose implementations are none, at its first event or after the last one left, warns once that no provider runs.
-The step argument gives the login command and settings file the 503 names. The hop-by-hop set is one policy for both directions: `connection`, `keep-alive`, `proxy-connection`,
+The step argument gives the settings file the 503 names and the command that opens the interface. The hop-by-hop set is one policy for both directions: `connection`, `keep-alive`, `proxy-connection`,
 `transfer-encoding`, `upgrade`, `te`, `trailer`, every name starting `proxy-` and every name the `connection`
 header lists, all compared ignoring case.
 `test/vectors/routing/` holds the vectors, each from a basekit test, a rule of `ModelMap.java` or
@@ -221,6 +241,14 @@ body's), `content_type` and `headers`. A JSON body is `application/json`; a stre
 `text/event-stream` reply with `cache-control: no-cache`; an encoded response and a listing are 200, and a lookup 200
 or 404. An answer short of `header_count` gets the bytes alone.
 
+**One conversation may go to the application's own service and to other providers.** That service refuses a thinking block it
+did not sign, so with `shares_conversation` set a provider's signatures go out marked (`forebay:`) and its tool ids in letters
+that service takes, `decode_request` takes both back and leaves out the thinking the service signed, and
+`own_service_body` cuts the marked and the unsigned thinking out of the bytes on their way to the service. It scans the text
+(`src/json_scan.c`) and copies all else unread; whatever it cannot read for sure it leaves whole. The cut is the same at every
+request, so the service sees one unchanging conversation. `prompt_models` names the models of a batch.
+`anthropic_shared_test` holds the bodies that only look as if something had to go.
+
 Four operations write the proxy's own replies; the first three answer a `forebay_anthropic_body_answer`:
 
 | operation | does |
@@ -239,7 +267,7 @@ for each character of its base64, which for a scan is far too high, and one name
 
 `reset_time` is the one reading of when an upstream reply's limit resets, which `rate_limit_reply` uses and a
 provider calls rather than reading the headers itself: a header value, trimmed, that is `+?[0-9]+(.[0-9]+)?` seconds
-above zero; the latest of `anthropic-ratelimit-unified-5h-reset` and `anthropic-ratelimit-unified-reset` as epoch
+above zero; unless `anthropic-ratelimit-unified-status` says other than `rejected`, the latest of `anthropic-ratelimit-unified-5h-reset` and `anthropic-ratelimit-unified-reset` as epoch
 seconds, else `now` plus `retry-after`, each times 1000 and truncated, the fraction read exactly in decimal; nothing
 past 2^53 milliseconds. Its `forebay_anthropic_reset_answer` owns nothing and has no release.
 
