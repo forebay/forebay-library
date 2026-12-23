@@ -243,7 +243,8 @@ typedef enum forebay_report_kind {
 /**
  * How an entry went and what it carries: `after_bytes` 1 when a stream failed after bytes went out, `message` (NULL for
  * none) for a throw or a failed stream, and the upstream `status`, 0 for none or an HTTP status from 100 to 599, and
- * `headers` at `now` for a failure. First shape ends at `now`.
+ * `headers` at `now` for a failure, whose `message` is its body as the provider answered it. A 401 is a refused key and a 403 a
+ * refused request, whose reason the body gives; a provider whose vendor says otherwise answers the status that is meant. First shape ends at `now`.
  */
 typedef struct forebay_report {
     uint32_t size;
@@ -439,7 +440,7 @@ typedef enum forebay_notice_kind {
      * block of its own before the answer: anthropic's decode_request and own_service_body leave it out of the conversation.
      */
     FOREBAY_NOTICE_LOGIN_REFUSED = 6,
-    /** An entry's provider answered 401 or 403, so another entry answers. A host may write it as the one above. */
+    /** An entry's provider answered 401, so another entry answers. A host may write it as the one above. */
     FOREBAY_NOTICE_KEY_REFUSED = 7
 } forebay_notice_kind;
 
