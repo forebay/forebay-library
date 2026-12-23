@@ -275,7 +275,7 @@ static void print_routing_layouts(void) {
     FIELD(forebay_step_argument, model);
     FIELD(forebay_step_argument, pass_through);
     FIELD(forebay_step_argument, refreshed);
-    FIELD(forebay_step_argument, login_command);
+    FIELD(forebay_step_argument, interface_command);
     FIELD(forebay_step_argument, settings_file);
     FIELD(forebay_step_argument, report);
     FIELD(forebay_step_argument, operation);

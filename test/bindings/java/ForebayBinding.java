@@ -109,7 +109,7 @@ public final class ForebayBinding {
                 Map.of("provider", "alpha", "model", "alpha-large", "name", "Alpha Large", "derived", 0L),
                 Map.of("provider", "beta", "model", "beta-large", "name", "Beta Large", "derived", 0L));
         return Map.of("providers", RUNNING, "profile", Map.of(), "slots", List.of(Map.of("slot", "large", "chain",
-                chain)), "model", REQUESTED, "login_command", "host-cli action session", "settings_file",
+                chain)), "model", REQUESTED, "interface_command", "host-cli ui", "settings_file",
                 "/home/settings.json");
     }
 

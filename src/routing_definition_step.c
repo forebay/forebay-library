@@ -240,7 +240,7 @@ static cJSON *request_json(const forebay_step_argument *argument) {
 
 static cJSON *wording_json(const forebay_step_argument *argument) {
     cJSON *wording = cJSON_CreateObject();
-    if (wording == NULL || cJSON_AddStringToObject(wording, "loginCommand", argument->login_command) == NULL ||
+    if (wording == NULL || cJSON_AddStringToObject(wording, "interfaceCommand", argument->interface_command) == NULL ||
         cJSON_AddStringToObject(wording, "settingsFile", argument->settings_file) == NULL) {
         cJSON_Delete(wording);
         return NULL;
@@ -323,7 +323,7 @@ static int is_plan(const forebay_session_plan *plan) {
 
 static int is_first_step(const forebay_step_argument *argument) {
     return routing_is_profile(argument->profile, 0) && routing_are_slots(argument->slots, argument->slot_count) &&
-           routing_is_catalog(argument->catalog, argument->catalog_count) && argument->login_command != NULL &&
+           routing_is_catalog(argument->catalog, argument->catalog_count) && argument->interface_command != NULL &&
            argument->settings_file != NULL && operation_of(argument) <= FOREBAY_OPERATION_ANSWERED_HERE &&
            is_plan(plan_of(argument));
 }

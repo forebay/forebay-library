@@ -128,7 +128,7 @@ static void refuses_malformed_steps(void) {
     forebay_arrival_answer arrived = SPISOR_INIT(forebay_arrival_answer);
     forebay_pair unnamed = {NULL, "x"};
     step.profile = &tier_profile;
-    step.login_command = "forebay";
+    step.interface_command = "forebay";
     expect_malformed(routing->step(NULL, &step, &stepped, &refusal), &refusal, "a first step without settings_file");
     step.settings_file = "/s.json";
     step.provider_count = 1;

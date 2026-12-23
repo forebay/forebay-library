@@ -358,7 +358,7 @@ typedef struct forebay_step_argument {
     const char *model;
     uint32_t pass_through;
     uint32_t refreshed;
-    const char *login_command;
+    const char *interface_command;
     const char *settings_file;
     const forebay_report *report;
     /** A forebay_operation, or 0. */

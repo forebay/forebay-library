@@ -270,7 +270,7 @@ static forebay_step_argument first_step(void) {
     argument.catalog = catalog;
     argument.catalog_count = 1;
     argument.model = "acme-large-1";
-    argument.login_command = "host-cli action session";
+    argument.interface_command = "host-cli ui";
     argument.settings_file = "/home/settings.json";
     argument.session = &no_provider;
     return argument;

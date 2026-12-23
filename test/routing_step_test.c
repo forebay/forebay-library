@@ -13,7 +13,7 @@
  */
 
 #define REQUESTED "acme-large-1"
-#define LOGIN_COMMAND "host-cli action session"
+#define INTERFACE_COMMAND "host-cli ui"
 #define SETTINGS_FILE "/home/settings.json"
 #define TWO_ENTRIES                                                                                        \
     "{\"large\":[{\"provider\":\"alpha\",\"model\":\"alpha-large\",\"name\":\"Alpha Large\",\"derived\":false}," \
@@ -214,7 +214,7 @@ static step_result first_step_over(const char *profile, const char *map, const c
     argument.served_by = routing_text_of(request_json, "servedBy");
     argument.session = session_of(request_json);
     argument.refreshed = (uint32_t)refreshed;
-    argument.login_command = LOGIN_COMMAND;
+    argument.interface_command = INTERFACE_COMMAND;
     argument.settings_file = SETTINGS_FILE;
     step_result result = step_with(&argument);
     cJSON_Delete(profile_json);
@@ -995,9 +995,9 @@ static void an_empty_chain_asks_for_a_refresh_once_noticing_the_switch_only_afte
     step_result refreshed = first_step("{}", "{}", BOTH_RUNNING, "{\"model\":\"" REQUESTED "\"}", 1);
     release_walk(expect_noticed_step(&refreshed,
                                      "{\"kind\":\"reply\",\"reply\":{\"kind\":\"apiError\",\"status\":503,"
-                                     "\"message\":\"no running provider offers a model for " REQUESTED "; log a "
-                                     "provider in with host-cli action session alpha login or host-cli action session "
-                                     "beta login, or set routing.modelMap in /home/settings.json\"" NO_RETRY "}}",
+                                     "\"message\":\"no running provider offers a model for " REQUESTED "; sign in to "
+                                     "a provider or map the model in the interface, which host-cli ui opens, or set "
+                                     "routing.modelMap in /home/settings.json\"" NO_RETRY "}}",
                                      switched, noticed, 0, label));
 }
 
@@ -1200,7 +1200,7 @@ static void an_answer_short_of_the_limit_is_filled_only_through_its_size(void) {
     argument.slots = routing_slots_of(map_json, &argument.slot_count);
     argument.catalog = routing_catalog_of(catalog_json, &argument.catalog_count);
     argument.model = REQUESTED;
-    argument.login_command = LOGIN_COMMAND;
+    argument.interface_command = INTERFACE_COMMAND;
     argument.settings_file = SETTINGS_FILE;
     forebay_step_answer answer = SPISOR_INIT(forebay_step_answer);
     answer.size = (uint32_t)SPISOR_SHAPE_THROUGH(forebay_step_answer, storage);
@@ -1236,7 +1236,7 @@ static void a_release_clears_the_output_limit(void) {
     argument.profile = profile_of(profile_json);
     argument.slots = routing_slots_of(map_json, &argument.slot_count);
     argument.model = REQUESTED;
-    argument.login_command = LOGIN_COMMAND;
+    argument.interface_command = INTERFACE_COMMAND;
     argument.settings_file = SETTINGS_FILE;
     forebay_step_answer answer = SPISOR_INIT(forebay_step_answer);
     spisor_refusal refusal = SPISOR_INIT(spisor_refusal);
@@ -1265,7 +1265,7 @@ static spisor_status switched_step_into(forebay_step_answer *answer, spisor_refu
     argument.profile = profile_of(profile_json);
     argument.slots = routing_slots_of(map_json, &argument.slot_count);
     argument.model = REQUESTED;
-    argument.login_command = LOGIN_COMMAND;
+    argument.interface_command = INTERFACE_COMMAND;
     argument.settings_file = SETTINGS_FILE;
     spisor_status status = routing()->step(NULL, &argument, answer, refusal);
     routing_blocks_release();

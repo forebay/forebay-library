@@ -161,7 +161,7 @@ such a provider and `silent` once each was first asked 10 seconds ago or more, a
 what the request is: a message, a count of tokens, or another prompt, as a batch is, which only a bare session lets pass, or what the
 proxy answers itself, a listing of models or a body it cannot read, which a bare session sends upstream too. A
 catalog whose implementations are none, at its first event or after the last one left, warns once that no provider runs.
-The step argument gives the login command and settings file the 503 names. The hop-by-hop set is one policy for both directions: `connection`, `keep-alive`, `proxy-connection`,
+The step argument gives the settings file the 503 names and the command that opens the interface. The hop-by-hop set is one policy for both directions: `connection`, `keep-alive`, `proxy-connection`,
 `transfer-encoding`, `upgrade`, `te`, `trailer`, every name starting `proxy-` and every name the `connection`
 header lists, all compared ignoring case.
 `test/vectors/routing/` holds the vectors, each from a basekit test, a rule of `ModelMap.java` or

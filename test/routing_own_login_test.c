@@ -116,7 +116,7 @@ static told step_of(const scenario *asked, int knows_own_service, const forebay_
     argument.slot_count = 1;
     argument.model = asked->model;
     argument.operation = asked->operation;
-    argument.login_command = "log in";
+    argument.interface_command = "host-cli ui";
     argument.settings_file = "/settings.json";
     argument.session = &plan;
     argument.own_service = knows_own_service ? &own : NULL;
@@ -200,7 +200,7 @@ static double most_output_of(const forebay_assignment *chain, size_t count, fore
     profile.default_output = 64000;
     profile.native_model_pattern = "^acme-";
     own.header_count = 0;
-    argument.login_command = "log in";
+    argument.interface_command = "host-cli ui";
     argument.settings_file = "/settings.json";
     argument.providers = RUNNING;
     argument.provider_count = 1;
@@ -254,7 +254,7 @@ static void expect_routed(const forebay_slot *slots, size_t count, const char *o
     argument.model = model;
     argument.refreshed = 1;
     argument.operation = FOREBAY_OPERATION_MESSAGE;
-    argument.login_command = "log in";
+    argument.interface_command = "host-cli ui";
     argument.settings_file = "/settings.json";
     argument.session = &plan;
     argument.own_service = &own;

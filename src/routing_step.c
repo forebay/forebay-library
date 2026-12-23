@@ -348,33 +348,15 @@ static spisor_status continue_walk(const service_call *call, const cJSON *provid
     return status;
 }
 
-static char *login_hints(const cJSON *providers, const char *command) {
-    char *hints = NULL;
-    const cJSON *id = NULL;
-    cJSON_ArrayForEach(id, providers) {
-        char *longer = hints == NULL ? routing_formatted("%s %s login", command, id->valuestring)
-                                     : routing_formatted("%s or %s %s login", hints, command, id->valuestring);
-        spisor_memory_release(hints);
-        if (longer == NULL) {
-            return NULL;
-        }
-        hints = longer;
-    }
-    return hints == NULL ? routing_formatted("%s", "") : hints;
-}
-
 static cJSON *no_model_step(const step_walk *walk, const routing_session *session, const cJSON *wording) {
-    const char *command = cJSON_GetObjectItemCaseSensitive(wording, "loginCommand")->valuestring;
+    const char *command = cJSON_GetObjectItemCaseSensitive(wording, "interfaceCommand")->valuestring;
     const char *settings = cJSON_GetObjectItemCaseSensitive(wording, "settingsFile")->valuestring;
-    char *hints = login_hints(session->providers, command);
     char *next = routing_plan_of_next(session->plan);
-    char *message = hints == NULL || next == NULL
-                        ? NULL
-                        : routing_formatted("no running provider offers a model for %s; log a provider in with %s, or set "
-                                            "routing.modelMap in %s%s",
-                                            walk->requested, hints, settings, next);
+    char *message = next == NULL ? NULL
+                                 : routing_formatted("no running provider offers a model for %s; sign in to a provider or map "
+                                                     "the model in the interface, which %s opens, or set routing.modelMap in %s%s",
+                                                     walk->requested, command, settings, next);
     cJSON *step = message == NULL ? NULL : routing_final_reply_step("apiError", SERVICE_UNAVAILABLE, message);
-    spisor_memory_release(hints);
     spisor_memory_release(next);
     spisor_memory_release(message);
     return step;
