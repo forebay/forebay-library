@@ -44,6 +44,9 @@ int routing_session_runs_any(const routing_session *session, const cJSON *chain)
  */
 int routing_session_is_settled(const routing_session *session, const step_walk *walk);
 
+/** Where the user maps a model, as `in` wants it: the settings file's setting, else the interface; freed, NULL out of memory. */
+char *routing_place_of_map(const cJSON *wording);
+
 /** The reply to a request while the stored map cannot be read, saying why and where to repair it. */
 cJSON *routing_unreadable_step(const routing_session *session, const cJSON *wording);
 

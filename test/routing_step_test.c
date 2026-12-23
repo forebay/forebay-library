@@ -15,6 +15,7 @@
 #define REQUESTED "acme-large-1"
 #define INTERFACE_COMMAND "host-cli ui"
 #define SETTINGS_FILE "/home/settings.json"
+static const char *settings_file = SETTINGS_FILE;
 #define TWO_ENTRIES                                                                                        \
     "{\"large\":[{\"provider\":\"alpha\",\"model\":\"alpha-large\",\"name\":\"Alpha Large\",\"derived\":false}," \
     "{\"provider\":\"beta\",\"model\":\"beta-large\",\"name\":\"Beta Large\",\"derived\":false}]}"
@@ -174,7 +175,7 @@ static uint32_t is_flagged(const cJSON *json, const char *name) {
 }
 
 /**
- * The session a scenario's request names as `session`: {<id>: {serving?, awaited?, next?, reason}}, a text for why it
+ * The session a scenario's request names as `session`: {<id>: {serving?, awaited?, next?, off?, reason}}, a text for why it
  * cannot be told, null for one not asked for, and a known one without a provider when the request names none.
  */
 static const forebay_session_plan *session_of(const cJSON *request) {
@@ -189,7 +190,7 @@ static const forebay_session_plan *session_of(const cJSON *request) {
     size_t index = 0;
     cJSON_ArrayForEach(item, planned) {
         providers[index++] = (forebay_planned_provider){item->string, is_flagged(item, "serving"), is_flagged(item, "awaited"),
-                                                        is_flagged(item, "next"), routing_text_of(item, "reason")};
+                                                        is_flagged(item, "next"), is_flagged(item, "off"), routing_text_of(item, "reason")};
     }
     plan->providers = providers;
     plan->provider_count = count;
@@ -215,7 +216,7 @@ static step_result first_step_over(const char *profile, const char *map, const c
     argument.session = session_of(request_json);
     argument.refreshed = (uint32_t)refreshed;
     argument.interface_command = INTERFACE_COMMAND;
-    argument.settings_file = SETTINGS_FILE;
+    argument.settings_file = settings_file;
     step_result result = step_with(&argument);
     cJSON_Delete(profile_json);
     cJSON_Delete(map_json);
@@ -484,6 +485,49 @@ static void a_provider_that_will_not_come_keeps_every_prompt_and_says_why(void) 
     expect_unserved(&alone, SWITCHED(REQUESTED), "the provider near is not running, as the c layer ended 4 times, so nothing serves " REQUESTED START_AGAIN, label);
     step_result beside = first_step("{}", "{}", "[]", PLANNED("{" GIVEN_UP "," FROM_NEXT_ON "}"), 0);
     expect_unserved(&beside, SWITCHED(REQUESTED), "the provider near is not running, as the c layer ended 4 times, so nothing serves " REQUESTED START_AGAIN, label);
+}
+
+#define SWITCHED_OFF(id) "\"" id "\":{\"off\":true,\"reason\":\"it is switched off\"}"
+#define SWITCH_ON(which) ": switch " which " on again or choose another model in the interface, which " INTERFACE_COMMAND " opens"
+
+/** One the user switched off still runs, so what brings it back is the switch and no new session. */
+static void a_provider_that_is_switched_off_keeps_every_prompt_and_says_how_to_go_on(void) {
+    const char *label = "a_provider_that_is_switched_off_keeps_every_prompt_and_says_how_to_go_on";
+    step_result alone = first_step("{}", "{}", "[]", PLANNED("{" SWITCHED_OFF("alpha") "," GIVEN_UP "}"), 1);
+    expect_unserved(&alone, SWITCHED(REQUESTED), "the provider alpha is switched off, so nothing serves " REQUESTED SWITCH_ON("it"), label);
+    step_result two = first_step("{}", "{}", "[]", PLANNED("{" SWITCHED_OFF("alpha") "," SWITCHED_OFF("beta") "}"), 1);
+    expect_unserved(&two, SWITCHED(REQUESTED),
+                    "the providers alpha, beta are switched off, so nothing serves " REQUESTED SWITCH_ON("one of them"), label);
+    step_result mapped = first_step("{}", "{" ALPHA_ALONE "}", "[\"beta\"]",
+                                    PLANNED("{" SWITCHED_OFF("alpha") ",\"beta\":{\"serving\":true,\"reason\":\"it serves\"}}"), 1);
+    expect_unserved(&mapped, "", "the provider alpha is switched off, so nothing serves " REQUESTED SWITCH_ON("it"), label);
+    step_result behind = first_step("{}", TWO_ENTRIES, "[\"beta\"]", PLANNED("{" SWITCHED_OFF("alpha") "}"), 1);
+    release_walk(expect_step(&behind, "{\"kind\":\"callProvider\",\"provider\":\"beta\",\"model\":\"beta-large\"}",
+                             "[{\"level\":\"warn\",\"message\":\"no running plugin provides alpha, which routing "
+                             "chose to serve alpha-large\"}]",
+                             1, label));
+}
+
+/** Where the model map is in no file meant for the user, only the interface is named. */
+static void without_a_settings_file_the_interface_alone_is_named(void) {
+    const char *label = "without_a_settings_file_the_interface_alone_is_named";
+    settings_file = NULL;
+    step_result nobody = requested_step("{" ALPHA_ALONE "}", "[]");
+    expect_unserved(&nobody, "",
+                    "the provider alpha is not running, so nothing serves " REQUESTED
+                    ": enable it or map the model to another provider in the interface, which " INTERFACE_COMMAND
+                    " opens, then close every window and start again",
+                    label);
+    step_result none = first_step("{}", "{}", "[\"beta\"]", "{\"model\":\"" REQUESTED "\"}", 1);
+    release_walk(expect_noticed_step(&none,
+                             "{\"kind\":\"reply\",\"reply\":{\"kind\":\"apiError\",\"status\":503,\"message\":\"no running provider "
+                             "offers a model for " REQUESTED "; sign in to a provider or map the model in the interface, which "
+                             INTERFACE_COMMAND " opens\"" NO_RETRY "}}",
+                             "[" SWITCHED(REQUESTED) "]",
+                             "[{\"kind\":\"model_switched\",\"model\":\"" REQUESTED "\",\"text\":\"No provider offers " REQUESTED
+                             ", and no default model is set to serve it.\"}]",
+                             0, label));
+    settings_file = SETTINGS_FILE;
 }
 
 static void a_session_that_cannot_be_told_keeps_every_prompt(void) {
@@ -1338,6 +1382,8 @@ int main(void) {
     a_provider_that_may_still_come_keeps_every_prompt_and_is_waited_for();
     a_provider_that_will_not_come_keeps_every_prompt_and_says_why();
     a_session_that_cannot_be_told_keeps_every_prompt();
+    a_provider_that_is_switched_off_keeps_every_prompt_and_says_how_to_go_on();
+    without_a_settings_file_the_interface_alone_is_named();
     a_model_nothing_serves_is_refused_as_its_provider_stands();
     what_the_session_saw_of_a_provider_counts_before_its_layer();
     a_mapped_model_whose_provider_is_gone_is_refused_naming_it();

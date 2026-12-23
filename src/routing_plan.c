@@ -34,6 +34,11 @@ static int will_not_come(const cJSON *provider, int saw_any) {
     return !is_of_next(provider, saw_any) && !is_true(provider, "serving") && !may_come(provider, saw_any);
 }
 
+static int is_switched_off(const cJSON *provider, int saw_any) {
+    (void)saw_any;
+    return is_true(provider, "off");
+}
+
 int routing_plan_is_empty(const cJSON *plan) {
     const cJSON *provider = NULL;
     if (plan == NULL || text_of(plan, "unknown") != NULL) {
@@ -111,6 +116,21 @@ static int find(const cJSON *plan, int saw_any, const cJSON *only, provider_test
     return 1;
 }
 
+/** Has the verdict blame the providers the user switched off, when there are any; 0 when memory runs out. */
+static int blame_switched_off(const cJSON *plan, int saw_any, const cJSON *only, routing_plan_verdict *verdict) {
+    blamed who = {NULL, 0, NULL};
+    if (!find(plan, saw_any, only, is_switched_off, &who)) {
+        return 0;
+    }
+    verdict->switched_off = who.count;
+    if (who.count > 0) {
+        verdict->wrong = routing_formatted("the provider%s %s %s switched off", who.count == 1 ? "" : "s", who.names,
+                                           who.count == 1 ? "is" : "are");
+    }
+    spisor_memory_release(who.names);
+    return who.count == 0 || verdict->wrong != NULL;
+}
+
 /** Has the verdict blame the providers that pass test, when there are any; 0 when memory runs out. */
 static int blame(const cJSON *plan, int saw_any, const cJSON *only, provider_test test, const char *how,
                  routing_plan_verdict *verdict) {
@@ -142,14 +162,20 @@ int routing_plan_holds(const cJSON *plan, const cJSON *names) {
 int routing_plan_judge(const cJSON *plan, int saw_any, const cJSON *absent, routing_plan_verdict *verdict) {
     const cJSON *only = holds_any(plan, absent) ? absent : NULL;
     int is_anybody_blamed = cJSON_GetArraySize(absent) > 0;
-    *verdict = (routing_plan_verdict){NULL, "try again shortly", 1};
+    *verdict = (routing_plan_verdict){NULL, "try again shortly", 1, 0};
     if (!blame(plan, saw_any, only, may_come, "there yet", verdict)) {
         return 0;
     }
     if (verdict->wrong != NULL) {
         return 1;
     }
-    *verdict = (routing_plan_verdict){NULL, ROUTING_START_AGAIN, 0};
+    *verdict = (routing_plan_verdict){NULL, ROUTING_START_AGAIN, 0, 0};
+    if (!blame_switched_off(plan, saw_any, only, verdict)) {
+        return 0;
+    }
+    if (verdict->wrong != NULL) {
+        return 1;
+    }
     if (text_of(plan, "unknown") != NULL) {
         return is_anybody_blamed || saw_any || blame_the_unknown(plan, verdict);
     }

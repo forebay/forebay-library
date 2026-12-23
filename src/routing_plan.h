@@ -6,7 +6,7 @@
 /**
  * @file
  * What the host tells of the providers a session was to run, as a step carries it: {unknown?, unknownFix?, planned: [{id, serving,
- * awaited, next, reason}]} (forebay_session_plan), NULL while the step did not ask for it.
+ * awaited, next, off, reason}]} (forebay_session_plan), NULL while the step did not ask for it.
  */
 
 /** Whether the plan is known and holds no provider of this session, those enabled for the next one left out. */
@@ -23,16 +23,18 @@ int routing_plan_holds(const cJSON *plan, const cJSON *names);
 
 /**
  * How the plan explains that nothing serves a model: `wrong`, a sentence's subject and verb, freed, the way out it leaves
- * the user, and whether another try may end it. `wrong` is NULL when it explains nothing the caller does not know.
+ * the user, whether another try may end it, and how many of the blamed the user switched off, 0 when they are not blamed
+ * for that. `wrong` is NULL when it explains nothing the caller does not know.
  */
 typedef struct routing_plan_verdict {
     char *wrong;
     const char *way_out;
     int may_end_itself;
+    int switched_off;
 } routing_plan_verdict;
 
 /**
- * Blames whichever provider may still come, else those that will not, else a plan that cannot be told: the last only with
+ * Blames whichever provider may still come, else those switched off, else those that will not, else a plan that cannot be told: the last only with
  * no other sign of a provider, `saw_any` 0 and `absent`, the names to blame without a plan, empty. Of the `absent` ones
  * only those are blamed when the plan holds any, and none that will not come when it holds none. 0 when memory runs out.
  */

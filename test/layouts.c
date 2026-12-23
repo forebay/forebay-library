@@ -242,6 +242,7 @@ static void print_routing_layouts(void) {
     FIELD(forebay_planned_provider, is_serving);
     FIELD(forebay_planned_provider, is_awaited);
     FIELD(forebay_planned_provider, is_next_session);
+    FIELD(forebay_planned_provider, is_switched_off);
     FIELD(forebay_planned_provider, reason);
     SIZE(forebay_planned_provider);
     FIELD(forebay_session_plan, size);

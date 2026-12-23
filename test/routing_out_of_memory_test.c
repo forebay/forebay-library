@@ -252,9 +252,11 @@ static const forebay_catalog_provider catalog[] = {{"alpha", alpha_models, 1, 0,
 static const forebay_routing_profile profile = {sizeof(forebay_routing_profile), NULL, NULL, 0, NULL, 0, NULL, NULL,
                                                 NULL, 0, 0};
 
-static const forebay_planned_provider planned[] = {{"far", 0, 1, 0, "it is starting"},
-                                                   {"near", 0, 0, 0, "it ended"},
-                                                   {"new", 0, 0, 1, "enabled at noon"}};
+static const forebay_planned_provider planned[] = {{"far", 0, 1, 0, 0, "it is starting"},
+                                                   {"near", 0, 0, 0, 0, "it ended"},
+                                                   {"new", 0, 0, 1, 0, "enabled at noon"}};
+static const forebay_planned_provider off[] = {{"far", 0, 0, 0, 1, "it is switched off"}};
+static const forebay_session_plan switched_off = {sizeof(forebay_session_plan), off, 1, NULL, NULL};
 static const forebay_session_plan no_provider = {sizeof(forebay_session_plan), NULL, 0, NULL, NULL};
 static const forebay_session_plan awaiting = {sizeof(forebay_session_plan), planned, 3, NULL, NULL};
 static const forebay_session_plan given_up = {sizeof(forebay_session_plan), planned + 1, 2, NULL, NULL};
@@ -401,6 +403,10 @@ static void every_failure_of_the_steps_of_the_gone(allocation_failure_mode mode)
     every_failure_of_step(&bare, FOREBAY_STEP_REPLY, "first step, a provider that may still come", mode);
     bare.session = &given_up;
     every_failure_of_step(&bare, FOREBAY_STEP_REPLY, "first step, a provider that will not come", mode);
+    bare.session = &switched_off;
+    every_failure_of_step(&bare, FOREBAY_STEP_REPLY, "first step, a provider switched off", mode);
+    mapped.settings_file = NULL;
+    every_failure_of_step(&mapped, FOREBAY_STEP_REPLY, "first step, a mapped model's providers gone, no settings file", mode);
     bare.session = &untold;
     every_failure_of_step(&bare, FOREBAY_STEP_REPLY, "first step, a session that cannot be told", mode);
 }

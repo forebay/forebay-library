@@ -367,12 +367,14 @@ static spisor_status continue_walk(const service_call *call, const cJSON *provid
 
 static cJSON *no_model_step(const step_walk *walk, const routing_session *session, const cJSON *wording) {
     const char *command = cJSON_GetObjectItemCaseSensitive(wording, "interfaceCommand")->valuestring;
-    const char *settings = cJSON_GetObjectItemCaseSensitive(wording, "settingsFile")->valuestring;
+    const char *settings = cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(wording, "settingsFile"));
     char *next = routing_plan_of_next(session->plan);
     char *message = next == NULL ? NULL
                                  : routing_formatted("no running provider offers a model for %s; sign in to a provider or map "
-                                                     "the model in the interface, which %s opens, or set routing.modelMap in %s%s",
-                                                     walk->requested, command, settings, next);
+                                                     "the model in the interface, which %s opens%s%s%s",
+                                                     walk->requested, command,
+                                                     settings == NULL ? "" : ", or set routing.modelMap in ",
+                                                     settings == NULL ? "" : settings, next);
     cJSON *step = message == NULL ? NULL : routing_final_reply_step("apiError", SERVICE_UNAVAILABLE, message);
     spisor_memory_release(next);
     spisor_memory_release(message);
@@ -468,18 +470,20 @@ static cJSON *refuse_unserved(step_walk *walk, const routing_session *session, c
 
 /** Refuses a model that goes to the own login alone, which cannot answer it, saying what the user can do. */
 static cJSON *refuse_own(step_walk *walk, const cJSON *wording) {
-    const char *settings = cJSON_GetObjectItemCaseSensitive(wording, "settingsFile")->valuestring;
+    char *place = routing_place_of_map(wording);
     const char *way_out = walk->own != NULL && !routing_own_has_login(walk->own)
                               ? "sign in to the application itself and start it again, or "
                               : "";
     char *fault = own_fault(walk);
-    char *message = fault == NULL ? NULL
-                                  : routing_formatted("%s goes to your own login, but %s: %smap the model to another target in "
-                                                      "routing.modelMap of %s, then " ROUTING_START_AGAIN,
-                                                      routing_walk_asked_for(walk), fault, way_out, settings);
+    char *message = fault == NULL || place == NULL
+                        ? NULL
+                        : routing_formatted("%s goes to your own login, but %s: %smap the model to another target in "
+                                            "%s, then " ROUTING_START_AGAIN,
+                                            routing_walk_asked_for(walk), fault, way_out, place);
     cJSON *step = message == NULL ? NULL : routing_final_reply_step("apiError", SERVICE_UNAVAILABLE, message);
     int is_logged = step != NULL && routing_walk_log(walk, "warn", "refused: %s", message);
     spisor_memory_release(message);
+    spisor_memory_release(place);
     spisor_memory_release(fault);
     if (!is_logged) {
         cJSON_Delete(step);

@@ -106,7 +106,7 @@ tokens (a count of tokens for a model that is served, no provider's contract hav
 and `output`, the model's output limit from its catalog entry or else the profile's `default_output`, which a
 request naming no maximum takes, since Anthropic's format requires one), end stream (an IR error `event` to write after a stream failed past its first byte), reply or done.
 A reply is `proxyError` 502 once every entry failed, or `apiError` 503 when nothing serves the model after a
-refresh, or when no provider that would serve it runs, naming them, or an invalid request 400 for a prompt no provider takes, each with a `message` the wire format encodes; provider failure (`status`, and the `headers`
+refresh, or when no provider that would serve it runs, naming them and, for one the user switched off, how to switch it on, or an invalid request 400 for a prompt no provider takes, each with a `message` the wire format encodes; provider failure (`status`, and the `headers`
 `reply_headers` answers for a rewritten body, `retry-after` replaced by the wait the report names, in whole
 seconds rounded up, when it names one) when a provider fails without rate limiting, sent with the
 failure's own body; or rate limited (`headers`, its reset) in place of the 502 once any entry was rate

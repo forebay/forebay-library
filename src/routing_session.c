@@ -12,7 +12,7 @@
 #define SERVICE_UNAVAILABLE 503
 
 static const char *text_of(const cJSON *object, const char *name) {
-    return cJSON_GetObjectItemCaseSensitive(object, name)->valuestring;
+    return cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(object, name));
 }
 
 /** Whether the unanswered slot's one assignment says `state`. */
@@ -91,9 +91,19 @@ int routing_session_is_settled(const routing_session *session, const step_walk *
            strcmp(routing_walk_model(walk, 0), walk->requested) == 0;
 }
 
+char *routing_place_of_map(const cJSON *wording) {
+    const char *file = text_of(wording, "settingsFile");
+    return file != NULL ? routing_formatted("routing.modelMap of %s", file)
+                        : routing_formatted("the interface, which %s opens", text_of(wording, "interfaceCommand"));
+}
+
 cJSON *routing_unreadable_step(const routing_session *session, const cJSON *wording) {
-    char *message = routing_formatted("no request is routed, since %s: repair it in %s, then " ROUTING_START_AGAIN,
-                                      session->unreadable, text_of(wording, "settingsFile"));
+    const char *file = text_of(wording, "settingsFile");
+    char *message = file != NULL ? routing_formatted("no request is routed, since %s: repair it in %s, then " ROUTING_START_AGAIN,
+                                                     session->unreadable, file)
+                                 : routing_formatted("no request is routed, since %s: choose the models again in the interface, "
+                                                     "which %s opens, then " ROUTING_START_AGAIN,
+                                                     session->unreadable, text_of(wording, "interfaceCommand"));
     cJSON *step = message == NULL ? NULL : routing_final_reply_step("apiError", SERVICE_UNAVAILABLE, message);
     spisor_memory_release(message);
     return step;
@@ -224,8 +234,7 @@ static int judge(const routing_session *session, const cJSON *absent, routing_pl
     int is_asking = session->is_unanswered && !session->is_silent;
     if (verdict->wrong == NULL || (is_asking && !verdict->may_end_itself)) {
         spisor_memory_release(verdict->wrong);
-        *verdict = (routing_plan_verdict){what_is_wrong(session, absent), first_way_out(session),
-                                          is_asking};
+        *verdict = (routing_plan_verdict){what_is_wrong(session, absent), first_way_out(session), is_asking, 0};
     }
     return verdict->wrong != NULL;
 }
@@ -236,19 +245,32 @@ static int is_mapped_to_nobody(const routing_session *session, const cJSON *abse
            cJSON_GetObjectItemCaseSensitive(session->plan, "unknown") == NULL && !routing_plan_holds(session->plan, absent);
 }
 
+/** What the user can do about what the verdict blames, to free; NULL when memory runs out. */
+static char *way_out_of(const routing_session *session, const cJSON *absent, const routing_plan_verdict *verdict,
+                        const cJSON *wording) {
+    if (verdict->switched_off > 0) {
+        return routing_formatted("switch %s on again or choose another model in the interface, which %s opens",
+                                 verdict->switched_off > 1 ? "one of them" : "it", text_of(wording, "interfaceCommand"));
+    }
+    if (verdict->may_end_itself || !is_mapped_to_nobody(session, absent)) {
+        return routing_formatted("%s", verdict->way_out);
+    }
+    char *place = routing_place_of_map(wording);
+    char *way_out = place == NULL ? NULL
+                                  : routing_formatted("enable %s or map the model to another provider in %s, then " ROUTING_START_AGAIN,
+                                                      cJSON_GetArraySize(absent) > 1 ? "one of them" : "it", place);
+    spisor_memory_release(place);
+    return way_out;
+}
+
 cJSON *routing_unserved_step(const routing_session *session, const step_walk *walk, const cJSON *absent,
                              const cJSON *wording) {
-    routing_plan_verdict verdict = {NULL, NULL, 0};
-    int judged = judge(session, absent, &verdict);
-    int is_nobody = judged && !verdict.may_end_itself && is_mapped_to_nobody(session, absent);
-    char *message =
-        !judged ? NULL
-        : is_nobody
-            ? routing_formatted("%s, so nothing serves %s: enable %s or map the model to another provider in routing.modelMap "
-                                "of %s, then " ROUTING_START_AGAIN,
-                                verdict.wrong, routing_walk_asked_for(walk),
-                                cJSON_GetArraySize(absent) > 1 ? "one of them" : "it", text_of(wording, "settingsFile"))
-            : routing_formatted("%s, so nothing serves %s: %s", verdict.wrong, routing_walk_asked_for(walk), verdict.way_out);
+    routing_plan_verdict verdict = {NULL, NULL, 0, 0};
+    char *way_out = judge(session, absent, &verdict) ? way_out_of(session, absent, &verdict, wording) : NULL;
+    char *message = way_out == NULL ? NULL
+                                    : routing_formatted("%s, so nothing serves %s: %s", verdict.wrong,
+                                                        routing_walk_asked_for(walk), way_out);
+    spisor_memory_release(way_out);
     cJSON *step = message == NULL ? NULL : unserved_reply(verdict.may_end_itself, message);
     spisor_memory_release(verdict.wrong);
     spisor_memory_release(message);

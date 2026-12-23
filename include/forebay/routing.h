@@ -273,13 +273,15 @@ typedef enum forebay_operation {
 /**
  * One provider the session was to run, as the host that runs it tells: its `id`, whether it is serving, whether it is
  * not yet but may be without anybody doing something, whether it was enabled only after the session began, which runs it
- * from the next one on, and `reason`, one line for the user on how it stands. Appended to by no later version.
+ * from the next one on, whether the user switched it off although it runs, so that nothing new is sent to it, and
+ * `reason`, one line for the user on how it stands. Appended to by no later version.
  */
 typedef struct forebay_planned_provider {
     const char *id;
     uint32_t is_serving;
     uint32_t is_awaited;
     uint32_t is_next_session;
+    uint32_t is_switched_off;
     const char *reason;
 } forebay_planned_provider;
 
@@ -330,7 +332,9 @@ typedef struct forebay_own_service {
  * asked for, NULL when the request names none, `pass_through` 1 to send it upstream undecoded whatever the session
  * holds, for a request that carries no prompt, `slots` as a catalog_read answered them, its `$routing.` ones among
  * them, and `operation`, a message for 0 and for an argument whose size ends before it. A later step hands back the
- * walk an answer gave and the `report` of how its entry went. First shape ends at `report`.
+ * walk an answer gave and the `report` of how its entry went. `settings_file` is the file a user edits the model map in,
+ * NULL when it is in none meant for that, as the interface `interface_command` opens then stands alone. First shape ends
+ * at `report`.
  *
  * A request goes upstream only when the user mapped no model and the session has no provider: none runs, none is
  * offered without having answered, none left since the catalog was opened, and `session` is known to hold none but such
