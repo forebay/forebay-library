@@ -61,12 +61,20 @@ int routing_walk_remember_unasked(step_walk *walk, const char *reason) {
     return routing_walk_remember_failure(walk, routing_formatted("%s%s%s", follows ? walk->failure : "", follows ? "; " : "", reason));
 }
 
-void routing_walk_remember_limit(step_walk *walk, const cJSON *headers, double reset_at) {
-    int is_known = walk->limited_headers != NULL && walk->limited_reset_at > 0;
-    if (!is_known || (reset_at > 0 && reset_at < walk->limited_reset_at)) {
-        walk->limited_headers = headers;
-        walk->limited_reset_at = reset_at;
+static void keep_the_first_to_end(const cJSON **kept_headers, double *kept_reset_at, const cJSON *headers, double reset_at) {
+    int is_known = *kept_headers != NULL && *kept_reset_at > 0;
+    if (!is_known || (reset_at > 0 && reset_at < *kept_reset_at)) {
+        *kept_headers = headers;
+        *kept_reset_at = reset_at;
     }
+}
+
+void routing_walk_remember_limit(step_walk *walk, const cJSON *headers, double reset_at) {
+    keep_the_first_to_end(&walk->limited_headers, &walk->limited_reset_at, headers, reset_at);
+}
+
+void routing_walk_remember_entry_limit(step_walk *walk, const cJSON *headers, double reset_at) {
+    keep_the_first_to_end(&walk->entry_limited_headers, &walk->entry_limited_reset_at, headers, reset_at);
 }
 
 void routing_walk_discard(step_walk *walk) {
@@ -139,18 +147,18 @@ static int read_asked(const cJSON *json, step_walk *walk) {
     return 1;
 }
 
-static void read_limited(const cJSON *limited, step_walk *walk) {
-    const cJSON *reset_at = cJSON_GetObjectItemCaseSensitive(limited, "resetAt");
-    walk->limited_headers = cJSON_GetObjectItemCaseSensitive(limited, "headers");
-    walk->limited_reset_at = reset_at == NULL ? 0 : reset_at->valuedouble;
+/** A limit the walk's JSON holds, NULL for none. */
+static void read_limited(const cJSON *limited, const cJSON **headers, double *reset_at) {
+    const cJSON *at = cJSON_GetObjectItemCaseSensitive(limited, "resetAt");
+    *headers = cJSON_GetObjectItemCaseSensitive(limited, "headers");
+    *reset_at = at == NULL ? 0 : at->valuedouble;
 }
 
 int routing_walk_read(const cJSON *json, step_walk *walk) {
     const cJSON *failure = cJSON_GetObjectItemCaseSensitive(json, "failure");
-    const cJSON *limited = cJSON_GetObjectItemCaseSensitive(json, "limited");
-    if (limited != NULL) {
-        read_limited(limited, walk);
-    }
+    read_limited(cJSON_GetObjectItemCaseSensitive(json, "limited"), &walk->limited_headers, &walk->limited_reset_at);
+    read_limited(cJSON_GetObjectItemCaseSensitive(json, "entryLimited"), &walk->entry_limited_headers,
+                 &walk->entry_limited_reset_at);
     walk->requested = cJSON_GetObjectItemCaseSensitive(json, "requested")->valuestring;
     walk->chain = cJSON_GetObjectItemCaseSensitive(json, "chain");
     walk->index = (int)cJSON_GetObjectItemCaseSensitive(json, "index")->valuedouble;
@@ -163,7 +171,6 @@ int routing_walk_read(const cJSON *json, step_walk *walk) {
     walk->accounts = cJSON_GetObjectItemCaseSensitive(json, "accounts");
     walk->account_index = (int)cJSON_GetObjectItemCaseSensitive(json, "accountIndex")->valuedouble;
     walk->failed = cJSON_GetObjectItemCaseSensitive(json, "failed");
-    walk->is_entry_limited = cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(json, "isEntryLimited"));
     walk->is_slot_name = cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(json, "isSlotName"));
     walk->lacks_login = cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(json, "lacksLogin"));
     walk->has_failed = cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(json, "hasFailed"));

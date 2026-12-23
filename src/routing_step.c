@@ -240,16 +240,16 @@ static int announce_change(step_walk *walk) {
                                now, routing_walk_asked_for(walk), walk->served_before);
 }
 
-/** Logs which account answered once the walk chose it, as nothing else tells of a switch the user is not to notice. */
-static int log_account(step_walk *walk) {
-    const char *account = routing_walk_account(walk);
+/** Logs which account answered, as nothing else tells the user whose limit a request used up. */
+static int log_account(step_walk *walk, const cJSON *report) {
+    const char *account = routing_reported_account(report);
     return account == NULL || routing_walk_log(walk, "info", "%s served %s on its account %s",
                                                routing_walk_provider(walk, walk->index), routing_walk_asked_for(walk), account);
 }
 
 /** @implNote A fallback serving is always logged: the user asked for one model and is answered by another. */
-static cJSON *served(step_walk *walk, cJSON *step) {
-    if (!(walk->index > 0 ? announce_fallback(walk) : announce_change(walk)) || !log_account(walk)) {
+static cJSON *served(step_walk *walk, const cJSON *report, cJSON *step) {
+    if (!(walk->index > 0 ? announce_fallback(walk) : announce_change(walk)) || !log_account(walk, report)) {
         cJSON_Delete(step);
         return NULL;
     }
@@ -258,8 +258,7 @@ static cJSON *served(step_walk *walk, cJSON *step) {
 
 static spisor_status read_served(step_walk *walk, const cJSON *providers, const cJSON *report, service_reply *reply) {
     (void)providers;
-    (void)report;
-    return service_answer(served(walk, routing_kind_step("done")), reply);
+    return service_answer(served(walk, report, routing_kind_step("done")), reply);
 }
 
 static const char *message_of(const cJSON *report) {
@@ -302,29 +301,29 @@ static cJSON *stream_failed_before_bytes(step_walk *walk, const cJSON *providers
     return next_entry(walk, providers, walk->index + 1);
 }
 
-static cJSON *stream_failed_after_bytes(step_walk *walk, const char *message) {
+static cJSON *stream_failed_after_bytes(step_walk *walk, const cJSON *report, const char *message) {
     if (!routing_walk_log(walk, "warn", "a stream failed after its first event: %s", message)) {
         return NULL;
     }
-    return served(walk, routing_end_stream_step(message));
+    return served(walk, report, routing_end_stream_step(message));
 }
 
 static spisor_status read_stream_failed(step_walk *walk, const cJSON *providers, const cJSON *report,
                                         service_reply *reply) {
     const char *message = message_of(report);
     cJSON *answer = cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(report, "afterBytes"))
-                        ? stream_failed_after_bytes(walk, message)
+                        ? stream_failed_after_bytes(walk, report, message)
                         : stream_failed_before_bytes(walk, providers, message);
     return service_answer(answer, reply);
 }
 
 static void remember_entry_limit(step_walk *walk, const cJSON *headers, const cJSON *outcome) {
     const cJSON *reset_at = cJSON_GetObjectItemCaseSensitive(outcome, "resetAt");
-    routing_walk_remember_limit(walk, headers, reset_at == NULL ? 0 : reset_at->valuedouble);
-    walk->is_entry_limited = 1;
+    routing_walk_remember_entry_limit(walk, headers, reset_at == NULL ? 0 : reset_at->valuedouble);
 }
 
 static cJSON *fall_from_limited(step_walk *walk, const cJSON *providers) {
+    routing_walk_remember_limit(walk, walk->entry_limited_headers, walk->entry_limited_reset_at);
     if (!routing_walk_log(walk, "warn", "%s is rate limited, %s %s",
                           routing_walk_model(walk, walk->index), what_follows(walk), walk->requested)) {
         return NULL;
@@ -394,8 +393,16 @@ static int is_key_refused(int status) {
 }
 
 /** Tells the user, whom nothing else tells once another model answers, that a key they gave is refused. */
-static int announce_refused_key(step_walk *walk) {
-    return routing_walk_notice(walk, "key_refused", TOLD_KEY_START "%s" TOLD_KEY_END, routing_walk_model(walk, walk->index));
+static int announce_refused_key(step_walk *walk, const char *account) {
+    const char *model = routing_walk_model(walk, walk->index);
+    return account == NULL ? routing_walk_notice(walk, "key_refused", TOLD_KEY_START "%s" TOLD_KEY_END, model)
+                           : routing_walk_notice(walk, "key_refused", TOLD_KEY_START "%s (account %s)" TOLD_KEY_END, model, account);
+}
+
+/** The account that failed last, NULL when its provider named none. */
+static const char *failed_account(const step_walk *walk) {
+    const char *asked = routing_walk_account(walk);
+    return asked == NULL ? walk->picked_account : asked;
 }
 
 /**
@@ -443,10 +450,20 @@ static cJSON *fall_from_provider(step_walk *walk, const cJSON *providers, int st
     if (!routing_walk_remember_failure(walk, failure) ||
         !routing_walk_log(walk, "warn", "%s for %s, so the next chain entry serves %s", walk->failure,
                           routing_walk_model(walk, walk->index), walk->requested) ||
-        (is_key_refused(status) && !announce_refused_key(walk))) {
+        (is_key_refused(status) && !announce_refused_key(walk, failed_account(walk)))) {
         return NULL;
     }
     return next_entry(walk, providers, walk->index + 1);
+}
+
+/** Tells of a refused key that the limit of another account would hide; 0 when memory runs out. */
+static int tell_of_last_account(step_walk *walk, const cJSON *providers, int status) {
+    if (!is_key_refused(status)) {
+        return 1;
+    }
+    return routing_walk_log(walk, "warn", "%s's account %s answered %d for %s", routing_walk_provider(walk, walk->index),
+                            failed_account(walk), status, routing_walk_model(walk, walk->index)) &&
+           (!does_any_follow(walk, providers) || announce_refused_key(walk, failed_account(walk)));
 }
 
 /**
@@ -454,13 +471,14 @@ static cJSON *fall_from_provider(step_walk *walk, const cJSON *providers, int st
  *
  * @implNote What the request itself is at fault for would fail anywhere, and with nobody left the provider's own words say
  * most. One that no longer offers the model leaves the user's map to be read over what is offered now. An entry with a limited
- * account counts as limited whatever the last one said of itself, since that one answers again by itself.
+ * account counts as limited when the last one asked failed for itself too, since the limit ends by itself; a vendor that is
+ * down for a moment is no limit of hours.
  */
 static cJSON *entry_failed(step_walk *walk, const cJSON *providers, const cJSON *report) {
     int status = (int)cJSON_GetObjectItemCaseSensitive(report, "status")->valuedouble;
     walk->failed = NULL;
-    if (walk->is_entry_limited && gives_way(status)) {
-        return fall_from_limited(walk, providers);
+    if (walk->entry_limited_headers != NULL && routing_is_account_fault(status)) {
+        return tell_of_last_account(walk, providers, status) ? fall_from_limited(walk, providers) : NULL;
     }
     if (gives_way(status) && does_any_follow(walk, providers)) {
         return fall_from_provider(walk, providers, status);
@@ -479,11 +497,12 @@ static cJSON *entry_failed(step_walk *walk, const cJSON *providers, const cJSON 
 }
 
 /** Calls the account the walk moved to, logging what the one before answered. */
-static cJSON *call_next_account(step_walk *walk, const char *failed_account, int status) {
+static cJSON *call_next_account(step_walk *walk, const char *failed_one, int status) {
     walk->failed = NULL;
     return routing_walk_log(walk, "warn", "%s's account %s answered %d for %s, so its account %s is asked",
-                            routing_walk_provider(walk, walk->index), failed_account, status,
-                            routing_walk_model(walk, walk->index), routing_walk_account(walk))
+                            routing_walk_provider(walk, walk->index), failed_one, status,
+                            routing_walk_model(walk, walk->index), routing_walk_account(walk)) &&
+                   (!is_key_refused(status) || announce_refused_key(walk, failed_one))
                ? routing_answer_of(walk, routing_call_provider_step(walk), 1)
                : NULL;
 }
