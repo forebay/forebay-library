@@ -428,6 +428,7 @@ static void print_routing_layouts(void) {
     FIELD(forebay_arrival_argument, headers);
     FIELD(forebay_arrival_argument, header_count);
     FIELD(forebay_arrival_argument, port);
+    FIELD(forebay_arrival_argument, secret);
     SIZE(forebay_arrival_argument);
     FIELD(forebay_arrival_answer, size);
     FIELD(forebay_arrival_answer, kind);
@@ -437,6 +438,9 @@ static void print_routing_layouts(void) {
     FIELD(forebay_arrival_answer, reply_kind);
     FIELD(forebay_arrival_answer, message);
     FIELD(forebay_arrival_answer, storage);
+    FIELD(forebay_arrival_answer, path);
+    FIELD(forebay_arrival_answer, is_stranger);
+    FIELD(forebay_arrival_answer, notice);
     SIZE(forebay_arrival_answer);
     FIELD(forebay_port_failure, size);
     FIELD(forebay_port_failure, in_use);

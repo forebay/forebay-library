@@ -42,6 +42,7 @@ int told_line_is(const char *text, size_t length, const char *line_break) {
     while (ends_with(text, length, line_break)) {
         length -= strlen(line_break);
     }
-    return is_line_of(text, length, TOLD_LOGIN_START, TOLD_LOGIN_END, line_break) ||
+    return (length == strlen(TOLD_STRANGER) && begins_with(text, length, TOLD_STRANGER)) ||
+           is_line_of(text, length, TOLD_LOGIN_START, TOLD_LOGIN_END, line_break) ||
            is_line_of(text, length, TOLD_KEY_START, TOLD_KEY_END, line_break);
 }

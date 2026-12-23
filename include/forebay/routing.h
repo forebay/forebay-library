@@ -742,13 +742,18 @@ typedef struct forebay_reply_headers_answer {
     void *storage;
 } forebay_reply_headers_answer;
 
-/** A request as it arrives at the proxy listening on `port`, from 1 to 65535. First shape ends at `port`. */
+/**
+ * A request as it arrives at the proxy listening on `port`, from 1 to 65535. With `secret` the path has to begin with it as
+ * its first part, which the address the proxy's own application was handed does; NULL asks for none. First shape ends at
+ * `port`.
+ */
 typedef struct forebay_arrival_argument {
     uint32_t size;
     const char *path;
     const forebay_pair *headers;
     size_t header_count;
     uint32_t port;
+    const char *secret;
 } forebay_arrival_argument;
 
 /** What an arrival is. Append-only: a published value keeps its number. */
@@ -759,8 +764,10 @@ typedef enum forebay_arrival_kind {
 } forebay_arrival_kind;
 
 /**
- * Route carries nothing; health a `status`, and a `content_type` and `body` that are static text; refuse a reply of
- * `reply_kind`, `status` and `message`. First shape ends at `storage`.
+ * Route carries the `path` to read in place of the one that arrived, without the secret; health a `status`, and a
+ * `content_type` and `body` that are static text; refuse a reply of `reply_kind`, `status` and `message`, and `is_stranger` 1
+ * with a `notice` when the secret was missing or another. No answer holds the secret or anything of the path refused, and a
+ * host logs neither. First shape ends at `storage`.
  */
 typedef struct forebay_arrival_answer {
     uint32_t size;
@@ -773,6 +780,10 @@ typedef struct forebay_arrival_answer {
     uint32_t reply_kind;
     const char *message;
     void *storage;
+    const char *path;
+    uint32_t is_stranger;
+    /** What a host may tell the user, once, as FOREBAY_NOTICE_KEY_REFUSED; static text. */
+    const char *notice;
 } forebay_arrival_answer;
 
 /**
