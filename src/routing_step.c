@@ -15,6 +15,7 @@
 #include "routing_step_output.h"
 #include "told_line.h"
 
+#define LONGEST_WAIT_MILLISECONDS 5000
 #define BAD_REQUEST 400
 #define BAD_GATEWAY 502
 #define SERVICE_UNAVAILABLE 503
@@ -399,12 +400,6 @@ static int announce_refused_key(step_walk *walk, const char *account) {
                            : routing_walk_notice(walk, "key_refused", TOLD_KEY_START "%s (account %s)" TOLD_KEY_END, model, account);
 }
 
-/** The account that failed last, NULL when its provider named none. */
-static const char *failed_account(const step_walk *walk) {
-    const char *asked = routing_walk_account(walk);
-    return asked == NULL ? walk->picked_account : asked;
-}
-
 /**
  * Ends the request that a provider's 401 or 403 leaves to nobody, `message` freed, NULL when memory ran out.
  *
@@ -450,7 +445,7 @@ static cJSON *fall_from_provider(step_walk *walk, const cJSON *providers, int st
     if (!routing_walk_remember_failure(walk, failure) ||
         !routing_walk_log(walk, "warn", "%s for %s, so the next chain entry serves %s", walk->failure,
                           routing_walk_model(walk, walk->index), walk->requested) ||
-        (is_key_refused(status) && !announce_refused_key(walk, failed_account(walk)))) {
+        (is_key_refused(status) && !announce_refused_key(walk, routing_failed_account(walk)))) {
         return NULL;
     }
     return next_entry(walk, providers, walk->index + 1);
@@ -462,8 +457,8 @@ static int tell_of_last_account(step_walk *walk, const cJSON *providers, int sta
         return 1;
     }
     return routing_walk_log(walk, "warn", "%s's account %s answered %d for %s", routing_walk_provider(walk, walk->index),
-                            failed_account(walk), status, routing_walk_model(walk, walk->index)) &&
-           (!does_any_follow(walk, providers) || announce_refused_key(walk, failed_account(walk)));
+                            routing_failed_account(walk), status, routing_walk_model(walk, walk->index)) &&
+           (!does_any_follow(walk, providers) || announce_refused_key(walk, routing_failed_account(walk)));
 }
 
 /**
@@ -507,13 +502,44 @@ static cJSON *call_next_account(step_walk *walk, const char *failed_one, int sta
                : NULL;
 }
 
+/** How long to wait before the entry is asked again rather than another account or model, 0 for not at all. */
+static double short_wait(const step_walk *walk, const cJSON *report, const cJSON *outcome) {
+    const cJSON *reset_at = cJSON_GetObjectItemCaseSensitive(outcome, "resetAt");
+    int may_wait = cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(outcome, "rateLimited")) && !walk->has_waited &&
+                   !walk->is_taken_out && reset_at != NULL;
+    double wait = may_wait ? reset_at->valuedouble - cJSON_GetObjectItemCaseSensitive(report, "now")->valuedouble : 0;
+    return wait > 0 && wait <= LONGEST_WAIT_MILLISECONDS ? wait : 0;
+}
+
+/**
+ * Asks the entry again on the same account once its limit is over.
+ *
+ * @implNote Any other account or model has the whole conversation to read anew, which costs the user more than the moment.
+ */
+static cJSON *ask_again_after(step_walk *walk, const char *account, double wait) {
+    walk->has_waited = 1;
+    walk->picked_account = walk->accounts == NULL ? account : walk->picked_account;
+    int is_logged = routing_walk_log(walk, "info", "%s limits %s for %.0f ms, which is waited out",
+                                     routing_walk_provider(walk, walk->index), routing_walk_model(walk, walk->index), wait);
+    cJSON *step = is_logged ? routing_call_provider_step(walk) : NULL;
+    if (step != NULL && cJSON_AddNumberToObject(step, "wait", wait) == NULL) {
+        cJSON_Delete(step);
+        step = NULL;
+    }
+    return routing_answer_of(walk, step, 1);
+}
+
 static cJSON *provider_failed(step_walk *walk, const cJSON *providers, const cJSON *report, const cJSON *outcome) {
     int status = (int)cJSON_GetObjectItemCaseSensitive(report, "status")->valuedouble;
     const char *asked = walk->accounts == NULL ? routing_reported_account(report) : routing_walk_account(walk);
+    double wait = short_wait(walk, report, outcome);
+    if (wait > 0) {
+        return ask_again_after(walk, asked, wait);
+    }
     if (cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(outcome, "rateLimited"))) {
         remember_entry_limit(walk, cJSON_GetObjectItemCaseSensitive(report, "headers"), outcome);
     }
-    if (asked == NULL || !routing_is_account_fault(status)) {
+    if (asked == NULL || walk->is_taken_out || !routing_is_account_fault(status)) {
         return entry_failed(walk, providers, report);
     }
     if (walk->accounts == NULL) {
@@ -528,7 +554,7 @@ static spisor_status read_accounts(step_walk *walk, const cJSON *providers, cons
     const cJSON *failed = walk->failed;
     int status = (int)cJSON_GetObjectItemCaseSensitive(failed, "status")->valuedouble;
     routing_walk_take_accounts(walk, cJSON_GetObjectItemCaseSensitive(report, "accounts"));
-    return service_answer(routing_walk_next_account(walk) ? call_next_account(walk, walk->picked_account, status)
+    return service_answer(!walk->is_taken_out && routing_walk_next_account(walk) ? call_next_account(walk, walk->picked_account, status)
                                                           : entry_failed(walk, providers, failed),
                           reply);
 }
@@ -585,6 +611,16 @@ static int take_outputs(cJSON *chain, const service_call *call, int maps_own_log
                                       cJSON_GetObjectItemCaseSensitive(call->argument, "profile"), maps_own_login);
 }
 
+static int holds_target(const cJSON *chain, const cJSON *target) {
+    const cJSON *entry = NULL;
+    cJSON_ArrayForEach(entry, chain) {
+        if (routing_walk_is_same_target(entry, target)) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
 static int is_same_chain(const cJSON *chain, const cJSON *other) {
     const cJSON *entry = chain->child;
     const cJSON *beside = other->child;
@@ -623,6 +659,7 @@ static spisor_status follow_map(step_walk *walk, const service_call *call, cJSON
     }
     cJSON *chain = cJSON_GetObjectItemCaseSensitive(resolution, "chain");
     if (!is_same_chain(walk->chain, chain)) {
+        walk->is_taken_out = !holds_target(chain, cJSON_GetArrayItem(walk->chain, walk->index));
         *followed = take_outputs(chain, call, routing_session_maps_own_login(&session)) ? chain_after_the_asked(walk, chain) : NULL;
         status = *followed == NULL ? service_out_of_memory(reply) : SPISOR_OK;
         walk->chain = *followed;

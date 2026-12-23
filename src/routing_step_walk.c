@@ -167,6 +167,7 @@ int routing_walk_read(const cJSON *json, step_walk *walk) {
     walk->is_count = cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(json, "isCount"));
     walk->is_refreshed = cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(json, "isRefreshed"));
     walk->interface_command = cJSON_GetObjectItemCaseSensitive(json, "interfaceCommand")->valuestring;
+    walk->has_waited = cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(json, "hasWaited"));
     walk->picked_account = cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(json, "pickedAccount"));
     walk->accounts = cJSON_GetObjectItemCaseSensitive(json, "accounts");
     walk->account_index = (int)cJSON_GetObjectItemCaseSensitive(json, "accountIndex")->valuedouble;

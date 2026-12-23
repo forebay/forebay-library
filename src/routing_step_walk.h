@@ -20,7 +20,8 @@
  * `picked_account` is the account its provider chose and failed on, NULL for none, `accounts` those it listed since, NULL before
  * it was asked, `account_index` the one of them that was called, -1 for none, `failed` the report that stands when no other
  * account is left, set only while the accounts are asked for, and `entry_limited_headers` and `entry_limited_reset_at` the limit of
- * its account that answers again first, as the walk keeps that of its entries, which it is only once the entry counts as limited. The borrowed members point into the call being answered.
+ * its account that answers again first, as the walk keeps that of its entries, which it is only once the entry counts as limited. `has_waited` is whether a short limit was
+ * waited out for this request, and `is_taken_out` whether the user took the entry out of the map while it was asked. The borrowed members point into the call being answered.
  */
 typedef struct step_walk {
     const char *requested;
@@ -50,6 +51,8 @@ typedef struct step_walk {
     const cJSON *failed;
     const cJSON *entry_limited_headers;
     double entry_limited_reset_at;
+    int has_waited;
+    int is_taken_out;
     cJSON *log;
     cJSON *notices;
 } step_walk;
