@@ -21,7 +21,8 @@ int anthropic_mark_frame(cJSON *data);
 
 /**
  * Takes the marks off a request read from a client, and with them the thinking the own service signed, which no other
- * can read, and the lines that told the user something (told_line.h), which are no model's words; 0 when memory runs out.
+ * can read, and the lines that told the user something (told_line.h), which are no model's words. A
+ * message left with nothing goes too, as a provider may refuse an empty one; 0 when memory runs out.
  */
 int anthropic_take_marks_off(cJSON *request);
 

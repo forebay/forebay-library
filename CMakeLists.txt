@@ -124,6 +124,7 @@ add_library(forebay_objects OBJECT
     src/service_support.c
     src/sse_frames.c
     src/stop_reason_map.c
+    src/told_line.c
     src/usage_map.c
     src/wire_body.c
     src/wire_read.c

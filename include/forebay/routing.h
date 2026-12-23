@@ -302,9 +302,10 @@ typedef struct forebay_session_plan {
  * tells whether the application sent a login of its own and which it keeps nowhere; `now`, epoch milliseconds; `rest_until`,
  * when `has_rest_until` is 1, the time an answer to a step for the same model gave last; and, for
  * FOREBAY_OPERATION_OTHER_PROMPT, the `models` the request names, each once, and whether it came with a body. For a login the
- * service refuses, `refused_at` is when a step last answered `is_login_refused`, 0 for never or since an answer that was
- * none, `is_refused_login` whether that was the login this request came with, and `sign_in` what the user does in the
- * application to sign in again, as `type /login`. First shape ends at `sign_in`.
+ * service refuses, `refused_at` is when a step last answered `is_login_refused` to this login, or to another one in the
+ * same window, which this one may have renewed, 0 for never or since the window had an answer that was none,
+ * `is_refused_login` whether it was this login, and `sign_in` what the user does in the application to sign in again, as
+ * `type /login`, in one line and without the end of a sentence in it. First shape ends at `sign_in`.
  */
 typedef struct forebay_own_service {
     uint32_t size;

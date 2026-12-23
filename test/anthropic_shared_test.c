@@ -23,7 +23,10 @@
 
 #define USER "{\"role\":\"user\",\"content\":\"hi\"}"
 #define SAID "{\"type\":\"text\",\"text\":\"so\"}"
-#define TOLD "{\"type\":\"text\",\"text\":\"forebay: Your own login was refused, so another model answers.\\n\\n\"}"
+#define TOLD_AS(sign_in, end)                                                                                                  \
+    "{\"type\":\"text\",\"text\":\"forebay: Your own login was refused, so another model answers until you sign in again: " sign_in end \
+    "\"}"
+#define TOLD TOLD_AS("type /login.", "\\n\\n")
 #define SIGNED "{\"type\":\"thinking\",\"thinking\":\"own\",\"signature\":\"EqQB\"}"
 #define UNSIGNED "{\"type\":\"thinking\",\"thinking\":\"other\"}"
 #define EMPTY "{\"type\":\"thinking\",\"thinking\":\"other\",\"signature\":\"\"}"
@@ -69,6 +72,8 @@ static void foreign_thinking_goes_and_every_other_byte_stays(void) {
     expect_cut(BODY(USER "," ASSISTANT(SAID "," MARKED "," SAID) "," USER), BODY(USER "," ASSISTANT(SAID "," SAID) "," USER),
                "between, marked");
     expect_cut(BODY(USER "," ASSISTANT(TOLD "," MARKED "," SAID) "," USER), BODY(USER "," ASSISTANT(SAID) "," USER), "the line for the user");
+    expect_cut(BODY(USER "," ASSISTANT(TOLD_AS("run app.exe login.", "") "," SAID) "," USER), BODY(USER "," ASSISTANT(SAID) "," USER),
+               "the line with another way to sign in, its end taken off by the client");
     expect_cut(BODY(USER "," ASSISTANT(MARKED "," MARKED_DATA "," UNSIGNED "," SAID "," EMPTY "," MARKED) "," USER),
                BODY(USER "," ASSISTANT(SAID) "," USER), "several at both ends");
     expect_cut(BODY(USER "," ASSISTANT(SIGNED "," SAID) "," USER "," ASSISTANT(MARKED "," SAID) "," USER),
@@ -156,6 +161,50 @@ static void a_deep_or_a_large_body_is_read_through(void) {
     expect_cut(large, expected, "forty megabytes");
     free(expected);
     free(large);
+}
+
+/** Expects the conversation a provider is handed to hold as many messages as `expected`, of which the first of the assistant has `blocks`. */
+static void expect_handed_on(const char *body, size_t expected, size_t blocks, const char *label) {
+    forebay_anthropic_body_argument argument = SPISOR_INIT(forebay_anthropic_body_argument);
+    forebay_anthropic_request_answer read = SPISOR_INIT(forebay_anthropic_request_answer);
+    argument.bytes = (const uint8_t *)body;
+    argument.length = strlen(body);
+    argument.shares_conversation = 1;
+    if (anthropic()->decode_request(NULL, &argument, &read, NULL) != SPISOR_OK || read.request == NULL) {
+        support_fail(label, "not read");
+    } else {
+        size_t held = 0;
+        for (size_t index = read.request->message_count; index > 0; index--) {
+            const forebay_ir_message *message = &read.request->messages[index - 1];
+            held = strcmp(message->role, "assistant") == 0 ? message->content_count : held;
+        }
+        if (read.request->message_count != expected || held != blocks) {
+            support_failf(label, "%d messages and %d blocks", (int)read.request->message_count, (int)held);
+        }
+    }
+    anthropic()->release_request(NULL, &read);
+}
+
+static void a_provider_is_handed_no_message_the_cut_emptied(void) {
+    expect_handed_on(BODY(USER "," ASSISTANT(TOLD) "," USER), 2, 0, "the line alone, its answer broken off");
+    expect_handed_on(BODY(USER "," ASSISTANT(TOLD) "," ASSISTANT(SIGNED) "," USER "," ASSISTANT(SAID)), 3, 1, "two in a row, the service's thinking alone");
+    expect_handed_on(BODY(USER "," ASSISTANT(TOLD "," SAID) "," USER), 3, 1, "the line before an answer");
+    expect_handed_on(BODY(USER "," ASSISTANT("") "," USER), 3, 0, "one the client sent empty");
+}
+
+/** A model's answer that begins as the line does, or holds all of it, is no line for the user. */
+static void an_answer_that_only_begins_as_the_line_stays(void) {
+    static const char *const BODIES[] = {
+        BODY(USER "," ASSISTANT("{\"type\":\"text\",\"text\":\"forebay: Your own login was refused is what forebay writes.\"}") "," USER),
+        BODY(USER "," ASSISTANT(TOLD_AS("type /login.", " That is what forebay writes.")) "," USER),
+        BODY(USER "," ASSISTANT(TOLD_AS("type /login.", "\\n\\nThat is what forebay writes.")) "," USER),
+        BODY(USER "," ASSISTANT(TOLD_AS("", "")) "," USER),
+        BODY(USER "," ASSISTANT(TOLD_AS("type /login", "")) "," USER),
+    };
+    for (size_t index = 0; index < sizeof BODIES / sizeof *BODIES; index++) {
+        expect_kept(BODIES[index], "to the own service");
+        expect_handed_on(BODIES[index], 3, 1, "to a provider");
+    }
 }
 
 /** A response of a provider as the client gets it, then as decode_request and own_service_body give it on. */
@@ -279,6 +328,8 @@ int main(void) {
     what_only_looks_foreign_stays();
     a_body_not_read_for_sure_stays_whole();
     a_deep_or_a_large_body_is_read_through();
+    a_provider_is_handed_no_message_the_cut_emptied();
+    an_answer_that_only_begins_as_the_line_stays();
     a_providers_answer_goes_out_marked_and_comes_back_as_it_was();
     a_stream_is_marked_as_a_whole_answer_is();
     a_prompt_names_its_models();

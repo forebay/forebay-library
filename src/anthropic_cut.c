@@ -92,11 +92,10 @@ static int is_marked(const body_cuts *cuts, json_span text) {
            memcmp(cuts->bytes + text.start + 1, ANTHROPIC_SIGNATURE_MARK, length) == 0;
 }
 
-/** Whether the text begins as the line does that tells the user something before a model's answer. */
+/** Whether the text, its quotes included, is the line that tells the user something before a model's answer. */
 static int is_told_line(const body_cuts *cuts, json_span text) {
-    size_t length = strlen(TOLD_LINE_START);
-    return is_kind(cuts, text, '"') && text.end - text.start > length + 1 &&
-           memcmp(cuts->bytes + text.start + 1, TOLD_LINE_START, length) == 0;
+    return is_kind(cuts, text, '"') &&
+           told_line_is((const char *)cuts->bytes + text.start + 1, text.end - text.start - 2, "\\n");
 }
 
 /**

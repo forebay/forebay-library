@@ -285,7 +285,7 @@ static cJSON *fall_from_own(step_walk *walk, const cJSON *providers, const cJSON
 /** Tells the user, whom nothing else tells, that the login they put in the chain is refused. */
 static int announce_refusal(step_walk *walk) {
     return routing_walk_notice(walk, "login_refused",
-                               TOLD_LINE_START ", so another model answers until you sign in again: %s.",
+                               TOLD_LINE_START "%s" TOLD_LINE_END,
                                cJSON_GetObjectItemCaseSensitive(walk->own, "signIn")->valuestring);
 }
 

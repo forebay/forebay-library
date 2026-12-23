@@ -149,12 +149,19 @@ static const char *seal_of(const cJSON *block) {
 
 /** Whether the block is a line that told the user something before the answer of an assistant's message. */
 static int is_told_line(const cJSON *message, const cJSON *block) {
-    return is_of_role(message, "assistant") && is_of_type(block, "text") && begins_with(text_of(block, "text"), TOLD_LINE_START);
+    const char *text = text_of(block, "text");
+    return is_of_role(message, "assistant") && is_of_type(block, "text") && text != NULL && told_line_is(text, strlen(text), "\n");
+}
+
+/** The blocks of the message, NULL for none or for a text in their place. */
+static cJSON *first_block_of(const cJSON *message) {
+    const cJSON *content = cJSON_GetObjectItemCaseSensitive(message, "content");
+    return cJSON_IsArray(content) ? content->child : NULL;
 }
 
 static int take_marks_off_message(const cJSON *message) {
     cJSON *content = cJSON_GetObjectItemCaseSensitive(message, "content");
-    cJSON *block = cJSON_IsArray(content) ? content->child : NULL;
+    cJSON *block = first_block_of(message);
     while (block != NULL) {
         cJSON *next = block->next;
         const char *seal = seal_of(block);
@@ -170,11 +177,18 @@ static int take_marks_off_message(const cJSON *message) {
 }
 
 int anthropic_take_marks_off(cJSON *request) {
-    cJSON *message = NULL;
-    cJSON_ArrayForEach(message, cJSON_GetObjectItemCaseSensitive(request, "messages")) {
+    cJSON *messages = cJSON_GetObjectItemCaseSensitive(request, "messages");
+    cJSON *message = cJSON_IsArray(messages) ? messages->child : NULL;
+    while (message != NULL) {
+        cJSON *next = message->next;
+        int had_blocks = first_block_of(message) != NULL;
         if (!take_marks_off_message(message)) {
             return 0;
         }
+        if (had_blocks && first_block_of(message) == NULL) {
+            cJSON_Delete(cJSON_DetachItemViaPointer(messages, message));
+        }
+        message = next;
     }
     return 1;
 }
