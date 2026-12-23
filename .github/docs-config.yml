@@ -1,2 +1,7 @@
 kind: generic
-description: C libraries for the forebay AI-proxy ecosystem, starting with app detection.
+description: "The C library behind forebay's proxies: it decides which AI provider answers a request, and converts between their formats."
+sections:
+  - title
+  - description
+  - content
+  - license-badge
