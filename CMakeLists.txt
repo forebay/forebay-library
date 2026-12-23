@@ -122,6 +122,7 @@ add_library(forebay_objects OBJECT
     src/routing_support.c
     src/routing_tiers.c
     src/routing_upstream.c
+    src/routing_vendor_reason.c
     src/service_support.c
     src/sse_frames.c
     src/stop_reason_map.c

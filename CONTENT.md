@@ -116,7 +116,9 @@ limited, carrying the headers and the reset of the entry that answers again firs
 before its first byte, a thrown call or a rate-limited failure falls to the next entry, and so does, while a later entry can
 answer, a provider's 401, 402, 403, 410, 502, 503, 504 or 529: a refused key, a paused endpoint, a model that went. A 400 or
 a 500 stays the client's. A refused key is told in the notice `key_refused`, and with nobody behind it is a 503 that says so,
-never the provider's 401: a client that sent a login of its own would take that one for refused and renew it. A 410 with nobody behind it answers refresh
+never the provider's 401: a client that sent a login of its own would take that one for refused and renew it. **A 401 is a refused key
+and a 403 a refused request**, as often a model, a region or a text the account may not have: with nobody behind it that is a 503
+too, which gives the reason in the vendor's own words, and no key is called refused. A 410 with nobody behind it answers refresh
 models once, which the host has the catalog know of first (`MODEL_GONE`), so the user's map heals to what is offered now.
 **A request goes on along the map as it is after each target, and asks no target twice.** The host reads the catalog again once
 one failed and hands every later step the map, so what the user took out meanwhile, their own login above all, gets nothing,

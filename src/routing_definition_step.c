@@ -8,6 +8,7 @@
 #include "routing_definition.h"
 #include "routing_own_service.h"
 #include "routing_step.h"
+#include "routing_vendor_reason.h"
 #include "spisor/allocation.h"
 
 #define STEP_SHAPE SPISOR_SHAPE_THROUGH(forebay_step_argument, report)
@@ -21,6 +22,8 @@
 #define STEP_NOTICES_SHAPE SPISOR_SHAPE_THROUGH(forebay_step_answer, notice_count)
 #define STEP_OWN_SHAPE SPISOR_SHAPE_THROUGH(forebay_step_answer, closes_connection)
 #define REPORT_SHAPE SPISOR_SHAPE_THROUGH(forebay_report, now)
+
+#define REFUSED_REQUEST 403
 
 struct forebay_walk {
     cJSON *tree;
@@ -275,12 +278,27 @@ static cJSON *first_step_json(const forebay_step_argument *argument) {
     return call;
 }
 
+/**
+ * Adds the `message` of a throw or a broken stream, or the `reason` a refused request's body gives; 0 when memory runs out.
+ *
+ * @implNote A walk is copied at every step, so of a body only what is told goes along.
+ */
+static int add_message(cJSON *json, const forebay_report *report) {
+    if (report->kind != FOREBAY_REPORT_FAILURE) {
+        return report->message == NULL || cJSON_AddStringToObject(json, "message", report->message) != NULL;
+    }
+    char *reason = report->status == REFUSED_REQUEST ? routing_vendor_reason(report->message) : NULL;
+    int added = reason == NULL || cJSON_AddStringToObject(json, "reason", reason) != NULL;
+    spisor_memory_release(reason);
+    return added;
+}
+
 static cJSON *report_json(const forebay_report *report) {
     static const char *const kinds[] = {"response", "streamed", "streamFailed", "thrown", "failure", "unasked"};
     cJSON *json = cJSON_CreateObject();
     if (json == NULL || cJSON_AddStringToObject(json, "kind", kinds[report->kind - FOREBAY_REPORT_RESPONSE]) == NULL ||
         cJSON_AddBoolToObject(json, "afterBytes", report->after_bytes != 0) == NULL ||
-        (report->message != NULL && cJSON_AddStringToObject(json, "message", report->message) == NULL) ||
+        !add_message(json, report) ||
         cJSON_AddNumberToObject(json, "status", report->status) == NULL ||
         !routing_add_json(json, "headers", routing_pairs_json(report->headers, report->header_count)) ||
         (report->has_retry_after &&

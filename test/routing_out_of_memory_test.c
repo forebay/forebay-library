@@ -349,6 +349,10 @@ static void every_failure_of_a_waiting_failure(const forebay_walk *walk, allocat
     every_failure_of_step(&later, FOREBAY_STEP_REPLY, "later step, a failure naming its wait", mode);
     report.status = 401;
     every_failure_of_step(&later, FOREBAY_STEP_CALL_PROVIDER, "later step, a refused key", mode);
+    report.status = 403;
+    report.message = "{\"error\":{\"message\":\"not in your region\"}}";
+    later.provider_count = 1;
+    every_failure_of_step(&later, FOREBAY_STEP_REPLY, "later step, a refused request and nobody left", mode);
 }
 
 /**

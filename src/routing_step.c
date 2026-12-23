@@ -373,8 +373,9 @@ static int does_any_follow(const step_walk *walk, const cJSON *providers) {
     return 0;
 }
 
+/** @implNote Not at a 403, which refuses the request: a provider whose vendor names the key there answers 401 for it. */
 static int is_key_refused(int status) {
-    return status == ROUTING_LOGIN_REFUSED || status == FORBIDDEN;
+    return status == ROUTING_LOGIN_REFUSED;
 }
 
 /** Tells the user, whom nothing else tells once another model answers, that a key they gave is refused. */
@@ -383,22 +384,38 @@ static int announce_refused_key(step_walk *walk) {
 }
 
 /**
- * Ends the request that a refused key leaves to nobody.
+ * Ends the request that a provider's 401 or 403 leaves to nobody, `message` freed, NULL when memory ran out.
  *
  * @implNote Never with the provider's 401 or 403: an application that sent a login of its own takes that one for refused, and
  * renews it and asks the user to sign in again over another vendor's key.
  */
-static cJSON *refuse_for_key(step_walk *walk, int status) {
-    const char *provider = routing_walk_provider(walk, walk->index);
-    const char *model = routing_walk_model(walk, walk->index);
-    char *message = routing_formatted("%s answered %d for %s, so its key is refused and nothing serves %s: set a new key in the "
-                                      "interface, which %s opens, then " ROUTING_SEND_AGAIN,
-                                      provider, status, model, walk->requested, walk->interface_command);
+static cJSON *refuse_unanswered(step_walk *walk, int status, char *message) {
     int is_logged = message != NULL && routing_walk_log(walk, "warn", "%s answered %d for %s, and nobody is left to serve %s",
-                                                        provider, status, model, walk->requested);
+                                                        routing_walk_provider(walk, walk->index), status,
+                                                        routing_walk_model(walk, walk->index), walk->requested);
     cJSON *step = is_logged ? routing_final_reply_step("apiError", SERVICE_UNAVAILABLE, message) : NULL;
     spisor_memory_release(message);
     return routing_answer_of(walk, step, 0);
+}
+
+static cJSON *refuse_for_key(step_walk *walk) {
+    const char *provider = routing_walk_provider(walk, walk->index);
+    const char *model = routing_walk_model(walk, walk->index);
+    return refuse_unanswered(walk, ROUTING_LOGIN_REFUSED,
+                             routing_formatted("%s answered %d for %s, so its key is refused and nothing serves %s: set a new key in "
+                                               "the interface, which %s opens, then " ROUTING_SEND_AGAIN,
+                                               provider, ROUTING_LOGIN_REFUSED, model, walk->requested, walk->interface_command));
+}
+
+/** Ends the request that a provider refused itself and nobody else serves, in the vendor's words when it gave any. */
+static cJSON *refuse_for_request(step_walk *walk, const cJSON *report) {
+    const char *reason = cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(report, "reason"));
+    return refuse_unanswered(walk, FORBIDDEN,
+                             routing_formatted("%s refused the request for %s with %d and nothing else serves %s: map the model to "
+                                               "another target in the interface, which %s opens, then " ROUTING_SEND_AGAIN "%s%s",
+                                               routing_walk_provider(walk, walk->index), routing_walk_model(walk, walk->index),
+                                               FORBIDDEN, walk->requested, walk->interface_command,
+                                               reason == NULL ? "" : ". It said: ", reason == NULL ? "" : reason));
 }
 
 /** Whether a later entry may answer for a provider that answered `status`; one that no longer offers the model never will. */
@@ -430,7 +447,10 @@ static cJSON *provider_failed(step_walk *walk, const cJSON *providers, const cJS
         return fall_from_provider(walk, providers, status);
     }
     if (is_key_refused(status)) {
-        return refuse_for_key(walk, status);
+        return refuse_for_key(walk);
+    }
+    if (status == FORBIDDEN) {
+        return refuse_for_request(walk, report);
     }
     if (status == GONE && !walk->is_refreshed) {
         walk->gone = report;

@@ -994,7 +994,7 @@ static void a_provider_that_cannot_serve_gives_way_to_the_next_entry(void) {
     const char *told = "[{\"kind\":\"key_refused\",\"model\":\"" REQUESTED "\",\"text\":\"forebay: The key for alpha-large was "
                        "refused, so another one answers until you change it.\"}]";
     expect_beta_after(ALPHA_ANSWERED(401), "401", told, "a refused key");
-    expect_beta_after(ALPHA_ANSWERED(403), "403", told, "a key without the right");
+    expect_beta_after(ALPHA_ANSWERED(403), "403", "[]", "a request the vendor refuses this key");
     expect_beta_after(ALPHA_ANSWERED(402), "402", "[]", "a vendor to be paid");
     expect_beta_after(ALPHA_ANSWERED(502), "502", "[]", "a bad gateway");
     expect_beta_after(ALPHA_ANSWERED(503), "503", "[]", "a paused endpoint");
@@ -1105,22 +1105,60 @@ static void a_failure_nobody_can_stand_in_for_is_the_clients(void) {
 /** @implNote Handed the 401 itself, Claude Code takes the user's own login for refused, renews it and asks to sign in again. */
 static void a_refused_key_nobody_stands_in_for_is_told_as_the_providers(void) {
     const char *label = "a_refused_key_nobody_stands_in_for_is_told_as_the_providers";
-    static const char *const REPORTS[] = {ALPHA_ANSWERED(401), ALPHA_ANSWERED(403)};
-    static const char *const STATUSES[] = {"401", "403"};
-    for (size_t index = 0; index < 2; index++) {
-        char reply[512];
-        char log[256];
-        forebay_walk *walk = walk_calling_alpha(label);
-        step_result failed = reported_step(walk, "[\"alpha\"]", REPORTS[index]);
-        snprintf(reply, sizeof reply,
-                 "{\"kind\":\"reply\",\"reply\":{\"kind\":\"apiError\",\"status\":503,\"message\":\"alpha answered %s for "
-                 "alpha-large, so its key is refused and nothing serves " REQUESTED ": set a new key in the interface, which "
-                 INTERFACE_COMMAND " opens, then send the prompt again\"" NO_RETRY "}}", STATUSES[index]);
-        snprintf(log, sizeof log, "[{\"level\":\"warn\",\"message\":\"alpha answered %s for alpha-large, and nobody is left to serve "
-                 REQUESTED "\"}]", STATUSES[index]);
-        release_walk(expect_step(&failed, reply, log, 0, label));
-        release_walk(walk);
+    forebay_walk *walk = walk_calling_alpha(label);
+    step_result failed = reported_step(walk, "[\"alpha\"]", ALPHA_ANSWERED(401));
+    release_walk(expect_step(&failed,
+                             "{\"kind\":\"reply\",\"reply\":{\"kind\":\"apiError\",\"status\":503,\"message\":\"alpha answered 401 for "
+                             "alpha-large, so its key is refused and nothing serves " REQUESTED ": set a new key in the interface, which "
+                             INTERFACE_COMMAND " opens, then send the prompt again\"" NO_RETRY "}}",
+                             "[{\"level\":\"warn\",\"message\":\"alpha answered 401 for alpha-large, and nobody is left to serve " REQUESTED
+                             "\"}]", 0, label));
+    release_walk(walk);
+}
+
+#define REFUSED_WITH(body) "{\"kind\":\"failure\",\"status\":403,\"headers\":{},\"now\":1000,\"message\":\"" body "\"}"
+
+/** Expects alpha's 403, whose `body` stands in a JSON text, to end the request saying `reason`, and the log to keep it out. */
+static void expect_refused_request(const char *report, const char *reason, const char *label) {
+    char reply[1024];
+    forebay_walk *walk = walk_calling_alpha(label);
+    step_result failed = reported_step(walk, "[\"alpha\"]", report);
+    snprintf(reply, sizeof reply,
+             "{\"kind\":\"reply\",\"reply\":{\"kind\":\"apiError\",\"status\":503,\"message\":\"alpha refused the request for "
+             "alpha-large with 403 and nothing else serves " REQUESTED ": map the model to another target in the interface, which "
+             INTERFACE_COMMAND " opens, then send the prompt again%s\"" NO_RETRY "}}", reason);
+    release_walk(expect_step(&failed, reply,
+                             "[{\"level\":\"warn\",\"message\":\"alpha answered 403 for alpha-large, and nobody is left to serve " REQUESTED
+                             "\"}]", 0, label));
+    release_walk(walk);
+}
+
+/** A 403 is as often a model, a region or a text the account may not have, so it is the vendor's to say what it refused. */
+static void a_refused_request_is_told_in_the_vendors_words(void) {
+    expect_refused_request(ALPHA_ANSWERED(403), "", "no body");
+    expect_refused_request(REFUSED_WITH("{\\\"error\\\":{\\\"type\\\":\\\"permission_error\\\",\\\"message\\\":\\\"not in your region\\\"}}"),
+                           ". It said: not in your region", "an error's message");
+    expect_refused_request(REFUSED_WITH("[{\\\"error\\\":{\\\"code\\\":403,\\\"message\\\":\\\"a\\\\nb\\\"}}]"), ". It said: a b",
+                           "a list, and a line break");
+    expect_refused_request(REFUSED_WITH("{\\\"error\\\":\\\"not yours\\\"}"), ". It said: not yours", "an error that is a text");
+    expect_refused_request(REFUSED_WITH("{\\\"message\\\":\\\"no\\\"}"), ". It said: no", "a message alone");
+    expect_refused_request(REFUSED_WITH("<html>403</html>"), "", "a page");
+    expect_refused_request(REFUSED_WITH("{\\\"error\\\":{\\\"message\\\":\\\" \\\"}}"), "", "a blank message");
+}
+
+/** A vendor may send a page of text, of which a terminal shows a line or two. */
+static void a_long_reason_is_cut_between_two_characters(void) {
+    char body[2048] = "{\"kind\":\"failure\",\"status\":403,\"headers\":{},\"now\":1000,\"message\":\"{\\\"message\\\":\\\"";
+    char told[512] = ". It said: ";
+    for (int index = 0; index < 400; index++) {
+        strcat(body, "\xc3\xa9");
     }
+    strcat(body, "\\\"}\"}");
+    for (int index = 0; index < 150; index++) {
+        strcat(told, "\xc3\xa9");
+    }
+    strcat(told, "...");
+    expect_refused_request(body, told, "a long reason");
 }
 
 static forebay_walk *walk_after_alpha_limited(const char *report, const char *label) {
@@ -1598,6 +1636,8 @@ int main(void) {
     a_target_the_host_does_not_ask_is_passed_over();
     a_request_waits_once_for_what_a_changed_map_names();
     a_refused_key_nobody_stands_in_for_is_told_as_the_providers();
+    a_refused_request_is_told_in_the_vendors_words();
+    a_long_reason_is_cut_between_two_characters();
     exhaustion_after_a_limit_answers_rate_limited();
     the_reset_of_who_answers_again_first_is_kept();
     milliseconds_win_over_retry_after_in_a_report();
