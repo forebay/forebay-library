@@ -18,6 +18,9 @@ int routing_plan_awaits(const cJSON *plan, int saw_any);
 /** What brings back a provider that this session goes on without, as nothing a user does in one of its windows would. */
 #define ROUTING_START_AGAIN "close every window and start again"
 
+/** What a changed model map needs, which a session reads again at every request. */
+#define ROUTING_SEND_AGAIN "send the prompt again"
+
 /** Whether one of the providers named, an array of texts, is in the plan. */
 int routing_plan_holds(const cJSON *plan, const cJSON *names);
 

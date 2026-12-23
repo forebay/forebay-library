@@ -11,7 +11,8 @@
  * of the application's own service (routing_own_service.h), NULL for nothing, `is_own_model` whether the model asked for
  * is one that service answers, `is_count` whether only the tokens are asked for, `rest_until`, unless 0, until when
  * this step learned that service is limited, `is_login_refused` whether it learned that the service refuses the login, and
- * `is_standing_in` whether an entry before the one called has no running provider. The borrowed members point into the call being answered.
+ * `is_standing_in` whether an entry before the one called has no running provider, and `is_refreshed` whether the host asked
+ * for the models anew for this request, and `interface_command` what opens the interface. The borrowed members point into the call being answered.
  */
 typedef struct step_walk {
     const char *requested;
@@ -27,6 +28,8 @@ typedef struct step_walk {
     double rest_until;
     int is_login_refused;
     int is_standing_in;
+    int is_refreshed;
+    const char *interface_command;
     cJSON *log;
     cJSON *notices;
 } step_walk;

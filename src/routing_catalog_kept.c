@@ -140,11 +140,11 @@ static forebay_catalog_provider *providers_of(const forebay_catalog *catalog, co
     return providers;
 }
 
-static cJSON *derivation_call(const forebay_catalog *catalog, const forebay_catalog_provider *providers,
-                              size_t count) {
+static cJSON *derivation_call(const forebay_catalog *catalog, const cJSON *settings,
+                              const forebay_catalog_provider *providers, size_t count) {
     cJSON *call = cJSON_CreateObject();
     if (call == NULL || !routing_add_json(call, "profile", cJSON_CreateObjectReference(catalog->profile->child)) ||
-        !routing_add_json(call, "settings", cJSON_CreateObjectReference(catalog->settings->child)) ||
+        !routing_add_json(call, "settings", cJSON_CreateObjectReference(settings->child)) ||
         !routing_add_json(call, "models", routing_catalog_json(providers, count))) {
         cJSON_Delete(call);
         return NULL;
@@ -152,6 +152,7 @@ static cJSON *derivation_call(const forebay_catalog *catalog, const forebay_cata
     return call;
 }
 
+static const char PASSED_OVER_WARNING[] = "the changed model map could not be derived, so the one before it stays: ";
 static const char UNREADABLE_WARNING[] = "the model map could not be derived, so every model is refused: ";
 
 int routing_catalog_warn(cJSON *log, const char *prefix, const char *text) {
@@ -192,21 +193,45 @@ static spisor_status take_derived(const forebay_catalog *catalog, const service_
                                                                   : SPISOR_OUT_OF_MEMORY;
 }
 
-spisor_status routing_catalog_derive(const forebay_catalog *catalog, const catalog_round *round,
-                                     catalog_prepared *prepared, cJSON *log) {
+/** Whether settings that gave no map leave an earlier one to go by. */
+static int passes_over(const forebay_catalog *catalog, const catalog_prepared *prepared, spisor_status status) {
+    return prepared->settings != NULL && catalog->map != NULL && (status == SPISOR_REFUSED || status == SPISOR_MALFORMED);
+}
+
+/** Puts the prepared settings aside with a warning; OUT_OF_MEMORY when that runs out. */
+static spisor_status pass_over(const service_reply *reply, catalog_prepared *prepared, cJSON *log) {
+    prepared->declined = prepared->settings;
+    prepared->settings = NULL;
+    return routing_catalog_warn(log, PASSED_OVER_WARNING, reply->refusal->detail == NULL ? "" : reply->refusal->detail)
+               ? SPISOR_OK
+               : SPISOR_OUT_OF_MEMORY;
+}
+
+/** Derives the map from the prepared settings, else from those the catalog has. */
+static spisor_status derive_once(const forebay_catalog *catalog, const catalog_round *round, catalog_prepared *prepared,
+                                 cJSON *log) {
     size_t count = 0;
+    const cJSON *settings = prepared->settings != NULL ? prepared->settings : catalog->settings;
     forebay_catalog_provider *providers = providers_of(catalog, round, prepared->kept, &count);
-    cJSON *call = providers == NULL ? NULL : derivation_call(catalog, providers, count);
+    cJSON *call = providers == NULL ? NULL : derivation_call(catalog, settings, providers, count);
     spisor_refusal refusal = SPISOR_INIT(spisor_refusal);
     service_reply reply = {SPISOR_OK, NULL, &refusal};
     spisor_status status = SPISOR_OUT_OF_MEMORY;
     if (call != NULL) {
         status = routing_model_map_call(call, &reply);
-        status = take_derived(catalog, &reply, status, prepared, log);
+        status = passes_over(catalog, prepared, status) ? pass_over(&reply, prepared, log)
+                                                        : take_derived(catalog, &reply, status, prepared, log);
     }
     cJSON_Delete(reply.result);
     cJSON_Delete(call);
     spisor_memory_release(providers);
     spisor_refusal_release(&refusal);
     return status;
+}
+
+spisor_status routing_catalog_derive(const forebay_catalog *catalog, const catalog_round *round,
+                                     catalog_prepared *prepared, cJSON *log) {
+    int had_news = prepared->settings != NULL;
+    spisor_status status = derive_once(catalog, round, prepared, log);
+    return status == SPISOR_OK && had_news && prepared->settings == NULL ? derive_once(catalog, round, prepared, log) : status;
 }

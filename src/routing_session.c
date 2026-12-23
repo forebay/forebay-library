@@ -99,10 +99,10 @@ char *routing_place_of_map(const cJSON *wording) {
 
 cJSON *routing_unreadable_step(const routing_session *session, const cJSON *wording) {
     const char *file = text_of(wording, "settingsFile");
-    char *message = file != NULL ? routing_formatted("no request is routed, since %s: repair it in %s, then " ROUTING_START_AGAIN,
+    char *message = file != NULL ? routing_formatted("no request is routed, since %s: repair it in %s, then " ROUTING_SEND_AGAIN,
                                                      session->unreadable, file)
                                  : routing_formatted("no request is routed, since %s: choose the models again in the interface, "
-                                                     "which %s opens, then " ROUTING_START_AGAIN,
+                                                     "which %s opens, then " ROUTING_SEND_AGAIN,
                                                      session->unreadable, text_of(wording, "interfaceCommand"));
     cJSON *step = message == NULL ? NULL : routing_final_reply_step("apiError", SERVICE_UNAVAILABLE, message);
     spisor_memory_release(message);
@@ -257,8 +257,9 @@ static char *way_out_of(const routing_session *session, const cJSON *absent, con
     }
     char *place = routing_place_of_map(wording);
     char *way_out = place == NULL ? NULL
-                                  : routing_formatted("enable %s or map the model to another provider in %s, then " ROUTING_START_AGAIN,
-                                                      cJSON_GetArraySize(absent) > 1 ? "one of them" : "it", place);
+                                  : routing_formatted("map the model to another provider in %s, then " ROUTING_SEND_AGAIN
+                                                      ", or enable %s, then " ROUTING_START_AGAIN,
+                                                      place, cJSON_GetArraySize(absent) > 1 ? "one of them" : "it");
     spisor_memory_release(place);
     return way_out;
 }

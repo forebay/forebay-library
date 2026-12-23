@@ -62,10 +62,12 @@ struct forebay_catalog {
     /**
      * Why no map can be derived, a text, or NULL.
      *
-     * @implNote A map is refused for the settings and the profile, which a catalog never changes, so there is never an
-     * earlier map to keep.
+     * @implNote A map is refused for the settings and the profile alone, and settings that would have it refused are never
+     * taken over ones that gave a map.
      */
     cJSON *unreadable;
+    /** The settings passed over last, as no map can be derived from them, NULL for none, so they warn once. */
+    cJSON *declined;
 };
 
 /** What an event does to the catalog, decided before anything is allocated. */
@@ -85,6 +87,7 @@ typedef struct catalog_plan {
     int warns_failure;
     int warns_none_runs;
     int sets_period;
+    int takes_settings;
 } catalog_plan;
 
 /** What an event needs allocated before it changes the catalog; the commit takes each piece it holds. */
@@ -93,6 +96,8 @@ typedef struct catalog_prepared {
     catalog_kept *kept;
     cJSON *map;
     cJSON *unreadable;
+    cJSON *settings;
+    cJSON *declined;
 } catalog_prepared;
 
 /**
@@ -101,6 +106,10 @@ typedef struct catalog_prepared {
  */
 spisor_status routing_catalog_decide(const forebay_catalog *catalog, const forebay_catalog_event_argument *event,
                                      catalog_plan *plan, spisor_refusal *refusal);
+
+/** Adds to the plan of a READ what settings that changed call for. */
+void routing_catalog_decide_settings(const forebay_catalog *catalog, const forebay_catalog_event_argument *event,
+                                     catalog_plan *plan);
 
 /**
  * Settles the ask a malformed answer names as a failed one, when it is owed. Its round closes with the next answer it

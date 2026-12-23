@@ -18,6 +18,8 @@
 #define BAD_GATEWAY 502
 #define SERVICE_UNAVAILABLE 503
 #define SERVER_FAULT 500
+#define FORBIDDEN 403
+#define GONE 410
 #define NO_MESSAGE "no message given"
 
 typedef spisor_status (*report_reader)(step_walk *walk, const cJSON *providers, const cJSON *report,
@@ -285,7 +287,7 @@ static cJSON *fall_from_own(step_walk *walk, const cJSON *providers, const cJSON
 /** Tells the user, whom nothing else tells, that the login they put in the chain is refused. */
 static int announce_refusal(step_walk *walk) {
     return routing_walk_notice(walk, "login_refused",
-                               TOLD_LINE_START "%s" TOLD_LINE_END,
+                               TOLD_LOGIN_START "%s" TOLD_LOGIN_END,
                                cJSON_GetObjectItemCaseSensitive(walk->own, "signIn")->valuestring);
 }
 
@@ -314,11 +316,76 @@ static cJSON *own_failed(step_walk *walk, const cJSON *providers, const cJSON *r
                : NULL;
 }
 
-/** @implNote A failure that is not rate limiting ends the request with the provider's own answer, no fallback tried. */
+static int does_any_follow(const step_walk *walk, const cJSON *providers) {
+    for (int index = walk->index + 1; index < cJSON_GetArraySize(walk->chain); index++) {
+        if (is_callable(walk, providers, index)) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+static int is_key_refused(int status) {
+    return status == ROUTING_LOGIN_REFUSED || status == FORBIDDEN;
+}
+
+/** Tells the user, whom nothing else tells once another model answers, that a key they gave is refused. */
+static int announce_refused_key(step_walk *walk) {
+    return routing_walk_notice(walk, "key_refused", TOLD_KEY_START "%s" TOLD_KEY_END, routing_walk_model(walk, walk->index));
+}
+
+/**
+ * Ends the request that a refused key leaves to nobody.
+ *
+ * @implNote Never with the provider's 401 or 403: an application that sent a login of its own takes that one for refused, and
+ * renews it and asks the user to sign in again over another vendor's key.
+ */
+static cJSON *refuse_for_key(step_walk *walk, int status) {
+    const char *provider = routing_walk_provider(walk, walk->index);
+    const char *model = routing_walk_model(walk, walk->index);
+    char *message = routing_formatted("%s answered %d for %s, so its key is refused and nothing serves %s: set a new key in the "
+                                      "interface, which %s opens, then " ROUTING_SEND_AGAIN,
+                                      provider, status, model, walk->requested, walk->interface_command);
+    int is_logged = message != NULL && routing_walk_log(walk, "warn", "%s answered %d for %s, and nobody is left to serve %s",
+                                                        provider, status, model, walk->requested);
+    cJSON *step = is_logged ? routing_final_reply_step("apiError", SERVICE_UNAVAILABLE, message) : NULL;
+    spisor_memory_release(message);
+    return routing_answer_of(walk, step, 0);
+}
+
+/** Whether a later entry may answer for a provider that answered `status`; one that no longer offers the model never will. */
+static int gives_way(int status) {
+    return routing_own_gives_way(status) || status == GONE;
+}
+
+static cJSON *fall_from_provider(step_walk *walk, const cJSON *providers, int status) {
+    char *failure = routing_formatted("%s answered %d", routing_walk_provider(walk, walk->index), status);
+    if (!routing_walk_remember_failure(walk, failure) ||
+        !routing_walk_log(walk, "warn", "%s for %s, so the next chain entry serves %s", walk->failure,
+                          routing_walk_model(walk, walk->index), walk->requested) ||
+        (is_key_refused(status) && !announce_refused_key(walk))) {
+        return NULL;
+    }
+    return next_entry(walk, providers, walk->index + 1);
+}
+
+/**
+ * @implNote What the request itself is at fault for would fail anywhere, and with nobody left the provider's own words say
+ * most. One that no longer offers the model leaves the user's map to be read over what is offered now.
+ */
 static cJSON *provider_failed(step_walk *walk, const cJSON *providers, const cJSON *report, const cJSON *outcome) {
-    return cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(outcome, "rateLimited"))
-               ? rate_limited(walk, providers, cJSON_GetObjectItemCaseSensitive(report, "headers"), outcome)
-               : routing_answer_of(walk, routing_provider_failure_step(report), 0);
+    int status = (int)cJSON_GetObjectItemCaseSensitive(report, "status")->valuedouble;
+    if (cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(outcome, "rateLimited"))) {
+        return rate_limited(walk, providers, cJSON_GetObjectItemCaseSensitive(report, "headers"), outcome);
+    }
+    if (gives_way(status) && does_any_follow(walk, providers)) {
+        return fall_from_provider(walk, providers, status);
+    }
+    if (is_key_refused(status)) {
+        return refuse_for_key(walk, status);
+    }
+    return routing_answer_of(walk, status == GONE && !walk->is_refreshed ? routing_kind_step("refreshModels")
+                                                                       : routing_provider_failure_step(report), 0);
 }
 
 static spisor_status read_failure(step_walk *walk, const cJSON *providers, const cJSON *report, service_reply *reply) {
@@ -438,8 +505,8 @@ static int is_anybody_there(const step_walk *walk, const routing_session *sessio
  * lacks, and a provider that has not answered may have by then. One that is served waits only for a provider an open
  * round still asks, and only when its answer may change by whom.
  */
-static int is_refresh_due(const step_walk *walk, const routing_session *session, const service_call *call) {
-    if (cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(call->argument, "refreshed"))) {
+static int is_refresh_due(const step_walk *walk, const routing_session *session) {
+    if (walk->is_refreshed) {
         return 0;
     }
     if (is_anybody_there(walk, session)) {
@@ -471,14 +538,14 @@ static cJSON *refuse_unserved(step_walk *walk, const routing_session *session, c
 /** Refuses a model that goes to the own login alone, which cannot answer it, saying what the user can do. */
 static cJSON *refuse_own(step_walk *walk, const cJSON *wording) {
     char *place = routing_place_of_map(wording);
-    const char *way_out = walk->own != NULL && !routing_own_has_login(walk->own)
-                              ? "sign in to the application itself and start it again, or "
-                              : "";
+    const char *way_out = walk->own == NULL                  ? ""
+                          : routing_own_has_login(walk->own) ? "open a new window, or "
+                                                             : "sign in to the application itself and start it again, or ";
     char *fault = own_fault(walk);
     char *message = fault == NULL || place == NULL
                         ? NULL
                         : routing_formatted("%s goes to your own login, but %s: %smap the model to another target in "
-                                            "%s, then " ROUTING_START_AGAIN,
+                                            "%s, then " ROUTING_SEND_AGAIN,
                                             routing_walk_asked_for(walk), fault, way_out, place);
     cJSON *step = message == NULL ? NULL : routing_final_reply_step("apiError", SERVICE_UNAVAILABLE, message);
     int is_logged = step != NULL && routing_walk_log(walk, "warn", "refused: %s", message);
@@ -532,11 +599,14 @@ static cJSON *walk_over(step_walk *walk, const cJSON *resolution, const routing_
     const cJSON *notices = cJSON_GetObjectItemCaseSensitive(resolution, "notices");
     walk->chain = cJSON_GetObjectItemCaseSensitive(resolution, "chain");
     walk->own = cJSON_GetObjectItemCaseSensitive(call->argument, "own");
+    walk->is_refreshed = cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(call->argument, "refreshed"));
+    walk->interface_command =
+        cJSON_GetObjectItemCaseSensitive(cJSON_GetObjectItemCaseSensitive(call->argument, "wording"), "interfaceCommand")->valuestring;
     walk->is_own_model = cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(resolution, "isNative"));
     if (!log_resolve_notices(walk, notices)) {
         return NULL;
     }
-    if (is_refresh_due(walk, session, call)) {
+    if (is_refresh_due(walk, session)) {
         return routing_answer_of(walk, routing_kind_step("refreshModels"), 0);
     }
     if (is_anybody_there(walk, session)) {

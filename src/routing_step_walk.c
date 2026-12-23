@@ -111,5 +111,7 @@ int routing_walk_read(const cJSON *json, step_walk *walk) {
     walk->served_before = cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(json, "servedBefore"));
     walk->is_own_model = cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(json, "isOwnModel"));
     walk->is_count = cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(json, "isCount"));
+    walk->is_refreshed = cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(json, "isRefreshed"));
+    walk->interface_command = cJSON_GetObjectItemCaseSensitive(json, "interfaceCommand")->valuestring;
     return failure == NULL || routing_walk_remember_failure(walk, routing_formatted("%s", failure->valuestring));
 }

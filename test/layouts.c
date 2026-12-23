@@ -358,6 +358,7 @@ static void print_routing_layouts(void) {
     FIELD(forebay_catalog_event_argument, failed);
     FIELD(forebay_catalog_event_argument, message);
     FIELD(forebay_catalog_event_argument, timer);
+    FIELD(forebay_catalog_event_argument, settings);
     SIZE(forebay_catalog_event_argument);
     FIELD(forebay_catalog_event_answer, size);
     FIELD(forebay_catalog_event_answer, wait_round);

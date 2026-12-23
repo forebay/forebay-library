@@ -108,12 +108,16 @@ request naming no maximum takes, since Anthropic's format requires one), end str
 A reply is `proxyError` 502 once every entry failed, or `apiError` 503 when nothing serves the model after a
 refresh, or when no provider that would serve it runs, naming them and, for one the user switched off, how to switch it on, or an invalid request 400 for a prompt no provider takes, each with a `message` the wire format encodes; provider failure (`status`, and the `headers`
 `reply_headers` answers for a rewritten body, `retry-after` replaced by the wait the report names, in whole
-seconds rounded up, when it names one) when a provider fails without rate limiting, sent with the
+seconds rounded up, when it names one) when a provider fails and no later entry may answer for it, sent with the
 failure's own body; or rate limited (`headers`, its reset) in place of the 502 once any entry was rate
 limited, carrying the headers and the reset of the entry that answers again first. A report is
 `response`, `streamed`, stream failed (`after_bytes`, `message`), `thrown` (`message`) or `failure`
 (`status`, `headers`, `retry_after_milliseconds`, `now`, read as `outcome` reads them); a stream failing
-before its first byte, a thrown call or a rate-limited failure falls to the next entry. An entry whose
+before its first byte, a thrown call or a rate-limited failure falls to the next entry, and so does, while a later entry can
+answer, a provider's 401, 402, 403, 410, 502, 503, 504 or 529: a refused key, a paused endpoint, a model that went. A 400 or
+a 500 stays the client's. A refused key is told in the notice `key_refused`, and with nobody behind it is a 503 that says so,
+never the provider's 401: a client that sent a login of its own would take that one for refused and renew it. A 410 with nobody behind it answers refresh
+models once, which the host has the catalog know of first (`MODEL_GONE`), so the user's map heals to what is offered now. An entry whose
 provider is not in `providers` is skipped and logged, never called. A step also answers the `notices` an
 application may show its user, each its kind, the model the request asked for and one plain sentence: `model_switched`
 and `healed` as the first step's resolve lists them, `fallback` when an entry after the first served,
@@ -129,7 +133,8 @@ is awaited makes a 503 another try may end, one that will not come or a session 
 user can, and one enabled for the next session alone keeps no prompt but is named. In any other the upstream
 is a vendor the user may not have chosen for it, so a model no running provider serves is a 503: one sentence that names
 the provider, says why it is not there and what the user can do in that place, which is to close every window and start
-again, and for a model mapped to a provider the session was never to run, to enable that one or map another first.
+again, and for a model mapped to a provider the session was never to run, to map another, which counts from the next prompt, or
+to enable that one.
 Routing's own fallback comes first, the chain's other entries and a default that runs. A provider that has not answered
 which models it serves is told apart from one that does not run, after one refresh, by the answer's words; it has no name
 before its first answer, which is where the contract gives one, so without a slot the answer names none. While the stored
@@ -149,6 +154,9 @@ maximum above it is lowered.
 The default slot takes the login over only when the user put it first in the first filled slot; behind a provider it is that
 model's alone, and a stale model before it does not move it up. A count goes the same way, and a batch when every model in
 it is set there.
+**A session follows a changed model map**: a host hands `catalog_event` the settings as they are now with every read, and one
+that differs from the last starts a round and is derived at once. Settings no map can be derived from are passed over with
+one warning, the last map staying. Only the map may change so: the profile is the one the catalog was opened with.
 **A 503 only the user can end carries `x-should-retry: false`**, since the clients of Anthropic and OpenAI else repeat it
 for over a minute without a word. One whose provider has not answered yet does not, until each such provider is silent.
 **A model whose provider answered waits for no other**: one the user's slot serves, once every provider of its chain runs,

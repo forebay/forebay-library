@@ -1,0 +1,228 @@
+{
+  "source": "spisor S-225: a provider that says it no longer offers what it listed is asked again whatever the interval, unless a round is open, and the map heals from the answer",
+  "function": "catalog",
+  "argument": {
+    "open": {
+      "now": 0,
+      "profile": {
+        "defaultContext": 1000,
+        "defaultOutput": 100,
+        "tierSourceProvider": "source",
+        "tierOrder": [
+          "large",
+          "small"
+        ],
+        "tierFallback": [
+          "large",
+          "small"
+        ],
+        "tierRegex": "^([a-z]+)-\\d"
+      },
+      "settings": {
+        "routing": {
+          "modelMap": {
+            "large": [
+              {
+                "provider": "alpha",
+                "model": "large-1"
+              }
+            ]
+          }
+        }
+      }
+    },
+    "events": [
+      {
+        "event": "read",
+        "now": 10,
+        "implementations": [
+          "a"
+        ]
+      },
+      {
+        "event": "answered",
+        "now": 20,
+        "round": 1,
+        "implementation": "a",
+        "models": {
+          "alpha": {
+            "models": {
+              "large-1": {
+                "name": "Large 1"
+              },
+              "large-2": {
+                "name": "Large 2"
+              }
+            }
+          }
+        }
+      },
+      {
+        "event": "modelGone",
+        "now": 100,
+        "implementations": [
+          "a"
+        ]
+      },
+      {
+        "event": "snapshot"
+      },
+      {
+        "event": "answered",
+        "now": 130,
+        "round": 2,
+        "implementation": "a",
+        "models": {
+          "alpha": {
+            "models": {
+              "large-2": {
+                "name": "Large 2"
+              }
+            }
+          }
+        }
+      },
+      {
+        "event": "snapshot"
+      },
+      {
+        "event": "modelGone",
+        "now": 140,
+        "implementations": [
+          "a"
+        ]
+      },
+      {
+        "event": "modelGone",
+        "now": 150,
+        "implementations": [
+          "a"
+        ]
+      }
+    ]
+  },
+  "result": {
+    "open": [
+      {
+        "set": "period",
+        "round": 0,
+        "due": 3600000
+      }
+    ],
+    "events": [
+      {
+        "ask": {
+          "round": 1,
+          "implementations": [
+            "a"
+          ],
+          "budgetMilliseconds": 2000
+        },
+        "timers": [
+          {
+            "set": "roundClose",
+            "round": 1,
+            "due": 2010
+          }
+        ],
+        "wait": 1
+      },
+      {
+        "timers": [
+          {
+            "clear": "roundClose",
+            "round": 1
+          }
+        ],
+        "released": [
+          1
+        ]
+      },
+      {
+        "ask": {
+          "round": 2,
+          "implementations": [
+            "a"
+          ],
+          "budgetMilliseconds": 2000
+        },
+        "timers": [
+          {
+            "set": "roundClose",
+            "round": 2,
+            "due": 2100
+          }
+        ]
+      },
+      {
+        "implementations": [
+          "a"
+        ],
+        "providers": [
+          "alpha"
+        ],
+        "map": {
+          "large": [
+            "alpha/large-1"
+          ],
+          "small": [],
+          "default": [
+            "alpha/large-1"
+          ]
+        },
+        "entries": [
+          "large-1",
+          "large-2"
+        ]
+      },
+      {
+        "timers": [
+          {
+            "clear": "roundClose",
+            "round": 2
+          }
+        ],
+        "released": [
+          2
+        ]
+      },
+      {
+        "implementations": [
+          "a"
+        ],
+        "providers": [
+          "alpha"
+        ],
+        "map": {
+          "large": [
+            "alpha/large-2"
+          ],
+          "small": [],
+          "default": [
+            "alpha/large-2"
+          ]
+        },
+        "entries": [
+          "large-2"
+        ]
+      },
+      {
+        "ask": {
+          "round": 3,
+          "implementations": [
+            "a"
+          ],
+          "budgetMilliseconds": 2000
+        },
+        "timers": [
+          {
+            "set": "roundClose",
+            "round": 3,
+            "due": 2140
+          }
+        ]
+      },
+      {}
+    ]
+  }
+}

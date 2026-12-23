@@ -44,8 +44,8 @@ static const char *settings_file = SETTINGS_FILE;
 /** What a refusal ends with: how a provider of the session comes back, and what a model mapped to none of it needs. */
 #define START_AGAIN ": close every window and start again"
 #define MAP_AGAIN(which)                                                                                         \
-    ": enable " which " or map the model to another provider in routing.modelMap of " SETTINGS_FILE               \
-    ", then close every window and start again"
+    ": map the model to another provider in routing.modelMap of " SETTINGS_FILE                                  \
+    ", then send the prompt again, or enable " which ", then close every window and start again"
 
 /**
  * What one step answered: the step, the log and the notices as JSON, the walk handle, and the status with its
@@ -123,12 +123,12 @@ static cJSON *step_json(const forebay_step_answer *answer) {
 
 static cJSON *notices_json(const forebay_step_answer *answer) {
     static const char *const kinds[] = {"(none)", "model_switched", "healed", "fallback", "rate_limited",
-                                        "provider_changed"};
+                                        "provider_changed", "login_refused", "key_refused"};
     cJSON *notices = cJSON_CreateArray();
     for (size_t index = 0; index < answer->notice_count; index++) {
         const forebay_notice *notice = &answer->notices[index];
         cJSON *json = cJSON_CreateObject();
-        cJSON_AddStringToObject(json, "kind", notice->kind <= 5 ? kinds[notice->kind] : "(unknown)");
+        cJSON_AddStringToObject(json, "kind", notice->kind <= 7 ? kinds[notice->kind] : "(unknown)");
         cJSON_AddStringToObject(json, "model", notice->model);
         cJSON_AddStringToObject(json, "text", notice->text);
         cJSON_AddItemToArray(notices, json);
@@ -342,10 +342,11 @@ static void expect_malformed(step_result *result, const char *label) {
     routing()->release_refusal(NULL, &result->refusal);
 }
 
+#define CALL_ALPHA "{\"kind\":\"callProvider\",\"provider\":\"alpha\",\"model\":\"alpha-large\"}"
+
 static forebay_walk *walk_calling_alpha(const char *label) {
     step_result first = requested_step(TWO_ENTRIES, BOTH_RUNNING);
-    return expect_step(&first, "{\"kind\":\"callProvider\",\"provider\":\"alpha\",\"model\":\"alpha-large\"}", "[]",
-                       1, label);
+    return expect_step(&first, CALL_ALPHA, "[]", 1, label);
 }
 
 static void a_stream_failing_after_bytes_ends_with_an_ir_error_event(void) {
@@ -515,8 +516,8 @@ static void without_a_settings_file_the_interface_alone_is_named(void) {
     step_result nobody = requested_step("{" ALPHA_ALONE "}", "[]");
     expect_unserved(&nobody, "",
                     "the provider alpha is not running, so nothing serves " REQUESTED
-                    ": enable it or map the model to another provider in the interface, which " INTERFACE_COMMAND
-                    " opens, then close every window and start again",
+                    ": map the model to another provider in the interface, which " INTERFACE_COMMAND
+                    " opens, then send the prompt again, or enable it, then close every window and start again",
                     label);
     step_result none = first_step("{}", "{}", "[\"beta\"]", "{\"model\":\"" REQUESTED "\"}", 1);
     release_walk(expect_noticed_step(&none,
@@ -786,7 +787,7 @@ static void an_unreadable_map_refuses_every_prompt_saying_why(void) {
         release_walk(expect_step(&answer,
                                  "{\"kind\":\"reply\",\"reply\":{\"kind\":\"apiError\",\"status\":503,\"message\":\"no request is "
                                  "routed, since the map holds large twice: repair it in " SETTINGS_FILE
-                                 ", then close every window and start again\"" NO_RETRY "}}",
+                                 ", then send the prompt again\"" NO_RETRY "}}",
                                  "[]", 0, "an_unreadable_map_refuses_every_prompt_saying_why"));
     }
 }
@@ -904,7 +905,7 @@ static void a_plain_failure_is_answered_with_end_to_end_headers(void) {
 static void expect_failure_headers(const char *report, uint32_t status, const char *headers, const char *label) {
     char reply[512];
     forebay_walk *walk = walk_calling_alpha(label);
-    step_result failed = reported_step(walk, BOTH_RUNNING, report);
+    step_result failed = reported_step(walk, "[\"alpha\"]", report);
     snprintf(reply, sizeof reply,
              "{\"kind\":\"reply\",\"reply\":{\"kind\":\"providerFailure\",\"status\":%u,\"headers\":%s}}",
              (unsigned)status, headers);
@@ -942,6 +943,88 @@ static void a_failure_naming_no_wait_keeps_its_headers(void) {
                            "{\"retry-after\":\"Fri, 31 Dec 1999 23:59:59 GMT\"},"
                            "\"retryAfterMilliseconds\":0,\"now\":1000}",
                            503, kept, label);
+}
+
+#define ALPHA_ANSWERED(status) "{\"kind\":\"failure\",\"status\":" #status ",\"headers\":{},\"now\":1000}"
+
+/** Requires alpha's `report` to lead to beta, the user told `notices`. */
+static void expect_beta_after(const char *report, const char *status, const char *notices, const char *label) {
+    char log[256];
+    forebay_walk *walk = walk_calling_alpha(label);
+    step_result next = reported_step(walk, BOTH_RUNNING, report);
+    snprintf(log, sizeof log,
+             "[{\"level\":\"warn\",\"message\":\"alpha answered %s for alpha-large, so the next chain entry serves " REQUESTED
+             "\"}]", status);
+    release_walk(expect_noticed_step(&next, "{\"kind\":\"callProvider\",\"provider\":\"beta\",\"model\":\"beta-large\"}", log,
+                                     notices, 1, label));
+    release_walk(walk);
+}
+
+/** A provider that is paused, cannot be reached by its vendor or has a refused key leaves the request to the next one. */
+static void a_provider_that_cannot_serve_gives_way_to_the_next_entry(void) {
+    const char *told = "[{\"kind\":\"key_refused\",\"model\":\"" REQUESTED "\",\"text\":\"forebay: The key for alpha-large was "
+                       "refused, so another model answers until you change it.\"}]";
+    expect_beta_after(ALPHA_ANSWERED(401), "401", told, "a refused key");
+    expect_beta_after(ALPHA_ANSWERED(403), "403", told, "a key without the right");
+    expect_beta_after(ALPHA_ANSWERED(402), "402", "[]", "a vendor to be paid");
+    expect_beta_after(ALPHA_ANSWERED(502), "502", "[]", "a bad gateway");
+    expect_beta_after(ALPHA_ANSWERED(503), "503", "[]", "a paused endpoint");
+    expect_beta_after(ALPHA_ANSWERED(504), "504", "[]", "a gateway that waited too long");
+    expect_beta_after(ALPHA_ANSWERED(529), "529", "[]", "an overloaded vendor");
+    expect_beta_after(ALPHA_ANSWERED(410), "410", "[]", "a model the provider no longer offers");
+}
+
+/** With nobody behind it a model that went is looked for once among what is offered now, as the user's map heals to it. */
+static void a_model_that_went_is_asked_for_once_more(void) {
+    const char *label = "a_model_that_went_is_asked_for_once_more";
+    forebay_walk *walk = walk_calling_alpha(label);
+    step_result went = reported_step(walk, "[\"alpha\"]", ALPHA_ANSWERED(410));
+    release_walk(expect_step(&went, "{\"kind\":\"refreshModels\"}", "[]", 0, label));
+    release_walk(walk);
+    step_result refreshed = first_step("{}", TWO_ENTRIES, "[\"alpha\"]", "{\"model\":\"" REQUESTED "\"}", 1);
+    walk = expect_step(&refreshed, CALL_ALPHA, "[]", 1, label);
+    went = reported_step(walk, "[\"alpha\"]", ALPHA_ANSWERED(410));
+    release_walk(expect_step(&went, "{\"kind\":\"reply\",\"reply\":{\"kind\":\"providerFailure\",\"status\":410,\"headers\":{}}}", "[]", 0,
+                             label));
+    release_walk(walk);
+}
+
+static void expect_alphas_own_answer(const char *running, const char *report, const char *status, const char *label) {
+    char reply[256];
+    forebay_walk *walk = walk_calling_alpha(label);
+    step_result failed = reported_step(walk, running, report);
+    snprintf(reply, sizeof reply, "{\"kind\":\"reply\",\"reply\":{\"kind\":\"providerFailure\",\"status\":%s,\"headers\":{}}}", status);
+    release_walk(expect_step(&failed, reply, "[]", 0, label));
+    release_walk(walk);
+}
+
+/** What the request itself is at fault for stays the client's, as does any failure that nobody is left to stand in for. */
+static void a_failure_nobody_can_stand_in_for_is_the_clients(void) {
+    expect_alphas_own_answer(BOTH_RUNNING, ALPHA_ANSWERED(400), "400", "a request the vendor refuses");
+    expect_alphas_own_answer(BOTH_RUNNING, ALPHA_ANSWERED(404), "404", "a model the vendor lacks");
+    expect_alphas_own_answer(BOTH_RUNNING, ALPHA_ANSWERED(500), "500", "a vendor's fault");
+    expect_alphas_own_answer("[\"alpha\"]", ALPHA_ANSWERED(503), "503", "a pause and nobody left");
+}
+
+/** @implNote Handed the 401 itself, Claude Code takes the user's own login for refused, renews it and asks to sign in again. */
+static void a_refused_key_nobody_stands_in_for_is_told_as_the_providers(void) {
+    const char *label = "a_refused_key_nobody_stands_in_for_is_told_as_the_providers";
+    static const char *const REPORTS[] = {ALPHA_ANSWERED(401), ALPHA_ANSWERED(403)};
+    static const char *const STATUSES[] = {"401", "403"};
+    for (size_t index = 0; index < 2; index++) {
+        char reply[512];
+        char log[256];
+        forebay_walk *walk = walk_calling_alpha(label);
+        step_result failed = reported_step(walk, "[\"alpha\"]", REPORTS[index]);
+        snprintf(reply, sizeof reply,
+                 "{\"kind\":\"reply\",\"reply\":{\"kind\":\"apiError\",\"status\":503,\"message\":\"alpha answered %s for "
+                 "alpha-large, so its key is refused and nothing serves " REQUESTED ": set a new key in the interface, which "
+                 INTERFACE_COMMAND " opens, then send the prompt again\"" NO_RETRY "}}", STATUSES[index]);
+        snprintf(log, sizeof log, "[{\"level\":\"warn\",\"message\":\"alpha answered %s for alpha-large, and nobody is left to serve "
+                 REQUESTED "\"}]", STATUSES[index]);
+        release_walk(expect_step(&failed, reply, log, 0, label));
+        release_walk(walk);
+    }
 }
 
 static forebay_walk *walk_after_alpha_limited(const char *report, const char *label) {
@@ -1411,6 +1494,10 @@ int main(void) {
     a_failures_wait_replaces_the_retry_after_its_headers_hold();
     a_failure_naming_no_wait_keeps_its_headers();
     a_rate_limited_entry_falls_through();
+    a_provider_that_cannot_serve_gives_way_to_the_next_entry();
+    a_failure_nobody_can_stand_in_for_is_the_clients();
+    a_model_that_went_is_asked_for_once_more();
+    a_refused_key_nobody_stands_in_for_is_told_as_the_providers();
     exhaustion_after_a_limit_answers_rate_limited();
     the_reset_of_who_answers_again_first_is_kept();
     milliseconds_win_over_retry_after_in_a_report();

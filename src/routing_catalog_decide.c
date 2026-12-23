@@ -38,7 +38,7 @@ static int is_request(const forebay_catalog_event_argument *event) {
     return event->kind == FOREBAY_CATALOG_READ || event->kind == FOREBAY_CATALOG_NO_MODEL;
 }
 
-/** Whether an unchanged list asks a new round: a period or a NO_MODEL past the interval, with no round open. */
+/** Whether an unchanged list asks a new round while none is open: a period, a MODEL_GONE, or a NO_MODEL past the interval. */
 static int asks_again(const catalog_round *round, const forebay_catalog_event_argument *event) {
     if (is_open(round) || event->kind == FOREBAY_CATALOG_READ) {
         return 0;
@@ -57,6 +57,15 @@ static void start_round(const catalog_round *round, const forebay_catalog_event_
     } else {
         plan->waits = is_request(event);
     }
+}
+
+/** Has a round ask again for settings that changed, since a changed setting may go with a changed list of models. */
+void routing_catalog_decide_settings(const forebay_catalog *catalog, const forebay_catalog_event_argument *event,
+                                     catalog_plan *plan) {
+    if (!plan->starts) {
+        start_round(catalog->round, event, plan);
+    }
+    plan->takes_settings = 1;
 }
 
 /** A READ, a NO_MODEL or a period: a change starts a round, an open round is waited on, or one is asked again. */

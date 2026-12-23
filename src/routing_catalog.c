@@ -12,6 +12,7 @@
 #define OPEN_SHAPE SPISOR_SHAPE_THROUGH(forebay_catalog_open_argument, settings)
 #define OPEN_ANSWER_SHAPE SPISOR_SHAPE_THROUGH(forebay_catalog_open_answer, storage)
 #define EVENT_SHAPE SPISOR_SHAPE_THROUGH(forebay_catalog_event_argument, timer)
+#define EVENT_SETTINGS_SHAPE SPISOR_SHAPE_THROUGH(forebay_catalog_event_argument, settings)
 #define EVENT_ANSWER_SHAPE SPISOR_SHAPE_THROUGH(forebay_catalog_event_answer, storage)
 #define READ_SHAPE SPISOR_SHAPE_THROUGH(forebay_catalog_read_argument, catalog)
 #define READ_ANSWER_SHAPE SPISOR_SHAPE_THROUGH(forebay_catalog_read_answer, storage)
@@ -36,6 +37,7 @@ void routing_release_catalog(void *context, forebay_catalog *catalog) {
     cJSON_Delete(catalog->unreadable);
     cJSON_Delete(catalog->profile);
     cJSON_Delete(catalog->settings);
+    cJSON_Delete(catalog->declined);
     spisor_memory_release(catalog);
 }
 
@@ -118,7 +120,7 @@ static int is_list(const char *const *texts, size_t count) {
 }
 
 static int is_kind(const forebay_catalog_event_argument *event) {
-    return event->kind >= FOREBAY_CATALOG_READ && event->kind <= FOREBAY_CATALOG_TIMER &&
+    return event->kind >= FOREBAY_CATALOG_READ && event->kind <= FOREBAY_CATALOG_MODEL_GONE &&
            forebay_is_finite(event->now);
 }
 
@@ -159,6 +161,30 @@ static spisor_status check_event(const forebay_catalog_event_argument *event, sp
     return SPISOR_OK;
 }
 
+static const spisor_value *settings_of(const forebay_catalog_event_argument *event) {
+    return event->kind == FOREBAY_CATALOG_READ && spisor_has_shape(event->size, EVENT_SETTINGS_SHAPE) ? event->settings : NULL;
+}
+
+/** The event's settings when they are news to the catalog, to free, in *settings, NULL else. */
+static spisor_status read_settings(const forebay_catalog_event_argument *event, cJSON **settings, spisor_refusal *refusal) {
+    const spisor_value *given = settings_of(event);
+    const forebay_catalog *catalog = event->catalog;
+    *settings = NULL;
+    if (given == NULL) {
+        return SPISOR_OK;
+    }
+    if (given->kind != SPISOR_VALUE_RECORD) {
+        return forebay_refuse_member(refusal, "settings", "a settings record, or NULL for no news");
+    }
+    spisor_status status = forebay_json_of_member(given, "settings", settings, refusal);
+    int is_declined = catalog->declined != NULL && cJSON_Compare(*settings, catalog->declined, 1);
+    if (status == SPISOR_OK && (is_declined || cJSON_Compare(*settings, catalog->settings, 1))) {
+        cJSON_Delete(*settings);
+        *settings = NULL;
+    }
+    return status;
+}
+
 /** Allocates all the event needs, the log lines included; OUT_OF_MEMORY with what it took left in `prepared`. */
 static spisor_status prepare(const forebay_catalog *catalog, const catalog_plan *plan,
                              const forebay_catalog_event_argument *event, catalog_prepared *prepared, cJSON *log) {
@@ -191,6 +217,8 @@ static void discard(catalog_prepared *prepared) {
     routing_catalog_free_kept(prepared->kept);
     cJSON_Delete(prepared->map);
     cJSON_Delete(prepared->unreadable);
+    cJSON_Delete(prepared->settings);
+    cJSON_Delete(prepared->declined);
 }
 
 static int is_empty_event_answer(const forebay_catalog_event_answer *answer) {
@@ -207,13 +235,19 @@ spisor_status routing_catalog_event(void *context, const forebay_catalog_event_a
     }
     catalog_plan plan;
     spisor_status status = check_event(argument, refusal);
+    catalog_prepared prepared = {NULL, NULL, NULL, NULL, NULL, NULL};
     if (status == SPISOR_OK) {
         status = routing_catalog_decide(argument->catalog, argument, &plan, refusal);
+    }
+    if (status == SPISOR_OK) {
+        status = read_settings(argument, &prepared.settings, refusal);
     }
     if (status != SPISOR_OK) {
         return status;
     }
-    catalog_prepared prepared = {NULL, NULL, NULL, NULL};
+    if (prepared.settings != NULL) {
+        routing_catalog_decide_settings(argument->catalog, argument, &plan);
+    }
     cJSON *log = cJSON_CreateArray();
     status = prepare(argument->catalog, &plan, argument, &prepared, log);
     if (status == SPISOR_OK &&

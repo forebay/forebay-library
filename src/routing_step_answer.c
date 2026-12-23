@@ -153,6 +153,8 @@ static cJSON *walk_json(const step_walk *walk) {
         cJSON_AddNumberToObject(json, "index", walk->index) == NULL ||
         cJSON_AddBoolToObject(json, "isOwnModel", walk->is_own_model) == NULL ||
         cJSON_AddBoolToObject(json, "isCount", walk->is_count) == NULL ||
+        cJSON_AddBoolToObject(json, "isRefreshed", walk->is_refreshed) == NULL ||
+        cJSON_AddStringToObject(json, "interfaceCommand", walk->interface_command) == NULL ||
         (walk->failure != NULL && cJSON_AddStringToObject(json, "failure", walk->failure) == NULL) ||
         (walk->served_before != NULL &&
          cJSON_AddStringToObject(json, "servedBefore", walk->served_before) == NULL) ||

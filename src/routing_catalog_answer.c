@@ -216,7 +216,17 @@ void routing_catalog_commit(forebay_catalog *catalog, const catalog_plan *plan, 
         prepared->kept = NULL;
     }
     take_tree(&catalog->unreadable, &prepared->unreadable);
+    if (prepared->map != NULL) {
+        cJSON_Delete(catalog->unreadable);
+        catalog->unreadable = NULL;
+    }
     take_tree(&catalog->map, &prepared->map);
+    if (plan->takes_settings) {
+        cJSON_Delete(catalog->declined);
+        catalog->declined = NULL;
+        take_tree(&catalog->settings, &prepared->settings);
+        take_tree(&catalog->declined, &prepared->declined);
+    }
     if (plan->closes) {
         catalog->round->closed = 1;
         catalog->first_waiting = 0;

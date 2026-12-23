@@ -343,12 +343,14 @@ static void every_failure_of_a_waiting_failure(const forebay_walk *walk, allocat
     static const forebay_pair headers[] = {{"Retry-After", "30"}, {"x-trace", "t"}};
     forebay_report report = report_of(FOREBAY_REPORT_FAILURE, NULL);
     forebay_step_argument later = later_step(walk, &report);
-    report.status = 503;
+    report.status = 500;
     report.headers = headers;
     report.header_count = 2;
     report.has_retry_after = 1;
     report.retry_after_milliseconds = 1500;
     every_failure_of_step(&later, FOREBAY_STEP_REPLY, "later step, a failure naming its wait", mode);
+    report.status = 401;
+    every_failure_of_step(&later, FOREBAY_STEP_CALL_PROVIDER, "later step, a refused key", mode);
 }
 
 /**

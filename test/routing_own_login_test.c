@@ -161,8 +161,8 @@ static void what_the_user_did_not_set_never_reaches_it(void) {
     scenario away = asking(&BETA, 1);
     away.is_beta_running = 0;
     expect_first(away,
-                 "reply 503 of 2|the provider beta is not running, so nothing serves " OWN_MODEL ": enable it or map the model to "
-                 "another provider in routing.modelMap of /settings.json, then close every window and start again",
+                 "reply 503 of 2|the provider beta is not running, so nothing serves " OWN_MODEL ": map the model to another provider "
+                 "in routing.modelMap of /settings.json, then send the prompt again, or enable it, then close every window and start again",
                  "a slot without it whose provider is gone");
     scenario batch = asking(&BETA, 1);
     batch.operation = FOREBAY_OPERATION_OTHER_PROMPT;
@@ -180,7 +180,7 @@ static void a_login_is_needed_and_told_from_the_placeholder(void) {
     const char *missing =
         "reply 503 of 2|" OWN_MODEL " goes to your own login, but the application sent no login of its own: sign in to the "
         "application itself and start it again, or map the model to another target in routing.modelMap of /settings.json, then "
-        "close every window and start again";
+        "send the prompt again";
     const forebay_pair *const none[] = {NULL, &PLACEHOLDER, &PLACEHOLDER_KEY, &BLANK, &OTHER};
     scenario asked = asking(&OWN, 1);
     asked.login = &KEY;
@@ -288,14 +288,14 @@ static void only_a_model_of_the_applications_own_is_sent_there(void) {
     asked.model = "beta-large";
     asked.is_beta_running = 0;
     expect_first(asked,
-                 "reply 503 of 2|the provider beta is not running, so nothing serves beta-large: enable it or map the model to "
-                 "another provider in routing.modelMap of /settings.json, then close every window and start again",
+                 "reply 503 of 2|the provider beta is not running, so nothing serves beta-large: map the model to another provider "
+                 "in routing.modelMap of /settings.json, then send the prompt again, or enable it, then close every window and start again",
                  "a provider's model, though the login follows");
     asked = asking(&OWN, 1);
     asked.model = "other-large";
     expect_first(asked,
                  "reply 503 of 2|other-large goes to your own login, but it answers only the application's own models, and this is "
-                 "none: map the model to another target in routing.modelMap of /settings.json, then close every window and start again",
+                 "none: open a new window, or map the model to another target in routing.modelMap of /settings.json, then send the prompt again",
                  "a model of nobody");
 }
 

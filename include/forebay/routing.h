@@ -352,7 +352,8 @@ typedef struct forebay_own_service {
  * a model `native_model_pattern` matches; else that target is passed over, and is refused when no other is left. A 401
  * is its client's first, which can renew the login and ask again; one for a login refused before, or within a minute of a refusal,
  * lets the walk go on. It lets the walk go on too when it answers 402, 403, 429, 502, 503, 504 or 529 or is reported as thrown, and only while a
- * later entry's provider runs; while it rests it is passed over then too. A count of its model's tokens is its own, one it
+ * later entry's provider runs; while it rests it is passed over then too. A provider's failure with one of those statuses, or 410 for a
+ * model it no longer offers, lets the walk go on in the same way, with a notice for a refused key, while a later entry can answer; any other one is the client's. A count of its model's tokens is its own, one it
  * fails estimated; a lookup, FOREBAY_OPERATION_ANSWERED_HERE with a `model`, passes through when it is that model's first
  * target; another prompt passes through when the chain of every model it names holds it, and one without a body when any does.
  */
@@ -437,7 +438,9 @@ typedef enum forebay_notice_kind {
      * The application's own service refuses the user's login, so another entry answers. A host may write its text as a
      * block of its own before the answer: anthropic's decode_request and own_service_body leave it out of the conversation.
      */
-    FOREBAY_NOTICE_LOGIN_REFUSED = 6
+    FOREBAY_NOTICE_LOGIN_REFUSED = 6,
+    /** An entry's provider answered 401 or 403, so another entry answers. A host may write it as the one above. */
+    FOREBAY_NOTICE_KEY_REFUSED = 7
 } forebay_notice_kind;
 
 /**
@@ -536,7 +539,8 @@ typedef enum forebay_catalog_event_kind {
     FOREBAY_CATALOG_READ = 1,
     FOREBAY_CATALOG_NO_MODEL = 2,
     FOREBAY_CATALOG_ANSWERED = 3,
-    FOREBAY_CATALOG_TIMER = 4
+    FOREBAY_CATALOG_TIMER = 4,
+    FOREBAY_CATALOG_MODEL_GONE = 5
 } forebay_catalog_event_kind;
 
 /** What a catalog timer does when it fires. Append-only: a published value keeps its number. */
@@ -589,10 +593,13 @@ typedef struct forebay_catalog_open_answer {
 
 /**
  * One event of `catalog` at `now`, epoch milliseconds. READ: a request wants the catalog, sent by every request before
- * it reads. NO_MODEL: a step answered FOREBAY_STEP_REFRESH_MODELS. Both carry `implementations`, the host's ordered
+ * it reads. NO_MODEL: a step answered FOREBAY_STEP_REFRESH_MODELS. MODEL_GONE: a provider answered 410, so what it offered is
+ * no more, and it is reported before the step that reads that answer. All three carry `implementations`, the host's ordered
  * list of the implementations it offers, each named once by a text the host chooses. ANSWERED: the ask of
  * `implementation` in `round` settled, with `models`, its answer, or with `failed` 1 and its `message`. TIMER: the
- * `timer` of `round` fired, a period timer carrying `implementations` too. First shape ends at `timer`.
+ * `timer` of `round` fired, a period timer carrying `implementations` too. A READ may carry `settings`, the user's settings
+ * record as it is now, NULL for no news: one that differs from the last starts a round, and the model map is derived from
+ * it. One no map can be derived from is passed over with a warning while an earlier map stands. First shape ends at `timer`.
  */
 typedef struct forebay_catalog_event_argument {
     uint32_t size;
@@ -609,6 +616,7 @@ typedef struct forebay_catalog_event_argument {
     const char *message;
     /** A forebay_catalog_timer_kind. */
     uint32_t timer;
+    const spisor_value *settings;
 } forebay_catalog_event_argument;
 
 /**
@@ -903,7 +911,7 @@ typedef struct forebay_routing_definition {
      * a READ, a NO_MODEL or a period whose ordered list differs from the one the latest round asked, a reordering
      * included, since `model_entries` lists a model as the first provider offers it, asks a new round whether or not
      * one is open, and an open round it supersedes has its timer cleared and its requests wait for the new one.
-     * Otherwise a READ waits while a round is open and reads now when none is; a period asks again unless a round is
+     * Otherwise a READ waits while a round is open and reads now when none is; a period and a MODEL_GONE ask again unless a round is
      * open; and a NO_MODEL waits while a round is open, reads now while the latest round began less than `limits`'
      * `rederive_interval_milliseconds` ago, and asks again otherwise. A period re-sets its own timer. A new round drops
      * the answers of every implementation no longer offered, whose models catalog_read answers as gone, and a round of
