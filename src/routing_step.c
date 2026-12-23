@@ -99,7 +99,7 @@ static int does_any_run(const step_walk *walk, const cJSON *providers, int from)
 /** Why the own login cannot serve the request, for a sentence's end; to free, NULL when memory runs out. */
 static char *own_fault(const step_walk *walk) {
     if (walk->own == NULL) {
-        return routing_formatted("this proxy cannot send to the application's own service");
+        return routing_formatted("this application cannot use that login");
     }
     return routing_own_has_login(walk->own)
                ? routing_formatted("it answers only the application's own models, and this is none")

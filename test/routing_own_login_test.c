@@ -303,7 +303,7 @@ static void a_host_that_cannot_send_there_passes_it_over(void) {
     scenario both = asking(OWN_FIRST, 2);
     told answer = step_of(&both, 0, NULL, NULL);
     expect_text(answer.step, "provider beta beta-large", "another target");
-    expect_text(answer.log, "your own login was passed over for " OWN_MODEL ": this proxy cannot send to the application's own service",
+    expect_text(answer.log, "your own login was passed over for " OWN_MODEL ": this application cannot use that login",
                 "and why");
     routing()->release_walk(NULL, answer.walk);
 }
