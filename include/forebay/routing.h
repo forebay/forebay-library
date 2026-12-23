@@ -267,6 +267,32 @@ typedef enum forebay_operation {
 } forebay_operation;
 
 /**
+ * One provider the session was to run, as the host that runs it tells: its `id`, whether it is serving, whether it is
+ * not yet but may be without anybody doing something, whether it was enabled only after the session began, which runs it
+ * from the next one on, and `reason`, one line for the user on how it stands. Appended to by no later version.
+ */
+typedef struct forebay_planned_provider {
+    const char *id;
+    uint32_t is_serving;
+    uint32_t is_awaited;
+    uint32_t is_next_session;
+    const char *reason;
+} forebay_planned_provider;
+
+/**
+ * Every provider the session was to run, none for a session without one, or, when that cannot be told, `unknown`, why
+ * not, with what the user can do about it in `unknown_fix`, NULL for nothing known; both NULL otherwise. First shape ends
+ * at `unknown_fix`.
+ */
+typedef struct forebay_session_plan {
+    uint32_t size;
+    const forebay_planned_provider *providers;
+    size_t provider_count;
+    const char *unknown;
+    const char *unknown_fix;
+} forebay_session_plan;
+
+/**
  * A first step when `walk` is NULL, which reads everything up to `settings_file` and `operation`: `model` the model
  * asked for, NULL when the request names none, `pass_through` 1 to send it upstream undecoded whatever the session
  * holds, for a request that carries no prompt, `slots` as a catalog_read answered them, its `$routing.` ones among
@@ -274,7 +300,10 @@ typedef enum forebay_operation {
  * walk an answer gave and the `report` of how its entry went. First shape ends at `report`.
  *
  * A request goes upstream only when the user mapped no model and the session has no provider: none runs, none is
- * offered without having answered, and none left since the catalog was opened. In every other session a model no running
+ * offered without having answered, none left since the catalog was opened, and `session` is known to hold none but such
+ * as are enabled for the next one. Before a step would send one there, and before it refuses a model nothing serves, it
+ * answers ask session when `session` is NULL, so that a request which is served costs its host no look at the session.
+ * In every other session a model no running
  * provider serves is answered 503 with a reply naming the provider and every way out, one that has not answered as not
  * having, after one refresh; every request is answered 503 while the stored map cannot be read; a count of tokens is
  * the caller's to estimate, when the model is served; what the proxy answers itself is its own to answer; and any other
@@ -305,6 +334,8 @@ typedef struct forebay_step_argument {
      * response or a stream, NULL for none. An argument whose size ends before it names none.
      */
     const char *served_by;
+    /** The session's providers as they stand now, NULL while they were not asked for; also NULL when `size` ends before it. */
+    const forebay_session_plan *session;
 } forebay_step_argument;
 
 /** What the caller does next. Append-only: a published value keeps its number. */
@@ -318,7 +349,9 @@ typedef enum forebay_step_kind {
     /** Answer the count of tokens with an estimate, as anthropic's estimate_tokens; the step's log says it is one. */
     FOREBAY_STEP_ESTIMATE_TOKENS = 7,
     /** Answer the request itself, as it came with FOREBAY_OPERATION_ANSWERED_HERE. */
-    FOREBAY_STEP_ANSWER_HERE = 8
+    FOREBAY_STEP_ANSWER_HERE = 8,
+    /** Ask the host which providers this session was to run and make the same first step again with `session` set. */
+    FOREBAY_STEP_ASK_SESSION = 9
 } forebay_step_kind;
 
 /** A log line's level. Append-only: a published value keeps its number. */

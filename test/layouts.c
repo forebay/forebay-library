@@ -238,6 +238,18 @@ static void print_routing_layouts(void) {
     FIELD(forebay_report, retry_after_milliseconds);
     FIELD(forebay_report, now);
     SIZE(forebay_report);
+    FIELD(forebay_planned_provider, id);
+    FIELD(forebay_planned_provider, is_serving);
+    FIELD(forebay_planned_provider, is_awaited);
+    FIELD(forebay_planned_provider, is_next_session);
+    FIELD(forebay_planned_provider, reason);
+    SIZE(forebay_planned_provider);
+    FIELD(forebay_session_plan, size);
+    FIELD(forebay_session_plan, providers);
+    FIELD(forebay_session_plan, provider_count);
+    FIELD(forebay_session_plan, unknown);
+    FIELD(forebay_session_plan, unknown_fix);
+    SIZE(forebay_session_plan);
     FIELD(forebay_step_argument, size);
     FIELD(forebay_step_argument, providers);
     FIELD(forebay_step_argument, provider_count);
@@ -255,6 +267,7 @@ static void print_routing_layouts(void) {
     FIELD(forebay_step_argument, report);
     FIELD(forebay_step_argument, operation);
     FIELD(forebay_step_argument, served_by);
+    FIELD(forebay_step_argument, session);
     SIZE(forebay_step_argument);
     FIELD(forebay_log_line, level);
     FIELD(forebay_log_line, message);

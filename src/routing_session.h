@@ -6,7 +6,8 @@
 /**
  * What a session holds as a request arrives: the user's slots and the providers running, with what the slots routing
  * keeps for itself say: the providers that left, whether one offered has not answered, whether an open round asks it or
- * it is past its wait, and why the stored map cannot be read, NULL when it can. The members point into the call being
+ * it is past its wait, why the stored map cannot be read, NULL when it can, and the plan of its providers (routing_plan.h),
+ * NULL while the step did not ask for it. The members point into the call being
  * answered.
  */
 typedef struct routing_session {
@@ -17,11 +18,18 @@ typedef struct routing_session {
     int is_unanswered;
     int is_asking;
     int is_silent;
+    const cJSON *plan;
 } routing_session;
 
-routing_session routing_session_of(const cJSON *map, const cJSON *providers);
+routing_session routing_session_of(const cJSON *map, const cJSON *providers, const cJSON *plan);
 
-/** Whether no provider runs, none was offered since the catalog was opened, and the user mapped nothing. */
+/** Whether the session has a provider of its own to tell of: one that runs, left or has not answered. */
+int routing_session_saw_any(const routing_session *session);
+
+/**
+ * Whether no provider runs, none was offered since the catalog was opened, and the user mapped nothing: all a step can
+ * tell without the plan, which decides then.
+ */
 int routing_session_is_bare(const routing_session *session);
 
 /** Whether one of the chain's providers runs. */
@@ -46,7 +54,10 @@ cJSON *routing_kept_prompt_step(void);
  */
 cJSON *routing_absent_providers(const routing_session *session, const step_walk *walk);
 
-/** The reply to a model none of the `absent` providers serves now, saying what is wrong and every way out. */
+/**
+ * The reply to a model none of the `absent` providers serves now, saying what is wrong, in the plan's words where it knows
+ * more, and every way out.
+ */
 cJSON *routing_unserved_step(const routing_session *session, const step_walk *walk, const cJSON *absent,
                              const cJSON *wording);
 

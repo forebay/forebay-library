@@ -40,12 +40,11 @@
 #define ALPHA_ALONE                                                                                              \
     "\"large\":[{\"provider\":\"alpha\",\"model\":\"alpha-large\",\"name\":\"Alpha Large\",\"derived\":false}]"
 #define SWITCHED(model) "{\"level\":\"info\",\"message\":\"routing " model ": model_switched\"}"
-/** What a refusal ends with: the ways out of a session whose user mapped a model, and of one whose user mapped none. */
-#define MAPPED_WAY_OUT                                                                                           \
-    ", or map the model to another provider or remove its slot in routing.modelMap of " SETTINGS_FILE " and restart"
-#define UNMAPPED_WAY_OUT                                                                                         \
-    ", or map the model to another provider in routing.modelMap of " SETTINGS_FILE                               \
-    " and restart, or restart without it"
+/** What a refusal ends with: how a provider of the session comes back, and what a model mapped to none of it needs. */
+#define START_AGAIN ": close every window and start again"
+#define MAP_AGAIN(which)                                                                                         \
+    ": enable " which " or map the model to another provider in routing.modelMap of " SETTINGS_FILE               \
+    ", then close every window and start again"
 
 /**
  * What one step answered: the step, the log and the notices as JSON, the walk handle, and the status with its
@@ -100,9 +99,9 @@ static cJSON *reply_json(const forebay_step_answer *answer) {
 static cJSON *step_json(const forebay_step_answer *answer) {
     static const char *const kinds[] = {"(none)", "passThrough", "refreshModels", "callProvider",
                                         "reply",  "endStream",   "done",          "estimateTokens",
-                                        "answerHere"};
+                                        "answerHere", "askSession"};
     cJSON *step = cJSON_CreateObject();
-    cJSON_AddStringToObject(step, "kind", answer->kind <= 8 ? kinds[answer->kind] : "(unknown)");
+    cJSON_AddStringToObject(step, "kind", answer->kind <= 9 ? kinds[answer->kind] : "(unknown)");
     if (answer->kind == FOREBAY_STEP_CALL_PROVIDER) {
         cJSON_AddStringToObject(step, "provider", answer->provider);
         cJSON_AddStringToObject(step, "model", answer->model);
@@ -170,6 +169,33 @@ static uint32_t operation_named(const char *name) {
     return 0;
 }
 
+static uint32_t is_flagged(const cJSON *json, const char *name) {
+    return cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(json, name)) ? 1u : 0u;
+}
+
+/**
+ * The session a scenario's request names as `session`: {<id>: {serving?, awaited?, next?, reason}}, a text for why it
+ * cannot be told, null for one not asked for, and a known one without a provider when the request names none.
+ */
+static const forebay_session_plan *session_of(const cJSON *request) {
+    const cJSON *json = cJSON_GetObjectItemCaseSensitive(request, "session");
+    forebay_session_plan *plan = routing_blocks_take(sizeof *plan);
+    *plan = (forebay_session_plan)SPISOR_INIT(forebay_session_plan);
+    plan->unknown = cJSON_GetStringValue(json);
+    size_t count = cJSON_IsObject(json) ? (size_t)cJSON_GetArraySize(json) : 0;
+    forebay_planned_provider *providers = count == 0 ? NULL : routing_blocks_take(count * sizeof *providers);
+    const cJSON *planned = count == 0 ? NULL : json;
+    const cJSON *item = NULL;
+    size_t index = 0;
+    cJSON_ArrayForEach(item, planned) {
+        providers[index++] = (forebay_planned_provider){item->string, is_flagged(item, "serving"), is_flagged(item, "awaited"),
+                                                        is_flagged(item, "next"), routing_text_of(item, "reason")};
+    }
+    plan->providers = providers;
+    plan->provider_count = count;
+    return cJSON_IsNull(json) ? NULL : plan;
+}
+
 static step_result first_step_over(const char *profile, const char *map, const char *catalog, const char *providers,
                                    const char *request, int refreshed) {
     cJSON *profile_json = parsed(profile);
@@ -186,6 +212,7 @@ static step_result first_step_over(const char *profile, const char *map, const c
     argument.pass_through = cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(request_json, "passThrough")) ? 1u : 0u;
     argument.operation = operation_named(routing_text_of(request_json, "operation"));
     argument.served_by = routing_text_of(request_json, "servedBy");
+    argument.session = session_of(request_json);
     argument.refreshed = (uint32_t)refreshed;
     argument.login_command = LOGIN_COMMAND;
     argument.settings_file = SETTINGS_FILE;
@@ -404,35 +431,125 @@ static void only_a_session_with_no_provider_and_no_map_goes_upstream(void) {
     }
 }
 
+#define PLANNED(session) "{\"model\":\"" REQUESTED "\",\"session\":" session "}"
+#define STARTING "\"far\":{\"awaited\":true,\"reason\":\"the c layer is starting\"}"
+#define GIVEN_UP "\"near\":{\"reason\":\"the c layer ended 4 times\"}"
+#define FROM_NEXT_ON "\"new\":{\"next\":true,\"reason\":\"enabled at noon\"}"
+
+/** @implNote A host that hands nothing gets no upstream, so one that forgets to ask leaks no prompt. */
+static void the_session_is_asked_for_before_a_request_goes_upstream_or_is_refused(void) {
+    const char *label = "the_session_is_asked_for_before_a_request_goes_upstream_or_is_refused";
+    static const char *const OPERATIONS[] = {"message", "countTokens", "otherPrompt", "answeredHere"};
+    for (size_t index = 0; index < sizeof OPERATIONS / sizeof OPERATIONS[0]; index++) {
+        char request[128];
+        snprintf(request, sizeof request, "{\"model\":\"" REQUESTED "\",\"operation\":\"%s\",\"session\":null}", OPERATIONS[index]);
+        step_result answer = first_step("{}", "{}", "[]", request, 0);
+        release_walk(expect_step(&answer, "{\"kind\":\"askSession\"}", "[]", 0, label));
+    }
+    step_result refused = first_step("{}", "{" ALPHA_ALONE "}", "[]", PLANNED("null"), 0);
+    release_walk(expect_step(&refused, "{\"kind\":\"askSession\"}", "[]", 0, label));
+    step_result served = first_step("{}", TWO_ENTRIES, BOTH_RUNNING, PLANNED("null"), 0);
+    release_walk(expect_step(&served, "{\"kind\":\"callProvider\",\"provider\":\"alpha\",\"model\":\"alpha-large\"}", "[]", 1, label));
+    step_result passed = first_step("{}", "{}", "[]", "{\"passThrough\":true,\"session\":null}", 0);
+    release_walk(expect_step(&passed, "{\"kind\":\"passThrough\"}", "[]", 0, label));
+}
+
+static void a_provider_enabled_for_the_next_session_keeps_no_prompt(void) {
+    step_result answer = first_step("{}", "{}", "[]", PLANNED("{" FROM_NEXT_ON "}"), 0);
+    release_walk(expect_step(&answer, "{\"kind\":\"passThrough\"}", "[]", 0, "a_provider_enabled_for_the_next_session_keeps_no_prompt"));
+}
+
+static void a_provider_that_may_still_come_keeps_every_prompt_and_is_waited_for(void) {
+    const char *label = "a_provider_that_may_still_come_keeps_every_prompt_and_is_waited_for";
+    const char *yet = "the provider far is not there yet, as the c layer is starting, so nothing serves " REQUESTED
+                      ": try again shortly";
+    step_result message = first_step("{}", "{}", "[]", PLANNED("{" STARTING "," GIVEN_UP "}"), 0);
+    expect_unserved_yet(&message, SWITCHED(REQUESTED), yet, label);
+    step_result counted = first_step("{}", "{}", "[]", "{\"model\":\"" REQUESTED "\",\"operation\":\"countTokens\",\"session\":{" STARTING "}}", 0);
+    expect_unserved_yet(&counted, SWITCHED(REQUESTED), yet, label);
+    step_result two = first_step("{}", "{}", "[]", PLANNED("{" STARTING ",\"other\":{\"serving\":true,\"reason\":\"it serves\"}}"), 0);
+    expect_unserved_yet(&two, SWITCHED(REQUESTED), "the providers far, other are not there yet, so nothing serves "
+                        REQUESTED ": try again shortly", label);
+    step_result batch = first_step("{}", "{}", "[]", "{\"operation\":\"otherPrompt\",\"session\":{" STARTING "}}", 0);
+    release_walk(expect_step(&batch, "{\"kind\":\"reply\",\"reply\":{\"kind\":\"invalidRequest\",\"status\":400,\"message\":"
+                 "\"this session's models are served by its providers, which take no batch and no other request of this kind, and "
+                 "its prompt is not sent to the upstream: send it to /v1/messages\"}}", "[]", 0, label));
+    step_result listing = first_step("{}", "{}", "[]", "{\"operation\":\"answeredHere\",\"session\":{" STARTING "}}", 0);
+    release_walk(expect_step(&listing, "{\"kind\":\"answerHere\"}", "[]", 0, label));
+}
+
+static void a_provider_that_will_not_come_keeps_every_prompt_and_says_why(void) {
+    const char *label = "a_provider_that_will_not_come_keeps_every_prompt_and_says_why";
+    step_result alone = first_step("{}", "{}", "[]", PLANNED("{" GIVEN_UP "}"), 0);
+    expect_unserved(&alone, SWITCHED(REQUESTED), "the provider near is not running, as the c layer ended 4 times, so nothing serves " REQUESTED START_AGAIN, label);
+    step_result beside = first_step("{}", "{}", "[]", PLANNED("{" GIVEN_UP "," FROM_NEXT_ON "}"), 0);
+    expect_unserved(&beside, SWITCHED(REQUESTED), "the provider near is not running, as the c layer ended 4 times, so nothing serves " REQUESTED START_AGAIN, label);
+}
+
+static void a_session_that_cannot_be_told_keeps_every_prompt(void) {
+    const char *label = "a_session_that_cannot_be_told_keeps_every_prompt";
+    step_result answer = first_step("{}", "{}", "[]", PLANNED("\"the record cannot be read\""), 0);
+    expect_unserved(&answer, SWITCHED(REQUESTED), "it cannot be told which providers this session has, as the record cannot be read, so nothing serves "
+                    REQUESTED START_AGAIN, label);
+}
+
+/** Of a mapped model's own provider the session's word is told, and one that may still come may offer what no other does. */
+static void a_model_nothing_serves_is_refused_as_its_provider_stands(void) {
+    const char *label = "a_model_nothing_serves_is_refused_as_its_provider_stands";
+    step_result mapped = first_step("{}", "{" ALPHA_ALONE "}", "[]",
+                                    PLANNED("{\"alpha\":{\"reason\":\"it did not start\"}," GIVEN_UP "}"), 0);
+    expect_unserved(&mapped, "", "the provider alpha is not running, as it did not start, so nothing serves " REQUESTED START_AGAIN, label);
+    step_result unplanned = first_step("{}", "{" ALPHA_ALONE "}", "[]", PLANNED("{" GIVEN_UP "}"), 0);
+    expect_unserved(&unplanned, "", "the provider alpha is not running, so nothing serves " REQUESTED MAP_AGAIN("it"), label);
+    step_result awaited = first_step("{}", "{}", "[\"beta\"]", PLANNED("{" STARTING ",\"beta\":{\"serving\":true,\"reason\":\"it serves\"}}"), 1);
+    expect_unserved_yet(&awaited, SWITCHED(REQUESTED), "the provider far is not there yet, as the c layer is starting, so nothing serves "
+                        REQUESTED ": try again shortly", label);
+}
+
 /** @implNote Sent upstream, the request and its prompt would reach a vendor the user did not choose for it. */
+/** A provider that left or has yet to answer is told of as that, though its layer serves on. */
+static void what_the_session_saw_of_a_provider_counts_before_its_layer(void) {
+    const char *label = "what_the_session_saw_of_a_provider_counts_before_its_layer";
+    step_result left = first_step("{}", "{" GAMMA_LEFT(REQUESTED) "}", "[]",
+                                  PLANNED("{\"gamma\":{\"serving\":true,\"reason\":\"it serves\"}}"), 1);
+    expect_unserved(&left, SWITCHED(REQUESTED),
+                    "the provider gamma is not running, so nothing serves " REQUESTED START_AGAIN, label);
+    step_result asking = first_step("{}", "{" UNANSWERED "}", "[]",
+                                    PLANNED("{" GIVEN_UP ",\"gamma\":{\"serving\":true,\"reason\":\"it serves\"}}"), 1);
+    expect_unserved_yet(&asking, SWITCHED(REQUESTED),
+                        "a provider has not answered yet which models it serves, so nothing serves " REQUESTED
+                        ": try again shortly",
+                        label);
+}
+
 static void a_mapped_model_whose_provider_is_gone_is_refused_naming_it(void) {
     const char *label = "a_mapped_model_whose_provider_is_gone_is_refused_naming_it";
     step_result by_slot = requested_step("{" ALPHA_ALONE "}", "[]");
     expect_unserved(&by_slot, "",
-                    "the provider alpha is not running, so nothing serves " REQUESTED ": start it" MAPPED_WAY_OUT,
+                    "the provider alpha is not running, so nothing serves " REQUESTED MAP_AGAIN("it"),
                     label);
     step_result by_id = first_step("{}", "{" ALPHA_ALONE "}", "[]", "{\"model\":\"alpha-large\"}", 0);
     expect_unserved(&by_id, "",
-                    "the provider alpha is not running, so nothing serves alpha-large: start it" MAPPED_WAY_OUT, label);
+                    "the provider alpha is not running, so nothing serves alpha-large" MAP_AGAIN("it"), label);
     step_result by_default = first_step("{}", DEFAULT_ENTRY, "[]", "{\"model\":\"unknown\"}", 0);
     expect_unserved(&by_default, SWITCHED("unknown"),
-                    "the provider alpha is not running, so nothing serves unknown: start it" MAPPED_WAY_OUT, label);
+                    "the provider alpha is not running, so nothing serves unknown" MAP_AGAIN("it"), label);
 }
 
 static void a_model_of_no_slot_is_refused_while_another_is_mapped(void) {
     const char *label = "a_model_of_no_slot_is_refused_while_another_is_mapped";
     step_result other = first_step("{}", "{" ALPHA_ALONE "}", "[]", "{\"model\":\"acme-small-1\"}", 0);
     expect_unserved(&other, SWITCHED("acme-small-1"),
-                    "the provider alpha is not running, so nothing serves acme-small-1: start it" MAPPED_WAY_OUT, label);
+                    "the provider alpha is not running, so nothing serves acme-small-1" MAP_AGAIN("it"), label);
     step_result unnamed = first_step("{}", "{" ALPHA_ALONE "}", "[]", "{}", 0);
     expect_unserved(&unnamed, "",
-                    "the provider alpha is not running, so nothing serves the request: start it" MAPPED_WAY_OUT, label);
+                    "the provider alpha is not running, so nothing serves the request" MAP_AGAIN("it"), label);
 }
 
 static void a_provider_that_left_keeps_every_model_from_the_upstream(void) {
     const char *label = "a_provider_that_left_keeps_every_model_from_the_upstream";
     static const char NOT_RUNNING[] =
-        "the provider gamma is not running, so nothing serves " REQUESTED ": start it" UNMAPPED_WAY_OUT;
+        "the provider gamma is not running, so nothing serves " REQUESTED START_AGAIN;
     step_result listed = requested_step("{" GAMMA_LEFT(REQUESTED) "}", "[]");
     expect_unserved(&listed, SWITCHED(REQUESTED), NOT_RUNNING, label);
     step_result unlisted = requested_step("{" GAMMA_LEFT("other-1") "}", "[]");
@@ -441,8 +558,7 @@ static void a_provider_that_left_keeps_every_model_from_the_upstream(void) {
     expect_unserved(&of_none, SWITCHED(REQUESTED), NOT_RUNNING, label);
     step_result nameless = requested_step("{\"$routing.gone\":[]}", "[]");
     expect_unserved(&nameless, SWITCHED(REQUESTED),
-                    "the provider this session had is not running, so nothing serves " REQUESTED
-                    ": start it" UNMAPPED_WAY_OUT,
+                    "the provider this session had is not running, so nothing serves " REQUESTED START_AGAIN,
                     label);
 }
 
@@ -453,7 +569,7 @@ static void a_provider_that_left_is_named_beside_one_that_runs(void) {
     step_result refreshed =
         first_step("{}", "{" GAMMA_LEFT("other-1") "}", BOTH_RUNNING, "{\"model\":\"" REQUESTED "\"}", 1);
     expect_unserved(&refreshed, SWITCHED(REQUESTED),
-                    "the provider gamma is not running, so nothing serves " REQUESTED ": start it" UNMAPPED_WAY_OUT,
+                    "the provider gamma is not running, so nothing serves " REQUESTED START_AGAIN,
                     label);
 }
 
@@ -465,12 +581,12 @@ static void a_provider_that_has_not_answered_is_waited_for_once_then_named_so(vo
     step_result nameless = first_step("{}", "{" UNANSWERED "}", "[]", request, 1);
     expect_unserved_yet(&nameless, SWITCHED(REQUESTED),
                     "a provider has not answered yet which models it serves, so nothing serves " REQUESTED
-                    ": try again shortly" UNMAPPED_WAY_OUT,
+                    ": try again shortly",
                     label);
     step_result mapped = first_step("{}", "{" ALPHA_ALONE "," UNANSWERED "}", "[\"beta\"]", request, 1);
     expect_unserved_yet(&mapped, "",
                     "the provider alpha has not answered yet which models it serves, so nothing serves " REQUESTED
-                    ": try again shortly" MAPPED_WAY_OUT,
+                    ": try again shortly",
                     label);
     step_result served = requested_step("{" ALPHA_ALONE "," UNANSWERED "}", BOTH_RUNNING);
     release_walk(expect_step(&served, "{\"kind\":\"callProvider\",\"provider\":\"alpha\",\"model\":\"alpha-large\"}",
@@ -484,13 +600,13 @@ static void a_provider_silent_past_its_wait_is_the_users_to_end(void) {
     step_result nameless = first_step("{}", "{" UNANSWERED_YET("silent") "}", "[]", request, 1);
     expect_unserved(&nameless, SWITCHED(REQUESTED),
                     "a provider has not answered which models it serves, so nothing serves " REQUESTED
-                    ": see why in the log and restart" UNMAPPED_WAY_OUT,
+                    ": see why in the log, then close every window and start again",
                     label);
     step_result mapped =
         first_step("{}", "{" ALPHA_ALONE "," UNANSWERED_YET("silent") "}", "[\"beta\"]", request, 1);
     expect_unserved(&mapped, "",
                     "the provider alpha has not answered which models it serves, so nothing serves " REQUESTED
-                    ": see why in the log and restart" MAPPED_WAY_OUT,
+                    ": see why in the log, then close every window and start again",
                     label);
 }
 
@@ -626,7 +742,7 @@ static void an_unreadable_map_refuses_every_prompt_saying_why(void) {
         release_walk(expect_step(&answer,
                                  "{\"kind\":\"reply\",\"reply\":{\"kind\":\"apiError\",\"status\":503,\"message\":\"no request is "
                                  "routed, since the map holds large twice: repair it in " SETTINGS_FILE
-                                 " and restart\"" NO_RETRY "}}",
+                                 ", then close every window and start again\"" NO_RETRY "}}",
                                  "[]", 0, "an_unreadable_map_refuses_every_prompt_saying_why"));
     }
 }
@@ -641,7 +757,7 @@ static void a_count_of_a_served_model_is_estimated_and_logged_so(void) {
                              0, label));
     step_result gone = first_step("{}", "{" ALPHA_ALONE "}", "[]", count, 0);
     expect_unserved(&gone, "",
-                    "the provider alpha is not running, so nothing serves " REQUESTED ": start it" MAPPED_WAY_OUT,
+                    "the provider alpha is not running, so nothing serves " REQUESTED MAP_AGAIN("it"),
                     label);
 }
 
@@ -865,7 +981,7 @@ static void a_chain_of_missing_providers_never_calls_one(void) {
     step_result answer = requested_step(TWO_ENTRIES, "[\"gamma\"]");
     expect_unserved(&answer, "",
                     "the providers alpha, beta are not running, so nothing serves " REQUESTED
-                    ": start one of them" MAPPED_WAY_OUT,
+                    MAP_AGAIN("one of them"),
                     "a_chain_of_missing_providers_never_calls_one");
 }
 
@@ -1217,6 +1333,13 @@ int main(void) {
     a_stream_failing_before_bytes_falls_to_the_next_entry();
     a_fallback_stream_failing_after_bytes_counts_as_served();
     only_a_session_with_no_provider_and_no_map_goes_upstream();
+    the_session_is_asked_for_before_a_request_goes_upstream_or_is_refused();
+    a_provider_enabled_for_the_next_session_keeps_no_prompt();
+    a_provider_that_may_still_come_keeps_every_prompt_and_is_waited_for();
+    a_provider_that_will_not_come_keeps_every_prompt_and_says_why();
+    a_session_that_cannot_be_told_keeps_every_prompt();
+    a_model_nothing_serves_is_refused_as_its_provider_stands();
+    what_the_session_saw_of_a_provider_counts_before_its_layer();
     a_mapped_model_whose_provider_is_gone_is_refused_naming_it();
     a_model_of_no_slot_is_refused_while_another_is_mapped();
     a_provider_that_left_keeps_every_model_from_the_upstream();

@@ -122,9 +122,14 @@ when the request is refused as rate limited. A step answering refresh models rai
 notice, since the refresh may find the model offered; `healed` is not raised when the model serving is the one the
 request names.
 **A prompt goes upstream only from a bare session: the user mapped no model, and no provider runs, was offered without
-answering, or left since the catalog was opened.** In any other the upstream is a vendor the user may not have chosen for
-it, so a model no running provider serves is a 503 that names the provider and every way out: start it, map the model to
-another or remove its slot, and restart, since the gone providers are kept in memory and a host reads the map once.
+answering, or left since the catalog was opened, and the host says that the session was to run none.** A step answers ask
+session before it sends one there and before it refuses a model nothing serves; the host then hands the same step the
+providers the session was to run, each serving, awaited, or neither, with one line why (`forebay_session_plan`). One that
+is awaited makes a 503 another try may end, one that will not come or a session that cannot be told one that only the
+user can, and one enabled for the next session alone keeps no prompt but is named. In any other the upstream
+is a vendor the user may not have chosen for it, so a model no running provider serves is a 503: one sentence that names
+the provider, says why it is not there and what the user can do in that place, which is to close every window and start
+again, and for a model mapped to a provider the session was never to run, to enable that one or map another first.
 Routing's own fallback comes first, the chain's other entries and a default that runs. A provider that has not answered
 which models it serves is told apart from one that does not run, after one refresh, by the answer's words; it has no name
 before its first answer, which is where the contract gives one, so without a slot the answer names none. While the stored

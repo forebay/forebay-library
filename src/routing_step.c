@@ -7,6 +7,7 @@
 
 #include "routing_outcome.h"
 #include "routing_resolve.h"
+#include "routing_plan.h"
 #include "routing_session.h"
 #include "routing_step_answer.h"
 #include "routing_step_output.h"
@@ -241,16 +242,19 @@ static char *login_hints(const cJSON *providers, const char *command) {
     return hints == NULL ? routing_formatted("%s", "") : hints;
 }
 
-static cJSON *no_model_step(const step_walk *walk, const cJSON *providers, const cJSON *wording) {
+static cJSON *no_model_step(const step_walk *walk, const routing_session *session, const cJSON *wording) {
     const char *command = cJSON_GetObjectItemCaseSensitive(wording, "loginCommand")->valuestring;
     const char *settings = cJSON_GetObjectItemCaseSensitive(wording, "settingsFile")->valuestring;
-    char *hints = login_hints(providers, command);
-    char *message = hints == NULL ? NULL
-                                  : routing_formatted("no running provider offers a model for %s; log a provider in "
-                                                      "with %s, or set routing.modelMap in %s",
-                                                      walk->requested, hints, settings);
+    char *hints = login_hints(session->providers, command);
+    char *next = routing_plan_of_next(session->plan);
+    char *message = hints == NULL || next == NULL
+                        ? NULL
+                        : routing_formatted("no running provider offers a model for %s; log a provider in with %s, or set "
+                                            "routing.modelMap in %s%s",
+                                            walk->requested, hints, settings, next);
     cJSON *step = message == NULL ? NULL : routing_final_reply_step("apiError", SERVICE_UNAVAILABLE, message);
     spisor_memory_release(hints);
+    spisor_memory_release(next);
     spisor_memory_release(message);
     return step;
 }
@@ -335,13 +339,17 @@ static cJSON *refuse_unserved(step_walk *walk, const routing_session *session, c
 
 /** Answers a model no running provider serves, once a refresh is not due or was no help. */
 static cJSON *unserved(step_walk *walk, const routing_session *session, const cJSON *notices, const cJSON *wording) {
+    if (session->plan == NULL) {
+        return routing_answer_of(walk, routing_kind_step("askSession"), 0);
+    }
     cJSON *absent = routing_absent_providers(session, walk);
     cJSON *answer = NULL;
     if (absent != NULL && (absent->child != NULL || session->is_unanswered ||
+                           routing_plan_awaits(session->plan, routing_session_saw_any(session)) ||
                            cJSON_GetArraySize(session->providers) == 0)) {
         answer = refuse_unserved(walk, session, absent, wording);
     } else if (absent != NULL && raise_resolve_notices(walk, notices)) {
-        answer = routing_answer_of(walk, no_model_step(walk, session->providers, wording), 0);
+        answer = routing_answer_of(walk, no_model_step(walk, session, wording), 0);
     }
     cJSON_Delete(absent);
     return answer;
@@ -424,22 +432,30 @@ static int is_passed_through(const service_call *call) {
 }
 
 /**
- * @implNote Only a bare session sends a prompt upstream: in any other the upstream is a vendor the user may not have
- * chosen for it.
+ * @implNote Only a bare session whose plan holds no provider sends a prompt upstream: in any other the upstream is a
+ * vendor the user may not have chosen for it.
  */
 static int is_sent_upstream(const service_call *call, const routing_session *session) {
-    return is_passed_through(call) || routing_session_is_bare(session);
+    return is_passed_through(call) || (routing_session_is_bare(session) && routing_plan_is_empty(session->plan));
+}
+
+/** Whether the plan decides whether the request goes upstream, and the step was not handed it. */
+static int is_plan_missing(const service_call *call, const routing_session *session) {
+    return !is_passed_through(call) && session->plan == NULL && routing_session_is_bare(session);
 }
 
 static int is_routed(const service_call *call, const routing_session *session) {
-    return !is_sent_upstream(call, session) && session->unreadable == NULL && !is_operation(call, "otherPrompt") &&
-           !is_operation(call, "answeredHere");
+    return !is_sent_upstream(call, session) && !is_plan_missing(call, session) && session->unreadable == NULL &&
+           !is_operation(call, "otherPrompt") && !is_operation(call, "answeredHere");
 }
 
 /** The step of a request no model is resolved for. */
 static cJSON *unrouted_step(const service_call *call, const routing_session *session) {
     if (is_sent_upstream(call, session)) {
         return routing_kind_step("passThrough");
+    }
+    if (is_plan_missing(call, session)) {
+        return routing_kind_step("askSession");
     }
     if (is_operation(call, "answeredHere")) {
         return routing_kind_step("answerHere");
@@ -453,7 +469,8 @@ static cJSON *unrouted_step(const service_call *call, const routing_session *ses
 static spisor_status start_walk(const service_call *call, const cJSON *providers, service_reply *reply) {
     spisor_status status = SPISOR_OK;
     routing_session session =
-        routing_session_of(cJSON_GetObjectItemCaseSensitive(call->argument, "map"), providers);
+        routing_session_of(cJSON_GetObjectItemCaseSensitive(call->argument, "map"), providers,
+                           cJSON_GetObjectItemCaseSensitive(call->argument, "session"));
     step_walk walk = {0};
     if (!routing_walk_start(&walk)) {
         status = service_out_of_memory(reply);
