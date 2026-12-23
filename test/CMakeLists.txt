@@ -105,6 +105,8 @@ forebay_definition_test(responses_out_of_memory_test spisor_allocator_counting $
 target_link_libraries(responses_test PRIVATE forebay_ir_json)
 target_link_libraries(responses_out_of_memory_test PRIVATE forebay_ir_json)
 
+forebay_definition_test(responses_thinking_test spisor_allocator)
+
 forebay_vector_list(gemini)
 set(forebay_gemini_vectors GEMINI_VECTOR_LIST="${CMAKE_CURRENT_BINARY_DIR}/gemini_vectors.txt")
 forebay_definition_test(gemini_test spisor_allocator ${forebay_gemini_vectors})
