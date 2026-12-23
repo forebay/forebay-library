@@ -8,6 +8,7 @@
 #include "json_scan.h"
 #include "spisor/allocation.h"
 #include "spisor/definition.h"
+#include "told_line.h"
 #include "wire_refusal.h"
 
 #define BODY_SHAPE SPISOR_SHAPE_THROUGH(forebay_anthropic_body_argument, length)
@@ -91,15 +92,28 @@ static int is_marked(const body_cuts *cuts, json_span text) {
            memcmp(cuts->bytes + text.start + 1, ANTHROPIC_SIGNATURE_MARK, length) == 0;
 }
 
-/** Whether the block is thinking the own service did not sign; 0 also with the cuts in doubt. */
-static int is_foreign_thinking(body_cuts *cuts, json_span block) {
-    static const char *const names[] = {"type", "signature", "data"};
-    json_span members[3];
+/** Whether the text begins as the line does that tells the user something before a model's answer. */
+static int is_told_line(const body_cuts *cuts, json_span text) {
+    size_t length = strlen(TOLD_LINE_START);
+    return is_kind(cuts, text, '"') && text.end - text.start > length + 1 &&
+           memcmp(cuts->bytes + text.start + 1, TOLD_LINE_START, length) == 0;
+}
+
+/**
+ * Whether the block is none of the own service's: thinking it did not sign, or a line for the user; 0 also with the cuts in
+ * doubt.
+ */
+static int is_foreign_block(body_cuts *cuts, json_span block) {
+    static const char *const names[] = {"type", "signature", "data", "text"};
+    json_span members[4];
     json_scan scan = scan_at(cuts, block);
-    if (!is_kind(cuts, block, '{') || !read_members(cuts, &scan, names, 3, members)) {
+    if (!is_kind(cuts, block, '{') || !read_members(cuts, &scan, names, 4, members)) {
         return 0;
     }
     json_span signature = members[1];
+    if (json_span_is(cuts->bytes, members[0], "text")) {
+        return is_told_line(cuts, members[3]);
+    }
     if (json_span_is(cuts->bytes, members[0], "redacted_thinking")) {
         return is_marked(cuts, members[2]);
     }
@@ -144,14 +158,14 @@ static int cut_elements(body_cuts *cuts, json_span list, element_test test) {
     return is_there(run) && kept_end == 0;
 }
 
-/** Whether the message held nothing but foreign thinking; what it held of it beside other blocks is cut. */
+/** Whether the message held nothing but foreign blocks; what it held of them beside others is cut. */
 static int is_foreign_message(body_cuts *cuts, json_span message) {
     static const char *const names[] = {"role", "content"};
     json_span members[2];
     json_scan scan = scan_at(cuts, message);
     return is_kind(cuts, message, '{') && read_members(cuts, &scan, names, 2, members) &&
            json_span_is(cuts->bytes, members[0], "assistant") && is_kind(cuts, members[1], '[') &&
-           cut_elements(cuts, members[1], is_foreign_thinking);
+           cut_elements(cuts, members[1], is_foreign_block);
 }
 
 static int compare_starts(const void *left, const void *right) {

@@ -360,7 +360,7 @@ static void expect_refused(double refused_at, uint32_t is_refused_login, const c
     asked.is_refused_login = is_refused_login;
     told answer = after(asked, FOREBAY_REPORT_FAILURE, 401, 0);
     expect_text(answer.step, expected, label);
-    expect_text(answer.notice, is_told ? "Your own login was refused, so another model answers until you sign in again: type /login." : "", label);
+    expect_text(answer.notice, is_told ? "forebay: Your own login was refused, so another model answers until you sign in again: type /login." : "", label);
     if (!answer.is_login_refused) {
         support_fail(label, "the host is not told that the login was refused");
     }

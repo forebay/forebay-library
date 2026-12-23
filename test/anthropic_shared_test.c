@@ -23,6 +23,7 @@
 
 #define USER "{\"role\":\"user\",\"content\":\"hi\"}"
 #define SAID "{\"type\":\"text\",\"text\":\"so\"}"
+#define TOLD "{\"type\":\"text\",\"text\":\"forebay: Your own login was refused, so another model answers.\\n\\n\"}"
 #define SIGNED "{\"type\":\"thinking\",\"thinking\":\"own\",\"signature\":\"EqQB\"}"
 #define UNSIGNED "{\"type\":\"thinking\",\"thinking\":\"other\"}"
 #define EMPTY "{\"type\":\"thinking\",\"thinking\":\"other\",\"signature\":\"\"}"
@@ -67,6 +68,7 @@ static void foreign_thinking_goes_and_every_other_byte_stays(void) {
     expect_cut(BODY(USER "," ASSISTANT(SAID "," EMPTY) "," USER), BODY(USER "," ASSISTANT(SAID) "," USER), "last, empty");
     expect_cut(BODY(USER "," ASSISTANT(SAID "," MARKED "," SAID) "," USER), BODY(USER "," ASSISTANT(SAID "," SAID) "," USER),
                "between, marked");
+    expect_cut(BODY(USER "," ASSISTANT(TOLD "," MARKED "," SAID) "," USER), BODY(USER "," ASSISTANT(SAID) "," USER), "the line for the user");
     expect_cut(BODY(USER "," ASSISTANT(MARKED "," MARKED_DATA "," UNSIGNED "," SAID "," EMPTY "," MARKED) "," USER),
                BODY(USER "," ASSISTANT(SAID) "," USER), "several at both ends");
     expect_cut(BODY(USER "," ASSISTANT(SIGNED "," SAID) "," USER "," ASSISTANT(MARKED "," SAID) "," USER),
@@ -86,7 +88,8 @@ static void a_message_of_nothing_else_goes_whole(void) {
 
 static void what_only_looks_foreign_stays(void) {
     expect_kept(BODY(USER "," ASSISTANT(SIGNED "," SIGNED_DATA "," SAID) "," USER), "the service's own");
-    expect_kept(BODY("{\"role\":\"user\",\"content\":[" UNSIGNED "]}"), "a user's message");
+    expect_kept(BODY("{\"role\":\"user\",\"content\":[" UNSIGNED "," TOLD "]}"), "a user's message");
+    expect_kept(BODY(ASSISTANT("{\"type\":\"text\",\"text\":\"It says: forebay: Your own login was refused\"}")), "a model that quotes the line");
     expect_kept(BODY(ASSISTANT("{\"type\":\"text\",\"text\":\"{\\\"type\\\":\\\"thinking\\\",\\\"thinking\\\":\\\"x\\\"}\"}")),
                 "its JSON inside a text");
     expect_kept(BODY(ASSISTANT("{\"type\":\"text\",\"text\":\"\\\\\"},{\"type\":\"text\",\"text\":\"\\\"signature\\\":\\\"forebay:\"}")),
@@ -158,7 +161,7 @@ static void a_deep_or_a_large_body_is_read_through(void) {
 /** A response of a provider as the client gets it, then as decode_request and own_service_body give it on. */
 static void a_providers_answer_goes_out_marked_and_comes_back_as_it_was(void) {
     static const char *const REQUEST =
-        "{\"model\":\"m\",\"messages\":[{\"role\":\"assistant\",\"content\":[" SIGNED "," SIGNED_DATA "," MARKED "," UNSIGNED "," MARKED_DATA
+        "{\"model\":\"m\",\"messages\":[{\"role\":\"assistant\",\"content\":[" TOLD "," SIGNED "," SIGNED_DATA "," MARKED "," UNSIGNED "," MARKED_DATA
         ",{\"type\":\"tool_use\",\"id\":\"forebay-66756e6374696f6e732e42617368\",\"name\":\"Bash\",\"input\":{}},"
         "{\"type\":\"tool_use\",\"id\":\"toolu_01\",\"name\":\"Bash\",\"input\":{}},{\"type\":\"tool_use\",\"id\":\"forebay-xyz\",\"name\":\"n\",\"input\":{}}]},"
         "{\"role\":\"user\",\"content\":[{\"type\":\"tool_result\",\"tool_use_id\":\"forebay-66756e6374696f6e732e42617368\",\"content\":\"ok\"}]}]}";

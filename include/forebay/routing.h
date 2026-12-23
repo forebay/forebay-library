@@ -428,7 +428,10 @@ typedef enum forebay_notice_kind {
     FOREBAY_NOTICE_RATE_LIMITED = 4,
     /** The first entry answered a model the user mapped to none and another provider served before, as `served_by` says. */
     FOREBAY_NOTICE_PROVIDER_CHANGED = 5,
-    /** The application's own service refuses the user's login, so another entry answers. */
+    /**
+     * The application's own service refuses the user's login, so another entry answers. A host may write its text as a
+     * block of its own before the answer: anthropic's decode_request and own_service_body leave it out of the conversation.
+     */
     FOREBAY_NOTICE_LOGIN_REFUSED = 6
 } forebay_notice_kind;
 

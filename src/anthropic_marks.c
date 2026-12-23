@@ -4,6 +4,7 @@
 #include <string.h>
 
 #include "spisor/allocation.h"
+#include "told_line.h"
 
 /** What a tool id written in the form the own service accepts begins with, before the id's bytes in hex. */
 #define ID_MARK "forebay-"
@@ -15,6 +16,11 @@ static const char *text_of(const cJSON *object, const char *name) {
 static int is_of_type(const cJSON *block, const char *type) {
     const char *own = text_of(block, "type");
     return own != NULL && strcmp(own, type) == 0;
+}
+
+static int is_of_role(const cJSON *message, const char *role) {
+    const char *own = text_of(message, "role");
+    return own != NULL && strcmp(own, role) == 0;
 }
 
 static int begins_with(const char *text, const char *start) {
@@ -141,12 +147,18 @@ static const char *seal_of(const cJSON *block) {
     return is_of_type(block, "thinking") ? "signature" : is_of_type(block, "redacted_thinking") ? "data" : NULL;
 }
 
-static int take_marks_off_content(cJSON *content) {
+/** Whether the block is a line that told the user something before the answer of an assistant's message. */
+static int is_told_line(const cJSON *message, const cJSON *block) {
+    return is_of_role(message, "assistant") && is_of_type(block, "text") && begins_with(text_of(block, "text"), TOLD_LINE_START);
+}
+
+static int take_marks_off_message(const cJSON *message) {
+    cJSON *content = cJSON_GetObjectItemCaseSensitive(message, "content");
     cJSON *block = cJSON_IsArray(content) ? content->child : NULL;
     while (block != NULL) {
         cJSON *next = block->next;
         const char *seal = seal_of(block);
-        if (seal != NULL && is_sealed_by_own(block, seal)) {
+        if (is_told_line(message, block) || (seal != NULL && is_sealed_by_own(block, seal))) {
             cJSON_Delete(cJSON_DetachItemViaPointer(content, block));
         } else if ((seal != NULL && !take_mark_off(block, seal)) || (is_of_type(block, "tool_use") && !take_id_back(block, "id")) ||
                    (is_of_type(block, "tool_result") && !take_id_back(block, "tool_use_id"))) {
@@ -160,7 +172,7 @@ static int take_marks_off_content(cJSON *content) {
 int anthropic_take_marks_off(cJSON *request) {
     cJSON *message = NULL;
     cJSON_ArrayForEach(message, cJSON_GetObjectItemCaseSensitive(request, "messages")) {
-        if (!take_marks_off_content(cJSON_GetObjectItemCaseSensitive(message, "content"))) {
+        if (!take_marks_off_message(message)) {
             return 0;
         }
     }

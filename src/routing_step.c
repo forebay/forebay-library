@@ -12,6 +12,7 @@
 #include "routing_session.h"
 #include "routing_step_answer.h"
 #include "routing_step_output.h"
+#include "told_line.h"
 
 #define BAD_REQUEST 400
 #define BAD_GATEWAY 502
@@ -284,7 +285,7 @@ static cJSON *fall_from_own(step_walk *walk, const cJSON *providers, const cJSON
 /** Tells the user, whom nothing else tells, that the login they put in the chain is refused. */
 static int announce_refusal(step_walk *walk) {
     return routing_walk_notice(walk, "login_refused",
-                               "Your own login was refused, so another model answers until you sign in again: %s.",
+                               TOLD_LINE_START ", so another model answers until you sign in again: %s.",
                                cJSON_GetObjectItemCaseSensitive(walk->own, "signIn")->valuestring);
 }
 
