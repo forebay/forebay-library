@@ -1,0 +1,356 @@
+{
+  "source": "spisor S-183: a client repeats a 503 for over a minute without a word, so the wait for a provider that never answers has an end; another round does not begin it again, and another provider has a wait of its own",
+  "function": "catalog",
+  "argument": {
+    "open": {
+      "now": 0,
+      "profile": {
+        "defaultContext": 1000,
+        "defaultOutput": 100,
+        "tierSourceProvider": "source",
+        "tierOrder": [
+          "large",
+          "small"
+        ],
+        "tierFallback": [
+          "large",
+          "small"
+        ],
+        "tierRegex": "^([a-z]+)-\\d"
+      },
+      "settings": {}
+    },
+    "events": [
+      {
+        "event": "read",
+        "now": 10,
+        "implementations": [
+          "a"
+        ]
+      },
+      {
+        "event": "timer",
+        "now": 2010,
+        "timer": "roundClose",
+        "round": 1
+      },
+      {
+        "event": "snapshot"
+      },
+      {
+        "event": "noModel",
+        "now": 6000,
+        "implementations": [
+          "a"
+        ]
+      },
+      {
+        "event": "snapshot"
+      },
+      {
+        "event": "timer",
+        "now": 8000,
+        "timer": "roundClose",
+        "round": 2
+      },
+      {
+        "event": "read",
+        "now": 10009,
+        "implementations": [
+          "a"
+        ]
+      },
+      {
+        "event": "snapshot"
+      },
+      {
+        "event": "read",
+        "now": 10010,
+        "implementations": [
+          "a"
+        ]
+      },
+      {
+        "event": "snapshot"
+      },
+      {
+        "event": "read",
+        "now": 10020,
+        "implementations": [
+          "a",
+          "b"
+        ]
+      },
+      {
+        "event": "snapshot"
+      },
+      {
+        "event": "timer",
+        "now": 12020,
+        "timer": "roundClose",
+        "round": 3
+      },
+      {
+        "event": "snapshot"
+      },
+      {
+        "event": "read",
+        "now": 20020,
+        "implementations": [
+          "a",
+          "b"
+        ]
+      },
+      {
+        "event": "snapshot"
+      },
+      {
+        "event": "answered",
+        "now": 20030,
+        "round": 1,
+        "implementation": "a",
+        "models": {
+          "alpha": {
+            "models": {
+              "large-1": {
+                "name": "Large 1"
+              }
+            }
+          }
+        }
+      },
+      {
+        "event": "snapshot"
+      },
+      {
+        "event": "answered",
+        "now": 20040,
+        "round": 3,
+        "implementation": "b",
+        "models": {
+          "beta": {
+            "models": {
+              "large-9": {
+                "name": "Large 9"
+              }
+            }
+          }
+        }
+      },
+      {
+        "event": "snapshot"
+      }
+    ]
+  },
+  "result": {
+    "open": [
+      {
+        "set": "period",
+        "round": 0,
+        "due": 3600000
+      }
+    ],
+    "events": [
+      {
+        "ask": {
+          "round": 1,
+          "implementations": [
+            "a"
+          ],
+          "budgetMilliseconds": 2000
+        },
+        "timers": [
+          {
+            "set": "roundClose",
+            "round": 1,
+            "due": 2010
+          }
+        ],
+        "wait": 1
+      },
+      {
+        "released": [
+          1
+        ]
+      },
+      {
+        "implementations": [],
+        "providers": [],
+        "map": {
+          "large": [],
+          "small": [],
+          "default": [],
+          "$routing.unanswered": []
+        },
+        "entries": []
+      },
+      {
+        "ask": {
+          "round": 2,
+          "implementations": [],
+          "budgetMilliseconds": 2000
+        },
+        "timers": [
+          {
+            "set": "roundClose",
+            "round": 2,
+            "due": 8000
+          }
+        ],
+        "wait": 2
+      },
+      {
+        "implementations": [],
+        "providers": [],
+        "map": {
+          "large": [],
+          "small": [],
+          "default": [],
+          "$routing.unanswered": [
+            "/asking"
+          ]
+        },
+        "entries": []
+      },
+      {
+        "released": [
+          2
+        ]
+      },
+      {},
+      {
+        "implementations": [],
+        "providers": [],
+        "map": {
+          "large": [],
+          "small": [],
+          "default": [],
+          "$routing.unanswered": []
+        },
+        "entries": []
+      },
+      {},
+      {
+        "implementations": [],
+        "providers": [],
+        "map": {
+          "large": [],
+          "small": [],
+          "default": [],
+          "$routing.unanswered": [
+            "/silent"
+          ]
+        },
+        "entries": []
+      },
+      {
+        "ask": {
+          "round": 3,
+          "implementations": [
+            "b"
+          ],
+          "budgetMilliseconds": 2000
+        },
+        "timers": [
+          {
+            "set": "roundClose",
+            "round": 3,
+            "due": 12020
+          }
+        ],
+        "wait": 3
+      },
+      {
+        "implementations": [],
+        "providers": [],
+        "map": {
+          "large": [],
+          "small": [],
+          "default": [],
+          "$routing.unanswered": [
+            "/asking"
+          ]
+        },
+        "entries": []
+      },
+      {
+        "released": [
+          3
+        ]
+      },
+      {
+        "implementations": [],
+        "providers": [],
+        "map": {
+          "large": [],
+          "small": [],
+          "default": [],
+          "$routing.unanswered": []
+        },
+        "entries": []
+      },
+      {},
+      {
+        "implementations": [],
+        "providers": [],
+        "map": {
+          "large": [],
+          "small": [],
+          "default": [],
+          "$routing.unanswered": [
+            "/silent"
+          ]
+        },
+        "entries": []
+      },
+      {},
+      {
+        "implementations": [
+          "a"
+        ],
+        "providers": [
+          "alpha"
+        ],
+        "map": {
+          "large": [
+            "alpha/large-1"
+          ],
+          "small": [],
+          "default": [
+            "alpha/large-1"
+          ],
+          "$routing.unanswered": [
+            "/silent"
+          ]
+        },
+        "entries": [
+          "large-1"
+        ]
+      },
+      {},
+      {
+        "implementations": [
+          "a",
+          "b"
+        ],
+        "providers": [
+          "alpha",
+          "beta"
+        ],
+        "map": {
+          "large": [
+            "alpha/large-1"
+          ],
+          "small": [],
+          "default": [
+            "alpha/large-1"
+          ]
+        },
+        "entries": [
+          "large-1",
+          "large-9"
+        ]
+      }
+    ]
+  }
+}

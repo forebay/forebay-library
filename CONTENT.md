@@ -55,7 +55,7 @@ model map a slot per tier and the default, each served by `forebay_assignment`s 
 | `port` | the port and the loopback address for an integer 1 to 65535; else a refusal that the setting is no port, or, given a listen failure, that the port cannot be listened on |
 | `failure` | the reply: for an unreachable upstream a 502 `proxyError` naming the upstream's origin (scheme, host and port) and the detail, an unusable upstream refused as `pass_through` refuses it; for a failed request a 500 `proxyError` whose message is the detail, with a `warn` line `a request failed: <detail>` |
 | `model_entries` | every model id the catalog serves, once as the first provider offers it, with its name (the id when the catalog names none) and each limit the model's or the profile's default; the tier members are not read, so a profile with no tiers lists every model |
-| `catalog` | what a host does about an event of its providers' catalog, so it keeps only the timers, the asks and the models: a change always starts a new round, superseding an open one: a change of providers (their ordered list, a reordering included), and a read whose list changed, ask every provider within `limits`' budget whether or not a round is open, and a late answer of the superseded round from a provider the new round does not ask is dropped; every request that wants the catalog sends a read, which otherwise waits while a round is open and else reads the catalog as it stands; the periodic refresh asks unless a round is open, which it waits for; a request finding no model does the same, but asks nothing within `limits`' interval of the last round's start; a failed ask keeps the provider's last models with the `warn` line `a provider answered no models: <message>`; an answer after its round closed, and a closed round, re-derive the model map; an answer from an implementation the current round did not ask is dropped (a failure of it still warned); a request that asked or waits reads the catalog only after the round's close and its re-derivation; a failed derivation, which then fails always, leaves no map, with the `warn` line `the model map could not be derived, so every model is refused: <message>` |
+| `catalog` | what a host does about an event of its providers' catalog, so it keeps only the timers, the asks and the models: a change always starts a new round, superseding an open one: a change of providers (their ordered list, a reordering included), and a read whose list changed, ask every provider within `limits`' budget whether or not a round is open, but one that owes an earlier round its answer, whose answer counts while the latest round waits for it: a provider that asks its vendor may take longer than the rounds are apart, and is asked again only once its ask is a minute old, or once its answer came, a malformed one counting as failed; so a provider logged out while it owed an answer is offered with its old models, each request then failing with its own error, until a request finds no model or the next period; a late answer of a provider the new round does not offer is dropped; every request that wants the catalog sends a read, which otherwise waits while a round is open and else reads the catalog as it stands; the periodic refresh asks unless a round is open, which it waits for; a request finding no model does the same, but asks nothing within `limits`' interval of the last round's start; a failed ask keeps the provider's last models with the `warn` line `a provider answered no models: <message>`; the model map is derived over the answers kept as a round starts and at each answer, so what an open round reads is the user's slots over the answers so far; a failure that is dropped is still warned; a request that waits reads the catalog only after the round's close; a failed derivation, which then fails always, leaves no map, with once the `warn` line `the model map could not be derived, so every model is refused: <message>` |
 | `notices` | whether a host shows a step's notice: a ledger the host opens and may ask from any thread answers a notice of one kind for one model as due at most once in 60000 milliseconds of the host's clock, recording it when due, and as due again when that clock went back past its record; it keeps 256 kinds and models, forgetting the earliest, and a notice it cannot record is not due |
 
 A refusal answers REFUSED with the refusal saying what to repair. Windows has no `regcomp`, so one matcher
@@ -69,7 +69,8 @@ profile never serves it.
 reports what happened, and hands back the walk it was given, an opaque `forebay_walk` the library owns, present
 exactly when a report is expected. A walk never changes once answered, so it may be handed back more than once
 and from any thread, and `release_walk` frees it only after every step it was handed to has returned. A step is pass through (the request decoded as a pass-through, or a bare session, below),
-refresh models (nothing that runs serves the model, more may be found, and the call was not `refreshed`), estimate
+refresh models (the call was not `refreshed`, and nothing that runs serves the model and more may be found, or an open round
+still asks a provider whose first answer may change by whom it is served), answer here (what the proxy answers itself), estimate
 tokens (a count of tokens for a model that is served, no provider's contract having one), call provider (`provider`, `model`,
 and `output`, the model's output limit from its catalog entry or else the profile's `default_output`, which a
 request naming no maximum takes, since Anthropic's format requires one), end stream (an IR error `event` to write after a stream failed past its first byte), reply or done.
@@ -84,8 +85,9 @@ limited, carrying the last limited entry's headers and the latest reset any of t
 before its first byte, a thrown call or a rate-limited failure falls to the next entry. An entry whose
 provider is not in `providers` is skipped and logged, never called. A step also answers the `notices` an
 application may show its user, each its kind, the model the request asked for and one plain sentence: `model_switched`
-and `healed` as the first step's resolve lists them, `fallback` when an entry after the first served, and
-`rate_limited` when the request is refused as rate limited. A step answering refresh models raises no resolve
+and `healed` as the first step's resolve lists them, `fallback` when an entry after the first served,
+`provider_changed` when another provider serves a model the user mapped to none than did before, and `rate_limited`
+when the request is refused as rate limited. A step answering refresh models raises no resolve
 notice, since the refresh may find the model offered; `healed` is not raised when the model serving is the one the
 request names.
 **A prompt goes upstream only from a bare session: the user mapped no model, and no provider runs, was offered without
@@ -95,10 +97,20 @@ another or remove its slot, and restart, since the gone providers are kept in me
 Routing's own fallback comes first, the chain's other entries and a default that runs. A provider that has not answered
 which models it serves is told apart from one that does not run, after one refresh, by the answer's words; it has no name
 before its first answer, which is where the contract gives one, so without a slot the answer names none. While the stored
-map cannot be read every prompt is a 503 saying why. What a step reads this from are slots `catalog_read` answers after
+map cannot be read every prompt is a 503 saying why.
+**A 503 only the user can end carries `x-should-retry: false`**, since the clients of Anthropic and OpenAI else repeat it
+for over a minute without a word. One whose provider has not answered yet does not, until each such provider is silent.
+**A model whose provider answered waits for no other**: one the user's slot serves, once every provider of its chain runs,
+and one served as itself. A derived slot waits for the open round, since the answer may move it.
+**Of two providers that offer a model no slot of the user names, the first in order serves it**, but the other does
+until the first has answered. The host hands a step the provider that last answered the model as `served_by`, and once
+the first answers in its place the step says so, in the log and as the notice `provider_changed`; a slot in the model map keeps it at one.
+So a host waits for no round before a first step, which says when it must. What a step reads this from are slots `catalog_read` answers after
 the map's, which serve no request: `$routing.gone` (the models of each provider that left, until one of its name answers
-again), `$routing.unanswered` and `$routing.unreadable`. A host hands the slots on as they come and says in `operation`
-what the request is: a message, a count of tokens, or another prompt, as a batch is, which only a bare session lets pass. A
+again), `$routing.unanswered`, whose one assignment says `asking` while an open round asks
+such a provider and `silent` once each was first asked 10 seconds ago or more, and `$routing.unreadable`. A host hands the slots on as they come and says in `operation`
+what the request is: a message, a count of tokens, or another prompt, as a batch is, which only a bare session lets pass, or what the
+proxy answers itself, a listing of models or a body it cannot read, which a bare session sends upstream too. A
 catalog whose implementations are none, at its first event or after the last one left, warns once that no provider runs.
 The step argument gives the login command and settings file the 503 names. The hop-by-hop set is one policy for both directions: `connection`, `keep-alive`, `proxy-connection`,
 `transfer-encoding`, `upgrade`, `te`, `trailer`, every name starting `proxy-` and every name the `connection`
@@ -182,11 +194,12 @@ Four operations write the proxy's own replies; the first three answer a `forebay
 | `model_listing` | the entries `routing.model_entries` answered, in order, to the `/v1/models` body: each entry as it is, `display_name` its name, `created_at` fixed, `max_input_tokens` and `max_tokens` its limits when it has them, in `data` with `first_id`, `last_id` and `has_more`; which models are listed, under which names and with which limits is routing's decision, never this one's |
 | `model_lookup`, `release_model_lookup` | the same entries and a URL-decoded id to the first entry the id names (`found` 1, answer 200) or the `not_found_error` body (`found` 0, answer 404) |
 | `rate_limit_reply`, `release_reply` | an upstream's own 429 (its headers, the latest reset, the clock's `now`, and the caller's zone name and its `offset_minutes` at the reset, since C does no zone lookup) to a `forebay_anthropic_reply_answer`: status 429, the upstream headers less `content-encoding`, `content-length` and the two `x-hub-` ones, the reset the latest of `reset_at` and the one `reset_time` reads from the upstream headers, `content-type`, `retry-after` (whole seconds to the reset, rounded up, else 60), and `anthropic-ratelimit-unified-status` and `-reset` when the upstream sent none, with the `rate_limit_error` body naming `h:mm AM` and the zone, or `try again later` for a reset not after `now` |
-| `route_request`, `release_route` | a method and a path to what the proxy does with the request: `messages` for a POST to `/v1/messages`, `modelList` for a GET to `/v1/models` or `/v1/models/`, `modelLookup` with the id for a GET to `/v1/models/<id>`, `countTokens` for a POST to `/v1/messages/count_tokens`, `otherPrompt` for what else carries a prompt or may (batches, any other write below `/v1`, a path that climbs), else `passThrough`; the method is compared ignoring case, a query is cut off, and all but the model paths are read as an upstream may read them: escapes decoded, a backslash as a slash, empty and `.` segments left out. It lives here and not in `routing` because the paths are Anthropic wire names |
+| `route_request`, `release_route` | a method and a path to what the proxy does with the request: `messages` for a POST to `/v1/messages`, `modelList` for a GET to `/v1/models` or `/v1/models/`, `modelLookup` with the id for a GET to `/v1/models/<id>`, `countTokens` for a POST to `/v1/messages/count_tokens`, `otherPrompt` for what else carries a prompt or may, else `passThrough`: batches, every request with a body, whatever its method, and every other write, to whatever path, since Claude Code sends a proxy no write but its messages and counts, and a query other than `beta=true` to a path that names a prompt, climbs or is escaped twice; the method is compared ignoring case, a query is cut off, and all but the model paths are read as an upstream may read them: escapes decoded, a backslash as a slash, empty and `.` segments left out. It lives here and not in `routing` because the paths are Anthropic wire names |
 
 `estimate_tokens` answers a `/v1/messages/count_tokens` body from the request's text alone, for a caller that keeps the
 prompt from the vendor whose tokenizer would count it. It comes out high on purpose, since a count that is too low lets a
-context overflow: 58 and 769 for the two requests Anthropic's documentation counts as 14 and 403. A document counts a token
+context overflow: 58 and 769 for the two requests Anthropic's documentation counts as 14 and 403, and for a longer text
+about 1.5 to 2 times the count, reckoned from its bytes and not from a tokenizer. A document counts a token
 for each character of its base64, which for a scan is far too high, and one named by a URL or a file id only 4800.
 
 `reset_time` is the one reading of when an upstream reply's limit resets, which `rate_limit_reply` uses and a

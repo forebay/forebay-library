@@ -10,6 +10,9 @@
 #define MOST_TIMERS 3
 #define RESERVED_SLOTS 3
 
+/** Longer than a provider that starts slowly takes, and short of what a user waits before a word. */
+#define SILENT_AFTER_MILLISECONDS 10000
+
 const catalog_round *routing_catalog_acted_round(const forebay_catalog *catalog, const catalog_prepared *prepared) {
     return prepared->round != NULL ? prepared->round : catalog->round;
 }
@@ -63,6 +66,7 @@ static int fill_timers(const forebay_catalog *catalog, const catalog_plan *plan,
     return 1;
 }
 
+/** The implementations the acted round asks itself, which those that still owe an earlier one an answer are not. */
 static int fill_asks(const catalog_round *acted, forebay_catalog_event_answer *answer) {
     forebay_limits_answer limits = SPISOR_INIT(forebay_limits_answer);
     const char **asks = forebay_storage_array(&answer->storage, acted->count, sizeof *asks);
@@ -70,14 +74,16 @@ static int fill_asks(const catalog_round *acted, forebay_catalog_event_answer *a
         return 0;
     }
     for (size_t index = 0; index < acted->count; index++) {
-        if (!forebay_storage_text(&answer->storage, acted->implementations[index], &asks[index])) {
+        if (acted->asks[index].round != acted->id) {
+            continue;
+        }
+        if (!forebay_storage_text(&answer->storage, acted->implementations[index], &asks[answer->ask_count++])) {
             return 0;
         }
     }
     routing_read_limits(&limits);
     answer->ask_round = acted->id;
     answer->asks = asks;
-    answer->ask_count = acted->count;
     answer->budget_milliseconds = limits.models_budget_milliseconds;
     return 1;
 }
@@ -191,12 +197,19 @@ static void take_tree(cJSON **held, cJSON **prepared) {
     }
 }
 
+static void settle(catalog_ask *ask, const catalog_plan *plan) {
+    ask->is_settled = 1;
+    ask->is_out = ask->is_out && plan->answered_round != ask->round;
+    ask->answered = plan->stores ? plan->answered_round : ask->answered;
+}
+
 void routing_catalog_commit(forebay_catalog *catalog, const catalog_plan *plan, catalog_prepared *prepared) {
+    catalog->now = plan->now;
     if (plan->starts) {
         start_prepared_round(catalog, plan, prepared);
     }
-    if (plan->settles) {
-        catalog->round->settled[plan->settled] = 1;
+    if (plan->answers) {
+        settle(&catalog->round->asks[plan->answered], plan);
     }
     if (plan->stores) {
         keep(catalog, prepared->kept);
@@ -270,39 +283,59 @@ static int fill_gone_slot(const forebay_catalog *catalog, void **storage, foreba
     return forebay_storage_text(storage, ROUTING_GONE_SLOT, &slot->slot);
 }
 
-static int fill_unreadable_slot(const forebay_catalog *catalog, void **storage, forebay_slot *slot) {
-    forebay_assignment *why = forebay_storage_array(storage, 1, sizeof *why);
-    if (why == NULL || !forebay_storage_text(storage, "", &why->provider) ||
-        !forebay_storage_text(storage, catalog->unreadable->valuestring, &why->model)) {
+/** Fills the slot `name` with one assignment whose model is `says`. */
+static int fill_saying_slot(void **storage, const char *name, const char *says, forebay_slot *slot) {
+    forebay_assignment *said = forebay_storage_array(storage, 1, sizeof *said);
+    if (said == NULL || !forebay_storage_text(storage, "", &said->provider) ||
+        !forebay_storage_text(storage, says, &said->model)) {
         return 0;
     }
-    slot->chain = why;
+    slot->chain = said;
     slot->count = 1;
-    return forebay_storage_text(storage, ROUTING_UNREADABLE_SLOT, &slot->slot);
+    return forebay_storage_text(storage, name, &slot->slot);
 }
 
-/** Whether an implementation offered has no answer kept; a catalog no one asked yet knows of none either way. */
-static int is_any_unanswered(const forebay_catalog *catalog) {
+static int fill_unanswered_slot(void **storage, const char *state, forebay_slot *slot) {
+    return state[0] == '\0' ? forebay_storage_text(storage, ROUTING_UNANSWERED_SLOT, &slot->slot)
+                            : fill_saying_slot(storage, ROUTING_UNANSWERED_SLOT, state, slot);
+}
+
+/**
+ * What is to be told of the implementations offered that have no answer kept: NULL when there is none, ROUTING_SILENT
+ * when each is past its wait, ROUTING_ASKING while an open round asks one, else an empty text, as of a catalog no one
+ * asked yet, which knows of none either way.
+ */
+static const char *unanswered_state(const forebay_catalog *catalog) {
     const catalog_round *round = catalog->round;
+    size_t unanswered = 0;
+    size_t silent = 0;
     for (size_t index = 0; round != NULL && index < round->count; index++) {
         if (routing_catalog_kept_of(catalog, NULL, round->implementations[index]) == NULL) {
-            return 1;
+            unanswered++;
+            silent += catalog->now - round->asks[index].since >= SILENT_AFTER_MILLISECONDS;
         }
     }
-    return round == NULL;
+    if (round == NULL || unanswered == 0) {
+        return round == NULL ? "" : NULL;
+    }
+    if (silent == unanswered) {
+        return ROUTING_SILENT;
+    }
+    return round->closed ? "" : ROUTING_ASKING;
 }
 
 /** Fills the slots routing keeps for itself that the catalog's state calls for; 0 when memory runs out. */
 static int fill_reserved_slots(const forebay_catalog *catalog, void **storage, forebay_slot *slots, size_t *count) {
+    const char *state = unanswered_state(catalog);
     if ((catalog->gone != NULL || catalog->has_nameless_gone) &&
         !fill_gone_slot(catalog, storage, &slots[(*count)++])) {
         return 0;
     }
-    if (is_any_unanswered(catalog) &&
-        !forebay_storage_text(storage, ROUTING_UNANSWERED_SLOT, &slots[(*count)++].slot)) {
+    if (state != NULL && !fill_unanswered_slot(storage, state, &slots[(*count)++])) {
         return 0;
     }
-    return catalog->unreadable == NULL || fill_unreadable_slot(catalog, storage, &slots[(*count)++]);
+    return catalog->unreadable == NULL || fill_saying_slot(storage, ROUTING_UNREADABLE_SLOT,
+                                                           catalog->unreadable->valuestring, &slots[(*count)++]);
 }
 
 /** The model map's slots, then those routing keeps for itself. */

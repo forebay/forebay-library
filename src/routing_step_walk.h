@@ -6,8 +6,9 @@
 /**
  * One request's way along its chain: the model asked for, the chain, the entry last called, the last
  * failure that let the walk go on, and, once an entry was rate limited, the last limited entry's
- * headers with the latest reset any of them named (0 for none), with the log lines and the notices this step
- * adds. The borrowed members point into the call being answered.
+ * headers with the latest reset any of them named (0 for none), with the provider that served the model before, NULL
+ * for none and for a model the user mapped, and the log lines and the notices this step adds. The borrowed members
+ * point into the call being answered.
  */
 typedef struct step_walk {
     const char *requested;
@@ -16,6 +17,7 @@ typedef struct step_walk {
     char *failure;
     const cJSON *limited_headers;
     double limited_reset_at;
+    const char *served_before;
     cJSON *log;
     cJSON *notices;
 } step_walk;

@@ -237,11 +237,16 @@ typedef enum forebay_anthropic_route_kind {
     FOREBAY_ANTHROPIC_ROUTE_OTHER_PROMPT = 6
 } forebay_anthropic_route_kind;
 
-/** A request's HTTP `method` and `path`, which may hold a query. Borrowed for the call. First shape ends at `path`. */
+/**
+ * A request's HTTP `method` and `path`, which may hold a query, and `has_body` 1 for one that came with a body, which
+ * a GET may too. An argument whose size ends before `has_body` counts as with one. Borrowed for the call. First shape
+ * ends at `path`.
+ */
 typedef struct forebay_anthropic_route_argument {
     uint32_t size;
     const char *method;
     const char *path;
+    uint32_t has_body;
 } forebay_anthropic_route_argument;
 
 /**
@@ -443,9 +448,10 @@ typedef struct forebay_anthropic_definition {
      * off: a GET to `/v1/models` or `/v1/models/` is MODEL_LIST; a GET to `/v1/models/<id>` is MODEL_LOOKUP with the
      * id. Every other path is read as an upstream may read it, its escapes decoded once, a backslash as a slash and
      * empty and `.` segments left out: a POST to `/v1/messages` is MESSAGES and one to `/v1/messages/count_tokens`
-     * COUNT_TOKENS; anything below `/v1/messages/batches`, and any request but a GET, HEAD, OPTIONS or DELETE that is
-     * below `/v1`, holds a segment `messages` or `complete`, climbs with `..` or does not begin with a slash is
-     * OTHER_PROMPT; anything else is PASS_THROUGH. Every kind carries the key headers routing's pass_through takes as its `placeholder_key_headers`. MALFORMED, naming the member, for a
+     * COUNT_TOKENS. OTHER_PROMPT is anything below `/v1/messages/batches`; every request with a body, and every one
+     * but a GET, HEAD, OPTIONS or DELETE, to whatever path; and a request with a query other than `beta=true` to a path that holds a segment
+     * `messages` or `complete`, climbs with `..`, is escaped twice or does not begin with a slash. Anything else is
+     * PASS_THROUGH. Every kind carries the key headers routing's pass_through takes as its `placeholder_key_headers`. MALFORMED, naming the member, for a
      * NULL or empty `method` and a NULL `path`.
      */
     spisor_status (*route_request)(void *context, const forebay_anthropic_route_argument *argument,

@@ -1,0 +1,14 @@
+{
+  "direction": "routeRequest",
+  "input": {
+    "method": "POST",
+    "path": "/api/claude_cli_feedback",
+    "body": true
+  },
+  "output": {
+    "kind": "otherPrompt",
+    "keyHeaders": [
+      "x-api-key"
+    ]
+  }
+}

@@ -1,5 +1,5 @@
 {
-  "source": "task 6 fix round 3 item 2: a change while a round is open supersedes it, its timer cleared, its requests waiting for the new round's close",
+  "source": "task 6 fix round 3 item 2: a change while a round is open supersedes it, its timer cleared, its requests waiting for the new round's close; one that owes an earlier round its answer is not asked again (spisor S-183)",
   "function": "catalog",
   "argument": {
     "open": {
@@ -39,7 +39,7 @@
       {
         "event": "answered",
         "now": 200,
-        "round": 2,
+        "round": 1,
         "implementation": "a",
         "models": {
           "alpha": {
@@ -101,7 +101,6 @@
         "ask": {
           "round": 2,
           "implementations": [
-            "a",
             "b"
           ],
           "budgetMilliseconds": 2000

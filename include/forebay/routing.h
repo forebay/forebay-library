@@ -261,7 +261,9 @@ typedef enum forebay_operation {
     /** How many tokens a message would take. */
     FOREBAY_OPERATION_COUNT_TOKENS = 2,
     /** A request that carries a prompt and that no provider takes, such as a batch. */
-    FOREBAY_OPERATION_OTHER_PROMPT = 3
+    FOREBAY_OPERATION_OTHER_PROMPT = 3,
+    /** A request the proxy answers itself, no provider taking it: a listing of models, or a body it cannot read. */
+    FOREBAY_OPERATION_ANSWERED_HERE = 4
 } forebay_operation;
 
 /**
@@ -275,7 +277,10 @@ typedef enum forebay_operation {
  * offered without having answered, and none left since the catalog was opened. In every other session a model no running
  * provider serves is answered 503 with a reply naming the provider and every way out, one that has not answered as not
  * having, after one refresh; every request is answered 503 while the stored map cannot be read; a count of tokens is
- * the caller's to estimate, when the model is served; and any other prompt is refused as an invalid request.
+ * the caller's to estimate, when the model is served; what the proxy answers itself is its own to answer; and any other
+ * prompt is refused as an invalid request. While a round is open that asks a provider which has never answered, a model
+ * is served at once only when no other answer could change by whom: by the slot the user filled, every provider of its
+ * chain running, or as itself; for any other the step answers refresh models once, which waits for the round.
  */
 typedef struct forebay_step_argument {
     uint32_t size;
@@ -295,6 +300,11 @@ typedef struct forebay_step_argument {
     const forebay_report *report;
     /** A forebay_operation, or 0. */
     uint32_t operation;
+    /**
+     * The provider that last answered a request for `model` in this session, as the host noted it from its reports of a
+     * response or a stream, NULL for none. An argument whose size ends before it names none.
+     */
+    const char *served_by;
 } forebay_step_argument;
 
 /** What the caller does next. Append-only: a published value keeps its number. */
@@ -306,7 +316,9 @@ typedef enum forebay_step_kind {
     FOREBAY_STEP_END_STREAM = 5,
     FOREBAY_STEP_DONE = 6,
     /** Answer the count of tokens with an estimate, as anthropic's estimate_tokens; the step's log says it is one. */
-    FOREBAY_STEP_ESTIMATE_TOKENS = 7
+    FOREBAY_STEP_ESTIMATE_TOKENS = 7,
+    /** Answer the request itself, as it came with FOREBAY_OPERATION_ANSWERED_HERE. */
+    FOREBAY_STEP_ANSWER_HERE = 8
 } forebay_step_kind;
 
 /** A log line's level. Append-only: a published value keeps its number. */
@@ -330,7 +342,9 @@ typedef enum forebay_notice_kind {
     FOREBAY_NOTICE_MODEL_SWITCHED = 1,
     FOREBAY_NOTICE_HEALED = 2,
     FOREBAY_NOTICE_FALLBACK = 3,
-    FOREBAY_NOTICE_RATE_LIMITED = 4
+    FOREBAY_NOTICE_RATE_LIMITED = 4,
+    /** The first entry answered a model the user mapped to none and another provider served before, as `served_by` says. */
+    FOREBAY_NOTICE_PROVIDER_CHANGED = 5
 } forebay_notice_kind;
 
 /**
@@ -346,7 +360,8 @@ typedef struct forebay_notice {
 
 /**
  * What a step answers. Call provider fills `provider` and `model`. Reply fills `reply_kind`: a proxy or API error its
- * `status` and `message`, a provider failure its `status` and the `headers` to forward, whose `retry-after` is the wait
+ * `status` and `message`, with `x-should-retry: false` in `headers` when only the user can end what is wrong, since a
+ * client repeats a 503 for over a minute without a word, a provider failure its `status` and the `headers` to forward, whose `retry-after` is the wait
  * its report named, in whole seconds rounded up, when that is above 0, a rate limit those headers and, when
  * `has_reset_at` is 1, `reset_at`. End stream fills `error_type` and `message`. `walk` is set when the step
  * expects a report, and is the caller's to hand back and to release apart from this answer. First shape ends at
@@ -524,8 +539,10 @@ typedef struct forebay_catalog_read_argument {
  * The catalog as it stands: every implementation the latest round asked that has an answer kept, in that round's
  * order, beside its answer at the same index of `providers`, the catalog a step reads; the model map last derived,
  * after it the slots a step reads to tell what the session holds: `$routing.gone` once a provider left, of the models it
- * had listed, `$routing.unanswered` while one offered has never answered or none was asked for, and
- * `$routing.unreadable` while no map could be derived, its one assignment's `model` saying why; and the entries `model_entries` lists over those providers. First shape ends at `storage`.
+ * had listed, `$routing.unanswered` while one offered has never answered or none was asked for, its one assignment's
+ * `model` `asking` while an open round asks it and `silent` once each such was first asked 10 seconds or more before the
+ * latest event, and `$routing.unreadable` while no map could be derived, its one assignment's `model` saying why; and the
+ * entries `model_entries` lists over those providers. First shape ends at `storage`.
  */
 typedef struct forebay_catalog_read_answer {
     uint32_t size;
@@ -770,10 +787,12 @@ typedef struct forebay_routing_definition {
                                   forebay_catalog_open_answer *answer, spisor_refusal *refusal);
     /**
      * What a host does about an event of its catalog, which keeps the rounds, so the host keeps only the asks, the
-     * timers and the requests waiting. A round asks every implementation offered at its start within `limits`'
-     * `models_budget_milliseconds`, the round close timer's, and closes once every ask settled or that timer fired,
-     * whichever is first; its close derives the model map again over the answers kept, in its order, and releases its
-     * waiting requests, and those of every round it superseded, in the same answer. A change always starts a new round:
+     * timers and the requests waiting. A round asks every implementation offered at its start, but one that still owes
+     * an earlier round its answer, asked less than 60 seconds ago, within `limits`' `models_budget_milliseconds`, the
+     * round close timer's, and closes once every ask settled or that timer fired,
+     * whichever is first; its close releases its waiting requests, and those of every round it superseded, in the same
+     * answer. The model map is derived over the answers kept, in the round's order, as a round starts and at each
+     * answer the latest round keeps, so a read never waits for it. A change always starts a new round:
      * a READ, a NO_MODEL or a period whose ordered list differs from the one the latest round asked, a reordering
      * included, since `model_entries` lists a model as the first provider offers it, asks a new round whether or not
      * one is open, and an open round it supersedes has its timer cleared and its requests wait for the new one.
@@ -783,20 +802,23 @@ typedef struct forebay_routing_definition {
      * the answers of every implementation no longer offered, whose models catalog_read answers as gone, and a round of
      * none, when it is the first or follows one that had some, warns that no provider is running. A failed ask keeps
      * that implementation's last models and warns `a provider answered no models: <message>`; an answer after its round
-     * closed derives the map again, a failed one never. Only the latest round keeps answers and derives: an answer or a
-     * timer of an older round is ignored, a failed answer of one still warned. A derivation `model_map` refuses, as
-     * it then refuses each, leaves no map and warns `the model map could not be derived, so every model is refused:
-     * <detail>`. MALFORMED,
+     * closed counts too, a failed one never. An answer of an older round counts while the latest one waits for that
+     * implementation, unless a newer one of it is kept, so one that takes longer than the rounds are apart is still
+     * heard; the ask of a newer round then still counts over it. Any other answer and the timer of an older round are
+     * ignored, a failed answer still warned. A derivation `model_map` refuses, as
+     * it then refuses each, leaves no map and warns once `the model map could not be derived, so every model is
+     * refused: <detail>`. MALFORMED,
      * leaving the catalog as it was, for a NULL `catalog`, a `now` that is not finite, a kind the header does not name,
      * a list holding a NULL or one implementation twice, a round the catalog never started, a period timer naming a
      * round, an answer of the latest round from an implementation whose ask it does not wait on, a failed answer
-     * without a message and models that are no complete catalog provider. For an event answered anything but OK, which
-     * leaves the catalog as it was, the host logs the refusal and does one more thing by its kind: a READ or NO_MODEL's
+     * without a message and models that are no complete catalog provider; of those last two the ask they name counts as
+     * failed, so it is asked again after the usual pause. For an event answered anything but OK, which
+     * leaves the catalog as it was but for that, the host logs the refusal and does one more thing by its kind: a READ or NO_MODEL's
      * request reads the catalog as it stands through `catalog_read`; a TIMER answered OUT_OF_MEMORY is reported again
      * at once with a fresh `now`, until it is answered otherwise or the catalog is released, since nothing else closes
      * its round or re-sets the period, while a TIMER answered MALFORMED or REFUSED is the host's misuse, only logged
-     * and never reported again; an ANSWERED is only logged, its round closing at its own round close timer, and no
-     * other round ends.
+     * and never reported again; an ANSWERED that carried models is reported once more as failed, with what refused
+     * it as its `message`, since what refused it may stand before the library, and only logged when that is refused too.
      */
     spisor_status (*catalog_event)(void *context, const forebay_catalog_event_argument *argument,
                                    forebay_catalog_event_answer *answer, spisor_refusal *refusal);

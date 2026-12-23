@@ -1,5 +1,5 @@
 {
-  "source": "task 6 fix round 5: a round closed by its budget, then superseded, answers late for an implementation both ask; the newer round's answers and slots stand",
+  "source": "spisor S-183: a round closed by its budget, then superseded, answers late for an implementation both hold; the newer round waits for that answer and asks for no other",
   "function": "catalog",
   "argument": {
     "open": {
@@ -44,21 +44,6 @@
           "a",
           "b"
         ]
-      },
-      {
-        "event": "answered",
-        "now": 2900,
-        "round": 2,
-        "implementation": "a",
-        "models": {
-          "alpha": {
-            "models": {
-              "large-1": {
-                "name": "Large 1"
-              }
-            }
-          }
-        }
       },
       {
         "event": "answered",
@@ -141,7 +126,6 @@
         "ask": {
           "round": 2,
           "implementations": [
-            "a",
             "b"
           ],
           "budgetMilliseconds": 2000
@@ -167,7 +151,6 @@
           }
         ]
       },
-      {},
       {
         "implementations": [
           "a",
@@ -179,17 +162,17 @@
         ],
         "map": {
           "large": [
-            "alpha/large-1"
+            "alpha/large-9"
           ],
           "small": [
             "beta/small-2"
           ],
           "default": [
-            "alpha/large-1"
+            "alpha/large-9"
           ]
         },
         "entries": [
-          "large-1",
+          "large-9",
           "small-2"
         ]
       }

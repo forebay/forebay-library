@@ -11,6 +11,7 @@
 
 #define STEP_SHAPE SPISOR_SHAPE_THROUGH(forebay_step_argument, report)
 #define STEP_OPERATION_SHAPE SPISOR_SHAPE_THROUGH(forebay_step_argument, operation)
+#define STEP_SERVED_BY_SHAPE SPISOR_SHAPE_THROUGH(forebay_step_argument, served_by)
 #define STEP_ANSWER_SHAPE SPISOR_SHAPE_THROUGH(forebay_step_answer, storage)
 #define STEP_OUTPUT_SHAPE SPISOR_SHAPE_THROUGH(forebay_step_answer, output)
 #define STEP_NOTICES_SHAPE SPISOR_SHAPE_THROUGH(forebay_step_answer, notice_count)
@@ -22,7 +23,7 @@ struct forebay_walk {
 
 static uint32_t step_kind_of(const char *kind) {
     static const char *const kinds[] = {"passThrough", "refreshModels", "callProvider",  "reply",
-                                        "endStream",   "done",          "estimateTokens"};
+                                        "endStream",   "done",          "estimateTokens", "answerHere"};
     for (uint32_t index = 0; kind != NULL && index < sizeof kinds / sizeof kinds[0]; index++) {
         if (strcmp(kinds[index], kind) == 0) {
             return FOREBAY_STEP_PASS_THROUGH + index;
@@ -85,8 +86,8 @@ static size_t notices_held(const forebay_step_answer *answer) {
 }
 
 static uint32_t notice_kind_of(const char *kind) {
-    static const char *const kinds[] = {"model_switched", "healed", "fallback", "rate_limited"};
-    for (uint32_t index = 0; kind != NULL && index < 4; index++) {
+    static const char *const kinds[] = {"model_switched", "healed", "fallback", "rate_limited", "provider_changed"};
+    for (uint32_t index = 0; kind != NULL && index < sizeof kinds / sizeof kinds[0]; index++) {
         if (strcmp(kinds[index], kind) == 0) {
             return FOREBAY_NOTICE_MODEL_SWITCHED + index;
         }
@@ -148,13 +149,20 @@ static uint32_t operation_of(const forebay_step_argument *argument) {
     return is_unnamed ? FOREBAY_OPERATION_MESSAGE : argument->operation;
 }
 
+/** The provider the host noted, NULL for none and for an argument whose size ends before it. */
+static const char *served_by_of(const forebay_step_argument *argument) {
+    return spisor_has_shape(argument->size, STEP_SERVED_BY_SHAPE) ? argument->served_by : NULL;
+}
+
 static cJSON *request_json(const forebay_step_argument *argument) {
-    static const char *const operations[] = {"message", "countTokens", "otherPrompt"};
+    static const char *const operations[] = {"message", "countTokens", "otherPrompt", "answeredHere"};
+    const char *served_by = served_by_of(argument);
     cJSON *request = cJSON_CreateObject();
     if (request == NULL ||
         cJSON_AddStringToObject(request, "operation",
                                 operations[operation_of(argument) - FOREBAY_OPERATION_MESSAGE]) == NULL ||
         (argument->model != NULL && cJSON_AddStringToObject(request, "model", argument->model) == NULL) ||
+        (served_by != NULL && cJSON_AddStringToObject(request, "servedBy", served_by) == NULL) ||
         (argument->pass_through && cJSON_AddTrueToObject(request, "passThrough") == NULL)) {
         cJSON_Delete(request);
         return NULL;
@@ -231,7 +239,7 @@ static int is_report(const forebay_report *report) {
 static int is_first_step(const forebay_step_argument *argument) {
     return routing_is_profile(argument->profile, 0) && routing_are_slots(argument->slots, argument->slot_count) &&
            routing_is_catalog(argument->catalog, argument->catalog_count) && argument->login_command != NULL &&
-           argument->settings_file != NULL && operation_of(argument) <= FOREBAY_OPERATION_OTHER_PROMPT;
+           argument->settings_file != NULL && operation_of(argument) <= FOREBAY_OPERATION_ANSWERED_HERE;
 }
 
 spisor_status routing_step(void *context, const forebay_step_argument *argument, forebay_step_answer *answer,

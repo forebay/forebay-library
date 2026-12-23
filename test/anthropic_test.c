@@ -19,7 +19,7 @@
 #define RESPONSE_VECTOR_COUNT 16
 #define RATE_LIMIT_VECTOR_COUNT 22
 #define DECODE_VECTOR_COUNT 41
-#define ROUTE_VECTOR_COUNT 37
+#define ROUTE_VECTOR_COUNT 51
 #define ESTIMATE_VECTOR_COUNT 5
 #define ERROR_ENVELOPE_VECTOR_COUNT 7
 #define REPLY_VECTOR_COUNT 7
@@ -342,15 +342,15 @@ static void a_decode_that_breaks_its_header_is_malformed(void) {
 }
 
 static void a_route_call_that_breaks_its_header_is_malformed(void) {
-    const forebay_anthropic_route_argument valid = {(uint32_t)sizeof(forebay_anthropic_route_argument), "GET", "/"};
+    const forebay_anthropic_route_argument valid = {(uint32_t)sizeof(forebay_anthropic_route_argument), "GET", "/", 0};
     const struct {
         const char *label;
         forebay_anthropic_route_argument argument;
         uint32_t answer_size;
-    } cases[] = {{"a NULL method", {valid.size, NULL, "/"}, valid.size},
-                 {"an empty method", {valid.size, "", "/"}, valid.size},
-                 {"a NULL path", {valid.size, "GET", NULL}, valid.size},
-                 {"an argument short of its first shape", {(uint32_t)sizeof(uint32_t), "GET", "/"}, valid.size},
+    } cases[] = {{"a NULL method", {valid.size, NULL, "/", 0}, valid.size},
+                 {"an empty method", {valid.size, "", "/", 0}, valid.size},
+                 {"a NULL path", {valid.size, "GET", NULL, 0}, valid.size},
+                 {"an argument short of its first shape", {(uint32_t)sizeof(uint32_t), "GET", "/", 0}, valid.size},
                  {"an answer short of its first shape", valid, (uint32_t)sizeof(uint32_t)}};
     for (size_t index = 0; index < sizeof cases / sizeof cases[0]; index++) {
         forebay_anthropic_route_answer answer = SPISOR_INIT(forebay_anthropic_route_answer);
@@ -364,6 +364,18 @@ static void a_route_call_that_breaks_its_header_is_malformed(void) {
         anthropic_definition()->release_refusal(NULL, &refusal);
     }
     anthropic_definition()->release_route(NULL, NULL);
+}
+
+/** A caller that cannot say whether a body came is answered as if one did, so none is sent upstream untold. */
+static void a_route_argument_that_ends_before_the_body_counts_as_with_one(void) {
+    forebay_anthropic_route_argument argument = {(uint32_t)SPISOR_SHAPE_THROUGH(forebay_anthropic_route_argument, path),
+                                                 "GET", "/v1/other", 0};
+    forebay_anthropic_route_answer answer = SPISOR_INIT(forebay_anthropic_route_answer);
+    if (anthropic_definition()->route_request(NULL, &argument, &answer, NULL) != SPISOR_OK ||
+        answer.kind != FOREBAY_ANTHROPIC_ROUTE_OTHER_PROMPT) {
+        support_failf("a route argument that ends before the body", "answered kind %d", (int)answer.kind);
+    }
+    anthropic_definition()->release_route(NULL, &answer);
 }
 
 static const char *const NON_JSON_BODIES[] = {"not json", "", "{", "[1,2", "{\"a\":1} x", "\xff\xfe",
@@ -1328,6 +1340,7 @@ int main(void) {
     an_answer_of_the_first_shape_gets_the_request_and_no_forwarded_headers();
     a_decode_that_breaks_its_header_is_malformed();
     a_route_call_that_breaks_its_header_is_malformed();
+    a_route_argument_that_ends_before_the_body_counts_as_with_one();
     an_estimate_of_no_object_is_malformed();
     a_number_that_is_not_finite_is_written_as_null();
     bytes_that_are_no_json_are_malformed_to_a_response_and_invalid_to_a_request();

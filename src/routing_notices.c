@@ -117,7 +117,7 @@ static spisor_status decide_due(forebay_notices *notices, const forebay_notice_d
 }
 
 static int is_notice_kind(uint32_t kind) {
-    return kind >= FOREBAY_NOTICE_MODEL_SWITCHED && kind <= FOREBAY_NOTICE_RATE_LIMITED;
+    return kind >= FOREBAY_NOTICE_MODEL_SWITCHED && kind <= FOREBAY_NOTICE_PROVIDER_CHANGED;
 }
 
 spisor_status routing_notice_due(void *context, const forebay_notice_due_argument *argument,

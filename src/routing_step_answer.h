@@ -6,6 +6,10 @@
 /** {kind}, or NULL when memory runs out, as every builder here answers. */
 cJSON *routing_kind_step(const char *kind);
 cJSON *routing_reply_step(const char *kind, int status, const char *message);
+
+/** A reply step the client is told not to repeat, since only the user can end what is wrong. */
+cJSON *routing_final_reply_step(const char *kind, int status, const char *message);
+
 cJSON *routing_end_stream_step(const char *message);
 cJSON *routing_call_provider_step(const step_walk *walk);
 

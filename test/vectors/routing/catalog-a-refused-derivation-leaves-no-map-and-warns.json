@@ -1,5 +1,5 @@
 {
-  "source": "a derivation model_map refuses leaves no map, and the snapshot says why",
+  "source": "a derivation model_map refuses leaves no map, and the snapshot says why; the map is derived as the round starts, and the warning told once",
   "function": "catalog",
   "argument": {
     "open": {
@@ -72,23 +72,23 @@
             "due": 2000
           }
         ],
-        "wait": 1
+        "wait": 1,
+        "log": [
+          {
+            "level": "warn",
+            "message": "the model map could not be derived, so every model is refused: tier_regex uses an unsupported construct: alternation with |"
+          }
+        ]
       },
       {
-        "released": [
-          1
-        ],
         "timers": [
           {
             "clear": "roundClose",
             "round": 1
           }
         ],
-        "log": [
-          {
-            "level": "warn",
-            "message": "the model map could not be derived, so every model is refused: tier_regex uses an unsupported construct: alternation with |"
-          }
+        "released": [
+          1
         ]
       },
       {

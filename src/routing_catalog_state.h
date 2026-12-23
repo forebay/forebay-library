@@ -15,13 +15,27 @@ typedef struct catalog_kept {
     void *storage;
 } catalog_kept;
 
-/** A round of asks: the implementations it asked, in order, which of them settled, and whether it closed. */
+/**
+ * What a round knows of one implementation it waits for: since when it was asked without a break, the last round that
+ * asked it, when, and whether that ask is still out, the round of its answer kept, 0 for none, and whether this round
+ * waits no more for it.
+ */
+typedef struct catalog_ask {
+    double since;
+    uint64_t round;
+    double asked;
+    int is_out;
+    uint64_t answered;
+    int is_settled;
+} catalog_ask;
+
+/** A round of asks: the implementations it waits for, in order, each with its ask, and whether it closed. */
 typedef struct catalog_round {
     uint64_t id;
     double started;
     int closed;
     const char **implementations;
-    unsigned char *settled;
+    catalog_ask *asks;
     size_t count;
     void *storage;
 } catalog_round;
@@ -42,6 +56,8 @@ struct forebay_catalog {
     int has_nameless_gone;
     catalog_round *round;
     uint64_t first_waiting;
+    /** When the latest event was, as its host said. */
+    double now;
     cJSON *map;
     /**
      * Why no map can be derived, a text, or NULL.
@@ -54,12 +70,15 @@ struct forebay_catalog {
 
 /** What an event does to the catalog, decided before anything is allocated. */
 typedef struct catalog_plan {
+    double now;
     int starts;
     int supersedes;
     int waits;
     int stores;
-    int settles;
-    size_t settled;
+    /** An answer to the ask at `answered`: of the last round that asked it, or of the older `answered_round`. */
+    int answers;
+    size_t answered;
+    uint64_t answered_round;
     int closes;
     int clears_close_timer;
     int derives;
@@ -83,15 +102,23 @@ typedef struct catalog_prepared {
 spisor_status routing_catalog_decide(const forebay_catalog *catalog, const forebay_catalog_event_argument *event,
                                      catalog_plan *plan, spisor_refusal *refusal);
 
+/**
+ * Settles the ask a malformed answer names as a failed one, when it is owed. Its round closes with the next answer it
+ * waits for or at its timer, since a refused event answers no round as closed.
+ */
+void routing_catalog_settle_malformed(forebay_catalog *catalog, const forebay_catalog_event_argument *event);
+
 /** The round the event starts or the latest one, which its plan acts on. */
 const catalog_round *routing_catalog_acted_round(const forebay_catalog *catalog, const catalog_prepared *prepared);
 
 /** A copy of `from` whose every text and array `*storage` owns; 0 when memory runs out. */
 int routing_catalog_copy_provider(void **storage, const forebay_catalog_provider *from, forebay_catalog_provider *to);
 
-/** A new round of `id` over the implementations; NULL when memory runs out. */
-catalog_round *routing_catalog_new_round(uint64_t id, double started, const char *const *implementations,
-                                         size_t count);
+/**
+ * A new round after `previous`, NULL for the first, over the event's implementations, asking each but those that still
+ * owe an earlier round an answer; NULL when memory runs out.
+ */
+catalog_round *routing_catalog_new_round(const catalog_round *previous, const forebay_catalog_event_argument *event);
 
 void routing_catalog_free_round(catalog_round *round);
 
@@ -112,7 +139,8 @@ int routing_catalog_warn(cJSON *log, const char *prefix, const char *text);
 
 /**
  * The model map over the answers `round` would read with the prepared answer kept, into `prepared->map`; a derivation
- * `model_map` refuses leaves it NULL, appends its warning to `log` and puts why into `prepared->unreadable`. OK, or OUT_OF_MEMORY.
+ * `model_map` refuses leaves it NULL, puts why into `prepared->unreadable` and the first time appends its warning to
+ * `log`. OK, or OUT_OF_MEMORY.
  */
 spisor_status routing_catalog_derive(const forebay_catalog *catalog, const catalog_round *round,
                                      catalog_prepared *prepared, cJSON *log);

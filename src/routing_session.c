@@ -14,10 +14,17 @@ static const char *text_of(const cJSON *object, const char *name) {
     return cJSON_GetObjectItemCaseSensitive(object, name)->valuestring;
 }
 
+/** Whether the unanswered slot's one assignment says `state`. */
+static int is_in_state(const cJSON *unanswered, const char *state) {
+    return unanswered != NULL && unanswered->child != NULL && strcmp(text_of(unanswered->child, "model"), state) == 0;
+}
+
 routing_session routing_session_of(const cJSON *map, const cJSON *providers) {
     const cJSON *unreadable = cJSON_GetObjectItemCaseSensitive(map, ROUTING_UNREADABLE_SLOT);
+    const cJSON *unanswered = cJSON_GetObjectItemCaseSensitive(map, ROUTING_UNANSWERED_SLOT);
     routing_session session = {map, providers, cJSON_GetObjectItemCaseSensitive(map, ROUTING_GONE_SLOT), NULL,
-                               cJSON_GetObjectItemCaseSensitive(map, ROUTING_UNANSWERED_SLOT) != NULL};
+                               unanswered != NULL, is_in_state(unanswered, ROUTING_ASKING),
+                               is_in_state(unanswered, ROUTING_SILENT)};
     if (unreadable != NULL) {
         session.unreadable = unreadable->child == NULL ? "" : text_of(unreadable->child, "model");
     }
@@ -59,10 +66,21 @@ int routing_session_runs_any(const routing_session *session, const cJSON *chain)
     return 0;
 }
 
+int routing_session_is_settled(const routing_session *session, const step_walk *walk) {
+    const cJSON *entry = NULL;
+    cJSON_ArrayForEach(entry, walk->chain) {
+        if (!is_named_in(session->providers, text_of(entry, "provider"))) {
+            return 0;
+        }
+    }
+    return routing_is_mapped(walk->chain) ||
+           strcmp(routing_walk_entry_member(walk, 0, "model"), walk->requested) == 0;
+}
+
 cJSON *routing_unreadable_step(const routing_session *session, const cJSON *wording) {
     char *message = routing_formatted("no request is routed, since %s: repair it in %s and restart",
                                       session->unreadable, text_of(wording, "settingsFile"));
-    cJSON *step = message == NULL ? NULL : routing_reply_step("apiError", SERVICE_UNAVAILABLE, message);
+    cJSON *step = message == NULL ? NULL : routing_final_reply_step("apiError", SERVICE_UNAVAILABLE, message);
     spisor_memory_release(message);
     return step;
 }
@@ -148,16 +166,18 @@ static char *joined(const cJSON *names) {
 /** What is wrong with the providers, as a sentence's subject and verb; NULL when memory runs out. */
 static char *what_is_wrong(const routing_session *session, const cJSON *absent) {
     int count = cJSON_GetArraySize(absent);
+    const char *yet = session->is_silent ? "" : " yet";
+    if (count == 0 && session->is_unanswered) {
+        return routing_formatted("a provider has not answered%s which models it serves", yet);
+    }
     if (count == 0) {
-        return routing_formatted("%s", session->is_unanswered
-                                           ? "a provider has not answered yet which models it serves"
-                                           : "the provider this session had is not running");
+        return routing_formatted("the provider this session had is not running");
     }
     char *names = joined(absent);
     char *wrong = NULL;
     if (names != NULL && session->is_unanswered) {
-        wrong = routing_formatted("the provider%s %s %s not answered yet which models %s", count == 1 ? "" : "s", names,
-                                  count == 1 ? "has" : "have", count == 1 ? "it serves" : "they serve");
+        wrong = routing_formatted("the provider%s %s %s not answered%s which models %s", count == 1 ? "" : "s", names,
+                                  count == 1 ? "has" : "have", yet, count == 1 ? "it serves" : "they serve");
     } else if (names != NULL) {
         wrong = routing_formatted("the provider%s %s %s not running", count == 1 ? "" : "s", names,
                                   count == 1 ? "is" : "are");
@@ -168,9 +188,16 @@ static char *what_is_wrong(const routing_session *session, const cJSON *absent) 
 
 static const char *first_way_out(const routing_session *session, const cJSON *absent) {
     if (session->is_unanswered) {
-        return "try again shortly";
+        return session->is_silent ? "see why in the log and restart" : "try again shortly";
     }
     return cJSON_GetArraySize(absent) > 1 ? "start one of them" : "start it";
+}
+
+/** @implNote Only a provider still within its wait may answer the same request a moment later. */
+static cJSON *unserved_reply(const routing_session *session, const char *message) {
+    int may_end_itself = session->is_unanswered && !session->is_silent;
+    return may_end_itself ? routing_reply_step("apiError", SERVICE_UNAVAILABLE, message)
+                          : routing_final_reply_step("apiError", SERVICE_UNAVAILABLE, message);
 }
 
 cJSON *routing_unserved_step(const routing_session *session, const step_walk *walk, const cJSON *absent,
@@ -185,7 +212,7 @@ cJSON *routing_unserved_step(const routing_session *session, const step_walk *wa
                                 wrong, routing_walk_asked_for(walk), first_way_out(session, absent),
                                 is_mapped ? " or remove its slot" : "", text_of(wording, "settingsFile"),
                                 is_mapped ? "" : ", or restart without it");
-    cJSON *step = message == NULL ? NULL : routing_reply_step("apiError", SERVICE_UNAVAILABLE, message);
+    cJSON *step = message == NULL ? NULL : unserved_reply(session, message);
     spisor_memory_release(wrong);
     spisor_memory_release(message);
     return step;

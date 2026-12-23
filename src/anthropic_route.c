@@ -8,6 +8,7 @@
 #include "spisor/definition.h"
 
 #define ARGUMENT_SHAPE SPISOR_SHAPE_THROUGH(forebay_anthropic_route_argument, path)
+#define BODY_SHAPE SPISOR_SHAPE_THROUGH(forebay_anthropic_route_argument, has_body)
 #define ANSWER_SHAPE SPISOR_SHAPE_THROUGH(forebay_anthropic_route_answer, storage)
 #define KEY_HEADERS_SHAPE SPISOR_SHAPE_THROUGH(forebay_anthropic_route_answer, key_header_count)
 
@@ -26,7 +27,10 @@ static int has_prefix(const char *path, size_t length, const char *prefix) {
     return length >= prefix_length && strncmp(path, prefix, prefix_length) == 0;
 }
 
-/** What an upstream may read a path as: its first segments, and what in it may name a prompt. */
+/**
+ * What an upstream may read a path as: its first segments, whether one of them names a prompt, and whether it reads the
+ * same for every upstream.
+ */
 typedef struct path_reading {
     char segments[READ_SEGMENTS][SEGMENT_LENGTH];
     size_t count;
@@ -42,12 +46,17 @@ static int hex_value(char digit) {
     return lower >= 'a' && lower <= 'f' ? lower - 'a' + 10 : -1;
 }
 
-/** The character at `*index` with its escape decoded and a backslash as a slash, moving past it. */
-static char read_character(const char *path, size_t length, size_t *index) {
+/**
+ * The character at `*index` with its escape decoded and a backslash as a slash, moving past it.
+ *
+ * @implNote An escaped percent sign leaves the path no plain one: an upstream decoding it twice reads another.
+ */
+static char read_character(const char *path, size_t length, size_t *index, path_reading *reading) {
     char read = path[(*index)++];
     if (read == '%' && *index + 1 < length && hex_value(path[*index]) >= 0 && hex_value(path[*index + 1]) >= 0) {
         read = (char)(hex_value(path[*index]) * 16 + hex_value(path[*index + 1]));
         *index += 2;
+        reading->is_plain = reading->is_plain && read != '%';
     }
     return read == '\\' ? '/' : read;
 }
@@ -72,7 +81,7 @@ static path_reading read_path(const char *path, size_t length) {
     char segment[SEGMENT_LENGTH] = {0};
     size_t filled = 0;
     for (size_t index = 0; index < length;) {
-        char read = read_character(path, length, &index);
+        char read = read_character(path, length, &index, &reading);
         if (read == '/') {
             read_segment(&reading, segment);
             memset(segment, 0, sizeof segment);
@@ -95,34 +104,49 @@ static int is_messages(const path_reading *reading) {
            strcmp(reading->segments[1], "messages") == 0;
 }
 
-static int carries_no_body(const char *method) {
+static int is_read(const char *method) {
     static const char *const methods[] = {"GET", "HEAD", "OPTIONS", "DELETE"};
     return ascii_is_one_of_ignoring_case(method, methods, sizeof methods / sizeof methods[0]);
 }
 
-/** Whether a body sent there may be a prompt: a request that only might be is never sent to an upstream as if not. */
-static int may_carry_prompt(const char *method, const path_reading *reading) {
-    if (is_below_messages(reading, "batches")) {
-        return 1;
-    }
-    return !carries_no_body(method) && (!reading->is_plain || reading->names_prompt ||
-                                        ascii_equals_ignoring_case(reading->segments[0], "v1"));
+/** A request as it is told apart: `length` the path's without its query, and whether it came with a body. */
+typedef struct route_request {
+    const char *method;
+    const char *path;
+    size_t length;
+    int has_body;
+} route_request;
+
+/** Whether the query holds more than the one flag Claude Code sends, which text could hide in. */
+static int may_query_hold_text(const route_request *request) {
+    const char *query = request->path + request->length;
+    return query[0] != '\0' && strcmp(query, "?") != 0 && strcmp(query, "?beta=true") != 0;
 }
 
-static uint32_t prompt_kind_of(const char *method, const path_reading *reading) {
-    int is_post = ascii_equals_ignoring_case(method, "POST");
+/** Whether the request may carry a prompt: one that only might is never sent to an upstream as if it did not. */
+static int may_carry_prompt(const route_request *request, const path_reading *reading) {
+    if (is_below_messages(reading, "batches") || request->has_body || !is_read(request->method)) {
+        return 1;
+    }
+    return (!reading->is_plain || reading->names_prompt) && may_query_hold_text(request);
+}
+
+static uint32_t prompt_kind_of(const route_request *request, const path_reading *reading) {
+    int is_post = ascii_equals_ignoring_case(request->method, "POST");
     if (is_post && is_messages(reading)) {
         return FOREBAY_ANTHROPIC_ROUTE_MESSAGES;
     }
     if (is_post && reading->count == 3 && is_below_messages(reading, "count_tokens")) {
         return FOREBAY_ANTHROPIC_ROUTE_COUNT_TOKENS;
     }
-    return may_carry_prompt(method, reading) ? FOREBAY_ANTHROPIC_ROUTE_OTHER_PROMPT
+    return may_carry_prompt(request, reading) ? FOREBAY_ANTHROPIC_ROUTE_OTHER_PROMPT
                                              : FOREBAY_ANTHROPIC_ROUTE_PASS_THROUGH;
 }
 
-static uint32_t kind_of(const char *method, const char *path, size_t length) {
-    int is_get = ascii_equals_ignoring_case(method, "GET");
+static uint32_t kind_of(const route_request *request) {
+    const char *path = request->path;
+    size_t length = request->length;
+    int is_get = ascii_equals_ignoring_case(request->method, "GET");
     if (is_get && (is_path(path, length, MODELS_PATH) || is_path(path, length, MODELS_PATH "/"))) {
         return FOREBAY_ANTHROPIC_ROUTE_MODEL_LIST;
     }
@@ -130,7 +154,7 @@ static uint32_t kind_of(const char *method, const char *path, size_t length) {
         return FOREBAY_ANTHROPIC_ROUTE_MODEL_LOOKUP;
     }
     path_reading reading = read_path(path, length);
-    return prompt_kind_of(method, &reading);
+    return prompt_kind_of(request, &reading);
 }
 
 static void fill_key_headers(forebay_anthropic_route_answer *answer) {
@@ -156,7 +180,9 @@ static int is_empty_answer(const forebay_anthropic_route_answer *answer) {
 static spisor_status fill_route(const forebay_anthropic_route_argument *argument,
                                 forebay_anthropic_route_answer *answer) {
     size_t length = strcspn(argument->path, "?");
-    uint32_t kind = kind_of(argument->method, argument->path, length);
+    int has_body = !spisor_has_shape(argument->size, BODY_SHAPE) || argument->has_body != 0;
+    const route_request request = {argument->method, argument->path, length, has_body};
+    uint32_t kind = kind_of(&request);
     if (kind == FOREBAY_ANTHROPIC_ROUTE_MODEL_LOOKUP) {
         size_t id_start = strlen(MODELS_PATH "/");
         char *id = forebay_storage_allocate(&answer->storage, length - id_start + 1);

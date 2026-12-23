@@ -5,8 +5,9 @@
 
 /**
  * What a session holds as a request arrives: the user's slots and the providers running, with what the slots routing
- * keeps for itself say: the providers that left, whether one offered has not answered, and why the stored map cannot
- * be read, NULL when it can. The members point into the call being answered.
+ * keeps for itself say: the providers that left, whether one offered has not answered, whether an open round asks it or
+ * it is past its wait, and why the stored map cannot be read, NULL when it can. The members point into the call being
+ * answered.
  */
 typedef struct routing_session {
     const cJSON *map;
@@ -14,6 +15,8 @@ typedef struct routing_session {
     const cJSON *gone;
     const char *unreadable;
     int is_unanswered;
+    int is_asking;
+    int is_silent;
 } routing_session;
 
 routing_session routing_session_of(const cJSON *map, const cJSON *providers);
@@ -23,6 +26,12 @@ int routing_session_is_bare(const routing_session *session);
 
 /** Whether one of the chain's providers runs. */
 int routing_session_runs_any(const routing_session *session, const cJSON *chain);
+
+/**
+ * Whether no answer still awaited could change by whom the walk's chain serves: every provider of it runs, and the user
+ * chose it or its first model is the one asked for.
+ */
+int routing_session_is_settled(const routing_session *session, const step_walk *walk);
 
 /** The reply to a request while the stored map cannot be read, saying why and where to repair it. */
 cJSON *routing_unreadable_step(const routing_session *session, const cJSON *wording);

@@ -22,7 +22,7 @@
  * vector's `input` is the wire `body` as JSON, or the text `rawBody` as it is, and the client's `headers`, and its
  * `output` the `forwardedHeaders` in order and either the
  * `model` of the request read or the `reply` (`kind`, `status`, `message`) of a body that is no object. A
- * `routeRequest` vector's `input` is the `method` and `path`, and its `output` the `kind` (`messages`, `modelList`,
+ * `routeRequest` vector's `input` is the `method`, the `path` and `body` true for one with a body, and its `output` the `kind` (`messages`, `modelList`,
  * `modelLookup`, `passThrough`, `countTokens` or `otherPrompt`), the `modelId` of a lookup and the `keyHeaders` of every route. A `resetTime`
  * vector's `input` is the upstream `headers` and `now`, and its `output` `hasResetAt` and `resetAt`, 0 when there is
  * none. An `estimateTokens` vector's `input` is the wire body and its `output` the reply's.
@@ -774,6 +774,7 @@ static inline int anthropic_read_route_input(const cJSON *json, anthropic_input 
     input->route = (forebay_anthropic_route_argument)SPISOR_INIT(forebay_anthropic_route_argument);
     input->route.method = cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(json, "method"));
     input->route.path = cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(json, "path"));
+    input->route.has_body = cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(json, "body")) ? 1u : 0u;
     return input->route.method != NULL && input->route.path != NULL;
 }
 

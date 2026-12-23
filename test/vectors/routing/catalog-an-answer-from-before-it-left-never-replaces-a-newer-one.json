@@ -1,0 +1,179 @@
+{
+  "source": "spisor S-183: a provider that asks its vendor for its models may need longer than the rounds are apart; one that left and came back is asked anew, and what it answered to the older ask is dropped once the newer answer is kept",
+  "function": "catalog",
+  "argument": {
+    "open": {
+      "now": 0,
+      "profile": {
+        "defaultContext": 1000,
+        "defaultOutput": 100,
+        "tierSourceProvider": "source",
+        "tierOrder": [
+          "large",
+          "small"
+        ],
+        "tierFallback": [
+          "large",
+          "small"
+        ],
+        "tierRegex": "^([a-z]+)-\\d"
+      },
+      "settings": {}
+    },
+    "events": [
+      {
+        "event": "read",
+        "now": 0,
+        "implementations": [
+          "a"
+        ]
+      },
+      {
+        "event": "read",
+        "now": 100,
+        "implementations": []
+      },
+      {
+        "event": "read",
+        "now": 200,
+        "implementations": [
+          "a"
+        ]
+      },
+      {
+        "event": "answered",
+        "now": 300,
+        "round": 3,
+        "implementation": "a",
+        "models": {
+          "alpha": {
+            "models": {
+              "large-1": {
+                "name": "large-1"
+              }
+            }
+          }
+        }
+      },
+      {
+        "event": "answered",
+        "now": 400,
+        "round": 1,
+        "implementation": "a",
+        "models": {
+          "alpha": {
+            "models": {
+              "large-9": {
+                "name": "large-9"
+              }
+            }
+          }
+        }
+      },
+      {
+        "event": "snapshot"
+      }
+    ]
+  },
+  "result": {
+    "open": [
+      {
+        "set": "period",
+        "round": 0,
+        "due": 3600000
+      }
+    ],
+    "events": [
+      {
+        "ask": {
+          "round": 1,
+          "implementations": [
+            "a"
+          ],
+          "budgetMilliseconds": 2000
+        },
+        "timers": [
+          {
+            "set": "roundClose",
+            "round": 1,
+            "due": 2000
+          }
+        ],
+        "wait": 1
+      },
+      {
+        "ask": {
+          "round": 2,
+          "implementations": [],
+          "budgetMilliseconds": 2000
+        },
+        "timers": [
+          {
+            "clear": "roundClose",
+            "round": 1
+          }
+        ],
+        "released": [
+          1,
+          2
+        ],
+        "log": [
+          {
+            "level": "warn",
+            "message": "no provider is running: a request goes to the upstream only while the user mapped no model and no provider was offered since the start, and is answered with an error otherwise"
+          }
+        ]
+      },
+      {
+        "ask": {
+          "round": 3,
+          "implementations": [
+            "a"
+          ],
+          "budgetMilliseconds": 2000
+        },
+        "timers": [
+          {
+            "set": "roundClose",
+            "round": 3,
+            "due": 2200
+          }
+        ],
+        "wait": 3
+      },
+      {
+        "released": [
+          3
+        ],
+        "timers": [
+          {
+            "clear": "roundClose",
+            "round": 3
+          }
+        ]
+      },
+      {},
+      {
+        "implementations": [
+          "a"
+        ],
+        "providers": [
+          "alpha"
+        ],
+        "map": {
+          "large": [
+            "alpha/large-1"
+          ],
+          "small": [],
+          "default": [
+            "alpha/large-1"
+          ],
+          "$routing.gone": []
+        },
+        "entries": [
+          "large-1"
+        ]
+      }
+    ]
+  }
+}

@@ -92,9 +92,28 @@ static int announce_fallback(step_walk *walk) {
                                routing_walk_entry_member(walk, walk->index, "provider"), serving);
 }
 
+/**
+ * Tells that the chain's first entry answered a model another provider served before.
+ *
+ * @implNote Of two that offer a model the first in order serves it, but until it has answered the other does, and one
+ * conversation then goes on at another vendor. Told once it answered, since one that is asked may still fall through.
+ */
+static int announce_change(step_walk *walk) {
+    const char *now = routing_walk_entry_member(walk, 0, "provider");
+    if (walk->served_before == NULL || strcmp(walk->served_before, now) == 0) {
+        return 1;
+    }
+    return routing_walk_log(walk, "info", "%s served %s, which %s served before", now, routing_walk_asked_for(walk),
+                            walk->served_before) &&
+           routing_walk_notice(walk, "provider_changed",
+                               "%s served %s, which %s served before: map the model to one of them in "
+                               "routing.modelMap to keep it there.",
+                               now, routing_walk_asked_for(walk), walk->served_before);
+}
+
 /** @implNote A fallback serving is always logged: the user asked for one model and is answered by another. */
 static cJSON *served(step_walk *walk, cJSON *step) {
-    if (walk->index > 0 && !announce_fallback(walk)) {
+    if (!(walk->index > 0 ? announce_fallback(walk) : announce_change(walk))) {
         cJSON_Delete(step);
         return NULL;
     }
@@ -230,7 +249,7 @@ static cJSON *no_model_step(const step_walk *walk, const cJSON *providers, const
                                   : routing_formatted("no running provider offers a model for %s; log a provider in "
                                                       "with %s, or set routing.modelMap in %s",
                                                       walk->requested, hints, settings);
-    cJSON *step = message == NULL ? NULL : routing_reply_step("apiError", SERVICE_UNAVAILABLE, message);
+    cJSON *step = message == NULL ? NULL : routing_final_reply_step("apiError", SERVICE_UNAVAILABLE, message);
     spisor_memory_release(hints);
     spisor_memory_release(message);
     return step;
@@ -281,12 +300,18 @@ static int raise_resolve_notices(step_walk *walk, const cJSON *notices) {
 
 /**
  * @implNote A model nothing serves is asked for again once: a login after the last refresh offers models the snapshot
- * lacks, and a provider that has not answered may have by then.
+ * lacks, and a provider that has not answered may have by then. One that is served waits only for a provider an open
+ * round still asks, and only when its answer may change by whom.
  */
 static int is_refresh_due(const step_walk *walk, const routing_session *session, const service_call *call) {
-    int may_find_more = session->is_unanswered ||
-                        (cJSON_GetArraySize(walk->chain) == 0 && cJSON_GetArraySize(session->providers) > 0);
-    return may_find_more && !cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(call->argument, "refreshed"));
+    if (cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(call->argument, "refreshed"))) {
+        return 0;
+    }
+    if (routing_session_runs_any(session, walk->chain)) {
+        return session->is_asking && !routing_session_is_settled(session, walk);
+    }
+    return session->is_unanswered ||
+           (cJSON_GetArraySize(walk->chain) == 0 && cJSON_GetArraySize(session->providers) > 0);
 }
 
 static int is_operation(const service_call *call, const char *name) {
@@ -331,6 +356,15 @@ static cJSON *estimated(step_walk *walk) {
     return routing_answer_of(walk, routing_kind_step("estimateTokens"), 0);
 }
 
+/** Has the walk remember who served the model before, unless the user mapped it. */
+static void remember_served_before(step_walk *walk, const cJSON *resolution, const service_call *call) {
+    const cJSON *request = cJSON_GetObjectItemCaseSensitive(call->argument, "request");
+    int is_users_choice =
+        routing_is_mapped(walk->chain) && !cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(resolution, "isOffered"));
+    walk->served_before =
+        is_users_choice ? NULL : cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(request, "servedBy"));
+}
+
 /**
  * @implNote A refresh step and a refused model raise no resolve notice: the refresh may find the model offered, and the
  * ledger would hold back the true notice that follows; a refused model is served by nothing a notice could name.
@@ -342,14 +376,15 @@ static cJSON *walk_over(step_walk *walk, const cJSON *resolution, const routing_
     if (!log_resolve_notices(walk, notices)) {
         return NULL;
     }
+    if (is_refresh_due(walk, session, call)) {
+        return routing_answer_of(walk, routing_kind_step("refreshModels"), 0);
+    }
     if (routing_session_runs_any(session, walk->chain)) {
         if (is_operation(call, "countTokens")) {
             return estimated(walk);
         }
+        remember_served_before(walk, resolution, call);
         return raise_resolve_notices(walk, notices) ? next_entry(walk, session->providers, 0) : NULL;
-    }
-    if (is_refresh_due(walk, session, call)) {
-        return routing_answer_of(walk, routing_kind_step("refreshModels"), 0);
     }
     return unserved(walk, session, notices, cJSON_GetObjectItemCaseSensitive(call->argument, "wording"));
 }
@@ -397,13 +432,17 @@ static int is_sent_upstream(const service_call *call, const routing_session *ses
 }
 
 static int is_routed(const service_call *call, const routing_session *session) {
-    return !is_sent_upstream(call, session) && session->unreadable == NULL && !is_operation(call, "otherPrompt");
+    return !is_sent_upstream(call, session) && session->unreadable == NULL && !is_operation(call, "otherPrompt") &&
+           !is_operation(call, "answeredHere");
 }
 
 /** The step of a request no model is resolved for. */
 static cJSON *unrouted_step(const service_call *call, const routing_session *session) {
     if (is_sent_upstream(call, session)) {
         return routing_kind_step("passThrough");
+    }
+    if (is_operation(call, "answeredHere")) {
+        return routing_kind_step("answerHere");
     }
     if (session->unreadable != NULL) {
         return routing_unreadable_step(session, cJSON_GetObjectItemCaseSensitive(call->argument, "wording"));

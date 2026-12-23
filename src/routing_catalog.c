@@ -146,7 +146,11 @@ static spisor_status check_event(const forebay_catalog_event_argument *event, sp
         return forebay_refuse_member(refusal, "implementations", "a list naming each implementation once");
     }
     if (event->kind == FOREBAY_CATALOG_ANSWERED) {
-        return check_answered(event, refusal);
+        spisor_status status = check_answered(event, refusal);
+        if (status != SPISOR_OK) {
+            routing_catalog_settle_malformed(event->catalog, event);
+        }
+        return status;
     }
     if (event->kind == FOREBAY_CATALOG_TIMER && event->timer != FOREBAY_CATALOG_ROUND_CLOSE &&
         event->timer != FOREBAY_CATALOG_PERIOD) {
@@ -158,7 +162,6 @@ static spisor_status check_event(const forebay_catalog_event_argument *event, sp
 /** Allocates all the event needs, the log lines included; OUT_OF_MEMORY with what it took left in `prepared`. */
 static spisor_status prepare(const forebay_catalog *catalog, const catalog_plan *plan,
                              const forebay_catalog_event_argument *event, catalog_prepared *prepared, cJSON *log) {
-    uint64_t next = catalog->round == NULL ? 1 : catalog->round->id + 1;
     if (log == NULL || (plan->warns_failure && !routing_catalog_warn(log, NO_MODELS_WARNING, event->message))) {
         return SPISOR_OUT_OF_MEMORY;
     }
@@ -166,8 +169,7 @@ static spisor_status prepare(const forebay_catalog *catalog, const catalog_plan 
         return SPISOR_OUT_OF_MEMORY;
     }
     if (plan->starts) {
-        prepared->round =
-            routing_catalog_new_round(next, event->now, event->implementations, event->implementation_count);
+        prepared->round = routing_catalog_new_round(catalog->round, event);
         if (prepared->round == NULL) {
             return SPISOR_OUT_OF_MEMORY;
         }

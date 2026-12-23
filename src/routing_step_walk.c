@@ -86,5 +86,6 @@ int routing_walk_read(const cJSON *json, step_walk *walk) {
     walk->requested = cJSON_GetObjectItemCaseSensitive(json, "requested")->valuestring;
     walk->chain = cJSON_GetObjectItemCaseSensitive(json, "chain");
     walk->index = (int)cJSON_GetObjectItemCaseSensitive(json, "index")->valuedouble;
+    walk->served_before = cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(json, "servedBefore"));
     return failure == NULL || routing_walk_remember_failure(walk, routing_formatted("%s", failure->valuestring));
 }
