@@ -6,7 +6,7 @@
 
 /**
  * @file
- * The application's own service as a step carries it: {hasLogin, now, restUntil?, models, hasBody, hadItsRenewal, signIn} (forebay_own_service),
+ * The application's own service as a step carries it: {hasLogin, now, restUntil?, models, hasBody, hadItsRenewal, signIn, login} (forebay_own_service),
  * NULL for a host that cannot send there. The login itself is read once, as this is built, and is no part of it.
  */
 
@@ -20,6 +20,9 @@ int routing_own_has_login(const cJSON *own);
 
 /** Until when the service is known to be limited, 0 for not. */
 double routing_own_rest(const cJSON *own);
+
+/** The login as a sentence names it after `your`. */
+const char *routing_own_login_name(const cJSON *own);
 
 /** The status the service refuses a login with. */
 #define ROUTING_LOGIN_REFUSED 401

@@ -207,6 +207,7 @@ static inline int routing_read_headers_calls(const cJSON *argument, routing_call
     call->arrival.path = routing_text_of(argument, "path");
     call->arrival.port = (uint32_t)routing_number_of(argument, "port");
     call->arrival.secret = routing_text_of(argument, "secret");
+    call->arrival.earlier_secrets = routing_texts_of(routing_member(argument, "earlierSecrets"), &call->arrival.earlier_secret_count);
     return routing_pairs_of(routing_member(argument, "headers"), &call->arrival.headers, &call->arrival.header_count);
 }
 

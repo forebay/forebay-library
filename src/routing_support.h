@@ -24,6 +24,9 @@
 #define ROUTING_ASKING "asking"
 #define ROUTING_SILENT "silent"
 
+/** The slot held, empty, while a changed map names a model no provider listed yet and the round it started is open. */
+#define ROUTING_AHEAD_SLOT ROUTING_RESERVED_SLOTS "ahead"
+
 /** The slot held while no model map could be derived, its one assignment's model saying why. */
 #define ROUTING_UNREADABLE_SLOT ROUTING_RESERVED_SLOTS "unreadable"
 
@@ -42,6 +45,8 @@ typedef struct routing_profile {
     const char *tier_regex;
     const char *native_model_pattern;
     const char *unserved_model_pattern;
+    /** The provider names more than one plugin goes by, NULL for none; the catalog's, not the application's. */
+    const cJSON *contested;
 } routing_profile;
 
 typedef enum routing_profile_need {
@@ -68,6 +73,9 @@ int routing_is_own_login(const cJSON *assignment);
 int routing_holds_own_login(const cJSON *chain);
 
 int routing_is_reserved_slot(const char *slot);
+
+/** Whether the list of texts holds this one; an absent list holds none. */
+int routing_is_listed(const cJSON *texts, const char *text);
 
 /** One assignment becomes a chain of one, a list keeps its valid entries. */
 cJSON *routing_normalize_chain(const cJSON *raw);

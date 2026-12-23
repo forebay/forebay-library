@@ -28,8 +28,10 @@
     "\"}"
 #define TOLD TOLD_AS("type /login.", "\\n\\n")
 #define KEY_TOLD_AS(model, end) \
-    "{\"type\":\"text\",\"text\":\"forebay: The key for " model " was refused, so another model answers until you change it." end "\"}"
+    "{\"type\":\"text\",\"text\":\"forebay: The key for " model " was refused, so another one answers until you change it." end "\"}"
 #define KEY_TOLD KEY_TOLD_AS("groq/fast", "\\n\\n")
+#define WINDOW_TOLD \
+    "{\"type\":\"text\",\"text\":\"forebay: This window was opened without your Claude login. Open a new one to use it; until then groq/fast answers.\\n\\n\"}"
 #define STRANGER_TOLD \
     "{\"type\":\"text\",\"text\":\"forebay: Another program asked this window's proxy for something without its address and was refused.\\n\\n\"}"
 #define SIGNED "{\"type\":\"thinking\",\"thinking\":\"own\",\"signature\":\"EqQB\"}"
@@ -80,6 +82,7 @@ static void foreign_thinking_goes_and_every_other_byte_stays(void) {
     expect_cut(BODY(USER "," ASSISTANT(TOLD_AS("run app.exe login.", "") "," SAID) "," USER), BODY(USER "," ASSISTANT(SAID) "," USER),
                "the line with another way to sign in, its end taken off by the client");
     expect_cut(BODY(USER "," ASSISTANT(KEY_TOLD "," SAID) "," USER), BODY(USER "," ASSISTANT(SAID) "," USER), "the line of a refused key");
+    expect_cut(BODY(USER "," ASSISTANT(WINDOW_TOLD "," SAID) "," USER), BODY(USER "," ASSISTANT(SAID) "," USER), "the line of a window without the login");
     expect_cut(BODY(USER "," ASSISTANT(STRANGER_TOLD "," SAID) "," USER), BODY(USER "," ASSISTANT(SAID) "," USER), "the line of a program turned away");
     expect_cut(BODY(USER "," ASSISTANT(MARKED "," MARKED_DATA "," UNSIGNED "," SAID "," EMPTY "," MARKED) "," USER),
                BODY(USER "," ASSISTANT(SAID) "," USER), "several at both ends");

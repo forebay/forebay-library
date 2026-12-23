@@ -66,6 +66,10 @@ struct forebay_catalog {
      * taken over ones that gave a map.
      */
     cJSON *unreadable;
+    /** Whether the round the settings started when they changed last is open, until which a model they name may be news. */
+    int is_ahead;
+    /** The names two implementations answered at once, a list, NULL for none so far. */
+    cJSON *contested;
     /** The settings passed over last, as no map can be derived from them, NULL for none, so they warn once. */
     cJSON *declined;
 };
@@ -98,6 +102,7 @@ typedef struct catalog_prepared {
     cJSON *unreadable;
     cJSON *settings;
     cJSON *declined;
+    cJSON *contested;
 } catalog_prepared;
 
 /**
@@ -145,6 +150,12 @@ const catalog_kept *routing_catalog_kept_of(const forebay_catalog *catalog, cons
 
 /** Appends a warning line of `prefix` then `text` to `log`; 0 when memory runs out. */
 int routing_catalog_warn(cJSON *log, const char *prefix, const char *text);
+
+/**
+ * Notes the name of the prepared answer in `prepared->contested`, with a warning in `log`, when another implementation still
+ * offered answered it too, the first time; 0 when memory runs out.
+ */
+int routing_catalog_note_contested(const forebay_catalog *catalog, catalog_prepared *prepared, cJSON *log);
 
 /**
  * The model map over the answers `round` would read with the prepared answer kept, into `prepared->map`; a derivation

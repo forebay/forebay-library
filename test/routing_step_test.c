@@ -123,12 +123,12 @@ static cJSON *step_json(const forebay_step_answer *answer) {
 
 static cJSON *notices_json(const forebay_step_answer *answer) {
     static const char *const kinds[] = {"(none)", "model_switched", "healed", "fallback", "rate_limited",
-                                        "provider_changed", "login_refused", "key_refused"};
+                                        "provider_changed", "login_refused", "key_refused", "login_missing"};
     cJSON *notices = cJSON_CreateArray();
     for (size_t index = 0; index < answer->notice_count; index++) {
         const forebay_notice *notice = &answer->notices[index];
         cJSON *json = cJSON_CreateObject();
-        cJSON_AddStringToObject(json, "kind", notice->kind <= 7 ? kinds[notice->kind] : "(unknown)");
+        cJSON_AddStringToObject(json, "kind", notice->kind <= 8 ? kinds[notice->kind] : "(unknown)");
         cJSON_AddStringToObject(json, "model", notice->model);
         cJSON_AddStringToObject(json, "text", notice->text);
         cJSON_AddItemToArray(notices, json);
@@ -197,8 +197,16 @@ static const forebay_session_plan *session_of(const cJSON *request) {
     return cJSON_IsNull(json) ? NULL : plan;
 }
 
+/** What the last first step was resolved over, which a later step is handed as it stands unless a scenario changed it. */
+static const char *standing_profile = "{}";
+static const char *standing_map = "{}";
+static const char *standing_catalog = NO_CATALOG;
+
 static step_result first_step_over(const char *profile, const char *map, const char *catalog, const char *providers,
                                    const char *request, int refreshed) {
+    standing_profile = profile;
+    standing_map = map;
+    standing_catalog = catalog;
     cJSON *profile_json = parsed(profile);
     cJSON *map_json = parsed(map);
     cJSON *catalog_json = parsed(catalog);
@@ -236,8 +244,8 @@ static step_result requested_step(const char *map, const char *providers) {
 }
 
 static uint32_t report_kind_named(const char *kind) {
-    static const char *const kinds[] = {"response", "streamed", "streamFailed", "thrown", "failure"};
-    for (uint32_t index = 0; kind != NULL && index < 5; index++) {
+    static const char *const kinds[] = {"response", "streamed", "streamFailed", "thrown", "failure", "unasked"};
+    for (uint32_t index = 0; kind != NULL && index < 6; index++) {
         if (strcmp(kinds[index], kind) == 0) {
             return FOREBAY_REPORT_RESPONSE + index;
         }
@@ -263,17 +271,30 @@ static void read_report(const cJSON *json, forebay_report *report) {
     }
 }
 
+/** A later step over the standing map, with the report, or for a NULL one after the models were asked for anew. */
 static step_result reported_step(const forebay_walk *walk, const char *providers, const char *report) {
     cJSON *providers_json = parsed(providers);
-    cJSON *report_json = parsed(report);
+    cJSON *profile_json = parsed(standing_profile);
+    cJSON *map_json = parsed(standing_map);
+    cJSON *catalog_json = parsed(standing_catalog);
+    cJSON *report_json = report == NULL ? NULL : parsed(report);
     forebay_report read = SPISOR_INIT(forebay_report);
     forebay_step_argument argument = SPISOR_INIT(forebay_step_argument);
-    read_report(report_json, &read);
     argument.providers = routing_texts_of(providers_json, &argument.provider_count);
+    argument.profile = profile_of(profile_json);
+    argument.slots = routing_slots_of(map_json, &argument.slot_count);
+    argument.catalog = routing_catalog_of(catalog_json, &argument.catalog_count);
     argument.walk = walk;
-    argument.report = &read;
+    argument.refreshed = report == NULL;
+    if (report != NULL) {
+        read_report(report_json, &read);
+        argument.report = &read;
+    }
     step_result result = step_with(&argument);
     cJSON_Delete(providers_json);
+    cJSON_Delete(profile_json);
+    cJSON_Delete(map_json);
+    cJSON_Delete(catalog_json);
     cJSON_Delete(report_json);
     return result;
 }
@@ -499,6 +520,8 @@ static void a_provider_that_is_switched_off_keeps_every_prompt_and_says_how_to_g
     step_result two = first_step("{}", "{}", "[]", PLANNED("{" SWITCHED_OFF("alpha") "," SWITCHED_OFF("beta") "}"), 1);
     expect_unserved(&two, SWITCHED(REQUESTED),
                     "the providers alpha, beta are switched off, so nothing serves " REQUESTED SWITCH_ON("one of them"), label);
+    step_result twins = first_step("{}", "{}", "[]", PLANNED("{" SWITCHED_OFF("alpha") "," SWITCHED_OFF("alpha") "}"), 1);
+    expect_unserved(&twins, SWITCHED(REQUESTED), "the provider alpha is switched off, so nothing serves " REQUESTED SWITCH_ON("it"), label);
     step_result mapped = first_step("{}", "{" ALPHA_ALONE "}", "[\"beta\"]",
                                     PLANNED("{" SWITCHED_OFF("alpha") ",\"beta\":{\"serving\":true,\"reason\":\"it serves\"}}"), 1);
     expect_unserved(&mapped, "", "the provider alpha is switched off, so nothing serves " REQUESTED SWITCH_ON("it"), label);
@@ -945,6 +968,12 @@ static void a_failure_naming_no_wait_keeps_its_headers(void) {
                            503, kept, label);
 }
 
+#define REFRESH "{\"kind\":\"refreshModels\"}"
+#define CALL_BETA "{\"kind\":\"callProvider\",\"provider\":\"beta\",\"model\":\"beta-large\"}"
+#define FAILED_WITH_410 "{\"kind\":\"reply\",\"reply\":{\"kind\":\"providerFailure\",\"status\":410,\"headers\":{}}}"
+#define ALPHA_ENTRY(model) "{\"provider\":\"alpha\",\"model\":\"" model "\",\"derived\":false}"
+#define BETA_ENTRY "{\"provider\":\"beta\",\"model\":\"beta-large\",\"derived\":false}"
+#define GAMMA_ENTRY "{\"provider\":\"gamma\",\"model\":\"gamma-large\",\"derived\":false}"
 #define ALPHA_ANSWERED(status) "{\"kind\":\"failure\",\"status\":" #status ",\"headers\":{},\"now\":1000}"
 
 /** Requires alpha's `report` to lead to beta, the user told `notices`. */
@@ -963,7 +992,7 @@ static void expect_beta_after(const char *report, const char *status, const char
 /** A provider that is paused, cannot be reached by its vendor or has a refused key leaves the request to the next one. */
 static void a_provider_that_cannot_serve_gives_way_to_the_next_entry(void) {
     const char *told = "[{\"kind\":\"key_refused\",\"model\":\"" REQUESTED "\",\"text\":\"forebay: The key for alpha-large was "
-                       "refused, so another model answers until you change it.\"}]";
+                       "refused, so another one answers until you change it.\"}]";
     expect_beta_after(ALPHA_ANSWERED(401), "401", told, "a refused key");
     expect_beta_after(ALPHA_ANSWERED(403), "403", told, "a key without the right");
     expect_beta_after(ALPHA_ANSWERED(402), "402", "[]", "a vendor to be paid");
@@ -979,14 +1008,81 @@ static void a_model_that_went_is_asked_for_once_more(void) {
     const char *label = "a_model_that_went_is_asked_for_once_more";
     forebay_walk *walk = walk_calling_alpha(label);
     step_result went = reported_step(walk, "[\"alpha\"]", ALPHA_ANSWERED(410));
-    release_walk(expect_step(&went, "{\"kind\":\"refreshModels\"}", "[]", 0, label));
+    forebay_walk *looking = expect_step(&went, REFRESH, "[]", 1, label);
     release_walk(walk);
-    step_result refreshed = first_step("{}", TWO_ENTRIES, "[\"alpha\"]", "{\"model\":\"" REQUESTED "\"}", 1);
-    walk = expect_step(&refreshed, CALL_ALPHA, "[]", 1, label);
+    step_result same = reported_step(looking, "[\"alpha\"]", NULL);
+    release_walk(expect_step(&same, FAILED_WITH_410, NULL, 0, "what was asked is not asked again"));
+    standing_map = "{\"large\":[" ALPHA_ENTRY("alpha-newer") "]}";
+    step_result healed = reported_step(looking, "[\"alpha\"]", NULL);
+    walk = expect_step(&healed, "{\"kind\":\"callProvider\",\"provider\":\"alpha\",\"model\":\"alpha-newer\"}", "[]", 1, label);
+    release_walk(looking);
     went = reported_step(walk, "[\"alpha\"]", ALPHA_ANSWERED(410));
-    release_walk(expect_step(&went, "{\"kind\":\"reply\",\"reply\":{\"kind\":\"providerFailure\",\"status\":410,\"headers\":{}}}", "[]", 0,
-                             label));
+    release_walk(expect_step(&went, FAILED_WITH_410, "[]", 0, "it is looked for once"));
     release_walk(walk);
+}
+
+/** A vendor may have done the work of a call that ended in a 504, which a second one would pay for twice. */
+static void no_target_is_asked_twice_for_one_request(void) {
+    const char *label = "no_target_is_asked_twice_for_one_request";
+    forebay_walk *walk = walk_calling_alpha(label);
+    step_result next = reported_step(walk, BOTH_RUNNING, ALPHA_ANSWERED(504));
+    forebay_walk *second = expect_step(&next, CALL_BETA, NULL, 1, label);
+    step_result went = reported_step(second, BOTH_RUNNING, ALPHA_ANSWERED(410));
+    forebay_walk *looking = expect_step(&went, REFRESH, NULL, 1, label);
+    step_result again = reported_step(looking, BOTH_RUNNING, NULL);
+    release_walk(expect_step(&again, FAILED_WITH_410, NULL, 0, label));
+    standing_map = "{\"large\":[" ALPHA_ENTRY("alpha-large") "," ALPHA_ENTRY("alpha-newer") "]}";
+    step_result added = reported_step(looking, BOTH_RUNNING, NULL);
+    release_walk(expect_step(&added, "{\"kind\":\"callProvider\",\"provider\":\"alpha\",\"model\":\"alpha-newer\"}", NULL, 1, "one that came new"));
+    release_walk(looking);
+    release_walk(second);
+    release_walk(walk);
+}
+
+/** What the user takes out of the map while a target is asked gets nothing any more, and what they put in may be asked. */
+static void a_request_that_runs_follows_the_map(void) {
+    forebay_walk *walk = walk_calling_alpha("a request that runs");
+    standing_map = "{\"large\":[" ALPHA_ENTRY("alpha-large") "]}";
+    step_result alone = reported_step(walk, BOTH_RUNNING, ALPHA_ANSWERED(503));
+    release_walk(expect_step(&alone, "{\"kind\":\"reply\",\"reply\":{\"kind\":\"providerFailure\",\"status\":503,\"headers\":{}}}",
+                             NULL, 0, "the next target taken out"));
+    standing_map = "{\"large\":[" GAMMA_ENTRY "," BETA_ENTRY "]}";
+    step_result added = reported_step(walk, "[\"alpha\",\"beta\",\"gamma\"]", "{\"kind\":\"thrown\",\"message\":\"refused\"}");
+    release_walk(expect_step(&added, "{\"kind\":\"callProvider\",\"provider\":\"gamma\",\"model\":\"gamma-large\"}", NULL, 1,
+                             "another put before it"));
+    standing_map = "{\"large\":[]}";
+    step_result none = reported_step(walk, BOTH_RUNNING, "{\"kind\":\"thrown\",\"message\":\"refused\"}");
+    release_walk(expect_step(&none, "{\"kind\":\"reply\",\"reply\":{\"kind\":\"proxyError\",\"status\":502,\"message\":"
+                             "\"no chain entry could serve the request: refused\"}}", NULL, 0, "none left"));
+    step_result served = reported_step(walk, BOTH_RUNNING, "{\"kind\":\"streamed\"}");
+    release_walk(expect_step(&served, "{\"kind\":\"done\"}", "[]", 0, "an answer that came counts whatever the map says"));
+    release_walk(walk);
+}
+
+/** Two plugins of one name, or one switched off meanwhile: the host asks neither, and says so where nobody is left. */
+static void a_target_the_host_does_not_ask_is_passed_over(void) {
+    const char *label = "a_target_the_host_does_not_ask_is_passed_over";
+    const char *unasked = "{\"kind\":\"unasked\",\"message\":\"the provider alpha was switched off\"}";
+    forebay_walk *walk = walk_calling_alpha(label);
+    step_result next = reported_step(walk, BOTH_RUNNING, unasked);
+    release_walk(expect_step(&next, CALL_BETA,
+                             "[{\"level\":\"warn\",\"message\":\"alpha was not asked for alpha-large, so the next chain entry serves "
+                             REQUESTED ": the provider alpha was switched off\"}]", 1, label));
+    step_result alone = reported_step(walk, "[\"alpha\"]", unasked);
+    release_walk(expect_step(&alone, "{\"kind\":\"reply\",\"reply\":{\"kind\":\"apiError\",\"status\":503,\"message\":\"the provider alpha was "
+                             "switched off, so nothing serves " REQUESTED ": choose another model in the interface, which "
+                             INTERFACE_COMMAND " opens, then send the prompt again\"" NO_RETRY "}}", NULL, 0, label));
+    release_walk(walk);
+}
+
+/** A map changed a moment ago may name a model its provider has not listed so far. */
+static void a_request_waits_once_for_what_a_changed_map_names(void) {
+    const char *label = "a_request_waits_once_for_what_a_changed_map_names";
+    const char *map = "{\"large\":[" ALPHA_ENTRY("alpha-large") "],\"$routing.ahead\":[]}";
+    step_result waits = first_step("{}", map, BOTH_RUNNING, "{\"model\":\"" REQUESTED "\"}", 0);
+    release_walk(expect_step(&waits, REFRESH, "[]", 0, label));
+    step_result goes = first_step("{}", map, BOTH_RUNNING, "{\"model\":\"" REQUESTED "\"}", 1);
+    release_walk(expect_step(&goes, CALL_ALPHA, "[]", 1, label));
 }
 
 static void expect_alphas_own_answer(const char *running, const char *report, const char *status, const char *label) {
@@ -1497,6 +1593,10 @@ int main(void) {
     a_provider_that_cannot_serve_gives_way_to_the_next_entry();
     a_failure_nobody_can_stand_in_for_is_the_clients();
     a_model_that_went_is_asked_for_once_more();
+    no_target_is_asked_twice_for_one_request();
+    a_request_that_runs_follows_the_map();
+    a_target_the_host_does_not_ask_is_passed_over();
+    a_request_waits_once_for_what_a_changed_map_names();
     a_refused_key_nobody_stands_in_for_is_told_as_the_providers();
     exhaustion_after_a_limit_answers_rate_limited();
     the_reset_of_who_answers_again_first_is_kept();

@@ -117,7 +117,12 @@ before its first byte, a thrown call or a rate-limited failure falls to the next
 answer, a provider's 401, 402, 403, 410, 502, 503, 504 or 529: a refused key, a paused endpoint, a model that went. A 400 or
 a 500 stays the client's. A refused key is told in the notice `key_refused`, and with nobody behind it is a 503 that says so,
 never the provider's 401: a client that sent a login of its own would take that one for refused and renew it. A 410 with nobody behind it answers refresh
-models once, which the host has the catalog know of first (`MODEL_GONE`), so the user's map heals to what is offered now. An entry whose
+models once, which the host has the catalog know of first (`MODEL_GONE`), so the user's map heals to what is offered now.
+**A request goes on along the map as it is after each target, and asks no target twice.** The host reads the catalog again once
+one failed and hands every later step the map, so what the user took out meanwhile, their own login above all, gets nothing,
+and what they put in may be asked. The walk names what it asked and goes on over a refresh: after a 504 a vendor may have done
+the work, so a second call could be paid for twice. A target the host did not ask is reported as `unasked` with the reason,
+which a 503 repeats when nobody is left. An entry whose
 provider is not in `providers` is skipped and logged, never called. A step also answers the `notices` an
 application may show its user, each its kind, the model the request asked for and one plain sentence: `model_switched`
 and `healed` as the first step's resolve lists them, `fallback` when an entry after the first served,
@@ -145,7 +150,9 @@ request came with, from which the step tells whether the application sent a logi
 step then answers call own service, and the bytes go up as they came (`pass_through`), so only a model that
 `native_model_pattern` matches is sent there. 402, 403, 429, 502, 503, 504, 529 and a service that cannot be reached
 let the next entry answer while its provider runs; with nobody left, and at any other status from 400 on, the step answers
-answer own service, and the client gets the held answer as it came. A 401 is handed
+answer own service, and the client gets the held answer as it came. **A window opened without the login cannot use it**, as its
+application sends none or asks by a slot's name: the next target answers and the notice `login_missing` says so; with nobody
+behind it the 503 says to open a new window. A 401 is handed
 to the client first, which can renew its login; once it had that chance (`refused_at`) the next entry answers and the notice `login_refused` tells
 the user. A 429 to a message that names its reset is answered as `rest_until`, which the
 host hands back with later requests for the model, so the login is passed over until then while another entry can answer.
@@ -156,7 +163,12 @@ model's alone, and a stale model before it does not move it up. A count goes the
 it is set there.
 **A session follows a changed model map**: a host hands `catalog_event` the settings as they are now with every read, and one
 that differs from the last starts a round and is derived at once. Settings no map can be derived from are passed over with
-one warning, the last map staying. Only the map may change so: the profile is the one the catalog was opened with.
+one warning, the last map staying. Only the map may change so: the profile is the one the catalog was opened with. A map that
+names a model its provider has not listed, as one added a moment ago, has every request wait once for the round the change
+started (`$routing.ahead`) before the model counts as gone.
+**Two plugins that answer one provider name share it**: their models are listed together, each is asked for what it alone offers,
+and a model that went from one is not replaced by a like one of the other. Which plugin offers what the host tells apart, and it
+asks neither for a model both offer.
 **An application that shortens a conversation by the size it is told reads `served_entries`**: each model with the smallest
 window and output limit of every target its chain holds, so none of them is sent more than it takes. They follow a changed
 map. The user's own login counts for none of it, a size nobody states as the profile's default, and a provider that left with

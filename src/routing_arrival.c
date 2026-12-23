@@ -11,10 +11,13 @@
 #include <string.h>
 
 #define FORBIDDEN_STATUS 403u
+#define UNAVAILABLE_STATUS 503u
 #define HEALTH_STATUS 200u
 #define HEALTH_PATH "/health"
 #define SECRET_SHAPE SPISOR_SHAPE_THROUGH(forebay_arrival_argument, secret)
+#define EARLIER_SHAPE SPISOR_SHAPE_THROUGH(forebay_arrival_argument, earlier_secret_count)
 #define PATH_SHAPE SPISOR_SHAPE_THROUGH(forebay_arrival_answer, notice)
+#define HEADERS_SHAPE SPISOR_SHAPE_THROUGH(forebay_arrival_answer, header_count)
 #define LOOPBACK_ADDRESS "127.0.0.1"
 #define LOOPBACK_NAME "localhost"
 
@@ -104,6 +107,33 @@ static const char *after_secret(const char *path, const char *secret) {
     return is_same_secret(path + 1, length, secret) ? path + 1 + length : NULL;
 }
 
+/**
+ * Refuses a window of a session that ended, which was left open or running.
+ *
+ * @implNote Never with a 403: an application takes that for its own login refused. Nobody else is told, as it is the user's.
+ */
+static spisor_status refuse_outdated(forebay_arrival_answer *answer) {
+    static const forebay_pair final[1] = {{"x-should-retry", "false"}};
+    answer->kind = FOREBAY_ARRIVAL_REFUSE;
+    answer->reply_kind = FOREBAY_REPLY_API_ERROR;
+    answer->status = UNAVAILABLE_STATUS;
+    answer->message = "this window belongs to a session that has ended: close it and start again";
+    if (spisor_has_shape(answer->size, HEADERS_SHAPE)) {
+        answer->headers = final;
+        answer->header_count = 1;
+    }
+    return SPISOR_OK;
+}
+
+static int has_earlier_secret(const forebay_arrival_argument *argument) {
+    size_t count = spisor_has_shape(argument->size, EARLIER_SHAPE) ? argument->earlier_secret_count : 0;
+    int is_earlier = 0;
+    for (size_t index = 0; index < count; index++) {
+        is_earlier |= after_secret(argument->path, argument->earlier_secrets[index]) != NULL;
+    }
+    return is_earlier;
+}
+
 static spisor_status route_arrival(const char *path, forebay_arrival_answer *answer) {
     if (spisor_has_shape(answer->size, PATH_SHAPE) && !forebay_storage_text(&answer->storage, path, &answer->path)) {
         return SPISOR_OUT_OF_MEMORY;
@@ -142,7 +172,10 @@ static spisor_status admit_with_secret(const forebay_arrival_argument *argument,
         answer_health(answer);
         return SPISOR_OK;
     }
-    return rest == NULL ? refuse_stranger(answer) : route_rest(rest, answer);
+    if (rest != NULL) {
+        return route_rest(rest, answer);
+    }
+    return has_earlier_secret(argument) ? refuse_outdated(answer) : refuse_stranger(answer);
 }
 
 spisor_status routing_decide_arrival(const forebay_arrival_argument *argument, forebay_arrival_answer *answer) {

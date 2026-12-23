@@ -12,7 +12,11 @@
  * is one that service answers, `is_count` whether only the tokens are asked for, `rest_until`, unless 0, until when
  * this step learned that service is limited, `is_login_refused` whether it learned that the service refuses the login, and
  * `is_standing_in` whether an entry before the one called has no running provider, and `is_refreshed` whether the host asked
- * for the models anew for this request, and `interface_command` what opens the interface. The borrowed members point into the call being answered.
+ * for the models anew for this request, and `interface_command` what opens the interface. `asked` are the targets asked so
+ * far, each at most once for a request, `gone` the report of the one that no longer offered its model, NULL for none,
+ * `is_slot_name` whether the model asked for is the name of a slot, as a window is handed it in place of the application's
+ * own, and `lacks_login` whether the own login was passed over because the window was opened without it. `unasked` is
+ * why the host did not ask the entry this step reads of, NULL for one it asked. The borrowed members point into the call being answered.
  */
 typedef struct step_walk {
     const char *requested;
@@ -30,6 +34,11 @@ typedef struct step_walk {
     int is_standing_in;
     int is_refreshed;
     const char *interface_command;
+    cJSON *asked;
+    const cJSON *gone;
+    int is_slot_name;
+    int lacks_login;
+    const char *unasked;
     cJSON *log;
     cJSON *notices;
 } step_walk;
@@ -66,6 +75,15 @@ const char *routing_walk_model(const step_walk *walk, int index);
 
 /** The entry as a sentence names it, `alpha's alpha-large` or the own login; NULL when memory runs out. */
 char *routing_walk_target(const step_walk *walk, int index);
+
+/** Whether two entries of chains are one target: the own login, or one model of one provider. */
+int routing_walk_is_same_target(const cJSON *entry, const cJSON *other);
+
+/** Whether the entry was asked for this request already. */
+int routing_walk_was_asked(const step_walk *walk, int index);
+
+/** Notes the entry as asked; answers 0 when memory runs out. */
+int routing_walk_note_asked(step_walk *walk, int index);
 
 /** Reads a walk routing.step answered into walk; answers 0 when memory runs out. */
 int routing_walk_read(const cJSON *json, step_walk *walk);

@@ -4,6 +4,7 @@
 
 #include <stdarg.h>
 #include <stdlib.h>
+#include <string.h>
 
 /** @implNote A sentence begins with a provider's id as it is, so this one, which may begin it too, has no article. */
 #define OWN_LOGIN "your own login"
@@ -11,7 +12,8 @@
 int routing_walk_start(step_walk *walk) {
     walk->log = cJSON_CreateArray();
     walk->notices = cJSON_CreateArray();
-    return walk->log != NULL && walk->notices != NULL;
+    walk->asked = cJSON_CreateArray();
+    return walk->log != NULL && walk->notices != NULL && walk->asked != NULL;
 }
 
 int routing_walk_log(step_walk *walk, const char *level, const char *format, ...) {
@@ -65,6 +67,7 @@ void routing_walk_discard(step_walk *walk) {
     spisor_memory_release(walk->failure);
     cJSON_Delete(walk->log);
     cJSON_Delete(walk->notices);
+    cJSON_Delete(walk->asked);
 }
 
 const char *routing_walk_asked_for(const step_walk *walk) {
@@ -93,6 +96,43 @@ char *routing_walk_target(const step_walk *walk, int index) {
                : routing_formatted("%s's %s", routing_walk_provider(walk, index), routing_walk_model(walk, index));
 }
 
+static int is_same_member(const cJSON *entry, const cJSON *other, const char *name) {
+    return strcmp(cJSON_GetObjectItemCaseSensitive(entry, name)->valuestring,
+                  cJSON_GetObjectItemCaseSensitive(other, name)->valuestring) == 0;
+}
+
+int routing_walk_is_same_target(const cJSON *entry, const cJSON *other) {
+    if (routing_is_own_login(entry) || routing_is_own_login(other)) {
+        return routing_is_own_login(entry) && routing_is_own_login(other);
+    }
+    return is_same_member(entry, other, "provider") && is_same_member(entry, other, "model");
+}
+
+int routing_walk_was_asked(const step_walk *walk, int index) {
+    const cJSON *entry = cJSON_GetArrayItem(walk->chain, index);
+    const cJSON *asked = NULL;
+    cJSON_ArrayForEach(asked, walk->asked) {
+        if (routing_walk_is_same_target(asked, entry)) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+int routing_walk_note_asked(step_walk *walk, int index) {
+    return service_push(walk->asked, cJSON_Duplicate(cJSON_GetArrayItem(walk->chain, index), 1));
+}
+
+static int read_asked(const cJSON *json, step_walk *walk) {
+    const cJSON *asked = NULL;
+    cJSON_ArrayForEach(asked, cJSON_GetObjectItemCaseSensitive(json, "asked")) {
+        if (!service_push(walk->asked, cJSON_Duplicate(asked, 1))) {
+            return 0;
+        }
+    }
+    return 1;
+}
+
 static void read_limited(const cJSON *limited, step_walk *walk) {
     const cJSON *reset_at = cJSON_GetObjectItemCaseSensitive(limited, "resetAt");
     walk->limited_headers = cJSON_GetObjectItemCaseSensitive(limited, "headers");
@@ -113,5 +153,11 @@ int routing_walk_read(const cJSON *json, step_walk *walk) {
     walk->is_count = cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(json, "isCount"));
     walk->is_refreshed = cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(json, "isRefreshed"));
     walk->interface_command = cJSON_GetObjectItemCaseSensitive(json, "interfaceCommand")->valuestring;
+    walk->is_slot_name = cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(json, "isSlotName"));
+    walk->lacks_login = cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(json, "lacksLogin"));
+    walk->gone = cJSON_GetObjectItemCaseSensitive(json, "gone");
+    if (!read_asked(json, walk)) {
+        return 0;
+    }
     return failure == NULL || routing_walk_remember_failure(walk, routing_formatted("%s", failure->valuestring));
 }

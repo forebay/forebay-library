@@ -140,10 +140,11 @@ static forebay_catalog_provider *providers_of(const forebay_catalog *catalog, co
     return providers;
 }
 
-static cJSON *derivation_call(const forebay_catalog *catalog, const cJSON *settings,
+static cJSON *derivation_call(const forebay_catalog *catalog, const cJSON *settings, const cJSON *contested,
                               const forebay_catalog_provider *providers, size_t count) {
     cJSON *call = cJSON_CreateObject();
     if (call == NULL || !routing_add_json(call, "profile", cJSON_CreateObjectReference(catalog->profile->child)) ||
+        (contested != NULL && !routing_add_json(call, "contested", cJSON_CreateArrayReference(contested->child))) ||
         !routing_add_json(call, "settings", cJSON_CreateObjectReference(settings->child)) ||
         !routing_add_json(call, "models", routing_catalog_json(providers, count))) {
         cJSON_Delete(call);
@@ -153,6 +154,7 @@ static cJSON *derivation_call(const forebay_catalog *catalog, const cJSON *setti
 }
 
 static const char PASSED_OVER_WARNING[] = "the changed model map could not be derived, so the one before it stays: ";
+static const char CONTESTED_WARNING[] = "two plugins go by one provider name, so each is asked only for what it alone offers: ";
 static const char UNREADABLE_WARNING[] = "the model map could not be derived, so every model is refused: ";
 
 int routing_catalog_warn(cJSON *log, const char *prefix, const char *text) {
@@ -172,6 +174,27 @@ int routing_catalog_warn(cJSON *log, const char *prefix, const char *text) {
         cJSON_Delete(line);
     }
     return added;
+}
+
+/** Whether another implementation still offered answered this one's name. */
+static int is_named_by_another(const forebay_catalog *catalog, const catalog_kept *fresh) {
+    for (const catalog_kept *kept = catalog->kept; kept != NULL; kept = kept->next) {
+        if (strcmp(kept->implementation, fresh->implementation) != 0 &&
+            strcmp(kept->provider.provider, fresh->provider.provider) == 0) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+int routing_catalog_note_contested(const forebay_catalog *catalog, catalog_prepared *prepared, cJSON *log) {
+    const char *name = prepared->kept->provider.provider;
+    if (!is_named_by_another(catalog, prepared->kept) || routing_is_listed(catalog->contested, name)) {
+        return 1;
+    }
+    prepared->contested = catalog->contested == NULL ? cJSON_CreateArray() : cJSON_Duplicate(catalog->contested, 1);
+    return prepared->contested != NULL && service_push(prepared->contested, cJSON_CreateString(name)) &&
+           routing_catalog_warn(log, CONTESTED_WARNING, name);
 }
 
 /** @implNote Every derivation of a catalog is refused alike, so only the first is told of. */
@@ -212,8 +235,9 @@ static spisor_status derive_once(const forebay_catalog *catalog, const catalog_r
                                  cJSON *log) {
     size_t count = 0;
     const cJSON *settings = prepared->settings != NULL ? prepared->settings : catalog->settings;
+    const cJSON *contested = prepared->contested != NULL ? prepared->contested : catalog->contested;
     forebay_catalog_provider *providers = providers_of(catalog, round, prepared->kept, &count);
-    cJSON *call = providers == NULL ? NULL : derivation_call(catalog, settings, providers, count);
+    cJSON *call = providers == NULL ? NULL : derivation_call(catalog, settings, contested, providers, count);
     spisor_refusal refusal = SPISOR_INIT(spisor_refusal);
     service_reply reply = {SPISOR_OK, NULL, &refusal};
     spisor_status status = SPISOR_OUT_OF_MEMORY;

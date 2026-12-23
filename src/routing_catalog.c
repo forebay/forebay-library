@@ -40,6 +40,7 @@ void routing_release_catalog(void *context, forebay_catalog *catalog) {
     cJSON_Delete(catalog->profile);
     cJSON_Delete(catalog->settings);
     cJSON_Delete(catalog->declined);
+    cJSON_Delete(catalog->contested);
     spisor_memory_release(catalog);
 }
 
@@ -204,7 +205,7 @@ static spisor_status prepare(const forebay_catalog *catalog, const catalog_plan 
     }
     if (plan->stores) {
         prepared->kept = routing_catalog_new_kept(event->implementation, event->models);
-        if (prepared->kept == NULL) {
+        if (prepared->kept == NULL || !routing_catalog_note_contested(catalog, prepared, log)) {
             return SPISOR_OUT_OF_MEMORY;
         }
     }
@@ -221,6 +222,7 @@ static void discard(catalog_prepared *prepared) {
     cJSON_Delete(prepared->unreadable);
     cJSON_Delete(prepared->settings);
     cJSON_Delete(prepared->declined);
+    cJSON_Delete(prepared->contested);
 }
 
 static int is_empty_event_answer(const forebay_catalog_event_answer *answer) {
@@ -237,7 +239,7 @@ spisor_status routing_catalog_event(void *context, const forebay_catalog_event_a
     }
     catalog_plan plan;
     spisor_status status = check_event(argument, refusal);
-    catalog_prepared prepared = {NULL, NULL, NULL, NULL, NULL, NULL};
+    catalog_prepared prepared = {NULL, NULL, NULL, NULL, NULL, NULL, NULL};
     if (status == SPISOR_OK) {
         status = routing_catalog_decide(argument->catalog, argument, &plan, refusal);
     }

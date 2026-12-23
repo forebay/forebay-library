@@ -1,0 +1,240 @@
+{
+  "source": "spisor S-225: two plugins that answer one provider name are both listed, and a model of one is never replaced by a like one of the other",
+  "function": "catalog",
+  "argument": {
+    "open": {
+      "now": 0,
+      "profile": {
+        "defaultContext": 200000,
+        "defaultOutput": 64000,
+        "tierSourceProvider": "opencode",
+        "tierOrder": [
+          "sonnet"
+        ],
+        "tierFallback": [
+          "sonnet"
+        ]
+      },
+      "settings": {
+        "routing": {
+          "modelMap": {
+            "sonnet": [
+              {
+                "provider": "alpha",
+                "model": "sonnet-4"
+              }
+            ]
+          }
+        }
+      }
+    },
+    "events": [
+      {
+        "event": "read",
+        "now": 0,
+        "implementations": [
+          "a",
+          "z"
+        ]
+      },
+      {
+        "event": "answered",
+        "now": 10,
+        "round": 1,
+        "implementation": "a",
+        "models": {
+          "alpha": {
+            "models": {
+              "sonnet-4": {}
+            }
+          }
+        }
+      },
+      {
+        "event": "answered",
+        "now": 20,
+        "round": 1,
+        "implementation": "z",
+        "models": {
+          "alpha": {
+            "models": {
+              "sonnet-5": {},
+              "big": {}
+            }
+          }
+        }
+      },
+      {
+        "event": "snapshot"
+      },
+      {
+        "event": "read",
+        "now": 30,
+        "implementations": [
+          "z"
+        ]
+      },
+      {
+        "event": "snapshot"
+      },
+      {
+        "event": "answered",
+        "now": 40,
+        "round": 2,
+        "implementation": "z",
+        "models": {
+          "alpha": {
+            "models": {
+              "sonnet-5": {},
+              "big": {}
+            }
+          }
+        }
+      },
+      {
+        "event": "snapshot"
+      }
+    ]
+  },
+  "result": {
+    "open": [
+      {
+        "set": "period",
+        "round": 0,
+        "due": 3600000
+      }
+    ],
+    "events": [
+      {
+        "ask": {
+          "round": 1,
+          "implementations": [
+            "a",
+            "z"
+          ],
+          "budgetMilliseconds": 2000
+        },
+        "timers": [
+          {
+            "set": "roundClose",
+            "round": 1,
+            "due": 2000
+          }
+        ],
+        "wait": 1
+      },
+      {},
+      {
+        "timers": [
+          {
+            "clear": "roundClose",
+            "round": 1
+          }
+        ],
+        "released": [
+          1
+        ],
+        "log": [
+          {
+            "level": "warn",
+            "message": "two plugins go by one provider name, so each is asked only for what it alone offers: alpha"
+          }
+        ]
+      },
+      {
+        "implementations": [
+          "a",
+          "z"
+        ],
+        "providers": [
+          "alpha",
+          "alpha"
+        ],
+        "map": {
+          "sonnet": [
+            "alpha/sonnet-4"
+          ],
+          "default": [
+            "alpha/sonnet-4"
+          ]
+        },
+        "entries": [
+          "sonnet-4",
+          "sonnet-5",
+          "big"
+        ]
+      },
+      {
+        "ask": {
+          "round": 2,
+          "implementations": [
+            "z"
+          ],
+          "budgetMilliseconds": 2000
+        },
+        "timers": [
+          {
+            "set": "roundClose",
+            "round": 2,
+            "due": 2030
+          }
+        ],
+        "wait": 2
+      },
+      {
+        "implementations": [
+          "z"
+        ],
+        "providers": [
+          "alpha"
+        ],
+        "map": {
+          "sonnet": [
+            "alpha/sonnet-4"
+          ],
+          "default": [
+            "alpha/sonnet-4"
+          ],
+          "$routing.gone": [
+            "alpha/sonnet-4"
+          ]
+        },
+        "entries": [
+          "sonnet-5",
+          "big"
+        ]
+      },
+      {
+        "timers": [
+          {
+            "clear": "roundClose",
+            "round": 2
+          }
+        ],
+        "released": [
+          2
+        ]
+      },
+      {
+        "implementations": [
+          "z"
+        ],
+        "providers": [
+          "alpha"
+        ],
+        "map": {
+          "sonnet": [
+            "alpha/sonnet-4"
+          ],
+          "default": [
+            "alpha/sonnet-4"
+          ]
+        },
+        "entries": [
+          "sonnet-5",
+          "big"
+        ]
+      }
+    ]
+  }
+}
