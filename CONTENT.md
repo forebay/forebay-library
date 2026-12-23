@@ -1,3 +1,34 @@
+It also keeps each provider's accounts and knows how long one has to wait after a limit. The proxies call it for every
+decision and only pass the data around themselves.
+
+## Part of
+
+- **spisor** installs and runs plugins for AI tools; its program `spisor-host` is in
+  [spisor/library](https://github.com/spisor/library).
+- **forebay** is the AI proxy built on it. [claude-code-proxy](https://github.com/forebay/claude-code-proxy) and
+  [opencode-proxy](https://github.com/forebay/opencode-proxy) use this library.
+
+## State
+
+This version is not released, and nobody has it installed yet. The release v0.1.2 on GitHub is older and holds other
+code.
+
+## Build and test
+
+You need CMake, a C compiler and [naula](https://github.com/naula/naula), which checks out the other repositories at the
+commits `repo.json` names.
+
+```
+naula siblings
+cmake -S . -B build
+cmake --build build --config Debug
+ctest --test-dir build --output-on-failure -C Debug
+```
+
+## Reference
+
+The rest is for people who work on this repository or build on it.
+
 ## What this is
 
 The forebay ecosystem's C library, `forebay-library`. `library.json` declares it in the weivel standard's

@@ -15,7 +15,7 @@
       ]
     }
   },
-  "description": "The C library of the proxy's decisions: model routing and the account store.",
+  "description": "The C library behind forebay's proxies: it decides which AI provider answers a request, and converts between their formats.",
   "topics": [
     "ai",
     "ai-proxy",
