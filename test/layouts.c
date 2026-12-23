@@ -387,6 +387,8 @@ static void print_routing_layouts(void) {
     FIELD(forebay_catalog_read_answer, entries);
     FIELD(forebay_catalog_read_answer, entry_count);
     FIELD(forebay_catalog_read_answer, storage);
+    FIELD(forebay_catalog_read_answer, served_entries);
+    FIELD(forebay_catalog_read_answer, served_entry_count);
     SIZE(forebay_catalog_read_answer);
     FIELD(forebay_notice_due_argument, size);
     FIELD(forebay_notice_due_argument, notices);

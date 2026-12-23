@@ -1,0 +1,249 @@
+{
+  "source": "forebay S-225: a provider switched off or stopped never shrinks the window of a conversation that runs, nor widens it past what holds once it is back",
+  "function": "catalog",
+  "argument": {
+    "open": {
+      "now": 0,
+      "profile": {
+        "defaultContext": 200000,
+        "defaultOutput": 64000,
+        "tierSourceProvider": "opencode",
+        "tierOrder": [],
+        "tierFallback": []
+      },
+      "settings": {
+        "routing": {
+          "modelMap": {
+            "big": [
+              {
+                "provider": "alpha",
+                "model": "big"
+              },
+              {
+                "provider": "beta",
+                "model": "small"
+              }
+            ],
+            "plain": [
+              {
+                "provider": "alpha",
+                "model": "plain"
+              },
+              {
+                "provider": "alpha",
+                "model": "big"
+              }
+            ]
+          }
+        }
+      }
+    },
+    "events": [
+      {
+        "event": "read",
+        "now": 0,
+        "implementations": [
+          "a",
+          "b"
+        ]
+      },
+      {
+        "event": "answered",
+        "now": 10,
+        "round": 1,
+        "implementation": "a",
+        "models": {
+          "alpha": {
+            "models": {
+              "big": {
+                "context": 1000000,
+                "output": 128000
+              },
+              "plain": {
+                "context": 400000,
+                "output": 32000
+              }
+            }
+          }
+        }
+      },
+      {
+        "event": "answered",
+        "now": 20,
+        "round": 1,
+        "implementation": "b",
+        "models": {
+          "beta": {
+            "models": {
+              "small": {
+                "context": 32000,
+                "output": 8000
+              },
+              "silent": {}
+            }
+          }
+        }
+      },
+      {
+        "event": "read",
+        "now": 30,
+        "implementations": [
+          "a"
+        ]
+      },
+      {
+        "event": "snapshot"
+      },
+      {
+        "event": "read",
+        "now": 40,
+        "implementations": [
+          "b"
+        ]
+      },
+      {
+        "event": "snapshot"
+      }
+    ]
+  },
+  "result": {
+    "open": [
+      {
+        "set": "period",
+        "round": 0,
+        "due": 3600000
+      }
+    ],
+    "events": [
+      {
+        "ask": {
+          "round": 1,
+          "implementations": [
+            "a",
+            "b"
+          ],
+          "budgetMilliseconds": 2000
+        },
+        "timers": [
+          {
+            "set": "roundClose",
+            "round": 1,
+            "due": 2000
+          }
+        ],
+        "wait": 1
+      },
+      {},
+      {
+        "timers": [
+          {
+            "clear": "roundClose",
+            "round": 1
+          }
+        ],
+        "released": [
+          1
+        ]
+      },
+      {
+        "ask": {
+          "round": 2,
+          "implementations": [
+            "a"
+          ],
+          "budgetMilliseconds": 2000
+        },
+        "timers": [
+          {
+            "set": "roundClose",
+            "round": 2,
+            "due": 2030
+          }
+        ],
+        "wait": 2
+      },
+      {
+        "implementations": [
+          "a"
+        ],
+        "providers": [
+          "alpha"
+        ],
+        "map": {
+          "big": [
+            "alpha/big",
+            "beta/small"
+          ],
+          "plain": [
+            "alpha/plain",
+            "alpha/big"
+          ],
+          "default": [
+            "alpha/big",
+            "beta/small"
+          ],
+          "$routing.gone": [
+            "beta/small",
+            "beta/silent"
+          ]
+        },
+        "entries": [
+          "big",
+          "plain"
+        ],
+        "served": {
+          "big": "32000/8000"
+        }
+      },
+      {
+        "ask": {
+          "round": 3,
+          "implementations": [
+            "b"
+          ],
+          "budgetMilliseconds": 2000
+        },
+        "timers": [
+          {
+            "clear": "roundClose",
+            "round": 2
+          },
+          {
+            "set": "roundClose",
+            "round": 3,
+            "due": 2040
+          }
+        ],
+        "wait": 3
+      },
+      {
+        "implementations": [],
+        "providers": [],
+        "map": {
+          "big": [
+            "alpha/big",
+            "beta/small"
+          ],
+          "plain": [
+            "alpha/plain",
+            "alpha/big"
+          ],
+          "default": [
+            "alpha/big",
+            "beta/small"
+          ],
+          "$routing.gone": [
+            "alpha/big",
+            "alpha/plain",
+            "beta/small",
+            "beta/silent"
+          ],
+          "$routing.unanswered": [
+            "/asking"
+          ]
+        },
+        "entries": []
+      }
+    ]
+  }
+}

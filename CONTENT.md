@@ -157,6 +157,10 @@ it is set there.
 **A session follows a changed model map**: a host hands `catalog_event` the settings as they are now with every read, and one
 that differs from the last starts a round and is derived at once. Settings no map can be derived from are passed over with
 one warning, the last map staying. Only the map may change so: the profile is the one the catalog was opened with.
+**An application that shortens a conversation by the size it is told reads `served_entries`**: each model with the smallest
+window and output limit of every target its chain holds, so none of them is sent more than it takes. They follow a changed
+map. The user's own login counts for none of it, a size nobody states as the profile's default, and a provider that left with
+what it stated last, so switching one off shrinks nothing. An application that is told each target's own size reads `entries`.
 **A 503 only the user can end carries `x-should-retry: false`**, since the clients of Anthropic and OpenAI else repeat it
 for over a minute without a word. One whose provider has not answered yet does not, until each such provider is silent.
 **A model whose provider answered waits for no other**: one the user's slot serves, once every provider of its chain runs,

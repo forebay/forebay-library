@@ -82,7 +82,25 @@ static inline cJSON *routing_catalog_event_json(const forebay_catalog_event_answ
     return result;
 }
 
-/** The snapshot as {implementations, providers, map, entries}, each slot as its chain of `provider/model`. */
+/** The limits of each entry that is served with others than it is listed with, as `context/output`. */
+static inline cJSON *routing_catalog_served_json(const forebay_catalog_read_answer *answer) {
+    cJSON *served = cJSON_CreateObject();
+    for (size_t index = 0; index < answer->served_entry_count; index++) {
+        const forebay_catalog_model *entry = &answer->served_entries[index];
+        const forebay_catalog_model *listed = &answer->entries[index];
+        char limits[64];
+        if (entry->context != listed->context || entry->output != listed->output) {
+            snprintf(limits, sizeof limits, "%.0f/%.0f", (double)entry->context, (double)entry->output);
+            cJSON_AddStringToObject(served, entry->id, limits);
+        }
+    }
+    return served;
+}
+
+/**
+ * The snapshot as {implementations, providers, map, entries, served}, each slot as its chain of `provider/model`, `served`
+ * only when it holds an entry.
+ */
 static inline cJSON *routing_catalog_read_json(const forebay_catalog_read_answer *answer) {
     cJSON *result = cJSON_CreateObject();
     cJSON *providers = cJSON_CreateArray();
@@ -109,6 +127,12 @@ static inline cJSON *routing_catalog_read_json(const forebay_catalog_read_answer
     cJSON_AddItemToObject(result, "providers", providers);
     cJSON_AddItemToObject(result, "map", map);
     cJSON_AddItemToObject(result, "entries", entries);
+    cJSON *served = routing_catalog_served_json(answer);
+    if (served->child != NULL) {
+        cJSON_AddItemToObject(result, "served", served);
+    } else {
+        cJSON_Delete(served);
+    }
     return result;
 }
 

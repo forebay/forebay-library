@@ -656,7 +656,10 @@ typedef struct forebay_catalog_read_argument {
  * had listed, `$routing.unanswered` while one offered has never answered or none was asked for, its one assignment's
  * `model` `asking` while an open round asks it and `silent` once each such was first asked 10 seconds or more before the
  * latest event, and `$routing.unreadable` while no map could be derived, its one assignment's `model` saying why; and the
- * entries `model_entries` lists over those providers. First shape ends at `storage`.
+ * entries `model_entries` lists over those providers. `served_entries` are those entries, in that order, for an application
+ * that counts with the limits it is told of the model it asks for: each limit is the smallest of the providers' models the
+ * map sends that id to. One nobody stated, or 0, counts as the profile's default, and as unknown where that is 0 or absent;
+ * one of a provider that left as it last stated it. First shape ends at `storage`.
  */
 typedef struct forebay_catalog_read_answer {
     uint32_t size;
@@ -669,6 +672,8 @@ typedef struct forebay_catalog_read_answer {
     const forebay_catalog_model *entries;
     size_t entry_count;
     void *storage;
+    const forebay_catalog_model *served_entries;
+    size_t served_entry_count;
 } forebay_catalog_read_answer;
 
 /**

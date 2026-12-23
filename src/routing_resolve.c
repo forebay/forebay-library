@@ -187,6 +187,7 @@ static cJSON *answer_for(const resolution *resolved, int is_native) {
 }
 
 static int compile_native_pattern(const routing_profile *profile, routing_pattern **native, routing_refusal *refusal) {
+    refusal->refused = 0;
     *native = NULL;
     if (profile->native_model_pattern == NULL || profile->native_model_pattern[0] == '\0') {
         return 1;
@@ -195,36 +196,50 @@ static int compile_native_pattern(const routing_profile *profile, routing_patter
     return *native != NULL;
 }
 
-static cJSON *resolution_over(const cJSON *map_json, const cJSON *models, const char *requested,
-                              const routing_pattern *native, const routing_pattern *unserved) {
-    cJSON *map = normalized_map(map_json);
-    cJSON *catalog = routing_catalog(models, unserved);
-    resolution resolved;
-    cJSON *result = NULL;
-    int is_native = native == NULL || matches_native(native, requested);
-    if (map != NULL && catalog != NULL && resolve_chain(map, catalog, requested, is_native, native, &resolved)) {
-        result = answer_for(&resolved, is_native);
-        cJSON_Delete(resolved.owned_chain);
+int routing_open_resolver(const routing_profile *profile, const cJSON *map, const cJSON *models,
+                          routing_resolver *resolver, routing_refusal *refusal) {
+    *resolver = (routing_resolver){NULL, NULL, NULL};
+    routing_pattern *unserved = NULL;
+    if (compile_native_pattern(profile, &resolver->native, refusal) &&
+        routing_compile_unserved_pattern(profile, &unserved, refusal)) {
+        resolver->map = normalized_map(map);
+        resolver->catalog = routing_catalog(models, unserved);
     }
-    cJSON_Delete(map);
-    cJSON_Delete(catalog);
+    routing_pattern_free(unserved);
+    if (resolver->map == NULL || resolver->catalog == NULL) {
+        routing_close_resolver(resolver);
+        return 0;
+    }
+    return 1;
+}
+
+void routing_close_resolver(routing_resolver *resolver) {
+    cJSON_Delete(resolver->map);
+    cJSON_Delete(resolver->catalog);
+    routing_pattern_free(resolver->native);
+    *resolver = (routing_resolver){NULL, NULL, NULL};
+}
+
+cJSON *routing_resolved_by(const routing_resolver *resolver, const char *requested) {
+    const routing_pattern *native = resolver->native;
+    int is_native = native == NULL || matches_native(native, requested);
+    resolution resolved;
+    if (!resolve_chain(resolver->map, resolver->catalog, requested, is_native, native, &resolved)) {
+        return NULL;
+    }
+    cJSON *result = answer_for(&resolved, is_native);
+    cJSON_Delete(resolved.owned_chain);
     return result;
 }
 
 cJSON *routing_resolution(const routing_profile *profile, const cJSON *map, const cJSON *models, const char *requested,
                           routing_refusal *refusal) {
-    refusal->refused = 0;
-    routing_pattern *native = NULL;
-    if (!compile_native_pattern(profile, &native, refusal)) {
+    routing_resolver resolver;
+    if (!routing_open_resolver(profile, map, models, &resolver, refusal)) {
         return NULL;
     }
-    routing_pattern *unserved = NULL;
-    cJSON *result = NULL;
-    if (routing_compile_unserved_pattern(profile, &unserved, refusal)) {
-        result = resolution_over(map, models, requested, native, unserved);
-    }
-    routing_pattern_free(native);
-    routing_pattern_free(unserved);
+    cJSON *result = routing_resolved_by(&resolver, requested);
+    routing_close_resolver(&resolver);
     return result;
 }
 

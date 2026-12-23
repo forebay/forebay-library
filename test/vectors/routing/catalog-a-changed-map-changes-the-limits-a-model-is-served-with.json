@@ -1,0 +1,339 @@
+{
+  "source": "forebay S-225: the limits follow a changed map with the read that brings it, down and up again",
+  "function": "catalog",
+  "argument": {
+    "open": {
+      "now": 0,
+      "profile": {
+        "defaultContext": 200000,
+        "defaultOutput": 64000,
+        "tierSourceProvider": "opencode",
+        "tierOrder": [],
+        "tierFallback": []
+      },
+      "settings": {
+        "routing": {
+          "modelMap": {
+            "big": [
+              {
+                "provider": "alpha",
+                "model": "big"
+              }
+            ]
+          }
+        }
+      }
+    },
+    "events": [
+      {
+        "event": "read",
+        "now": 0,
+        "implementations": [
+          "a",
+          "b"
+        ]
+      },
+      {
+        "event": "answered",
+        "now": 10,
+        "round": 1,
+        "implementation": "a",
+        "models": {
+          "alpha": {
+            "models": {
+              "big": {
+                "context": 1000000,
+                "output": 128000
+              },
+              "plain": {
+                "context": 400000,
+                "output": 32000
+              }
+            }
+          }
+        }
+      },
+      {
+        "event": "answered",
+        "now": 20,
+        "round": 1,
+        "implementation": "b",
+        "models": {
+          "beta": {
+            "models": {
+              "small": {
+                "context": 32000,
+                "output": 8000
+              },
+              "silent": {}
+            }
+          }
+        }
+      },
+      {
+        "event": "snapshot"
+      },
+      {
+        "event": "read",
+        "now": 30,
+        "implementations": [
+          "a",
+          "b"
+        ],
+        "settings": {
+          "routing": {
+            "modelMap": {
+              "big": [
+                {
+                  "provider": "beta",
+                  "model": "small"
+                }
+              ]
+            }
+          }
+        }
+      },
+      {
+        "event": "snapshot"
+      },
+      {
+        "event": "read",
+        "now": 40,
+        "implementations": [
+          "a",
+          "b"
+        ],
+        "settings": {
+          "routing": {
+            "modelMap": {
+              "big": [
+                {
+                  "ownLogin": true
+                }
+              ]
+            }
+          }
+        }
+      },
+      {
+        "event": "snapshot"
+      },
+      {
+        "event": "read",
+        "now": 50,
+        "implementations": [
+          "a",
+          "b"
+        ],
+        "settings": {
+          "routing": {
+            "modelMap": {
+              "default": [
+                {
+                  "provider": "beta",
+                  "model": "small"
+                }
+              ]
+            }
+          }
+        }
+      },
+      {
+        "event": "snapshot"
+      }
+    ]
+  },
+  "result": {
+    "open": [
+      {
+        "set": "period",
+        "round": 0,
+        "due": 3600000
+      }
+    ],
+    "events": [
+      {
+        "ask": {
+          "round": 1,
+          "implementations": [
+            "a",
+            "b"
+          ],
+          "budgetMilliseconds": 2000
+        },
+        "timers": [
+          {
+            "set": "roundClose",
+            "round": 1,
+            "due": 2000
+          }
+        ],
+        "wait": 1
+      },
+      {},
+      {
+        "timers": [
+          {
+            "clear": "roundClose",
+            "round": 1
+          }
+        ],
+        "released": [
+          1
+        ]
+      },
+      {
+        "implementations": [
+          "a",
+          "b"
+        ],
+        "providers": [
+          "alpha",
+          "beta"
+        ],
+        "map": {
+          "big": [
+            "alpha/big"
+          ],
+          "default": [
+            "alpha/big"
+          ]
+        },
+        "entries": [
+          "big",
+          "plain",
+          "small",
+          "silent"
+        ]
+      },
+      {
+        "ask": {
+          "round": 2,
+          "implementations": [
+            "a",
+            "b"
+          ],
+          "budgetMilliseconds": 2000
+        },
+        "timers": [
+          {
+            "set": "roundClose",
+            "round": 2,
+            "due": 2030
+          }
+        ],
+        "wait": 2
+      },
+      {
+        "implementations": [
+          "a",
+          "b"
+        ],
+        "providers": [
+          "alpha",
+          "beta"
+        ],
+        "map": {
+          "big": [
+            "beta/small"
+          ],
+          "default": [
+            "beta/small"
+          ]
+        },
+        "entries": [
+          "big",
+          "plain",
+          "small",
+          "silent"
+        ],
+        "served": {
+          "big": "32000/8000"
+        }
+      },
+      {
+        "ask": {
+          "round": 3,
+          "implementations": [],
+          "budgetMilliseconds": 2000
+        },
+        "timers": [
+          {
+            "clear": "roundClose",
+            "round": 2
+          },
+          {
+            "set": "roundClose",
+            "round": 3,
+            "due": 2040
+          }
+        ],
+        "wait": 3
+      },
+      {
+        "implementations": [
+          "a",
+          "b"
+        ],
+        "providers": [
+          "alpha",
+          "beta"
+        ],
+        "map": {
+          "big": [
+            "(null)/(null)"
+          ],
+          "default": [
+            "(null)/(null)"
+          ]
+        },
+        "entries": [
+          "big",
+          "plain",
+          "small",
+          "silent"
+        ]
+      },
+      {
+        "ask": {
+          "round": 4,
+          "implementations": [],
+          "budgetMilliseconds": 2000
+        },
+        "timers": [
+          {
+            "clear": "roundClose",
+            "round": 3
+          },
+          {
+            "set": "roundClose",
+            "round": 4,
+            "due": 2050
+          }
+        ],
+        "wait": 4
+      },
+      {
+        "implementations": [
+          "a",
+          "b"
+        ],
+        "providers": [
+          "alpha",
+          "beta"
+        ],
+        "map": {
+          "default": [
+            "beta/small"
+          ]
+        },
+        "entries": [
+          "big",
+          "plain",
+          "small",
+          "silent"
+        ]
+      }
+    ]
+  }
+}
