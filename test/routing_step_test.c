@@ -1295,8 +1295,10 @@ static void a_limited_account_hands_the_request_to_the_next_one(void) {
     forebay_walk *walk = walk_listing_alpha(BOTH_RUNNING, LIMITED_ON("a", "60"), label);
     walk = followed(walk, BOTH_RUNNING, ACCOUNTS(LIMITED_UNTIL("a", "61000") "," FREE("b")), ALPHA_ON("b"), MOVED("a", "429", "b"), 1,
                     label);
-    release_walk(followed(walk, BOTH_RUNNING, "{\"kind\":\"streamed\"}", "{\"kind\":\"done\"}",
+    release_walk(followed(walk, BOTH_RUNNING, "{\"kind\":\"streamed\",\"account\":\"b\"}", "{\"kind\":\"done\"}",
                           "[{\"level\":\"info\",\"message\":\"alpha served " REQUESTED " on its account b\"}]", 0, label));
+    release_walk(followed(walk_calling_alpha(label), BOTH_RUNNING, "{\"kind\":\"response\",\"account\":\"a\"}", "{\"kind\":\"done\"}",
+                          "[{\"level\":\"info\",\"message\":\"alpha served " REQUESTED " on its account a\"}]", 0, "its own pick"));
 }
 
 static void every_fault_of_an_account_moves_on_and_no_other_does(void) {
@@ -1314,13 +1316,26 @@ static void every_fault_of_an_account_moves_on_and_no_other_does(void) {
 }
 
 /** The accounts go in the order they came in, one that is listed twice or that failed first is not asked again. */
+#define KEY_TOLD(account)                                                                                            \
+    "[{\"kind\":\"key_refused\",\"model\":\"" REQUESTED "\",\"text\":\"forebay: The key for alpha-large (account " account  \
+    ") was refused, so another one answers until you change it.\"}]"
+
+/** followed for a step that tells the user of the refused key of `account`. */
+static forebay_walk *followed_telling(forebay_walk *walk, const char *running, const char *report, const char *step, const char *log,
+                                      const char *told, const char *label) {
+    step_result next = reported_step(walk, running, report);
+    forebay_walk *after = expect_noticed_step(&next, step, log, told, 1, label);
+    release_walk(walk);
+    return after;
+}
+
 static void each_account_is_asked_once_and_then_the_next_entry(void) {
     const char *label = "each_account_is_asked_once_and_then_the_next_entry";
     forebay_walk *walk = walk_listing_alpha(BOTH_RUNNING, LIMITED_ON("b", "60"), label);
     walk = followed(walk, BOTH_RUNNING,
                     ACCOUNTS(FREE("a") "," FREE("b") "," WAITS_FOR_THE_USER("d") "," FREE("a") "," FREE("c")), ALPHA_ON("a"),
                     MOVED("b", "429", "a"), 1, label);
-    walk = followed(walk, BOTH_RUNNING, ON_ACCOUNT("a", 401), ALPHA_ON("c"), MOVED("a", "401", "c"), 1, label);
+    walk = followed_telling(walk, BOTH_RUNNING, ON_ACCOUNT("a", 401), ALPHA_ON("c"), MOVED("a", "401", "c"), KEY_TOLD("a"), label);
     release_walk(followed(walk, BOTH_RUNNING, LIMITED_ON("c", "30"), BETA_CALLED,
                           "[{\"level\":\"warn\",\"message\":\"alpha-large is rate limited, so the next chain entry serves " REQUESTED
                           "\"}]", 1, label));
@@ -1348,22 +1363,46 @@ static void limited_accounts_end_with_the_limit_that_ends_first(void) {
     expect_limited_at_the_end(walk, ACCOUNTS(LIMITED_UNTIL("b", "21000")), LIMITED_REPLY("", "21000"), "a limit behind a refused key");
 }
 
-/** The user is told of a refused key once no account of the provider is left, and not while another one answers. */
-static void a_refused_key_is_told_only_when_no_account_is_left(void) {
-    const char *label = "a_refused_key_is_told_only_when_no_account_is_left";
-    const char *told = "[{\"kind\":\"key_refused\",\"model\":\"" REQUESTED "\",\"text\":\"forebay: The key for alpha-large was "
-                       "refused, so another model answers until you change it.\"}]";
-    const char *log = "[{\"level\":\"warn\",\"message\":\"alpha answered 401 for alpha-large, so the next chain entry serves " REQUESTED
-                      "\"}]";
+#define FELL_AT_401 \
+    "[{\"level\":\"warn\",\"message\":\"alpha answered 401 for alpha-large, so the next chain entry serves " REQUESTED "\"}]"
+
+/** Whoever answers in its place, since nothing else tells the user that a key they gave is refused. */
+static void a_refused_key_is_told_naming_its_account(void) {
+    const char *label = "a_refused_key_is_told_naming_its_account";
     forebay_walk *walk = walk_listing_alpha(BOTH_RUNNING, ON_ACCOUNT("a", 401), label);
-    walk = followed(walk, BOTH_RUNNING, ACCOUNTS(FREE("b")), ALPHA_ON("b"), MOVED("a", "401", "b"), 1, label);
-    step_result next = reported_step(walk, BOTH_RUNNING, ON_ACCOUNT("b", 401));
-    release_walk(expect_noticed_step(&next, BETA_CALLED, log, told, 1, label));
-    release_walk(walk);
+    walk = followed_telling(walk, BOTH_RUNNING, ACCOUNTS(FREE("b")), ALPHA_ON("b"), MOVED("a", "401", "b"), KEY_TOLD("a"), label);
+    release_walk(followed_telling(walk, BOTH_RUNNING, ON_ACCOUNT("b", 401), BETA_CALLED, FELL_AT_401, KEY_TOLD("b"), label));
     walk = walk_listing_alpha(BOTH_RUNNING, ON_ACCOUNT("a", 401), label);
-    next = reported_step(walk, BOTH_RUNNING, ACCOUNTS(WAITS_FOR_THE_USER("a")));
-    release_walk(expect_noticed_step(&next, BETA_CALLED, log, told, 1, "one account alone"));
-    release_walk(walk);
+    release_walk(followed_telling(walk, BOTH_RUNNING, ACCOUNTS(WAITS_FOR_THE_USER("a")), BETA_CALLED, FELL_AT_401, KEY_TOLD("a"),
+                                  "one account alone"));
+    walk = walk_listing_alpha(BOTH_RUNNING, LIMITED_ON("a", "60"), label);
+    walk = followed(walk, BOTH_RUNNING, ACCOUNTS(FREE("b")), ALPHA_ON("b"), NULL, 1, label);
+    release_walk(followed_telling(walk, BOTH_RUNNING, ON_ACCOUNT("b", 401), BETA_CALLED,
+                                  "[{\"level\":\"warn\",\"message\":\"alpha's account b answered 401 for alpha-large\"},"
+                                  "{\"level\":\"warn\",\"message\":\"alpha-large is rate limited, so the next chain entry serves " REQUESTED
+                                  "\"}]", KEY_TOLD("b"), "behind a limit"));
+}
+
+/** Another account may answer again in a moment, so the limit of hours is not what stopped the request. */
+static void a_moments_failure_is_not_told_as_the_limit_of_another_account(void) {
+    static const char *const OWN = "{\"kind\":\"reply\",\"reply\":{\"kind\":\"providerFailure\",\"status\":%d,\"headers\":{}}}";
+    static const char *const REPORTS[] = {ON_ACCOUNT("b", 502), ON_ACCOUNT("b", 503), ON_ACCOUNT("b", 529)};
+    static const int STATUSES[] = {502, 503, 529};
+    for (size_t index = 0; index < 3; index++) {
+        char reply[256];
+        forebay_walk *walk = walk_listing_alpha(ALPHA_ALONE_RUNS, LIMITED_ON("a", "18000"), REPORTS[index]);
+        walk = followed(walk, ALPHA_ALONE_RUNS, ACCOUNTS(FREE("b")), ALPHA_ON("b"), NULL, 1, REPORTS[index]);
+        snprintf(reply, sizeof reply, OWN, STATUSES[index]);
+        release_walk(followed(walk, ALPHA_ALONE_RUNS, REPORTS[index], reply, "[]", 0, REPORTS[index]));
+    }
+    forebay_walk *walk = walk_listing_alpha(ALPHA_ALONE_RUNS, LIMITED_ON("a", "18000"), "a model that went");
+    walk = followed(walk, ALPHA_ALONE_RUNS, ACCOUNTS(FREE("b")), ALPHA_ON("b"), NULL, 1, "a model that went");
+    release_walk(followed(walk, ALPHA_ALONE_RUNS, ON_ACCOUNT("b", 410), "{\"kind\":\"refreshModels\"}", "[]", 0, "a model that went"));
+    walk = walk_listing_alpha(ALPHA_ALONE_RUNS, LIMITED_ON("a", "18000"), "a reset connection");
+    walk = followed(walk, ALPHA_ALONE_RUNS, ACCOUNTS(FREE("b")), ALPHA_ON("b"), NULL, 1, "a reset connection");
+    release_walk(followed(walk, ALPHA_ALONE_RUNS, "{\"kind\":\"thrown\",\"message\":\"reset\",\"account\":\"b\"}",
+                          "{\"kind\":\"reply\",\"reply\":{\"kind\":\"proxyError\",\"status\":502,\"message\":\"no chain entry could serve "
+                          "the request: no running plugin provides beta, which routing chose to serve beta-large\"}}", NULL, 0, "a reset connection"));
 }
 
 /** What the vendor said on the last account asked is the client's, as it is with one account. */
@@ -1822,7 +1861,8 @@ int main(void) {
     every_fault_of_an_account_moves_on_and_no_other_does();
     each_account_is_asked_once_and_then_the_next_entry();
     limited_accounts_end_with_the_limit_that_ends_first();
-    a_refused_key_is_told_only_when_no_account_is_left();
+    a_refused_key_is_told_naming_its_account();
+    a_moments_failure_is_not_told_as_the_limit_of_another_account();
     a_failure_of_the_last_account_is_the_clients();
     a_request_at_fault_is_the_clients_behind_a_limit_too();
     the_next_entry_has_accounts_of_its_own();

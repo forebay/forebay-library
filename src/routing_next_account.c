@@ -58,8 +58,7 @@ void routing_walk_take_accounts(step_walk *walk, const cJSON *accounts) {
         const cJSON *available_at = cJSON_GetObjectItemCaseSensitive(account, "availableAt");
         if (available_at != NULL && !cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(account, "available")) &&
             strcmp(id_of(account), walk->picked_account) != 0) {
-            walk->is_entry_limited = 1;
-            routing_walk_remember_limit(walk, &no_headers, available_at->valuedouble);
+            routing_walk_remember_entry_limit(walk, &no_headers, available_at->valuedouble);
         }
     }
 }
@@ -69,5 +68,6 @@ void routing_walk_leave_accounts(step_walk *walk) {
     walk->account_index = -1;
     walk->picked_account = NULL;
     walk->failed = NULL;
-    walk->is_entry_limited = 0;
+    walk->entry_limited_headers = NULL;
+    walk->entry_limited_reset_at = 0;
 }

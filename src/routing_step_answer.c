@@ -143,10 +143,9 @@ cJSON *routing_provider_failure_step(const cJSON *failure) {
 }
 
 /** {headers, resetAt?}, the shape a rate-limited reply and the walk both carry. */
-static cJSON *limited_json(const step_walk *walk) {
-    cJSON *limited = service_wrap("headers", cJSON_Duplicate(walk->limited_headers, 1));
-    if (limited == NULL ||
-        (walk->limited_reset_at > 0 && cJSON_AddNumberToObject(limited, "resetAt", walk->limited_reset_at) == NULL)) {
+static cJSON *limited_json(const cJSON *headers, double reset_at) {
+    cJSON *limited = service_wrap("headers", cJSON_Duplicate(headers, 1));
+    if (limited == NULL || (reset_at > 0 && cJSON_AddNumberToObject(limited, "resetAt", reset_at) == NULL)) {
         cJSON_Delete(limited);
         return NULL;
     }
@@ -154,7 +153,7 @@ static cJSON *limited_json(const step_walk *walk) {
 }
 
 cJSON *routing_rate_limited_step(const step_walk *walk) {
-    cJSON *reply = limited_json(walk);
+    cJSON *reply = limited_json(walk->limited_headers, walk->limited_reset_at);
     if (reply == NULL || cJSON_AddStringToObject(reply, "kind", "rateLimited") == NULL) {
         cJSON_Delete(reply);
         return NULL;
@@ -165,7 +164,8 @@ cJSON *routing_rate_limited_step(const step_walk *walk) {
 /** Adds what the walk knows of its entry's accounts; 0 when memory runs out. */
 static int add_accounts(cJSON *json, const step_walk *walk) {
     return cJSON_AddNumberToObject(json, "accountIndex", walk->account_index) != NULL &&
-           cJSON_AddBoolToObject(json, "isEntryLimited", walk->is_entry_limited) != NULL &&
+           (walk->entry_limited_headers == NULL ||
+            service_add(json, "entryLimited", limited_json(walk->entry_limited_headers, walk->entry_limited_reset_at))) &&
            (walk->picked_account == NULL || cJSON_AddStringToObject(json, "pickedAccount", walk->picked_account) != NULL) &&
            (walk->accounts == NULL || service_add(json, "accounts", cJSON_Duplicate(walk->accounts, 1))) &&
            (walk->failed == NULL || service_add(json, "failed", cJSON_Duplicate(walk->failed, 1)));
@@ -189,7 +189,7 @@ static cJSON *walk_json(const step_walk *walk) {
         (walk->served_before != NULL &&
          cJSON_AddStringToObject(json, "servedBefore", walk->served_before) == NULL) ||
         !add_accounts(json, walk) ||
-        (walk->limited_headers != NULL && !service_add(json, "limited", limited_json(walk)))) {
+        (walk->limited_headers != NULL && !service_add(json, "limited", limited_json(walk->limited_headers, walk->limited_reset_at)))) {
         cJSON_Delete(json);
         return NULL;
     }

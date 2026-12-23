@@ -131,9 +131,10 @@ provider is not in `providers` is skipped and logged, never called.
 entry, the host reports what the provider's `accounts` operation answers (`FOREBAY_REPORT_ACCOUNTS`), and call provider names
 the `account` to serve on: the next available one in the provider's order, which is the user's, each once a request. There is
 no other strategy here, and no other fault moves to the next account, since a vendor that is down is down for all of them.
-With none left the last failure counts for the entry as above, but an entry with a limited account counts as limited until the
-first of them frees, one that was not asked included. The user is told nothing of a switch; the log names both accounts, and
-the one that served. A step also answers the `notices` an
+With none left the last failure counts for the entry as above, but when it is an account's own fault too and another account is
+limited, the entry counts as limited until the first of them frees, one that was not asked included. A vendor down for a moment
+or a model that went keeps its own answer. The user is told nothing of a switch but of a refused key, which `key_refused` names
+the account of whoever answers then; the log names both accounts, and for every request the one that served. A step also answers the `notices` an
 application may show its user, each its kind, the model the request asked for and one plain sentence: `model_switched`
 and `healed` as the first step's resolve lists them, `fallback` when an entry after the first served,
 `provider_changed` when another provider serves a model the user mapped to none than did before, and `rate_limited`

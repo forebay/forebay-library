@@ -19,7 +19,8 @@
  * failed, and `unasked` why the host did not ask the entry this step reads of, NULL for one it asked. Of the entry last called,
  * `picked_account` is the account its provider chose and failed on, NULL for none, `accounts` those it listed since, NULL before
  * it was asked, `account_index` the one of them that was called, -1 for none, `failed` the report that stands when no other
- * account is left, set only while the accounts are asked for, and `is_entry_limited` whether one of them is limited. The borrowed members point into the call being answered.
+ * account is left, set only while the accounts are asked for, and `entry_limited_headers` and `entry_limited_reset_at` the limit of
+ * its account that answers again first, as the walk keeps that of its entries, which it is only once the entry counts as limited. The borrowed members point into the call being answered.
  */
 typedef struct step_walk {
     const char *requested;
@@ -47,7 +48,8 @@ typedef struct step_walk {
     const cJSON *accounts;
     int account_index;
     const cJSON *failed;
-    int is_entry_limited;
+    const cJSON *entry_limited_headers;
+    double entry_limited_reset_at;
     cJSON *log;
     cJSON *notices;
 } step_walk;
@@ -72,6 +74,9 @@ int routing_walk_remember_unasked(step_walk *walk, const char *reason);
 
 /** Keeps reset_at and the headers it came with unless another limited entry answers again before; 0 names none. */
 void routing_walk_remember_limit(step_walk *walk, const cJSON *headers, double reset_at);
+
+/** The same for the accounts of the entry last called. */
+void routing_walk_remember_entry_limit(step_walk *walk, const cJSON *headers, double reset_at);
 
 void routing_walk_discard(step_walk *walk);
 
