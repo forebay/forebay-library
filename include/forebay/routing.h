@@ -301,8 +301,10 @@ typedef struct forebay_session_plan {
  * them, with the placeholder and the names of the headers a key is carried in as pass_through takes them, from which it
  * tells whether the application sent a login of its own and which it keeps nowhere; `now`, epoch milliseconds; `rest_until`,
  * when `has_rest_until` is 1, the time an answer to a step for the same model gave last; and, for
- * FOREBAY_OPERATION_OTHER_PROMPT, the `models` the request names, each once, and whether it came with a body. First shape
- * ends at `has_body`.
+ * FOREBAY_OPERATION_OTHER_PROMPT, the `models` the request names, each once, and whether it came with a body. For a login the
+ * service refuses, `refused_at` is when a step last answered `is_login_refused`, 0 for never or since an answer that was
+ * none, `is_refused_login` whether that was the login this request came with, and `sign_in` what the user does in the
+ * application to sign in again, as `type /login`. First shape ends at `sign_in`.
  */
 typedef struct forebay_own_service {
     uint32_t size;
@@ -317,6 +319,9 @@ typedef struct forebay_own_service {
     const char *const *models;
     size_t model_count;
     uint32_t has_body;
+    double refused_at;
+    uint32_t is_refused_login;
+    const char *sign_in;
 } forebay_own_service;
 
 /**
@@ -339,8 +344,9 @@ typedef struct forebay_own_service {
  * chain running, or as itself; for any other the step answers refresh models once, which waits for the round.
  *
  * The application's own service is asked besides only as the target a chain names, with `own_service` set, a login in it and
- * a model `native_model_pattern` matches; else that target is passed over, and is refused when no other is left. It lets
- * the walk go on when it answers 401, 402, 403, 429, 502, 503, 504 or 529 or is reported as thrown, and only while a
+ * a model `native_model_pattern` matches; else that target is passed over, and is refused when no other is left. A 401
+ * is its client's first, which can renew the login and ask again; one for a login refused before, or within a minute of a refusal,
+ * lets the walk go on. It lets the walk go on too when it answers 402, 403, 429, 502, 503, 504 or 529 or is reported as thrown, and only while a
  * later entry's provider runs; while it rests it is passed over then too. A count of its model's tokens is its own, one it
  * fails estimated; a lookup, FOREBAY_OPERATION_ANSWERED_HERE with a `model`, passes through when it is that model's first
  * target; another prompt passes through when the chain of every model it names holds it, and one without a body when any does.
@@ -421,7 +427,9 @@ typedef enum forebay_notice_kind {
     FOREBAY_NOTICE_FALLBACK = 3,
     FOREBAY_NOTICE_RATE_LIMITED = 4,
     /** The first entry answered a model the user mapped to none and another provider served before, as `served_by` says. */
-    FOREBAY_NOTICE_PROVIDER_CHANGED = 5
+    FOREBAY_NOTICE_PROVIDER_CHANGED = 5,
+    /** The application's own service refuses the user's login, so another entry answers. */
+    FOREBAY_NOTICE_LOGIN_REFUSED = 6
 } forebay_notice_kind;
 
 /**
@@ -448,10 +456,12 @@ typedef struct forebay_notice {
  * reaches `notice_count`, `notices` are what this step has its user told, in the order raised: a switch to the default
  * model and a healed choice, raised by a first step acting on what it resolved and never by one answering refresh
  * models, a healed choice only when the model serving is not the one asked for; a fallback when an entry after the
- * first served; and a rate limit when the request is refused as rate limited. In an answer whose size reaches `most_output`,
+ * first served; and a rate limit when the request is refused as rate limited. In an answer whose size reaches `closes_connection`,
  * `rest_until` is, when `has_rest_until` is 1, the time until which the application's own service is limited for the model asked
- * for, epoch milliseconds, which the host hands back in `own_service` with every later request for it. For a
- * provider beside that service call provider also fills `most_output`, when `has_most_output` is 1: the model's output
+ * for, epoch milliseconds, which the host hands back in `own_service` with every later request for it. `is_login_refused` is 1
+ * once that service refused the login of a message. `closes_connection` is 1 for a call that stands in for a provider
+ * which does not run: the host then ends the connection with the answer, as a provider that is late joins only while nobody
+ * is connected. In a session with that service in its map call provider also fills `most_output`, when `has_most_output` is 1: the model's output
  * limit or a quarter of its context, whichever is less, down to which a larger maximum is lowered, since the application
  * named it for the model of its own it asked for.
  */
@@ -482,6 +492,8 @@ typedef struct forebay_step_answer {
     double rest_until;
     uint32_t has_most_output;
     uint64_t most_output;
+    uint32_t is_login_refused;
+    uint32_t closes_connection;
 } forebay_step_answer;
 
 /**

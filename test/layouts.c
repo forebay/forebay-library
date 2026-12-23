@@ -262,6 +262,9 @@ static void print_routing_layouts(void) {
     FIELD(forebay_own_service, models);
     FIELD(forebay_own_service, model_count);
     FIELD(forebay_own_service, has_body);
+    FIELD(forebay_own_service, refused_at);
+    FIELD(forebay_own_service, is_refused_login);
+    FIELD(forebay_own_service, sign_in);
     SIZE(forebay_own_service);
     FIELD(forebay_step_argument, size);
     FIELD(forebay_step_argument, providers);
@@ -314,6 +317,8 @@ static void print_routing_layouts(void) {
     FIELD(forebay_step_answer, rest_until);
     FIELD(forebay_step_answer, has_most_output);
     FIELD(forebay_step_answer, most_output);
+    FIELD(forebay_step_answer, is_login_refused);
+    FIELD(forebay_step_answer, closes_connection);
     SIZE(forebay_step_answer);
     FIELD(forebay_limits_answer, size);
     FIELD(forebay_limits_answer, max_request_bytes);

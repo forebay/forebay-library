@@ -110,7 +110,7 @@ refresh, or when no provider that would serve it runs, naming them, or an invali
 `reply_headers` answers for a rewritten body, `retry-after` replaced by the wait the report names, in whole
 seconds rounded up, when it names one) when a provider fails without rate limiting, sent with the
 failure's own body; or rate limited (`headers`, its reset) in place of the 502 once any entry was rate
-limited, carrying the last limited entry's headers and the latest reset any of them named. A report is
+limited, carrying the headers and the reset of the entry that answers again first. A report is
 `response`, `streamed`, stream failed (`after_bytes`, `message`), `thrown` (`message`) or `failure`
 (`status`, `headers`, `retry_after_milliseconds`, `now`, read as `outcome` reads them); a stream failing
 before its first byte, a thrown call or a rate-limited failure falls to the next entry. An entry whose
@@ -138,9 +138,11 @@ map cannot be read every prompt is a 503 saying why.
 `{"ownLogin": true}` in the map, an assignment without provider and model here. The host tells in `own_service` what the
 request came with, from which the step tells whether the application sent a login; no answer, walk or log holds it. The
 step then answers call own service, and the bytes go up as they came (`pass_through`), so only a model that
-`native_model_pattern` matches is sent there. 401, 402, 403, 429, 502, 503, 504, 529 and a service that cannot be reached
+`native_model_pattern` matches is sent there. 402, 403, 429, 502, 503, 504, 529 and a service that cannot be reached
 let the next entry answer while its provider runs; with nobody left, and at any other status from 400 on, the step answers
-answer own service, and the client gets the held answer as it came. A 429 that names its reset is answered as `rest_until`, which the
+answer own service, and the client gets the held answer as it came. A 401 is handed
+to the client first, which can renew its login; once it had that chance (`refused_at`) the next entry answers and the notice `login_refused` tells
+the user. A 429 to a message that names its reset is answered as `rest_until`, which the
 host hands back with later requests for the model, so the login is passed over until then while another entry can answer.
 A provider's model beside the login gets `most_output`, since the application measures its replies for its own model: a
 maximum above it is lowered.
@@ -261,7 +263,7 @@ for each character of its base64, which for a scan is far too high, and one name
 
 `reset_time` is the one reading of when an upstream reply's limit resets, which `rate_limit_reply` uses and a
 provider calls rather than reading the headers itself: a header value, trimmed, that is `+?[0-9]+(.[0-9]+)?` seconds
-above zero; the latest of `anthropic-ratelimit-unified-5h-reset` and `anthropic-ratelimit-unified-reset` as epoch
+above zero; unless `anthropic-ratelimit-unified-status` says other than `rejected`, the latest of `anthropic-ratelimit-unified-5h-reset` and `anthropic-ratelimit-unified-reset` as epoch
 seconds, else `now` plus `retry-after`, each times 1000 and truncated, the fraction read exactly in decimal; nothing
 past 2^53 milliseconds. Its `forebay_anthropic_reset_answer` owns nothing and has no release.
 

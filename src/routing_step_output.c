@@ -38,15 +38,14 @@ static int take_most_output(cJSON *entry, const cJSON *output, double context) {
     return most < 1 || service_add(entry, "mostOutput", routing_count_json((uint64_t)most));
 }
 
-int routing_chain_take_outputs(cJSON *chain, const cJSON *catalog, const cJSON *profile) {
-    int is_owns = routing_holds_own_login(chain);
+int routing_chain_take_outputs(cJSON *chain, const cJSON *catalog, const cJSON *profile, int lowers_replies) {
     cJSON *entry = NULL;
     cJSON_ArrayForEach(entry, chain) {
         const cJSON *output = output_of(entry, catalog, profile);
         if (output != NULL && !service_add(entry, "output", cJSON_Duplicate(output, 1))) {
             return 0;
         }
-        if (is_owns && !routing_is_own_login(entry) &&
+        if (lowers_replies && !routing_is_own_login(entry) &&
             !take_most_output(entry, output, context_of(entry, catalog))) {
             return 0;
         }

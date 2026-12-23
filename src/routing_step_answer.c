@@ -181,6 +181,8 @@ cJSON *routing_answer_of(step_walk *walk, cJSON *step, int expects_report) {
     }
     if (!service_add(answer, "notices", notices) ||
         (walk->rest_until > 0 && cJSON_AddNumberToObject(answer, "restUntil", walk->rest_until) == NULL) ||
+        (walk->is_login_refused && cJSON_AddTrueToObject(answer, "isLoginRefused") == NULL) ||
+        (expects_report && walk->is_standing_in && cJSON_AddTrueToObject(answer, "isStandingIn") == NULL) ||
         (expects_report && !service_add(answer, "walk", walk_json(walk)))) {
         cJSON_Delete(answer);
         return NULL;

@@ -937,21 +937,21 @@ static void exhaustion_after_a_limit_answers_rate_limited(void) {
                            label);
 }
 
-static void the_latest_reset_and_the_last_headers_are_kept(void) {
-    const char *label = "the_latest_reset_and_the_last_headers_are_kept";
+static void the_reset_of_who_answers_again_first_is_kept(void) {
+    const char *label = "the_reset_of_who_answers_again_first_is_kept";
     const char *first = "{\"kind\":\"failure\",\"status\":429,\"headers\":{\"retry-after\":\"30\",\"x-first\":\"1\"},"
                         "\"now\":1000}";
     const char *exhausted_log = "[{\"level\":\"warn\",\"message\":\"beta-large is rate limited, and no chain entry is "
                                 "left to serve " REQUESTED "\"}]";
     expect_exhausted_reply(walk_after_alpha_limited(first, label),
                            "{\"kind\":\"failure\",\"status\":429,\"headers\":{\"x-second\":\"2\"},\"now\":2000}",
-                           "{\"kind\":\"reply\",\"reply\":{\"kind\":\"rateLimited\",\"headers\":{\"x-second\":\"2\"},"
+                           "{\"kind\":\"reply\",\"reply\":{\"kind\":\"rateLimited\",\"headers\":{\"retry-after\":\"30\",\"x-first\":\"1\"},"
                            "\"resetAt\":31000}}",
                            exhausted_log, label);
     expect_exhausted_reply(walk_after_alpha_limited(first, label),
                            "{\"kind\":\"failure\",\"status\":429,\"headers\":{\"retry-after\":\"5\"},\"now\":2000}",
                            "{\"kind\":\"reply\",\"reply\":{\"kind\":\"rateLimited\",\"headers\":{\"retry-after\":"
-                           "\"5\"},\"resetAt\":31000}}",
+                           "\"5\"},\"resetAt\":7000}}",
                            exhausted_log, label);
 }
 
@@ -1366,7 +1366,7 @@ int main(void) {
     a_failure_naming_no_wait_keeps_its_headers();
     a_rate_limited_entry_falls_through();
     exhaustion_after_a_limit_answers_rate_limited();
-    the_latest_reset_and_the_last_headers_are_kept();
+    the_reset_of_who_answers_again_first_is_kept();
     milliseconds_win_over_retry_after_in_a_report();
     a_missing_provider_is_skipped_without_a_call();
     a_chain_of_missing_providers_never_calls_one();

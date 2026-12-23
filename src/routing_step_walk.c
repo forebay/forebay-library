@@ -54,8 +54,9 @@ int routing_walk_remember_failure(step_walk *walk, char *message) {
 }
 
 void routing_walk_remember_limit(step_walk *walk, const cJSON *headers, double reset_at) {
-    walk->limited_headers = headers;
-    if (reset_at > walk->limited_reset_at) {
+    int is_known = walk->limited_headers != NULL && walk->limited_reset_at > 0;
+    if (!is_known || (reset_at > 0 && reset_at < walk->limited_reset_at)) {
+        walk->limited_headers = headers;
         walk->limited_reset_at = reset_at;
     }
 }

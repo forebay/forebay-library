@@ -5,12 +5,13 @@
 
 /**
  * One request's way along its chain: the model asked for, the chain, the entry last called, the last
- * failure that let the walk go on, and, once an entry was rate limited, the last limited entry's
- * headers with the latest reset any of them named (0 for none), with the provider that served the model before, NULL
+ * failure that let the walk go on, and, once an entry was rate limited, the reset of the one
+ * that answers again first (0 for none named) with its headers, with the provider that served the model before, NULL
  * for none and for a model the user mapped, and the log lines and the notices this step adds. `own` is what the host tells
  * of the application's own service (routing_own_service.h), NULL for nothing, `is_own_model` whether the model asked for
- * is one that service answers, `is_count` whether only the tokens are asked for, and `rest_until`, unless 0, until when
- * this step learned that service is limited. The borrowed members point into the call being answered.
+ * is one that service answers, `is_count` whether only the tokens are asked for, `rest_until`, unless 0, until when
+ * this step learned that service is limited, `is_login_refused` whether it learned that the service refuses the login, and
+ * `is_standing_in` whether an entry before the one called has no running provider. The borrowed members point into the call being answered.
  */
 typedef struct step_walk {
     const char *requested;
@@ -24,6 +25,8 @@ typedef struct step_walk {
     int is_own_model;
     int is_count;
     double rest_until;
+    int is_login_refused;
+    int is_standing_in;
     cJSON *log;
     cJSON *notices;
 } step_walk;
@@ -43,7 +46,7 @@ int routing_walk_notice(step_walk *walk, const char *kind, const char *format, .
 /** Takes message as the walk's failure; answers 0 when it is NULL. */
 int routing_walk_remember_failure(step_walk *walk, char *message);
 
-/** Keeps headers as the last limited entry's, and reset_at when it is later than any reset seen; 0 names none. */
+/** Keeps reset_at and the headers it came with unless another limited entry answers again before; 0 names none. */
 void routing_walk_remember_limit(step_walk *walk, const cJSON *headers, double reset_at);
 
 void routing_walk_discard(step_walk *walk);

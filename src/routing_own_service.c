@@ -8,14 +8,15 @@
 #include "routing_headers.h"
 #include "spisor/definition.h"
 
-#define OWN_SERVICE_SHAPE SPISOR_SHAPE_THROUGH(forebay_own_service, has_body)
+#define RENEWAL_MILLISECONDS 60000
+#define OWN_SERVICE_SHAPE SPISOR_SHAPE_THROUGH(forebay_own_service, sign_in)
 
 int routing_is_own_service(const forebay_own_service *service) {
     return spisor_has_shape(service->size, OWN_SERVICE_SHAPE) && routing_are_pairs(service->headers, service->header_count) &&
            service->placeholder_authorization != NULL &&
            routing_are_texts(service->placeholder_key_headers, service->placeholder_key_header_count) &&
            routing_are_texts(service->models, service->model_count) && forebay_is_finite(service->now) &&
-           forebay_is_finite(service->rest_until);
+           forebay_is_finite(service->rest_until) && forebay_is_finite(service->refused_at) && service->sign_in != NULL;
 }
 
 static int carries_a_key(const forebay_own_service *service, const char *name) {
@@ -45,13 +46,21 @@ static int has_login(const forebay_own_service *service) {
     return 0;
 }
 
+/** Whether the client was handed a refusal of this login, or of another just now, so that asking it to renew was no help. */
+static int had_its_renewal(const forebay_own_service *service) {
+    return service->refused_at > 0 &&
+           (service->is_refused_login || service->now - service->refused_at < RENEWAL_MILLISECONDS);
+}
+
 cJSON *routing_own_service_json(const forebay_own_service *service) {
     cJSON *json = cJSON_CreateObject();
     if (json == NULL || cJSON_AddBoolToObject(json, "hasLogin", has_login(service)) == NULL ||
         cJSON_AddNumberToObject(json, "now", service->now) == NULL ||
         (service->has_rest_until && cJSON_AddNumberToObject(json, "restUntil", service->rest_until) == NULL) ||
         !routing_add_json(json, "models", routing_texts_json(service->models, service->model_count)) ||
-        cJSON_AddBoolToObject(json, "hasBody", service->has_body != 0) == NULL) {
+        cJSON_AddBoolToObject(json, "hasBody", service->has_body != 0) == NULL ||
+        cJSON_AddBoolToObject(json, "hadItsRenewal", had_its_renewal(service)) == NULL ||
+        cJSON_AddStringToObject(json, "signIn", service->sign_in) == NULL) {
         cJSON_Delete(json);
         return NULL;
     }
@@ -68,8 +77,12 @@ double routing_own_rest(const cJSON *own) {
     return rest != NULL && rest->valuedouble > now->valuedouble ? rest->valuedouble : 0;
 }
 
+int routing_own_had_its_renewal(const cJSON *own) {
+    return cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(own, "hadItsRenewal"));
+}
+
 int routing_own_gives_way(int status) {
-    static const int statuses[] = {401, 402, 403, 429, 502, 503, 504, 529};
+    static const int statuses[] = {ROUTING_LOGIN_REFUSED, 402, 403, 429, 502, 503, 504, 529};
     for (size_t index = 0; index < sizeof statuses / sizeof statuses[0]; index++) {
         if (statuses[index] == status) {
             return 1;

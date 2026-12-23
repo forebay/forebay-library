@@ -19,7 +19,7 @@
 #define STEP_ANSWER_SHAPE SPISOR_SHAPE_THROUGH(forebay_step_answer, storage)
 #define STEP_OUTPUT_SHAPE SPISOR_SHAPE_THROUGH(forebay_step_answer, output)
 #define STEP_NOTICES_SHAPE SPISOR_SHAPE_THROUGH(forebay_step_answer, notice_count)
-#define STEP_OWN_SHAPE SPISOR_SHAPE_THROUGH(forebay_step_answer, most_output)
+#define STEP_OWN_SHAPE SPISOR_SHAPE_THROUGH(forebay_step_answer, closes_connection)
 #define REPORT_SHAPE SPISOR_SHAPE_THROUGH(forebay_report, now)
 
 struct forebay_walk {
@@ -95,7 +95,8 @@ static size_t notices_held(const forebay_step_answer *answer) {
 }
 
 static uint32_t notice_kind_of(const char *kind) {
-    static const char *const kinds[] = {"model_switched", "healed", "fallback", "rate_limited", "provider_changed"};
+    static const char *const kinds[] = {"model_switched", "healed", "fallback", "rate_limited", "provider_changed",
+                                        "login_refused"};
     for (uint32_t index = 0; kind != NULL && index < sizeof kinds / sizeof kinds[0]; index++) {
         if (strcmp(kinds[index], kind) == 0) {
             return FOREBAY_NOTICE_MODEL_SWITCHED + index;
@@ -144,6 +145,8 @@ static void fill_own(const cJSON *result, const cJSON *step, forebay_step_answer
     const char *most = cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(step, "mostOutput"));
     const cJSON *rest_until = cJSON_GetObjectItemCaseSensitive(result, "restUntil");
     if (answer_shape(answer) >= STEP_OWN_SHAPE) {
+        answer->is_login_refused = cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(result, "isLoginRefused")) ? 1u : 0u;
+        answer->closes_connection = cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(result, "isStandingIn")) ? 1u : 0u;
         answer->has_most_output = most != NULL ? 1u : 0u;
         answer->most_output = most != NULL ? strtoull(most, NULL, 10) : 0;
         answer->has_rest_until = rest_until != NULL ? 1u : 0u;

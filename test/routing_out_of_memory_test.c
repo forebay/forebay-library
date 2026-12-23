@@ -445,6 +445,7 @@ static forebay_own_service own_service(void) {
     own.models = prompt_models;
     own.model_count = 1;
     own.has_body = 1;
+    own.sign_in = "type /login";
     return own;
 }
 
@@ -469,6 +470,12 @@ static void every_failure_of_the_own_login(allocation_failure_mode mode) {
     every_failure_of_step(&after, FOREBAY_STEP_CALL_PROVIDER, "later step, the own login limited", mode);
     limited.status = 529;
     every_failure_of_step(&after, FOREBAY_STEP_CALL_PROVIDER, "later step, the own service overloaded", mode);
+    limited.status = 401;
+    own.refused_at = own.now;
+    every_failure_of_step(&after, FOREBAY_STEP_CALL_PROVIDER, "later step, the own login refused again", mode);
+    own.refused_at = 0;
+    every_failure_of_step(&after, FOREBAY_STEP_ANSWER_OWN_SERVICE, "later step, the own login refused", mode);
+    limited.status = 529;
     after.provider_count = 0;
     every_failure_of_step(&after, FOREBAY_STEP_ANSWER_OWN_SERVICE, "later step, nobody after the own login", mode);
     routing->release_walk(NULL, answer.walk);

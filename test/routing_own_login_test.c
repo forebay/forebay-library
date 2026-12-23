@@ -37,10 +37,12 @@ typedef struct scenario {
     const char *const *models;
     size_t model_count;
     uint32_t has_body;
+    double refused_at;
+    uint32_t is_refused_login;
 } scenario;
 
 static scenario asking(const forebay_assignment *chain, size_t count) {
-    return (scenario){chain, count, OWN_MODEL, FOREBAY_OPERATION_MESSAGE, &LOGIN, 1, 0, NULL, 0, 1};
+    return (scenario){chain, count, OWN_MODEL, FOREBAY_OPERATION_MESSAGE, &LOGIN, 1, 0, NULL, 0, 1, 0, 0};
 }
 
 /** One step's answer as words, its reply's or log's text after a bar. */
@@ -49,6 +51,8 @@ typedef struct told {
     char log[1024];
     char notice[512];
     double rest_until;
+    uint32_t is_login_refused;
+    uint32_t closes_connection;
     forebay_walk *walk;
 } told;
 
@@ -69,7 +73,7 @@ static void write_step(const forebay_step_answer *answer, char *text, size_t roo
 }
 
 static told step_with(const forebay_step_argument *argument) {
-    told result = {"", "", "", 0, NULL};
+    told result = {"", "", "", 0, 0, 0, NULL};
     forebay_step_answer answer = SPISOR_INIT(forebay_step_answer);
     spisor_refusal refusal = SPISOR_INIT(spisor_refusal);
     if (routing()->step(NULL, argument, &answer, &refusal) != SPISOR_OK) {
@@ -79,6 +83,8 @@ static told step_with(const forebay_step_argument *argument) {
         snprintf(result.log, sizeof result.log, "%s", answer.log_count == 0 ? "" : answer.log[answer.log_count - 1].message);
         snprintf(result.notice, sizeof result.notice, "%s", answer.notice_count == 0 ? "" : answer.notices[0].text);
         result.rest_until = answer.has_rest_until ? answer.rest_until : 0;
+        result.is_login_refused = answer.is_login_refused;
+        result.closes_connection = answer.closes_connection;
         result.walk = answer.walk;
     }
     routing()->release_step_answer(NULL, &answer);
@@ -99,6 +105,9 @@ static forebay_own_service own_service_of(const scenario *asked) {
     own.models = asked->models;
     own.model_count = asked->model_count;
     own.has_body = asked->has_body;
+    own.refused_at = asked->refused_at;
+    own.is_refused_login = asked->is_refused_login;
+    own.sign_in = "type /login";
     return own;
 }
 
@@ -327,7 +336,7 @@ static void expect_after(scenario asked, uint32_t status, double wait, const cha
 }
 
 static void what_falls_over_and_what_is_the_clients(void) {
-    static const uint32_t OVER[] = {401, 402, 403, 429, 502, 503, 504, 529};
+    static const uint32_t OVER[] = {402, 403, 429, 502, 503, 504, 529};
     static const uint32_t HANDED[] = {400, 404, 413, 422, 500};
     for (size_t index = 0; index < sizeof OVER / sizeof OVER[0]; index++) {
         expect_after(asking(OWN_FIRST, 2), OVER[index], 0, "provider beta beta-large", 0, "falls over");
@@ -342,6 +351,42 @@ static void what_falls_over_and_what_is_the_clients(void) {
     told thrown = after(asking(OWN_FIRST, 2), FOREBAY_REPORT_THROWN, 0, 0);
     expect_text(thrown.step, "provider beta beta-large", "a service that cannot be reached");
     routing()->release_walk(NULL, thrown.walk);
+}
+
+/** Expects what becomes of a refused login, and whether the user is told, given what the host knows of refusals before. */
+static void expect_refused(double refused_at, uint32_t is_refused_login, const char *expected, int is_told, const char *label) {
+    scenario asked = asking(OWN_FIRST, 2);
+    asked.refused_at = refused_at;
+    asked.is_refused_login = is_refused_login;
+    told answer = after(asked, FOREBAY_REPORT_FAILURE, 401, 0);
+    expect_text(answer.step, expected, label);
+    expect_text(answer.notice, is_told ? "Your own login was refused, so another model answers until you sign in again: type /login." : "", label);
+    if (!answer.is_login_refused) {
+        support_fail(label, "the host is not told that the login was refused");
+    }
+    routing()->release_walk(NULL, answer.walk);
+}
+
+static void a_refused_login_is_its_clients_to_renew_first(void) {
+    const double long_ago = NOW - 100000;
+    expect_refused(0, 0, "own's answer", 0, "the first refusal");
+    expect_refused(NOW - 2000, 1, "provider beta beta-large", 1, "the same login again");
+    expect_refused(long_ago, 1, "provider beta beta-large", 1, "the same login much later");
+    expect_refused(NOW - 2000, 0, "provider beta beta-large", 1, "a renewed one that is refused too");
+    expect_refused(long_ago, 0, "own's answer", 0, "another login, much later");
+}
+
+static void a_call_that_stands_in_for_a_provider_that_is_away_lets_it_join(void) {
+    scenario away = asking(OWN_LAST, 2);
+    away.is_beta_running = 0;
+    told in_place = step_of(&away, 1, NULL, NULL);
+    scenario there = asking(OWN_FIRST, 2);
+    told first = step_of(&there, 1, NULL, NULL);
+    if (!in_place.closes_connection || first.closes_connection) {
+        support_fail("the connection", "is to end with an answer in place of a provider that does not run, and no other");
+    }
+    routing()->release_walk(NULL, in_place.walk);
+    routing()->release_walk(NULL, first.walk);
 }
 
 static void a_limit_is_remembered_and_waited_out(void) {
@@ -383,12 +428,14 @@ static void tokens_are_counted_by_whoever_would_answer(void) {
     scenario count = asking(OWN_FIRST, 2);
     count.operation = FOREBAY_OPERATION_COUNT_TOKENS;
     expect_first(count, "own", "by the login's service");
-    expect_after(count, 429, 1000, "estimate", NOW + 1000, "estimated once it is limited");
+    expect_after(count, 429, 1000, "estimate", 0, "estimated once counting is limited, which limits no message");
+    expect_after(count, 401, 0, "estimate", 0, "estimated for a refused login, which its next message tells of");
     count.rest_until = LATER;
     expect_first(count, "estimate", "estimated while it rests");
     scenario alone = asking(&OWN, 1);
     alone.operation = FOREBAY_OPERATION_COUNT_TOKENS;
     expect_after(alone, 529, 0, "estimate", 0, "estimated with nobody after it");
+    expect_after(alone, 500, 0, "estimate", 0, "estimated when the service fails");
     expect_after(alone, 400, 0, "own's answer", 0, "a fault of the request is told");
     scenario last = asking(OWN_LAST, 2);
     last.operation = FOREBAY_OPERATION_COUNT_TOKENS;
@@ -448,6 +495,8 @@ int main(void) {
     only_a_model_of_the_applications_own_is_sent_there();
     a_host_that_cannot_send_there_passes_it_over();
     what_falls_over_and_what_is_the_clients();
+    a_refused_login_is_its_clients_to_renew_first();
+    a_call_that_stands_in_for_a_provider_that_is_away_lets_it_join();
     a_limit_is_remembered_and_waited_out();
     the_user_is_told_who_answered();
     tokens_are_counted_by_whoever_would_answer();

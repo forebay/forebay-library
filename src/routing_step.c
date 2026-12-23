@@ -16,6 +16,7 @@
 #define BAD_REQUEST 400
 #define BAD_GATEWAY 502
 #define SERVICE_UNAVAILABLE 503
+#define SERVER_FAULT 500
 #define NO_MESSAGE "no message given"
 
 typedef spisor_status (*report_reader)(step_walk *walk, const cJSON *providers, const cJSON *report,
@@ -135,6 +136,7 @@ static int is_callable(const step_walk *walk, const cJSON *providers, int index)
 
 static int pass_over(step_walk *walk, int index) {
     if (!routing_walk_is_own(walk, index)) {
+        walk->is_standing_in = 1;
         return skip_missing(walk, index);
     }
     return does_own_serve(walk) ? rest_own(walk, routing_own_rest(walk->own)) : skip_own(walk);
@@ -279,16 +281,30 @@ static cJSON *fall_from_own(step_walk *walk, const cJSON *providers, const cJSON
     return is_told ? next_entry(walk, providers, walk->index + 1) : NULL;
 }
 
+/** Tells the user, whom nothing else tells, that the login they put in the chain is refused. */
+static int announce_refusal(step_walk *walk) {
+    return routing_walk_notice(walk, "login_refused",
+                               "Your own login was refused, so another model answers until you sign in again: %s.",
+                               cJSON_GetObjectItemCaseSensitive(walk->own, "signIn")->valuestring);
+}
+
+/** Whether another entry may answer in place of what the service answered with status. */
+static int may_fall_over(const step_walk *walk, const cJSON *providers, int status) {
+    return routing_own_gives_way(status) && does_any_run(walk, providers, walk->index + 1) &&
+           (status != ROUTING_LOGIN_REFUSED || walk->is_count || routing_own_had_its_renewal(walk->own));
+}
+
 /** @implNote With nobody left to answer, the client is handed the service's own words, which it knows how to show. */
 static cJSON *own_failed(step_walk *walk, const cJSON *providers, const cJSON *report, const cJSON *outcome) {
     int status = (int)cJSON_GetObjectItemCaseSensitive(report, "status")->valuedouble;
     const cJSON *reset_at = cJSON_GetObjectItemCaseSensitive(outcome, "resetAt");
     int is_limited = cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(outcome, "rateLimited"));
-    walk->rest_until = is_limited && reset_at != NULL ? reset_at->valuedouble : 0;
-    if (routing_own_gives_way(status) && does_any_run(walk, providers, walk->index + 1)) {
-        return fall_from_own(walk, providers, report, is_limited);
+    walk->rest_until = is_limited && !walk->is_count && reset_at != NULL ? reset_at->valuedouble : 0;
+    walk->is_login_refused = status == ROUTING_LOGIN_REFUSED && !walk->is_count;
+    if (may_fall_over(walk, providers, status)) {
+        return walk->is_login_refused && !announce_refusal(walk) ? NULL : fall_from_own(walk, providers, report, is_limited);
     }
-    if (routing_own_gives_way(status) && walk->is_count) {
+    if (walk->is_count && (routing_own_gives_way(status) || status >= SERVER_FAULT)) {
         return estimated(walk);
     }
     return routing_walk_log(walk, "warn", "the application's own service answered %d for %s, and its answer is handed on", status,
@@ -558,7 +574,8 @@ static spisor_status routed(const service_call *call, const routing_session *ses
     }
     walk->requested = requested;
     if (!routing_chain_take_outputs(cJSON_GetObjectItemCaseSensitive(resolution, "chain"), models,
-                                    cJSON_GetObjectItemCaseSensitive(call->argument, "profile"))) {
+                                    cJSON_GetObjectItemCaseSensitive(call->argument, "profile"),
+                                    routing_session_maps_own_login(session))) {
         status = service_out_of_memory(reply);
     } else {
         status = service_answer(walk_over(walk, resolution, session, call), reply);
