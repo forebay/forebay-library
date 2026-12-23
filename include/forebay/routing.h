@@ -231,7 +231,21 @@ typedef struct forebay_outcome_answer {
  */
 typedef struct forebay_walk forebay_walk;
 
-/** How the entry a walk last called went. Append-only: a published value keeps its number. */
+/**
+ * One of a provider's accounts, as its `accounts` operation lists them for a model. `id` is named in logs, so it says nothing of the
+ * person; `kind` is what it is an account of, such as `acme.api-key`, NULL when the provider does not say. `available` is 1
+ * when a request may be served on it now, else `available_at` is, when `knows_available_at` is 1, the epoch milliseconds its
+ * limit ends; one that waits for the user, as its key is refused, names none.
+ */
+typedef struct forebay_provider_account {
+    const char *id;
+    const char *kind;
+    uint32_t available;
+    uint32_t knows_available_at;
+    double available_at;
+} forebay_provider_account;
+
+/** What a host tells of the entry a walk last called. Append-only: a published value keeps its number. */
 typedef enum forebay_report_kind {
     FOREBAY_REPORT_RESPONSE = 1,
     FOREBAY_REPORT_STREAMED = 2,
@@ -242,14 +256,18 @@ typedef enum forebay_report_kind {
      * The host did not call the provider, as the user switched it off meanwhile, it stopped, or two plugins of its name offer
      * the model; `message` says which, as the beginning of a sentence.
      */
-    FOREBAY_REPORT_UNASKED = 6
+    FOREBAY_REPORT_UNASKED = 6,
+    /** The answer to FOREBAY_STEP_LIST_ACCOUNTS, and to nothing else. */
+    FOREBAY_REPORT_ACCOUNTS = 7
 } forebay_report_kind;
 
 /**
  * How an entry went and what it carries: `after_bytes` 1 when a stream failed after bytes went out, `message` (NULL for
  * none) for a throw, a failed stream or an entry not asked, and the upstream `status`, 0 for none or an HTTP status from 100 to 599, and
  * `headers` at `now` for a failure, whose `message` is its body as the provider answered it. A 401 is a refused key and a 403 a
- * refused request, whose reason the body gives; a provider whose vendor says otherwise answers the status that is meant. First shape ends at `now`.
+ * refused request, whose reason the body gives; a provider whose vendor says otherwise answers the status that is meant.
+ * First shape ends at `now`. A failure names the provider's `account` it happened on, NULL when the provider named none, and a
+ * report of accounts carries the `accounts` in the order the user has them asked, none for a provider that could not list them.
  */
 typedef struct forebay_report {
     uint32_t size;
@@ -263,6 +281,9 @@ typedef struct forebay_report {
     uint32_t has_retry_after;
     double retry_after_milliseconds;
     double now;
+    const char *account;
+    const forebay_provider_account *accounts;
+    size_t account_count;
 } forebay_report;
 
 /** What a request asks for, as a route answered it. Append-only: a published value keeps its number. */
@@ -365,7 +386,10 @@ typedef struct forebay_own_service {
  * is its client's first, which can renew the login and ask again; one for a login refused before, or within a minute of a refusal,
  * lets the walk go on. It lets the walk go on too when it answers 402, 403, 429, 502, 503, 504 or 529 or is reported as thrown, and only while a
  * later entry's provider runs; while it rests it is passed over then too. A provider's failure with one of those statuses, or 410 for a
- * model it no longer offers, lets the walk go on in the same way, with a notice for a refused key, while a later entry can answer; any other one is the client's. A count of its model's tokens is its own, one it
+ * model it no longer offers, lets the walk go on in the same way, with a notice for a refused key, while a later entry can answer; any other one is the client's.
+ * Before that, a 401, 402, 403 or 429 on an account the provider named has the step answer list accounts, once for the entry, and then
+ * call the same provider on the next available one in the order they were reported, each once at most, so only the last failure of
+ * them all lets the walk go on. When one of them is limited, the entry counts as limited until the first of those ends. A count of its model's tokens is its own, one it
  * fails estimated; a lookup, FOREBAY_OPERATION_ANSWERED_HERE with a `model`, passes through when it is that model's first
  * target; another prompt passes through when the chain of every model it names holds it, and one without a body when any does.
  */
@@ -419,7 +443,9 @@ typedef enum forebay_step_kind {
      */
     FOREBAY_STEP_CALL_OWN_SERVICE = 10,
     /** Hand the client the answer of the application's own service that was held back, as it came. */
-    FOREBAY_STEP_ANSWER_OWN_SERVICE = 11
+    FOREBAY_STEP_ANSWER_OWN_SERVICE = 11,
+    /** Ask `provider` for its accounts for `model` and report them as FOREBAY_REPORT_ACCOUNTS. */
+    FOREBAY_STEP_LIST_ACCOUNTS = 12
 } forebay_step_kind;
 
 /** A log line's level. Append-only: a published value keeps its number. */
@@ -472,7 +498,8 @@ typedef struct forebay_notice {
 } forebay_notice;
 
 /**
- * What a step answers. Call provider fills `provider` and `model`. Reply fills `reply_kind`: a proxy or API error its
+ * What a step answers. Call provider fills `provider` and `model`, as list accounts does, and, in an answer whose size reaches it, the
+ * `account` to serve the request on, NULL for the provider's own pick. Reply fills `reply_kind`: a proxy or API error its
  * `status` and `message`, with `x-should-retry: false` in `headers` when only the user can end what is wrong, since a
  * client repeats a 503 for over a minute without a word, a provider failure its `status` and the `headers` to forward, whose `retry-after` is the wait
  * its report named, in whole seconds rounded up, when that is above 0, a rate limit those headers and, when
@@ -522,6 +549,7 @@ typedef struct forebay_step_answer {
     uint64_t most_output;
     uint32_t is_login_refused;
     uint32_t closes_connection;
+    const char *account;
 } forebay_step_answer;
 
 /**

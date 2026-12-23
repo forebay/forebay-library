@@ -66,6 +66,7 @@ static void print_accounts_layouts(void) {
     FIELD(forebay_accounts_acquire_argument, lane);
     FIELD(forebay_accounts_acquire_argument, strategy);
     FIELD(forebay_accounts_acquire_argument, now);
+    FIELD(forebay_accounts_acquire_argument, id);
     SIZE(forebay_accounts_acquire_argument);
     FIELD(forebay_accounts_acquire_answer, size);
     FIELD(forebay_accounts_acquire_answer, kind);
@@ -237,6 +238,9 @@ static void print_routing_layouts(void) {
     FIELD(forebay_report, has_retry_after);
     FIELD(forebay_report, retry_after_milliseconds);
     FIELD(forebay_report, now);
+    FIELD(forebay_report, account);
+    FIELD(forebay_report, accounts);
+    FIELD(forebay_report, account_count);
     SIZE(forebay_report);
     FIELD(forebay_planned_provider, id);
     FIELD(forebay_planned_provider, is_serving);
@@ -321,6 +325,7 @@ static void print_routing_layouts(void) {
     FIELD(forebay_step_answer, most_output);
     FIELD(forebay_step_answer, is_login_refused);
     FIELD(forebay_step_answer, closes_connection);
+    FIELD(forebay_step_answer, account);
     SIZE(forebay_step_answer);
     FIELD(forebay_limits_answer, size);
     FIELD(forebay_limits_answer, max_request_bytes);
@@ -919,6 +924,7 @@ static void print_provider_layouts(void) {
     FIELD(forebay_provider_handle_argument, headers);
     FIELD(forebay_provider_handle_argument, header_count);
     FIELD(forebay_provider_handle_argument, token);
+    FIELD(forebay_provider_handle_argument, account);
     SIZE(forebay_provider_handle_argument);
     FIELD(forebay_provider_cancel_argument, size);
     FIELD(forebay_provider_cancel_argument, token);
@@ -929,6 +935,7 @@ static void print_provider_layouts(void) {
     FIELD(forebay_provider_handle_answer, failure);
     FIELD(forebay_provider_handle_answer, stream);
     FIELD(forebay_provider_handle_answer, message);
+    FIELD(forebay_provider_handle_answer, account);
     SIZE(forebay_provider_handle_answer);
     FIELD(forebay_provider_next_answer, size);
     FIELD(forebay_provider_next_answer, kind);
@@ -949,7 +956,23 @@ static void print_provider_layouts(void) {
     FIELD(forebay_provider_definition, release_handle_answer);
     FIELD(forebay_provider_definition, release_refusal);
     FIELD(forebay_provider_definition, cancel);
+    FIELD(forebay_provider_definition, accounts);
+    FIELD(forebay_provider_definition, release_accounts_answer);
     SIZE(forebay_provider_definition);
+    FIELD(forebay_provider_accounts_argument, size);
+    FIELD(forebay_provider_accounts_argument, model);
+    SIZE(forebay_provider_accounts_argument);
+    FIELD(forebay_provider_accounts_answer, size);
+    FIELD(forebay_provider_accounts_answer, accounts);
+    FIELD(forebay_provider_accounts_answer, count);
+    FIELD(forebay_provider_accounts_answer, storage);
+    SIZE(forebay_provider_accounts_answer);
+    FIELD(forebay_provider_account, id);
+    FIELD(forebay_provider_account, kind);
+    FIELD(forebay_provider_account, available);
+    FIELD(forebay_provider_account, knows_available_at);
+    FIELD(forebay_provider_account, available_at);
+    SIZE(forebay_provider_account);
 }
 
 int main(void) {

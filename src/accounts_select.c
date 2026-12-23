@@ -8,6 +8,7 @@
 #include "spisor/allocation.h"
 
 #define ACQUIRE_SHAPE SPISOR_SHAPE_THROUGH(forebay_accounts_acquire_argument, now)
+#define ACQUIRE_ID_SHAPE SPISOR_SHAPE_THROUGH(forebay_accounts_acquire_argument, id)
 #define ACQUIRE_ANSWER_SHAPE SPISOR_SHAPE_THROUGH(forebay_accounts_acquire_answer, storage)
 
 #define NO_ACCOUNT (-1)
@@ -16,6 +17,8 @@
 typedef enum accounts_strategy { STRATEGY_STICKY, STRATEGY_ROUND_ROBIN, STRATEGY_HYBRID } accounts_strategy;
 
 typedef struct acquire_request {
+    /** The one account to claim, NULL to pick one by the strategy. */
+    const char *id;
     const char *lane;
     accounts_strategy strategy;
     double now;
@@ -111,6 +114,14 @@ static void fill_none(const cJSON *accounts, const acquire_request *request, for
     answer->available_at = soonest;
 }
 
+static void fill_unavailable(const cJSON *account, const acquire_request *request,
+                             forebay_accounts_acquire_answer *answer) {
+    double at = account == NULL ? INFINITY : accounts_available_at(account, request->lane, request->now);
+    answer->kind = FOREBAY_ACCOUNTS_NONE;
+    answer->knows_available_at = isfinite(at) ? 1u : 0u;
+    answer->available_at = isfinite(at) ? at : 0;
+}
+
 /**
  * The claimed id, whether the account is available now, and when it will be when it is not: hybrid claims
  * the soonest-free account while every account is cooling, and the provider answers 503 from available.
@@ -131,9 +142,32 @@ static spisor_status fill_claimed(const cJSON *account, const acquire_request *r
     return SPISOR_OK;
 }
 
+static spisor_status claim_account(cJSON *account, const acquire_request *request,
+                                   forebay_accounts_acquire_answer *answer, int *changed) {
+    if (!accounts_set_number(account, "lastUsed", request->now)) {
+        return SPISOR_OUT_OF_MEMORY;
+    }
+    *changed = 1;
+    return fill_claimed(account, request, answer);
+}
+
+static spisor_status claim_named(cJSON *accounts, const acquire_request *request,
+                                 forebay_accounts_acquire_answer *answer, int *changed) {
+    int index = 0;
+    cJSON *account = accounts_find(accounts, request->id, &index);
+    if (account == NULL || !accounts_is_available(account, request->lane, request->now)) {
+        fill_unavailable(account, request, answer);
+        return SPISOR_OK;
+    }
+    return claim_account(account, request, answer, changed);
+}
+
 static spisor_status claim(accounts_store *store, const void *given, void *filled, int *changed) {
     const acquire_request *request = given;
     forebay_accounts_acquire_answer *answer = filled;
+    if (request->id != NULL) {
+        return claim_named(accounts_store_accounts(store), request, answer, changed);
+    }
     int index = select_index(store->document, request);
     cJSON *accounts = accounts_store_accounts(store);
     if (index == OUT_OF_MEMORY) {
@@ -143,12 +177,7 @@ static spisor_status claim(accounts_store *store, const void *given, void *fille
         fill_none(accounts, request, answer);
         return SPISOR_OK;
     }
-    cJSON *account = cJSON_GetArrayItem(accounts, index);
-    if (!accounts_set_number(account, "lastUsed", request->now)) {
-        return SPISOR_OUT_OF_MEMORY;
-    }
-    *changed = 1;
-    return fill_claimed(account, request, answer);
+    return claim_account(cJSON_GetArrayItem(accounts, index), request, answer, changed);
 }
 
 static void release_acquire(void *filled) {
@@ -184,6 +213,7 @@ spisor_status accounts_acquire(void *context, const forebay_accounts_acquire_arg
     if (!forebay_is_finite(argument->now)) {
         return forebay_refuse_member(refusal, "now", "a finite number of milliseconds");
     }
-    acquire_request request = {argument->lane, strategy_of(argument->strategy), argument->now};
+    int names_one = spisor_has_shape(argument->size, ACQUIRE_ID_SHAPE);
+    acquire_request request = {names_one ? argument->id : NULL, argument->lane, strategy_of(argument->strategy), argument->now};
     return accounts_run_change(argument->store, claim, &request, answer, release_acquire, refusal);
 }

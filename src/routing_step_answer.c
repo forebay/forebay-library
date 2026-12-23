@@ -6,6 +6,7 @@
 
 #include "ascii_case.h"
 #include "routing_headers.h"
+#include "routing_next_account.h"
 
 #define MID_STREAM_ERROR_TYPE "api_error"
 #define RETRY_AFTER "retry-after"
@@ -70,13 +71,28 @@ cJSON *routing_end_stream_step(const char *message) {
     return step_carrying("endStream", "event", event);
 }
 
-cJSON *routing_call_provider_step(const step_walk *walk) {
-    cJSON *step = routing_kind_step("callProvider");
-    const cJSON *output = cJSON_GetObjectItemCaseSensitive(cJSON_GetArrayItem(walk->chain, walk->index), "output");
-    const cJSON *most = cJSON_GetObjectItemCaseSensitive(cJSON_GetArrayItem(walk->chain, walk->index), "mostOutput");
+/** A step of the kind naming the entry's provider and model. */
+static cJSON *entry_step(const char *kind, const step_walk *walk) {
+    cJSON *step = routing_kind_step(kind);
     if (step == NULL ||
         cJSON_AddStringToObject(step, "provider", routing_walk_provider(walk, walk->index)) == NULL ||
-        cJSON_AddStringToObject(step, "model", routing_walk_model(walk, walk->index)) == NULL ||
+        cJSON_AddStringToObject(step, "model", routing_walk_model(walk, walk->index)) == NULL) {
+        cJSON_Delete(step);
+        return NULL;
+    }
+    return step;
+}
+
+cJSON *routing_list_accounts_step(const step_walk *walk) {
+    return entry_step("listAccounts", walk);
+}
+
+cJSON *routing_call_provider_step(const step_walk *walk) {
+    cJSON *step = entry_step("callProvider", walk);
+    const char *account = routing_walk_account(walk);
+    const cJSON *output = cJSON_GetObjectItemCaseSensitive(cJSON_GetArrayItem(walk->chain, walk->index), "output");
+    const cJSON *most = cJSON_GetObjectItemCaseSensitive(cJSON_GetArrayItem(walk->chain, walk->index), "mostOutput");
+    if (step == NULL || (account != NULL && cJSON_AddStringToObject(step, "account", account) == NULL) ||
         (output != NULL && !service_add(step, "output", cJSON_Duplicate(output, 1))) ||
         (most != NULL && !service_add(step, "mostOutput", cJSON_Duplicate(most, 1)))) {
         cJSON_Delete(step);
@@ -146,6 +162,15 @@ cJSON *routing_rate_limited_step(const step_walk *walk) {
     return step_carrying("reply", "reply", reply);
 }
 
+/** Adds what the walk knows of its entry's accounts; 0 when memory runs out. */
+static int add_accounts(cJSON *json, const step_walk *walk) {
+    return cJSON_AddNumberToObject(json, "accountIndex", walk->account_index) != NULL &&
+           cJSON_AddBoolToObject(json, "isEntryLimited", walk->is_entry_limited) != NULL &&
+           (walk->picked_account == NULL || cJSON_AddStringToObject(json, "pickedAccount", walk->picked_account) != NULL) &&
+           (walk->accounts == NULL || service_add(json, "accounts", cJSON_Duplicate(walk->accounts, 1))) &&
+           (walk->failed == NULL || service_add(json, "failed", cJSON_Duplicate(walk->failed, 1)));
+}
+
 static cJSON *walk_json(const step_walk *walk) {
     cJSON *json = cJSON_CreateObject();
     if (json == NULL || cJSON_AddStringToObject(json, "requested", walk->requested) == NULL ||
@@ -163,6 +188,7 @@ static cJSON *walk_json(const step_walk *walk) {
         (walk->failure != NULL && cJSON_AddStringToObject(json, "failure", walk->failure) == NULL) ||
         (walk->served_before != NULL &&
          cJSON_AddStringToObject(json, "servedBefore", walk->served_before) == NULL) ||
+        !add_accounts(json, walk) ||
         (walk->limited_headers != NULL && !service_add(json, "limited", limited_json(walk)))) {
         cJSON_Delete(json);
         return NULL;

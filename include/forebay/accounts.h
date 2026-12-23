@@ -82,7 +82,8 @@ typedef enum forebay_accounts_strategy {
 
 /**
  * `lane` NULL or empty for none, which uses the pool-wide cursor and ignores lane resets; `strategy` a
- * forebay_accounts_strategy. First shape ends at `now`.
+ * forebay_accounts_strategy. With `id` that account alone is claimed, by no strategy and moving no cursor. First shape ends
+ * at `now`.
  */
 typedef struct forebay_accounts_acquire_argument {
     uint32_t size;
@@ -90,6 +91,7 @@ typedef struct forebay_accounts_acquire_argument {
     const char *lane;
     uint32_t strategy;
     double now;
+    const char *id;
 } forebay_accounts_acquire_argument;
 
 /** What acquire found. Append-only: a published value keeps its number. */
@@ -101,7 +103,7 @@ typedef enum forebay_accounts_acquire_kind {
 /**
  * A claim names the account `id` and whether it is `available` now; hybrid claims whoever frees soonest while nobody
  * is available, and then `available_at` says when. NONE leaves `id` NULL and says, in `available_at`, the soonest
- * time any account frees, when one ever does. `knows_available_at` is 1 whenever `available_at` holds a time.
+ * time any account frees, when one ever does, or with an `id` that account alone. `knows_available_at` is 1 whenever `available_at` holds a time.
  * First shape ends at `storage`.
  */
 typedef struct forebay_accounts_acquire_answer {

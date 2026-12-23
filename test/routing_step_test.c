@@ -100,10 +100,13 @@ static cJSON *reply_json(const forebay_step_answer *answer) {
 static cJSON *step_json(const forebay_step_answer *answer) {
     static const char *const kinds[] = {"(none)", "passThrough", "refreshModels", "callProvider",
                                         "reply",  "endStream",   "done",          "estimateTokens",
-                                        "answerHere", "askSession"};
+                                        "answerHere", "askSession", "callOwnService", "answerOwnService", "listAccounts"};
     cJSON *step = cJSON_CreateObject();
-    cJSON_AddStringToObject(step, "kind", answer->kind <= 9 ? kinds[answer->kind] : "(unknown)");
-    if (answer->kind == FOREBAY_STEP_CALL_PROVIDER) {
+    cJSON_AddStringToObject(step, "kind", answer->kind <= 12 ? kinds[answer->kind] : "(unknown)");
+    if (answer->account != NULL) {
+        cJSON_AddStringToObject(step, "account", answer->account);
+    }
+    if (answer->kind == FOREBAY_STEP_CALL_PROVIDER || answer->kind == FOREBAY_STEP_LIST_ACCOUNTS) {
         cJSON_AddStringToObject(step, "provider", answer->provider);
         cJSON_AddStringToObject(step, "model", answer->model);
     }
@@ -244,8 +247,8 @@ static step_result requested_step(const char *map, const char *providers) {
 }
 
 static uint32_t report_kind_named(const char *kind) {
-    static const char *const kinds[] = {"response", "streamed", "streamFailed", "thrown", "failure", "unasked"};
-    for (uint32_t index = 0; kind != NULL && index < 6; index++) {
+    static const char *const kinds[] = {"response", "streamed", "streamFailed", "thrown", "failure", "unasked", "accounts"};
+    for (uint32_t index = 0; kind != NULL && index < 7; index++) {
         if (strcmp(kinds[index], kind) == 0) {
             return FOREBAY_REPORT_RESPONSE + index;
         }
@@ -253,7 +256,22 @@ static uint32_t report_kind_named(const char *kind) {
     return 99;
 }
 
+/** A scenario's accounts, [{id, available?, availableAt?}]. */
+static const forebay_provider_account *accounts_of(const cJSON *json, size_t *count) {
+    *count = (size_t)cJSON_GetArraySize(json);
+    forebay_provider_account *accounts = *count == 0 ? NULL : routing_blocks_take(*count * sizeof *accounts);
+    for (size_t index = 0; index < *count; index++) {
+        const cJSON *item = cJSON_GetArrayItem(json, (int)index);
+        const cJSON *at = cJSON_GetObjectItemCaseSensitive(item, "availableAt");
+        accounts[index] = (forebay_provider_account){routing_text_of(item, "id"), NULL, is_flagged(item, "available"),
+                                                     cJSON_IsNumber(at) ? 1u : 0u, cJSON_IsNumber(at) ? at->valuedouble : 0};
+    }
+    return accounts;
+}
+
 static void read_report(const cJSON *json, forebay_report *report) {
+    report->account = routing_text_of(json, "account");
+    report->accounts = accounts_of(cJSON_GetObjectItemCaseSensitive(json, "accounts"), &report->account_count);
     const cJSON *retry = cJSON_GetObjectItemCaseSensitive(json, "retryAfterMilliseconds");
     report->kind = report_kind_named(routing_text_of(json, "kind"));
     report->after_bytes = cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(json, "afterBytes")) ? 1u : 0u;
@@ -1240,6 +1258,155 @@ static void milliseconds_win_over_retry_after_in_a_report(void) {
                            label);
 }
 
+#define ON_ACCOUNT(id, status) \
+    "{\"kind\":\"failure\",\"now\":1000,\"status\":" #status ",\"headers\":{},\"account\":\"" id "\"}"
+#define LIMITED_ON(id, seconds) \
+    "{\"kind\":\"failure\",\"now\":1000,\"status\":429,\"headers\":{\"retry-after\":\"" seconds "\"},\"account\":\"" id "\"}"
+#define FREE(id) "{\"id\":\"" id "\",\"available\":true}"
+#define LIMITED_UNTIL(id, at) "{\"id\":\"" id "\",\"availableAt\":" at "}"
+#define WAITS_FOR_THE_USER(id) "{\"id\":\"" id "\"}"
+#define ACCOUNTS(listed) "{\"kind\":\"accounts\",\"accounts\":[" listed "]}"
+#define ALPHA_ALONE_RUNS "[\"alpha\"]"
+#define LIST_ALPHA "{\"kind\":\"listAccounts\",\"provider\":\"alpha\",\"model\":\"alpha-large\"}"
+#define ALPHA_ON(id) "{\"kind\":\"callProvider\",\"provider\":\"alpha\",\"model\":\"alpha-large\",\"account\":\"" id "\"}"
+#define BETA_CALLED "{\"kind\":\"callProvider\",\"provider\":\"beta\",\"model\":\"beta-large\"}"
+#define MOVED(from, status, to)                                                                                   \
+    "[{\"level\":\"warn\",\"message\":\"alpha's account " from " answered " status " for alpha-large, so its account " \
+    to " is asked\"}]"
+#define LIMITED_REPLY(headers, at) \
+    "{\"kind\":\"reply\",\"reply\":{\"kind\":\"rateLimited\",\"headers\":{" headers "},\"resetAt\":" at "}}"
+
+/** Reports to the walk, releases it and answers the walk of the step that has to follow; `log` NULL for one not looked at. */
+static forebay_walk *followed(forebay_walk *walk, const char *running, const char *report, const char *step, const char *log,
+                              int expects_walk, const char *label) {
+    step_result next = reported_step(walk, running, report);
+    forebay_walk *after = expect_step(&next, step, log, expects_walk, label);
+    release_walk(walk);
+    return after;
+}
+
+/** The walk that asked alpha for its accounts once its own pick, account a, failed with `report`. */
+static forebay_walk *walk_listing_alpha(const char *running, const char *report, const char *label) {
+    return followed(walk_calling_alpha(label), running, report, LIST_ALPHA, "[]", 1, label);
+}
+
+static void a_limited_account_hands_the_request_to_the_next_one(void) {
+    const char *label = "a_limited_account_hands_the_request_to_the_next_one";
+    forebay_walk *walk = walk_listing_alpha(BOTH_RUNNING, LIMITED_ON("a", "60"), label);
+    walk = followed(walk, BOTH_RUNNING, ACCOUNTS(LIMITED_UNTIL("a", "61000") "," FREE("b")), ALPHA_ON("b"), MOVED("a", "429", "b"), 1,
+                    label);
+    release_walk(followed(walk, BOTH_RUNNING, "{\"kind\":\"streamed\"}", "{\"kind\":\"done\"}",
+                          "[{\"level\":\"info\",\"message\":\"alpha served " REQUESTED " on its account b\"}]", 0, label));
+}
+
+static void every_fault_of_an_account_moves_on_and_no_other_does(void) {
+    static const char *const FAULTS[] = {ON_ACCOUNT("a", 401), ON_ACCOUNT("a", 402), ON_ACCOUNT("a", 403), ON_ACCOUNT("a", 429)};
+    static const char *const OTHERS[] = {ON_ACCOUNT("a", 502), ON_ACCOUNT("a", 503), ON_ACCOUNT("a", 529), ON_ACCOUNT("a", 410),
+                                         "{\"kind\":\"thrown\",\"message\":\"reset\",\"account\":\"a\"}",
+                                         "{\"kind\":\"streamFailed\",\"message\":\"reset\",\"account\":\"a\"}"};
+    for (size_t index = 0; index < sizeof FAULTS / sizeof FAULTS[0]; index++) {
+        release_walk(walk_listing_alpha(BOTH_RUNNING, FAULTS[index], FAULTS[index]));
+    }
+    for (size_t index = 0; index < sizeof OTHERS / sizeof OTHERS[0]; index++) {
+        release_walk(followed(walk_calling_alpha(OTHERS[index]), BOTH_RUNNING, OTHERS[index], BETA_CALLED, NULL, 1, OTHERS[index]));
+    }
+    expect_alphas_own_answer(BOTH_RUNNING, ON_ACCOUNT("a", 400), "400", "a request at fault on an account");
+}
+
+/** The accounts go in the order they came in, one that is listed twice or that failed first is not asked again. */
+static void each_account_is_asked_once_and_then_the_next_entry(void) {
+    const char *label = "each_account_is_asked_once_and_then_the_next_entry";
+    forebay_walk *walk = walk_listing_alpha(BOTH_RUNNING, LIMITED_ON("b", "60"), label);
+    walk = followed(walk, BOTH_RUNNING,
+                    ACCOUNTS(FREE("a") "," FREE("b") "," WAITS_FOR_THE_USER("d") "," FREE("a") "," FREE("c")), ALPHA_ON("a"),
+                    MOVED("b", "429", "a"), 1, label);
+    walk = followed(walk, BOTH_RUNNING, ON_ACCOUNT("a", 401), ALPHA_ON("c"), MOVED("a", "401", "c"), 1, label);
+    release_walk(followed(walk, BOTH_RUNNING, LIMITED_ON("c", "30"), BETA_CALLED,
+                          "[{\"level\":\"warn\",\"message\":\"alpha-large is rate limited, so the next chain entry serves " REQUESTED
+                          "\"}]", 1, label));
+}
+
+static void expect_limited_at_the_end(forebay_walk *walk, const char *report, const char *reply, const char *label) {
+    step_result ended = reported_step(walk, ALPHA_ALONE_RUNS, report);
+    release_walk(expect_noticed_step(&ended, reply, NULL, NULL, 0, label));
+    release_walk(walk);
+}
+
+/** The first to end counts, an account's that was not asked too, and a refused key among them does not hide the limit. */
+static void limited_accounts_end_with_the_limit_that_ends_first(void) {
+    const char *label = "limited_accounts_end_with_the_limit_that_ends_first";
+    forebay_walk *walk = walk_listing_alpha(ALPHA_ALONE_RUNS, LIMITED_ON("a", "60"), label);
+    walk = followed(walk, ALPHA_ALONE_RUNS, ACCOUNTS(FREE("b")), ALPHA_ON("b"), NULL, 1, label);
+    expect_limited_at_the_end(walk, LIMITED_ON("b", "30"), LIMITED_REPLY("\"retry-after\":\"30\"", "31000"), "the second ends first");
+    walk = walk_listing_alpha(ALPHA_ALONE_RUNS, LIMITED_ON("a", "60"), label);
+    expect_limited_at_the_end(walk, ACCOUNTS(LIMITED_UNTIL("a", "61000") "," LIMITED_UNTIL("b", "21000")), LIMITED_REPLY("", "21000"),
+                              "one that was not asked ends first");
+    walk = walk_listing_alpha(ALPHA_ALONE_RUNS, LIMITED_ON("a", "60"), label);
+    walk = followed(walk, ALPHA_ALONE_RUNS, ACCOUNTS(FREE("b")), ALPHA_ON("b"), NULL, 1, label);
+    expect_limited_at_the_end(walk, ON_ACCOUNT("b", 401), LIMITED_REPLY("\"retry-after\":\"60\"", "61000"), "a refused key at last");
+    walk = walk_listing_alpha(ALPHA_ALONE_RUNS, ON_ACCOUNT("a", 401), label);
+    expect_limited_at_the_end(walk, ACCOUNTS(LIMITED_UNTIL("b", "21000")), LIMITED_REPLY("", "21000"), "a limit behind a refused key");
+}
+
+/** The user is told of a refused key once no account of the provider is left, and not while another one answers. */
+static void a_refused_key_is_told_only_when_no_account_is_left(void) {
+    const char *label = "a_refused_key_is_told_only_when_no_account_is_left";
+    const char *told = "[{\"kind\":\"key_refused\",\"model\":\"" REQUESTED "\",\"text\":\"forebay: The key for alpha-large was "
+                       "refused, so another model answers until you change it.\"}]";
+    const char *log = "[{\"level\":\"warn\",\"message\":\"alpha answered 401 for alpha-large, so the next chain entry serves " REQUESTED
+                      "\"}]";
+    forebay_walk *walk = walk_listing_alpha(BOTH_RUNNING, ON_ACCOUNT("a", 401), label);
+    walk = followed(walk, BOTH_RUNNING, ACCOUNTS(FREE("b")), ALPHA_ON("b"), MOVED("a", "401", "b"), 1, label);
+    step_result next = reported_step(walk, BOTH_RUNNING, ON_ACCOUNT("b", 401));
+    release_walk(expect_noticed_step(&next, BETA_CALLED, log, told, 1, label));
+    release_walk(walk);
+    walk = walk_listing_alpha(BOTH_RUNNING, ON_ACCOUNT("a", 401), label);
+    next = reported_step(walk, BOTH_RUNNING, ACCOUNTS(WAITS_FOR_THE_USER("a")));
+    release_walk(expect_noticed_step(&next, BETA_CALLED, log, told, 1, "one account alone"));
+    release_walk(walk);
+}
+
+/** What the vendor said on the last account asked is the client's, as it is with one account. */
+static void a_failure_of_the_last_account_is_the_clients(void) {
+    const char *label = "a_failure_of_the_last_account_is_the_clients";
+    const char *reply = "{\"kind\":\"reply\",\"reply\":{\"kind\":\"providerFailure\",\"status\":402,\"headers\":{}}}";
+    forebay_walk *walk = walk_listing_alpha(ALPHA_ALONE_RUNS, ON_ACCOUNT("a", 402), label);
+    release_walk(followed(walk, ALPHA_ALONE_RUNS, ACCOUNTS(""), reply, "[]", 0, label));
+}
+
+/** A request at fault ends with the vendor's own words, whatever limit another account has. */
+static void a_request_at_fault_is_the_clients_behind_a_limit_too(void) {
+    const char *label = "a_request_at_fault_is_the_clients_behind_a_limit_too";
+    forebay_walk *walk = walk_listing_alpha(BOTH_RUNNING, LIMITED_ON("a", "60"), label);
+    walk = followed(walk, BOTH_RUNNING, ACCOUNTS(FREE("b")), ALPHA_ON("b"), NULL, 1, label);
+    release_walk(followed(walk, BOTH_RUNNING, ON_ACCOUNT("b", 400),
+                          "{\"kind\":\"reply\",\"reply\":{\"kind\":\"providerFailure\",\"status\":400,\"headers\":{}}}", "[]", 0, label));
+}
+
+/** Another provider's accounts are its own: the next entry is asked for them anew. */
+static void the_next_entry_has_accounts_of_its_own(void) {
+    const char *label = "the_next_entry_has_accounts_of_its_own";
+    forebay_walk *walk = walk_listing_alpha(BOTH_RUNNING, LIMITED_ON("a", "60"), label);
+    walk = followed(walk, BOTH_RUNNING, ACCOUNTS(""), BETA_CALLED, NULL, 1, label);
+    walk = followed(walk, BOTH_RUNNING, ON_ACCOUNT("a", 403),
+                    "{\"kind\":\"listAccounts\",\"provider\":\"beta\",\"model\":\"beta-large\"}", "[]", 1, label);
+    release_walk(followed(walk, BOTH_RUNNING, ACCOUNTS(FREE("b")),
+                          "{\"kind\":\"callProvider\",\"provider\":\"beta\",\"model\":\"beta-large\",\"account\":\"b\"}", NULL, 1, label));
+}
+
+static void accounts_are_reported_only_when_they_were_asked_for(void) {
+    forebay_walk *walk = walk_calling_alpha("accounts nobody asked for");
+    step_result refused = reported_step(walk, BOTH_RUNNING, ACCOUNTS(FREE("b")));
+    expect_malformed(&refused, "accounts nobody asked for");
+    release_walk(walk);
+    walk = walk_listing_alpha(BOTH_RUNNING, LIMITED_ON("a", "60"), "a failure in place of the accounts");
+    refused = reported_step(walk, BOTH_RUNNING, LIMITED_ON("a", "60"));
+    expect_malformed(&refused, "a failure in place of the accounts");
+    refused = reported_step(walk, BOTH_RUNNING, "{\"kind\":\"accounts\",\"accounts\":[{\"available\":true}]}");
+    expect_malformed(&refused, "an account without an id");
+    release_walk(walk);
+}
+
 static void a_missing_provider_is_skipped_without_a_call(void) {
     step_result answer = requested_step(TWO_ENTRIES, "[\"beta\"]");
     release_walk(expect_step(&answer, "{\"kind\":\"callProvider\",\"provider\":\"beta\",\"model\":\"beta-large\"}",
@@ -1651,6 +1818,15 @@ int main(void) {
     exhaustion_after_a_limit_answers_rate_limited();
     the_reset_of_who_answers_again_first_is_kept();
     milliseconds_win_over_retry_after_in_a_report();
+    a_limited_account_hands_the_request_to_the_next_one();
+    every_fault_of_an_account_moves_on_and_no_other_does();
+    each_account_is_asked_once_and_then_the_next_entry();
+    limited_accounts_end_with_the_limit_that_ends_first();
+    a_refused_key_is_told_only_when_no_account_is_left();
+    a_failure_of_the_last_account_is_the_clients();
+    a_request_at_fault_is_the_clients_behind_a_limit_too();
+    the_next_entry_has_accounts_of_its_own();
+    accounts_are_reported_only_when_they_were_asked_for();
     a_missing_provider_is_skipped_without_a_call();
     a_chain_of_missing_providers_never_calls_one();
     an_empty_chain_asks_for_a_refresh_once_noticing_the_switch_only_after_it();

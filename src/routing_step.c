@@ -5,6 +5,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "routing_next_account.h"
 #include "routing_outcome.h"
 #include "routing_own_service.h"
 #include "routing_resolve.h"
@@ -156,6 +157,7 @@ static int announce_missing_login(step_walk *walk) {
 
 static cJSON *call_entry(step_walk *walk, int index) {
     walk->index = index;
+    routing_walk_leave_accounts(walk);
     if (!routing_walk_note_asked(walk, index) ||
         (walk->lacks_login && !walk->is_count && !announce_missing_login(walk))) {
         return NULL;
@@ -240,9 +242,16 @@ static int announce_change(step_walk *walk) {
                                now, routing_walk_asked_for(walk), walk->served_before);
 }
 
+/** Logs which account answered once the walk chose it, as nothing else tells of a switch the user is not to notice. */
+static int log_account(step_walk *walk) {
+    const char *account = routing_walk_account(walk);
+    return account == NULL || routing_walk_log(walk, "info", "%s served %s on its account %s",
+                                               routing_walk_provider(walk, walk->index), routing_walk_asked_for(walk), account);
+}
+
 /** @implNote A fallback serving is always logged: the user asked for one model and is answered by another. */
 static cJSON *served(step_walk *walk, cJSON *step) {
-    if (!(walk->index > 0 ? announce_fallback(walk) : announce_change(walk))) {
+    if (!(walk->index > 0 ? announce_fallback(walk) : announce_change(walk)) || !log_account(walk)) {
         cJSON_Delete(step);
         return NULL;
     }
@@ -311,9 +320,13 @@ static spisor_status read_stream_failed(step_walk *walk, const cJSON *providers,
     return service_answer(answer, reply);
 }
 
-static cJSON *rate_limited(step_walk *walk, const cJSON *providers, const cJSON *headers, const cJSON *outcome) {
+static void remember_entry_limit(step_walk *walk, const cJSON *headers, const cJSON *outcome) {
     const cJSON *reset_at = cJSON_GetObjectItemCaseSensitive(outcome, "resetAt");
     routing_walk_remember_limit(walk, headers, reset_at == NULL ? 0 : reset_at->valuedouble);
+    walk->is_entry_limited = 1;
+}
+
+static cJSON *fall_from_limited(step_walk *walk, const cJSON *providers) {
     if (!routing_walk_log(walk, "warn", "%s is rate limited, %s %s",
                           routing_walk_model(walk, walk->index), what_follows(walk), walk->requested)) {
         return NULL;
@@ -439,13 +452,17 @@ static cJSON *fall_from_provider(step_walk *walk, const cJSON *providers, int st
 }
 
 /**
+ * Goes on once no account of the entry's provider is left, `report` how the last one asked went.
+ *
  * @implNote What the request itself is at fault for would fail anywhere, and with nobody left the provider's own words say
- * most. One that no longer offers the model leaves the user's map to be read over what is offered now.
+ * most. One that no longer offers the model leaves the user's map to be read over what is offered now. An entry with a limited
+ * account counts as limited whatever the last one said of itself, since that one answers again by itself.
  */
-static cJSON *provider_failed(step_walk *walk, const cJSON *providers, const cJSON *report, const cJSON *outcome) {
+static cJSON *entry_failed(step_walk *walk, const cJSON *providers, const cJSON *report) {
     int status = (int)cJSON_GetObjectItemCaseSensitive(report, "status")->valuedouble;
-    if (cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(outcome, "rateLimited"))) {
-        return rate_limited(walk, providers, cJSON_GetObjectItemCaseSensitive(report, "headers"), outcome);
+    walk->failed = NULL;
+    if (walk->is_entry_limited && gives_way(status)) {
+        return fall_from_limited(walk, providers);
     }
     if (gives_way(status) && does_any_follow(walk, providers)) {
         return fall_from_provider(walk, providers, status);
@@ -461,6 +478,42 @@ static cJSON *provider_failed(step_walk *walk, const cJSON *providers, const cJS
         return routing_answer_of(walk, routing_kind_step("refreshModels"), 1);
     }
     return routing_answer_of(walk, routing_provider_failure_step(report), 0);
+}
+
+/** Calls the account the walk moved to, logging what the one before answered. */
+static cJSON *call_next_account(step_walk *walk, const char *failed_account, int status) {
+    walk->failed = NULL;
+    return routing_walk_log(walk, "warn", "%s's account %s answered %d for %s, so its account %s is asked",
+                            routing_walk_provider(walk, walk->index), failed_account, status,
+                            routing_walk_model(walk, walk->index), routing_walk_account(walk))
+               ? routing_answer_of(walk, routing_call_provider_step(walk), 1)
+               : NULL;
+}
+
+static cJSON *provider_failed(step_walk *walk, const cJSON *providers, const cJSON *report, const cJSON *outcome) {
+    int status = (int)cJSON_GetObjectItemCaseSensitive(report, "status")->valuedouble;
+    const char *asked = walk->accounts == NULL ? routing_reported_account(report) : routing_walk_account(walk);
+    if (cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(outcome, "rateLimited"))) {
+        remember_entry_limit(walk, cJSON_GetObjectItemCaseSensitive(report, "headers"), outcome);
+    }
+    if (asked == NULL || !routing_is_account_fault(status)) {
+        return entry_failed(walk, providers, report);
+    }
+    if (walk->accounts == NULL) {
+        walk->picked_account = asked;
+        walk->failed = report;
+        return routing_answer_of(walk, routing_list_accounts_step(walk), 1);
+    }
+    return routing_walk_next_account(walk) ? call_next_account(walk, asked, status) : entry_failed(walk, providers, report);
+}
+
+static spisor_status read_accounts(step_walk *walk, const cJSON *providers, const cJSON *report, service_reply *reply) {
+    const cJSON *failed = walk->failed;
+    int status = (int)cJSON_GetObjectItemCaseSensitive(failed, "status")->valuedouble;
+    routing_walk_take_accounts(walk, cJSON_GetObjectItemCaseSensitive(report, "accounts"));
+    return service_answer(routing_walk_next_account(walk) ? call_next_account(walk, walk->picked_account, status)
+                                                          : entry_failed(walk, providers, failed),
+                          reply);
 }
 
 static spisor_status read_failure(step_walk *walk, const cJSON *providers, const cJSON *report, service_reply *reply) {
@@ -481,6 +534,7 @@ static const report_reading report_readings[] = {
     {"thrown", read_thrown},
     {"failure", read_failure},
     {"unasked", read_unasked},
+    {"accounts", read_accounts},
 };
 
 static report_reader reader_for(const char *kind) {
@@ -566,6 +620,7 @@ static spisor_status follow_map(step_walk *walk, const service_call *call, cJSON
 static int is_left_open(const cJSON *report) {
     const char *kind = cJSON_GetObjectItemCaseSensitive(report, "kind")->valuestring;
     return strcmp(kind, "failure") == 0 || strcmp(kind, "thrown") == 0 || strcmp(kind, "unasked") == 0 ||
+           strcmp(kind, "accounts") == 0 ||
            (strcmp(kind, "streamFailed") == 0 && !cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(report, "afterBytes")));
 }
 

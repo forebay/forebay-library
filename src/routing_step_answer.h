@@ -13,6 +13,9 @@ cJSON *routing_final_reply_step(const char *kind, int status, const char *messag
 cJSON *routing_end_stream_step(const char *message);
 cJSON *routing_call_provider_step(const step_walk *walk);
 
+/** Asks the entry's provider for its accounts. */
+cJSON *routing_list_accounts_step(const step_walk *walk);
+
 /**
  * A providerFailure reply for a failure report, carrying its headers fit to forward under a rewritten body, with
  * `retry-after` the wait the report names when it names one.
