@@ -47,6 +47,17 @@
       ]
     },
     {
+      "id": "responses",
+      "description": "forebay_responses_definition_description",
+      "functions": [
+        {
+          "name": "definition",
+          "symbol": "forebay_responses_definition_of",
+          "kind": "definition"
+        }
+      ]
+    },
+    {
       "id": "gemini",
       "description": "forebay_gemini_definition_description",
       "functions": [

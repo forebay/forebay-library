@@ -147,6 +147,10 @@ spisor_status ir_json_read_request(const cJSON *json, ir_json_arena *arena, fore
     read_request_numbers(&reader, json, request);
     request->metadata = ir_read_record_opaque(&reader, json, "metadata");
     request->extensions = ir_read_record_opaque(&reader, json, "extensions");
+    request->effort = ir_read_text(&reader, json, "effort", IR_OPTIONAL);
+    request->output_schema = ir_read_record_opaque(&reader, json, "outputSchema");
+    uint32_t has_shows_thinking = 0;
+    ir_read_flag(&reader, json, "showsThinking", IR_OPTIONAL, &has_shows_thinking, &request->shows_thinking);
     return reader.status;
 }
 

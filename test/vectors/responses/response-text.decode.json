@@ -1,0 +1,66 @@
+{
+  "direction": "decodeResponse",
+  "input": {
+    "id": "resp_1",
+    "object": "response",
+    "model": "m",
+    "status": "completed",
+    "output": [
+      {
+        "id": "msg_1",
+        "type": "message",
+        "status": "completed",
+        "role": "assistant",
+        "content": [
+          {
+            "type": "output_text",
+            "text": "Hello",
+            "annotations": [],
+            "logprobs": []
+          },
+          {
+            "type": "output_text",
+            "text": "you",
+            "annotations": [],
+            "logprobs": []
+          }
+        ]
+      }
+    ],
+    "usage": {
+      "input_tokens": 75,
+      "input_tokens_details": {
+        "cached_tokens": 40,
+        "cache_write_tokens": 20
+      },
+      "output_tokens": 1186,
+      "output_tokens_details": {
+        "reasoning_tokens": 1024
+      },
+      "total_tokens": 1261
+    }
+  },
+  "output": {
+    "id": "resp_1",
+    "model": "m",
+    "stopReason": "end_turn",
+    "content": [
+      {
+        "kind": "text",
+        "text": "Hello"
+      },
+      {
+        "kind": "text",
+        "text": "you"
+      }
+    ],
+    "usage": {
+      "inputTokens": 15,
+      "outputTokens": 1186,
+      "totalTokens": 1261,
+      "cacheReadInputTokens": 40,
+      "cacheCreationInputTokens": 20,
+      "reasoningTokens": 1024
+    }
+  }
+}

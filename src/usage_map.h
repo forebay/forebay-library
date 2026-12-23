@@ -26,8 +26,8 @@ typedef struct usage_field {
 /**
  * A wire format's usage counts, in the order they are written; whether the members no field reads are kept in the
  * usage's `extensions` under the service's own note `extra_key`, a member of a `within` object by itself inside a
- * record of that name, any other whole; and whether the wire's input count holds the cache reads, which the IR's does
- * not.
+ * record of that name, any other whole; and whether the wire's input count holds the cache reads and the cache
+ * creation, which the IR's does not.
  */
 typedef struct usage_map {
     const usage_field *fields;
@@ -38,13 +38,13 @@ typedef struct usage_map {
 } usage_map;
 
 /**
- * The usage of a wire usage object, each field a count from 0 to 2^53 present and any other absent, the cache reads
+ * The usage of a wire usage object, each field a count from 0 to 2^53 present and any other absent, the cached tokens
  * taken out of the input for a map whose input holds them; NULL when `wire` is no object, and once memory has run out.
- * `*cache_reads_past_input` is set to 1, the input left as the wire gave it, when the cache reads are more than an
+ * `*cached_past_input` is set to 1, the input left as the wire gave it, when the cached tokens are more than an
  * input that holds them.
  */
 forebay_ir_usage *usage_decode(wire_reader *reader, const usage_map *map, const cJSON *wire,
-                               int *cache_reads_past_input);
+                               int *cached_past_input);
 
 /**
  * The wire object of IR usage, holding the counts that are present in the map's order, the cache reads and the cache

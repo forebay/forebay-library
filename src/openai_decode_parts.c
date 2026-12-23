@@ -102,34 +102,6 @@ openai_content_shape openai_decode_content(wire_reader *reader, const cJSON *con
     return OPENAI_CONTENT_PARTS;
 }
 
-/**
- * The input of a tool call's arguments text, read as JSON, "" the empty object a tool called with no arguments gets;
- * NULL, the reading refused, for text that is no JSON this library can read.
- */
-static const spisor_value *decode_arguments(body_reading *reading, const char *arguments) {
-    if (arguments[0] == '\0') {
-        spisor_value *empty = wire_take(&reading->reader, 1, sizeof *empty);
-        if (empty != NULL) {
-            empty->kind = SPISOR_VALUE_RECORD;
-        }
-        return empty;
-    }
-    cJSON *parsed = NULL;
-    const char *reason = NULL;
-    int out_of_memory = naula_json_parse_keeping_last_value((const uint8_t *)arguments, strlen(arguments), &parsed,
-                                                            &reason) == NAULA_OUT_OF_MEMORY;
-    if (parsed == NULL) {
-        reading->reader.out_of_memory |= out_of_memory;
-        if (!out_of_memory) {
-            reading->refused = openai_unreadable_arguments();
-        }
-        return NULL;
-    }
-    const spisor_value *input = wire_copy_value(&reading->reader, parsed);
-    cJSON_Delete(parsed);
-    return input;
-}
-
 /** Whether the arguments text differs from the compact JSON of the input it read as, so writing needs it kept. */
 static int arguments_differ(wire_reader *reader, const char *arguments, const spisor_value *input) {
     if (input == NULL || arguments[0] == '\0') {
@@ -156,7 +128,7 @@ static void decode_tool_call(body_reading *reading, const cJSON *call, forebay_i
     block->kind = FOREBAY_IR_BLOCK_TOOL_USE;
     block->id = wire_copy_text(reader, wire_string_or_empty(wire_member(call, "id")));
     block->name = wire_copy_text(reader, wire_string_or_empty(wire_member(function, "name")));
-    block->input = arguments == NULL ? wire_null_value() : decode_arguments(reading, arguments);
+    block->input = arguments == NULL ? wire_null_value() : body_read_arguments(reading, arguments, openai_unreadable_arguments());
     wire_extension_list extensions;
     wire_extensions_begin(reader, &extensions, TOOL_CALL_TRANSLATOR_KEYS, (size_t)cJSON_GetArraySize(call));
     if (arguments != NULL && block->input != NULL && arguments_differ(reader, arguments, block->input)) {

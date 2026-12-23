@@ -1,0 +1,63 @@
+{
+  "direction": "encodeRequest",
+  "input": {
+    "model": "m",
+    "stream": false,
+    "messages": [
+      {
+        "role": "user",
+        "content": [
+          {
+            "kind": "text",
+            "text": "hi"
+          }
+        ]
+      },
+      {
+        "role": "assistant",
+        "content": [
+          {
+            "kind": "thinking",
+            "text": "",
+            "signature": "$responses:{}"
+          },
+          {
+            "kind": "text",
+            "text": "ok"
+          }
+        ]
+      },
+      {
+        "role": "system",
+        "content": [],
+        "extensions": {
+          "$anthropic.extra": {
+            "output_config": {
+              "effort": "low"
+            }
+          }
+        }
+      }
+    ]
+  },
+  "output": {
+    "contents": [
+      {
+        "role": "user",
+        "parts": [
+          {
+            "text": "hi"
+          }
+        ]
+      },
+      {
+        "role": "model",
+        "parts": [
+          {
+            "text": "ok"
+          }
+        ]
+      }
+    ]
+  }
+}

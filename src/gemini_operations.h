@@ -18,6 +18,7 @@
     }
 
 #define GEMINI_BODY_ANSWER_SHAPE SPISOR_SHAPE_THROUGH(forebay_gemini_body_answer, storage)
+#define GEMINI_LEFT_OUT_SHAPE SPISOR_SHAPE_THROUGH(forebay_gemini_body_answer, left_out)
 
 spisor_status gemini_stream_decoder_open(void *context, forebay_gemini_stream_decoder **decoder,
                                          spisor_refusal *refusal);

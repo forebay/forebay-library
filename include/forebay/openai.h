@@ -76,14 +76,16 @@ typedef struct forebay_openai_encode_response_argument {
 
 /**
  * Bytes the service wrote, a body of UTF-8 JSON or a stream's SSE text, `bytes` of `length` with a NUL after them, the
- * provider's until release_body. Every operation that writes bytes answers this, so one release serves them all. First
- * shape ends at `storage`.
+ * provider's until release_body. Every operation that writes bytes answers this, so one release serves them all.
+ * `left_out` is what a request held that the format has no place for, named for a user and joined by commas, NULL for
+ * nothing and for any other bytes. First shape ends at `storage`.
  */
 typedef struct forebay_openai_body_answer {
     uint32_t size;
     const uint8_t *bytes;
     size_t length;
     void *storage;
+    const char *left_out;
 } forebay_openai_body_answer;
 
 /**
@@ -159,7 +161,7 @@ typedef struct forebay_openai_definition {
      * `auto` and `none` are as they are, `required` is `any`, an object naming a function is `tool` with that name, and
      * any other string is kept as the type. `max_completion_tokens` is the maximum when there is no `max_tokens`,
      * `$maxTokensField` holding `max_tokens` when there is one; an absent `stream` sets `$streamIsAbsent`, and a stream
-     * without `stream_options` `$streamOptionsIsAbsent`. A JSON root that is not an object reads as a request with
+     * without `stream_options` `$streamOptionsIsAbsent`. `reasoning_effort` is the effort. A JSON root that is not an object reads as a request with
      * model "" and nothing else.
      */
     spisor_status (*decode_request)(void *context, const forebay_openai_body_argument *argument,
@@ -171,7 +173,7 @@ typedef struct forebay_openai_definition {
      * `$argumentsRaw` text while it still reads as the input; each tool result block of a message other than a `tool`
      * one a `tool` message of its own, in order, the blocks around it messages of their own; blocks with no content
      * part shape left out), `tools`, `tool_choice`, `max_completion_tokens`, or `max_tokens` when `$maxTokensField` holds
-     * that, `temperature`, `top_p`, `stop`, `stream` unless it is false and was absent, for a stream `stream_options`
+     * that, `temperature`, `top_p`, the effort as `reasoning_effort`, `stop`, `stream` unless it is false and was absent, for a stream `stream_options`
      * asking for its usage unless `$streamOptionsIsAbsent` is set, then the request's own extensions. A content is
      * written as a string where it was read from one and is still one plain text block (text whose extensions hold only
      * another service's notes), as null where it was read null and nothing remains, as null for an assistant message

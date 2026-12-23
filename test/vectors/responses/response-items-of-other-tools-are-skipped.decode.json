@@ -1,0 +1,44 @@
+{
+  "direction": "decodeResponse",
+  "input": {
+    "id": "resp_1",
+    "object": "response",
+    "model": "m",
+    "status": "completed",
+    "output": [
+      {
+        "id": "ws",
+        "type": "web_search_call",
+        "status": "completed"
+      },
+      {
+        "id": "msg_1",
+        "type": "message",
+        "status": "completed",
+        "role": "assistant",
+        "content": [
+          {
+            "type": "output_text",
+            "text": "a",
+            "annotations": [],
+            "logprobs": []
+          },
+          {
+            "type": "other"
+          }
+        ]
+      }
+    ]
+  },
+  "output": {
+    "id": "resp_1",
+    "model": "m",
+    "stopReason": "end_turn",
+    "content": [
+      {
+        "kind": "text",
+        "text": "a"
+      }
+    ]
+  }
+}

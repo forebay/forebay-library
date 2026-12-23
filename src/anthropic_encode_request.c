@@ -1,6 +1,7 @@
 #include <string.h>
 
 #include "anthropic_encode.h"
+#include "ir_request.h"
 
 /**
  * The maximum of a request that names none, since Anthropic requires one: no more than any model Anthropic still serves
@@ -10,11 +11,40 @@
 /** The room past a thinking budget such a request is left, since the maximum must be above the budget. */
 #define ROOM_PAST_BUDGET 4096u
 
+static int has_noted_thinking(const forebay_ir_message *message) {
+    for (size_t index = 0; index < message->content_count; index++) {
+        if (ir_is_noted_thinking(&message->content[index])) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+/** A message's blocks without another service's notes, whose signatures Anthropic would refuse. */
+static cJSON *sent_blocks(wire_writer *writer, const forebay_ir_message *message) {
+    if (!has_noted_thinking(message)) {
+        return anthropic_encode_block_list(writer, message->content, message->content_count);
+    }
+    cJSON *list = wire_new_array(writer);
+    for (size_t index = 0; index < message->content_count; index++) {
+        if (!ir_is_noted_thinking(&message->content[index])) {
+            cJSON *one = anthropic_encode_block_list(writer, &message->content[index], 1);
+            wire_append(writer, list, one == NULL ? NULL : cJSON_DetachItemFromArray(one, 0));
+            cJSON_Delete(one);
+        }
+    }
+    return list;
+}
+
 static cJSON *encode_message(wire_writer *writer, const forebay_ir_message *message) {
     cJSON *wire = wire_new_object(writer);
     wire_set_text(writer, wire, "role", message->role);
-    anthropic_set_content(writer, wire, "content", message->extensions, ANTHROPIC_EXTENSION_CONTENT_IS_STRING,
-                          message->content, message->content_count);
+    if (has_noted_thinking(message)) {
+        wire_set(writer, wire, "content", sent_blocks(writer, message));
+    } else {
+        anthropic_set_content(writer, wire, "content", message->extensions, ANTHROPIC_EXTENSION_CONTENT_IS_STRING,
+                              message->content, message->content_count);
+    }
     wire_set_extensions(writer, wire, message->extensions, ANTHROPIC_EXTENSION_EXTRA);
     return wire;
 }
@@ -43,7 +73,7 @@ static void append_blocks(wire_writer *writer, cJSON *turn, const forebay_ir_mes
         wire_set(writer, turn, "content", list);
         content = cJSON_GetObjectItemCaseSensitive(turn, "content");
     }
-    cJSON *blocks = anthropic_encode_block_list(writer, message->content, message->content_count);
+    cJSON *blocks = sent_blocks(writer, message);
     while (writer->status == SPISOR_OK && cJSON_IsArray(content) && blocks != NULL && blocks->child != NULL) {
         wire_append(writer, content, cJSON_DetachItemViaPointer(blocks, blocks->child));
     }
@@ -54,7 +84,7 @@ static void append_blocks(wire_writer *writer, cJSON *turn, const forebay_ir_mes
 static cJSON *folded_turn(wire_writer *writer, const forebay_ir_message *message) {
     cJSON *wire = wire_new_object(writer);
     wire_set_text(writer, wire, "role", "user");
-    wire_set(writer, wire, "content", anthropic_encode_block_list(writer, message->content, message->content_count));
+    wire_set(writer, wire, "content", sent_blocks(writer, message));
     return wire;
 }
 
@@ -68,6 +98,9 @@ static cJSON *encode_messages(wire_writer *writer, const forebay_ir_request *req
     int turn_is_folded = 0;
     for (size_t index = 0; index < request->message_count; index++) {
         const forebay_ir_message *message = &request->messages[index];
+        if (ir_is_unsendable(message)) {
+            continue;
+        }
         if (is_folded(message) && user_turn != NULL) {
             append_blocks(writer, user_turn, message);
         } else if (is_folded(message)) {
@@ -191,6 +224,27 @@ static void set_thinking(wire_writer *writer, cJSON *wire, const forebay_ir_requ
     wire_set(writer, wire, "thinking", thinking);
 }
 
+/** `output_config`: the effort, the answer's schema and what the body's had besides; none for a request of none. */
+static void set_output_config(wire_writer *writer, cJSON *wire, const forebay_ir_request *request) {
+    cJSON *config = wire_new_object(writer);
+    if (ir_effort_of(request) != NULL) {
+        wire_set_text(writer, config, "effort", ir_effort_of(request));
+    }
+    if (ir_output_schema_of(request) != NULL) {
+        cJSON *format = wire_new_object(writer);
+        wire_set_text(writer, format, "type", "json_schema");
+        wire_set_value(writer, format, "schema", ir_output_schema_of(request), "output_schema");
+        wire_set(writer, config, "format", format);
+    }
+    wire_set_record(writer, config, wire_extension_of(request->extensions, ANTHROPIC_EXTENSION_OUTPUT_CONFIG_EXTRA),
+                    ANTHROPIC_EXTENSION_OUTPUT_CONFIG_EXTRA);
+    if (cJSON_GetArraySize(config) > 0) {
+        wire_set(writer, wire, "output_config", config);
+    } else {
+        cJSON_Delete(config);
+    }
+}
+
 cJSON *anthropic_encode_request_object(wire_writer *writer, const forebay_ir_request *request) {
     cJSON *wire = wire_new_object(writer);
     wire_set_text(writer, wire, "model", request->model);
@@ -205,6 +259,7 @@ cJSON *anthropic_encode_request_object(wire_writer *writer, const forebay_ir_req
     set_scalars(writer, wire, request);
     wire_set_flag(writer, wire, "stream", request->stream);
     set_thinking(writer, wire, request);
+    set_output_config(writer, wire, request);
     if (request->metadata != NULL && request->metadata->kind != SPISOR_VALUE_NULL) {
         wire_set_value(writer, wire, "metadata", request->metadata, "metadata");
     }

@@ -1,0 +1,41 @@
+{
+  "direction": "encodeRequest",
+  "input": {
+    "model": "m",
+    "stream": false,
+    "messages": [
+      {
+        "role": "user",
+        "content": [
+          {
+            "kind": "text",
+            "text": "hi"
+          }
+        ]
+      }
+    ],
+    "effort": "low",
+    "thinking": {
+      "enabled": true,
+      "budgetTokens": 900
+    }
+  },
+  "output": {
+    "contents": [
+      {
+        "role": "user",
+        "parts": [
+          {
+            "text": "hi"
+          }
+        ]
+      }
+    ],
+    "generationConfig": {
+      "thinkingConfig": {
+        "includeThoughts": true,
+        "thinkingLevel": "LOW"
+      }
+    }
+  }
+}

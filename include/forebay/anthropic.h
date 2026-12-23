@@ -95,7 +95,8 @@ typedef struct forebay_anthropic_encode_response_argument {
  * reply the bytes go out in follows them: `status` the HTTP status, 0 when another decision names it (an error body's
  * is the one the reply it writes came with) or the bytes are no reply (a request body); `content_type` the bytes' media
  * type; and `headers` the reply's headers, `content-type` among them, each name once. They are static text, and an
- * answer short of `header_count` gets none of them. First shape ends at `storage`.
+ * answer short of `header_count` gets none of them. `left_out` is what a request held that the format has no place for,
+ * named for a user and joined by commas, NULL for nothing and for any other bytes. First shape ends at `storage`.
  */
 typedef struct forebay_anthropic_body_answer {
     uint32_t size;
@@ -106,6 +107,7 @@ typedef struct forebay_anthropic_body_answer {
     const char *content_type;
     const forebay_pair *headers;
     size_t header_count;
+    const char *left_out;
 } forebay_anthropic_body_answer;
 
 /**
@@ -336,7 +338,10 @@ typedef struct forebay_anthropic_definition {
     /**
      * A body to an IR request, as `anthropic-translator`'s decodeRequest does. A string `content` or `system` becomes
      * one text block with `$contentIsString` or `$systemIsString` set, and a body with no `max_tokens` sets
-     * `$maxTokensIsAbsent`. `thinking`'s members beside its type and budget are kept in `$thinkingExtra`. A body that
+     * `$maxTokensIsAbsent`. `thinking`'s members beside its type and budget are kept in `$thinkingExtra`, and a `display`
+     * of `summarized` shows the thinking. The effort is `output_config`'s, or the last one a system turn set: right after a
+     * user turn with new input it counts for that turn, else from the next such turn on. A `format` that is a JSON Schema
+     * is the answer's, and `output_config`'s other members are kept in `$outputConfigExtra`. A body that
      * is not JSON, holds a NUL in a string, or whose root is not an object is answered OK with the invalid-request reply of the answer, not
      * MALFORMED, which stays for a misused argument or answer, among them an answer short of the one that holds the
      * reply. The argument's headers are answered as the client's `forwarded_headers`, without `authorization`,

@@ -81,7 +81,14 @@ spisor_status openai_stream_encode_finish(void *context, const forebay_openai_st
     return encode_events(argument, answer, refusal, "openai's stream_encode_finish");
 }
 
-OPENAI_RELEASE_ANSWER(openai_release_body, forebay_openai_body_answer, OPENAI_BODY_ANSWER_SHAPE)
+void openai_release_body(void *context, forebay_openai_body_answer *answer) {
+    (void)context;
+    if (answer != NULL && spisor_has_shape(answer->size, OPENAI_BODY_ANSWER_SHAPE)) {
+        forebay_storage_release(answer->storage);
+        SPISOR_CLEAR_ANSWER(answer, spisor_has_shape(answer->size, OPENAI_LEFT_OUT_SHAPE) ? OPENAI_LEFT_OUT_SHAPE
+                                                                                     : OPENAI_BODY_ANSWER_SHAPE);
+    }
+}
 
 void openai_release_stream_encoder(void *context, forebay_openai_stream_encoder *encoder) {
     (void)context;

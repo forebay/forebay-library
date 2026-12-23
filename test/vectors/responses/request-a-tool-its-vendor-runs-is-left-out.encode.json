@@ -1,0 +1,54 @@
+{
+  "direction": "encodeRequest",
+  "input": {
+    "model": "m",
+    "stream": true,
+    "messages": [
+      {
+        "role": "user",
+        "content": [
+          {
+            "kind": "text",
+            "text": "hi"
+          }
+        ]
+      }
+    ],
+    "tools": [
+      {
+        "name": "web_search",
+        "inputSchema": null,
+        "extensions": {
+          "$anthropic.extra": {
+            "type": "web_search_20250305",
+            "max_uses": 8
+          }
+        }
+      }
+    ],
+    "toolChoice": {
+      "type": "tool",
+      "name": "web_search"
+    }
+  },
+  "output": {
+    "body": {
+      "model": "m",
+      "input": [
+        {
+          "type": "message",
+          "role": "user",
+          "content": [
+            {
+              "type": "input_text",
+              "text": "hi"
+            }
+          ]
+        }
+      ],
+      "store": false,
+      "stream": true
+    },
+    "leftOut": "the tool web_search_20250305"
+  }
+}

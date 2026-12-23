@@ -77,20 +77,22 @@ static const spisor_value *unread_of(wire_reader *reader, const usage_map *map, 
     return wire_extensions_finish(reader, &unread);
 }
 
-/** Takes the cache reads out of an input that holds them, or says they are more than it. */
-static void separate_cache_reads(forebay_ir_usage *usage, int *cache_reads_past_input) {
-    if (!usage->has_input_tokens || !usage->has_cache_read_input_tokens) {
+/** Takes the cache reads and the cache creation out of an input that holds them, or says they are more than it. */
+static void separate_cached(forebay_ir_usage *usage, int *cached_past_input) {
+    uint64_t cached = (usage->has_cache_read_input_tokens ? usage->cache_read_input_tokens : 0) +
+                      (usage->has_cache_creation_input_tokens ? usage->cache_creation_input_tokens : 0);
+    if (!usage->has_input_tokens) {
         return;
     }
-    if (usage->cache_read_input_tokens > usage->input_tokens) {
-        *cache_reads_past_input = 1;
+    if (cached > usage->input_tokens) {
+        *cached_past_input = 1;
     } else {
-        usage->input_tokens -= usage->cache_read_input_tokens;
+        usage->input_tokens -= cached;
     }
 }
 
 forebay_ir_usage *usage_decode(wire_reader *reader, const usage_map *map, const cJSON *wire,
-                               int *cache_reads_past_input) {
+                               int *cached_past_input) {
     if (wire_map(wire) == NULL) {
         return NULL;
     }
@@ -108,7 +110,7 @@ forebay_ir_usage *usage_decode(wire_reader *reader, const usage_map *map, const 
         usage->extensions = wire_extensions_finish(reader, &kept);
     }
     if (usage != NULL && map->input_holds_cache_reads) {
-        separate_cache_reads(usage, cache_reads_past_input);
+        separate_cached(usage, cached_past_input);
     }
     return usage;
 }

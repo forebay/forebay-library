@@ -1,0 +1,60 @@
+{
+  "direction": "encodeRequest",
+  "input": {
+    "model": "m",
+    "stream": true,
+    "messages": [
+      {
+        "role": "user",
+        "content": [
+          {
+            "kind": "text",
+            "text": "hi"
+          }
+        ]
+      },
+      {
+        "role": "system",
+        "content": [
+          {
+            "kind": "text",
+            "text": "be quick"
+          }
+        ]
+      },
+      {
+        "role": "system",
+        "content": []
+      }
+    ]
+  },
+  "output": {
+    "body": {
+      "model": "m",
+      "input": [
+        {
+          "type": "message",
+          "role": "user",
+          "content": [
+            {
+              "type": "input_text",
+              "text": "hi"
+            }
+          ]
+        },
+        {
+          "type": "message",
+          "role": "developer",
+          "content": [
+            {
+              "type": "input_text",
+              "text": "be quick"
+            }
+          ]
+        }
+      ],
+      "store": false,
+      "stream": true
+    }
+  }
+}

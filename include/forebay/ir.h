@@ -23,7 +23,8 @@
  * A key of an `extensions` record that begins with `$` is a service's own note, `$<service>.<name>`, which only that
  * service reads and no encoder writes to a wire; a service keeps the wire members it did not consume under its own
  * `$<service>.extra`, which only it writes back. Any other key is a consumer's member, which every encoder writes as it
- * is.
+ * is. A thinking `signature` that begins with `$` is such a note too, `$<service>:<text>`: an application hands it back
+ * as it got it, and no service but its own sends the block it stands on to a vendor.
  */
 
 #include <stddef.h>
@@ -157,6 +158,12 @@ typedef struct forebay_ir_request {
     size_t stop_sequence_count;
     const spisor_value *metadata;
     const spisor_value *extensions;
+    /** How much the model should think: `none`, `minimal`, `low`, `medium`, `high`, `xhigh` or `max`; NULL for none. */
+    const char *effort;
+    /** The JSON Schema the answer must follow, NULL for none. */
+    const spisor_value *output_schema;
+    /** 1 when the application wants to read what the model thinks, where a vendor gives it only when asked. */
+    uint32_t shows_thinking;
 } forebay_ir_request;
 
 /**

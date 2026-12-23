@@ -1,0 +1,82 @@
+{
+  "direction": "decodeStream",
+  "input": [
+    "event: response.created\ndata: {\"type\":\"response.created\",\"response\":{\"id\":\"resp_1\",\"object\":\"response\",\"model\":\"m\",\"status\":\"in_progress\",\"output\":[]},\"sequence_number\":0}\n\n",
+    "event: response.output_item.done\ndata: {\"type\":\"response.output_item.done\",\"output_index\":0,\"item\":{\"id\":\"rs\",\"type\":\"reasoning\",\"summary\":[{\"type\":\"summary_text\",\"text\":\"a\"},{\"type\":\"summary_text\",\"text\":\"b\"}],\"encrypted_content\":\"E\"},\"sequence_number\":1}\n\n",
+    "event: response.output_item.done\ndata: {\"type\":\"response.output_item.done\",\"output_index\":1,\"item\":{\"id\":\"msg_1\",\"type\":\"message\",\"status\":\"completed\",\"role\":\"assistant\",\"content\":[{\"type\":\"output_text\",\"text\":\"Hello\",\"annotations\":[],\"logprobs\":[]}]},\"sequence_number\":2}\n\n",
+    "event: response.output_item.done\ndata: {\"type\":\"response.output_item.done\",\"output_index\":2,\"item\":{\"id\":\"fc_c\",\"call_id\":\"c\",\"type\":\"function_call\",\"name\":\"read\",\"arguments\":\"{\\\"path\\\":\\\"a\\\"}\",\"status\":\"completed\"},\"sequence_number\":3}\n\n",
+    "event: response.completed\ndata: {\"type\":\"response.completed\",\"response\":{\"id\":\"resp_1\",\"object\":\"response\",\"model\":\"m\",\"status\":\"completed\",\"output\":[],\"usage\":{\"input_tokens\":10,\"input_tokens_details\":{\"cached_tokens\":0,\"cache_write_tokens\":0},\"output_tokens\":5,\"output_tokens_details\":{\"reasoning_tokens\":0},\"total_tokens\":15}},\"sequence_number\":4}\n\n"
+  ],
+  "output": [
+    {
+      "event": "message_start",
+      "id": "resp_1",
+      "model": "m",
+      "role": "assistant"
+    },
+    {
+      "event": "content_block_start",
+      "index": 0,
+      "blockKind": "thinking"
+    },
+    {
+      "event": "thinking_delta",
+      "index": 0,
+      "text": "a\n\nb"
+    },
+    {
+      "event": "thinking_signature",
+      "index": 0,
+      "signature": "$responses:{\"origin\":\"here\",\"item\":{\"id\":\"rs\",\"type\":\"reasoning\",\"summary\":[{\"type\":\"summary_text\",\"text\":\"a\"},{\"type\":\"summary_text\",\"text\":\"b\"}],\"encrypted_content\":\"E\"}}"
+    },
+    {
+      "event": "content_block_stop",
+      "index": 0
+    },
+    {
+      "event": "content_block_start",
+      "index": 1,
+      "blockKind": "text"
+    },
+    {
+      "event": "text_delta",
+      "index": 1,
+      "text": "Hello"
+    },
+    {
+      "event": "content_block_stop",
+      "index": 1
+    },
+    {
+      "event": "content_block_start",
+      "index": 2,
+      "blockKind": "tool_use",
+      "toolUseId": "c",
+      "toolName": "read"
+    },
+    {
+      "event": "tool_input_delta",
+      "index": 2,
+      "partialJson": "{\"path\":\"a\"}"
+    },
+    {
+      "event": "content_block_stop",
+      "index": 2
+    },
+    {
+      "event": "message_delta",
+      "stopReason": "tool_use",
+      "usage": {
+        "inputTokens": 10,
+        "outputTokens": 5,
+        "totalTokens": 15,
+        "cacheReadInputTokens": 0,
+        "cacheCreationInputTokens": 0,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "event": "message_stop"
+    }
+  ]
+}

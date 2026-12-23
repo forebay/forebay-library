@@ -1,7 +1,9 @@
 #include <string.h>
 
+#include "ascii_case.h"
 #include "gemini_codec.h"
 #include "gemini_snake_case.h"
+#include "ir_request.h"
 #include "spisor/allocation.h"
 
 static const spisor_value *recorded(const spisor_value *extensions, const char *key) {
@@ -69,7 +71,9 @@ static cJSON *encode_message(wire_writer *writer, const forebay_ir_message *mess
 static cJSON *encode_contents(wire_writer *writer, const forebay_ir_request *request, const gemini_tool_names *names) {
     cJSON *contents = wire_new_array(writer);
     for (size_t index = 0; index < request->message_count; index++) {
-        wire_append(writer, contents, encode_message(writer, &request->messages[index], names));
+        if (!ir_is_unsendable(&request->messages[index])) {
+            wire_append(writer, contents, encode_message(writer, &request->messages[index], names));
+        }
     }
     return contents;
 }
@@ -251,13 +255,29 @@ static void set_tool_config(wire_writer *writer, cJSON *wire, const forebay_ir_r
     wire_set(writer, wire, "toolConfig", tool_config);
 }
 
+/** `thinkingLevel` in Gemini's spelling, or a budget of 0 for an effort of `none`, which Gemini has no level for. */
+static void set_effort(wire_writer *writer, cJSON *thinking, const char *effort) {
+    if (strcmp(effort, "none") == 0) {
+        wire_set_count(writer, thinking, "thinkingBudget", 0);
+        return;
+    }
+    char *level = spisor_memory_duplicate_text(effort);
+    for (char *at = level; at != NULL && *at != '\0'; at++) {
+        *at = ascii_upper(*at);
+    }
+    wire_set(writer, thinking, "thinkingLevel", level == NULL ? NULL : cJSON_CreateString(level));
+    spisor_memory_release(level);
+}
+
 /**
- * `thinkingConfig`: `includeThoughts` as the body had it, else true for thinking that is on; the budget, 0 for thinking
- * that is off, which is how Gemini turns it off; then the members the body had besides.
+ * `thinkingConfig`: `includeThoughts` as the body had it, else true for thinking that is on; the effort's level, and
+ * without an effort the budget, 0 for thinking that is off, which is how Gemini turns it off; then the members the body
+ * had besides.
  */
 static cJSON *encode_thinking(wire_writer *writer, const forebay_ir_request *request) {
     cJSON *thinking = wire_new_object(writer);
-    int enabled = request->thinking->enabled != 0;
+    const char *effort = ir_effort_of(request);
+    int enabled = request->thinking != NULL && request->thinking->enabled != 0;
     const spisor_value *include = recorded(request->extensions, GEMINI_EXTENSION_INCLUDE_THOUGHTS);
     if (include != NULL) {
         wire_set_value(writer, thinking, "includeThoughts", include, GEMINI_EXTENSION_INCLUDE_THOUGHTS);
@@ -265,7 +285,9 @@ static cJSON *encode_thinking(wire_writer *writer, const forebay_ir_request *req
                !wire_extension_flag_is_set(request->extensions, GEMINI_EXTENSION_INCLUDE_THOUGHTS_IS_ABSENT)) {
         wire_set_flag(writer, thinking, "includeThoughts", 1);
     }
-    if (!enabled) {
+    if (effort != NULL) {
+        set_effort(writer, thinking, effort);
+    } else if (!enabled) {
         wire_set_count(writer, thinking, "thinkingBudget", 0);
     } else if (request->thinking->has_budget_tokens) {
         wire_set_count(writer, thinking, "thinkingBudget", request->thinking->budget_tokens);
@@ -301,7 +323,7 @@ static void set_generation_config(wire_writer *writer, cJSON *wire, const foreba
     if (request->has_stop_sequences) {
         set_stop_sequences(writer, config, request);
     }
-    if (request->thinking != NULL) {
+    if (request->thinking != NULL || ir_effort_of(request) != NULL) {
         wire_set(writer, config, "thinkingConfig", encode_thinking(writer, request));
     }
     wire_set_record(writer, config, recorded(request->extensions, GEMINI_EXTENSION_GENERATION_CONFIG_EXTRA),

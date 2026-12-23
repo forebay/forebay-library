@@ -1,0 +1,78 @@
+{
+  "direction": "encodeRequest",
+  "input": {
+    "model": "m",
+    "maxTokens": 10,
+    "stream": false,
+    "messages": [
+      {
+        "role": "user",
+        "content": [
+          {
+            "kind": "text",
+            "text": "hi"
+          }
+        ]
+      }
+    ],
+    "effort": "low",
+    "outputSchema": {
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "title"
+      ],
+      "additionalProperties": false
+    },
+    "extensions": {
+      "$anthropic.outputConfigExtra": {
+        "task_budget": {
+          "type": "tokens",
+          "total": 9
+        }
+      }
+    }
+  },
+  "output": {
+    "model": "m",
+    "max_tokens": 10,
+    "messages": [
+      {
+        "role": "user",
+        "content": [
+          {
+            "type": "text",
+            "text": "hi"
+          }
+        ]
+      }
+    ],
+    "stream": false,
+    "output_config": {
+      "effort": "low",
+      "format": {
+        "type": "json_schema",
+        "schema": {
+          "type": "object",
+          "properties": {
+            "title": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "title"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "task_budget": {
+        "type": "tokens",
+        "total": 9
+      }
+    }
+  }
+}

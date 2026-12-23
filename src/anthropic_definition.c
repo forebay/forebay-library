@@ -13,6 +13,7 @@
 #include "body_read.h"
 #include "definition_support.h"
 #include "forebay/anthropic.h"
+#include "left_out.h"
 #include "spisor/allocation.h"
 #include "spisor/definition.h"
 #include "naula/json.h"
@@ -120,6 +121,19 @@ static spisor_status decode_response(void *context, const forebay_anthropic_body
     return status;
 }
 
+/** Says what the format had no place for, to an answer that reaches it; the answer is empty again when memory runs out. */
+static spisor_status tell_left_out(const forebay_ir_request *request, forebay_anthropic_body_answer *answer) {
+    if (!spisor_has_shape(answer->size, SPISOR_SHAPE_THROUGH(forebay_anthropic_body_answer, left_out))) {
+        return SPISOR_OK;
+    }
+    spisor_status status =
+        left_out_tell(request, LEFT_OUT_KEEPS_ALL, "$anthropic.", &answer->storage, &answer->left_out);
+    if (status != SPISOR_OK) {
+        anthropic_release_body(NULL, answer);
+    }
+    return status;
+}
+
 static spisor_status encode_request(void *context, const forebay_anthropic_encode_request_argument *argument,
                                     forebay_anthropic_body_answer *answer, spisor_refusal *refusal) {
     (void)context;
@@ -137,7 +151,8 @@ static spisor_status encode_request(void *context, const forebay_anthropic_encod
     }
     wire_writer writer = {SPISOR_OK, NULL};
     cJSON *wire = anthropic_encode_request_object(&writer, argument->request);
-    return anthropic_finish_reply(&writer, wire, NO_STATUS, answer, refusal);
+    spisor_status status = anthropic_finish_reply(&writer, wire, NO_STATUS, answer, refusal);
+    return status == SPISOR_OK ? tell_left_out(argument->request, answer) : status;
 }
 
 static spisor_status encode_response(void *context, const forebay_anthropic_encode_response_argument *argument,

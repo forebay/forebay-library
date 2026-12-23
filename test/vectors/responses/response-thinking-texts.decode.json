@@ -1,0 +1,63 @@
+{
+  "direction": "decodeResponse",
+  "input": {
+    "id": "resp_1",
+    "object": "response",
+    "model": "m",
+    "status": "completed",
+    "output": [
+      {
+        "id": "rs",
+        "type": "reasoning",
+        "summary": [
+          {
+            "type": "summary_text",
+            "text": "a"
+          },
+          {
+            "type": "summary_text",
+            "text": "b"
+          }
+        ],
+        "encrypted_content": "E"
+      },
+      {
+        "id": "rs",
+        "type": "reasoning",
+        "summary": [],
+        "content": [
+          {
+            "type": "reasoning_text",
+            "text": "c"
+          }
+        ]
+      },
+      {
+        "id": "rs",
+        "type": "reasoning",
+        "summary": []
+      }
+    ]
+  },
+  "output": {
+    "id": "resp_1",
+    "model": "m",
+    "stopReason": "end_turn",
+    "content": [
+      {
+        "kind": "thinking",
+        "text": "a\n\nb",
+        "signature": "$responses:{\"origin\":\"here\",\"item\":{\"id\":\"rs\",\"type\":\"reasoning\",\"summary\":[{\"type\":\"summary_text\",\"text\":\"a\"},{\"type\":\"summary_text\",\"text\":\"b\"}],\"encrypted_content\":\"E\"}}"
+      },
+      {
+        "kind": "thinking",
+        "text": "c",
+        "signature": "$responses:{\"origin\":\"here\",\"item\":{\"id\":\"rs\",\"type\":\"reasoning\",\"summary\":[],\"content\":[{\"type\":\"reasoning_text\",\"text\":\"c\"}]}}"
+      },
+      {
+        "kind": "thinking",
+        "text": ""
+      }
+    ]
+  }
+}

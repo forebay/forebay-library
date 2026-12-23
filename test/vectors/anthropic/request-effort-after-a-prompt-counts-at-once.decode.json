@@ -1,0 +1,57 @@
+{
+  "direction": "decodeRequest",
+  "input": {
+    "model": "m",
+    "max_tokens": 10,
+    "stream": false,
+    "messages": [
+      {
+        "role": "user",
+        "content": [
+          {
+            "type": "text",
+            "text": "hi"
+          }
+        ]
+      },
+      {
+        "role": "system",
+        "content": [],
+        "output_config": {
+          "effort": "low"
+        }
+      }
+    ],
+    "output_config": {
+      "effort": "high"
+    }
+  },
+  "output": {
+    "model": "m",
+    "maxTokens": 10,
+    "stream": false,
+    "messages": [
+      {
+        "role": "user",
+        "content": [
+          {
+            "kind": "text",
+            "text": "hi"
+          }
+        ]
+      },
+      {
+        "role": "system",
+        "content": [],
+        "extensions": {
+          "$anthropic.extra": {
+            "output_config": {
+              "effort": "low"
+            }
+          }
+        }
+      }
+    ],
+    "effort": "low"
+  }
+}

@@ -1,0 +1,100 @@
+{
+  "direction": "encodeRequest",
+  "input": {
+    "model": "m",
+    "stream": true,
+    "messages": [
+      {
+        "role": "user",
+        "content": [
+          {
+            "kind": "text",
+            "text": "hi"
+          }
+        ]
+      },
+      {
+        "role": "assistant",
+        "content": [
+          {
+            "kind": "thinking",
+            "text": "",
+            "signature": "$responses:{\"origin\":\"here\",\"item\":{\"type\":\"message\",\"id\":\"msg_1\",\"phase\":\"commentary\"}}"
+          },
+          {
+            "kind": "text",
+            "text": "a"
+          },
+          {
+            "kind": "text",
+            "text": "b"
+          },
+          {
+            "kind": "thinking",
+            "text": "",
+            "signature": "$responses:{\"origin\":\"here\",\"item\":{\"type\":\"message\",\"id\":\"msg_2\",\"phase\":\"final_answer\"}}"
+          },
+          {
+            "kind": "text",
+            "text": "c"
+          }
+        ]
+      }
+    ]
+  },
+  "output": {
+    "body": {
+      "model": "m",
+      "input": [
+        {
+          "type": "message",
+          "role": "user",
+          "content": [
+            {
+              "type": "input_text",
+              "text": "hi"
+            }
+          ]
+        },
+        {
+          "type": "message",
+          "id": "msg_1",
+          "phase": "commentary",
+          "role": "assistant",
+          "status": "completed",
+          "content": [
+            {
+              "type": "output_text",
+              "text": "a",
+              "annotations": [],
+              "logprobs": []
+            },
+            {
+              "type": "output_text",
+              "text": "b",
+              "annotations": [],
+              "logprobs": []
+            }
+          ]
+        },
+        {
+          "type": "message",
+          "id": "msg_2",
+          "phase": "final_answer",
+          "role": "assistant",
+          "status": "completed",
+          "content": [
+            {
+              "type": "output_text",
+              "text": "c",
+              "annotations": [],
+              "logprobs": []
+            }
+          ]
+        }
+      ],
+      "store": false,
+      "stream": true
+    }
+  }
+}

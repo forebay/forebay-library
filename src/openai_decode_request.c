@@ -15,9 +15,10 @@
 #define FUNCTION_TRANSLATOR_KEYS 1
 
 static const char *const REQUEST_CONSUMED[] = {"model",       "messages", "tools", "tool_choice", "max_tokens",
-                                               "temperature", "top_p",    "stop",  "stream"};
+                                               "temperature", "top_p",    "stop",  "stream", "reasoning_effort"};
 static const char *const REQUEST_CONSUMED_WITH_COMPLETION[] = {
-    "model", "messages", "tools", "tool_choice", "max_completion_tokens", "temperature", "top_p", "stop", "stream"};
+    "model", "messages", "tools", "tool_choice", "max_completion_tokens", "temperature", "top_p", "stop", "stream",
+    "reasoning_effort"};
 static const char *const SYSTEM_CONSUMED[] = {"role", "content"};
 static const char *const MESSAGE_CONSUMED[] = {"role", "content", "tool_calls", "reasoning_content"};
 static const char *const TOOL_MESSAGE_CONSUMED[] = {"role", "content", "tool_call_id"};
@@ -355,6 +356,7 @@ static void decode_members(body_reading *reading, const cJSON *root, forebay_ir_
     }
     request->has_temperature = (uint32_t)wire_number(wire_member(root, "temperature"), &request->temperature);
     request->has_top_p = (uint32_t)wire_number(wire_member(root, "top_p"), &request->top_p);
+    request->effort = wire_copy_text(reader, wire_string(wire_member(root, "reasoning_effort")));
     decode_stop(reader, wire_member(root, "stop"), request, &extensions);
     wire_boolean(wire_member(root, "stream"), &request->stream);
     if (wire_member(root, "stream") == NULL) {

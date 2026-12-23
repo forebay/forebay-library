@@ -1,5 +1,6 @@
 #include <string.h>
 
+#include "ir_request.h"
 #include "openai_codec.h"
 
 static int is_role(const forebay_ir_message *message, const char *role) {
@@ -157,6 +158,9 @@ static void append_split_message(wire_writer *writer, cJSON *messages, const for
 }
 
 static void append_message(wire_writer *writer, cJSON *messages, const forebay_ir_message *message) {
+    if (ir_is_empty_system_turn(message)) {
+        return;
+    }
     if (is_role(message, "tool")) {
         wire_append(writer, messages, encode_tool_message(writer, message));
     } else if (first_tool_result(message) != NULL) {
@@ -289,6 +293,9 @@ cJSON *openai_encode_request_object(wire_writer *writer, const forebay_ir_reques
     }
     if (request->has_top_p) {
         wire_set_number(writer, wire, "top_p", request->top_p);
+    }
+    if (ir_effort_of(request) != NULL) {
+        wire_set_text(writer, wire, "reasoning_effort", ir_effort_of(request));
     }
     set_stop(writer, wire, request);
     if (request->stream || !wire_extension_flag_is_set(request->extensions, OPENAI_EXTENSION_STREAM_IS_ABSENT)) {

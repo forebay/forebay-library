@@ -7,16 +7,20 @@
 
 /** $contentIsString. */
 #define MESSAGE_TRANSLATOR_KEYS 1
-/** $systemIsString, $thinkingType, $thinkingExtra and $maxTokensIsAbsent. */
-#define REQUEST_TRANSLATOR_KEYS 4
+/** $systemIsString, $thinkingType, $thinkingExtra, $outputConfigExtra and $maxTokensIsAbsent. */
+#define REQUEST_TRANSLATOR_KEYS 5
 
 static const char *const REQUEST_CONSUMED[] = {
     "model",   "system",     "messages", "tools", "tool_choice",    "max_tokens", "temperature",
-    "top_p",   "top_k",      "stop_sequences",    "stream",         "thinking",   "metadata"};
+    "top_p",   "top_k",      "stop_sequences",    "stream",         "thinking",   "metadata",
+    "output_config"};
 static const char *const MESSAGE_CONSUMED[] = {"role", "content"};
 static const char *const TOOL_CONSUMED[] = {"name", "description", "input_schema"};
 static const char *const TOOL_CHOICE_CONSUMED[] = {"type", "name"};
 static const char *const THINKING_CONSUMED[] = {"type", "budget_tokens"};
+
+/** The most members of `output_config` that are read. */
+#define OUTPUT_CONFIG_READ 2
 
 static void decode_message(wire_reader *reader, const cJSON *wire, forebay_ir_message *message) {
     wire_extension_list extensions;
@@ -99,6 +103,8 @@ static void decode_thinking(wire_reader *reader, const cJSON *wire, forebay_ir_r
     thinking->has_budget_tokens = (uint32_t)wire_integer(wire_member(map, "budget_tokens"),
                                                          &thinking->budget_tokens);
     request->thinking = thinking;
+    const char *display = wire_string(wire_member(map, "display"));
+    request->shows_thinking = display != NULL && strcmp(display, "summarized") == 0 ? 1u : 0u;
     wire_extensions_put_json(reader, extensions, ANTHROPIC_EXTENSION_THINKING_TYPE,
                              type_text == NULL ? NULL : type);
     const spisor_value *extra = wire_record_of_unconsumed(reader, map, WIRE_KEYS_OF(THINKING_CONSUMED));
@@ -142,6 +148,79 @@ static void decode_scalars(wire_reader *reader, const cJSON *root, forebay_ir_re
     request->metadata = metadata == NULL ? NULL : wire_copy_value(reader, metadata);
 }
 
+/** The schema of a `format` that asks for JSON by one, NULL for any other. */
+static const cJSON *schema_of(const cJSON *format) {
+    const char *type = wire_string(wire_member(format, "type"));
+    return type != NULL && strcmp(type, "json_schema") == 0 && cJSON_GetArraySize(format) == 2
+               ? wire_map(wire_member(format, "schema"))
+               : NULL;
+}
+
+/** Reads the effort and the answer's schema, every other member of `output_config` kept in $outputConfigExtra. */
+static void decode_output_config(wire_reader *reader, const cJSON *config, forebay_ir_request *request,
+                                 wire_extension_list *extensions) {
+    const char *effort = wire_string(wire_member(config, "effort"));
+    const cJSON *schema = schema_of(wire_member(config, "format"));
+    const char *read[OUTPUT_CONFIG_READ];
+    size_t read_count = 0;
+    if (effort != NULL) {
+        request->effort = wire_copy_text(reader, effort);
+        read[read_count++] = "effort";
+    }
+    if (schema != NULL) {
+        request->output_schema = wire_copy_value(reader, schema);
+        read[read_count++] = "format";
+    }
+    const spisor_value *extra = config == NULL ? NULL : wire_record_of_unconsumed(reader, config, read, read_count);
+    if (extra != NULL) {
+        wire_extensions_put_value(reader, extensions, ANTHROPIC_EXTENSION_OUTPUT_CONFIG_EXTRA, extra);
+    }
+}
+
+static int is_role(const cJSON *message, const char *role) {
+    const char *text = wire_string(wire_member(message, "role"));
+    return text != NULL && strcmp(text, role) == 0;
+}
+
+/** Whether a user turn holds more than tool results. */
+static int is_new_input(const cJSON *message) {
+    const cJSON *content = wire_member(message, "content");
+    const cJSON *block = NULL;
+    cJSON_ArrayForEach(block, wire_list(content)) {
+        const char *type = wire_string(wire_member(block, "type"));
+        if (type == NULL || strcmp(type, "tool_result") != 0) {
+            return 1;
+        }
+    }
+    return cJSON_IsString(content);
+}
+
+/**
+ * The effort the last turn runs at, `effort` unless a system turn changed it.
+ *
+ * @implNote As Anthropic's per-message effort counts: a change right after a user turn with new input is that turn's,
+ * any other waits for the next such turn, and a turn of tool results alone is none.
+ */
+static const char *effort_of_last_turn(const cJSON *messages, const char *effort) {
+    const char *waiting = NULL;
+    int follows_input = 0;
+    const cJSON *message = NULL;
+    cJSON_ArrayForEach(message, wire_list(messages)) {
+        const char *changed =
+            is_role(message, "system") ? wire_string(wire_member(wire_member(message, "output_config"), "effort")) : NULL;
+        if (changed != NULL) {
+            waiting = changed;
+        } else if (!is_role(message, "system")) {
+            follows_input = is_role(message, "user") && is_new_input(message);
+        }
+        if (follows_input && waiting != NULL) {
+            effort = waiting;
+            waiting = NULL;
+        }
+    }
+    return effort;
+}
+
 static void decode_members(wire_reader *reader, const cJSON *root, forebay_ir_request *request) {
     wire_extension_list extensions;
     wire_extensions_begin(reader, &extensions, REQUEST_TRANSLATOR_KEYS, (size_t)cJSON_GetArraySize(root));
@@ -159,6 +238,8 @@ static void decode_members(wire_reader *reader, const cJSON *root, forebay_ir_re
     const cJSON *tool_choice = wire_map(wire_member(root, "tool_choice"));
     request->tool_choice = tool_choice == NULL ? NULL : decode_tool_choice(reader, tool_choice);
     decode_thinking(reader, wire_member(root, "thinking"), request, &extensions);
+    decode_output_config(reader, wire_map(wire_member(root, "output_config")), request, &extensions);
+    request->effort = wire_copy_text(reader, effort_of_last_turn(wire_member(root, "messages"), request->effort));
     wire_extensions_put_unconsumed(reader, &extensions, root, WIRE_KEYS_OF(REQUEST_CONSUMED));
     request->extensions = wire_extensions_finish(reader, &extensions);
 }
