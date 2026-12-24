@@ -54,6 +54,7 @@ typedef struct step_walk {
     int has_waited;
     int is_waiting;
     int is_taken_out;
+    int is_choice_gone;
     cJSON *log;
     cJSON *notices;
 } step_walk;

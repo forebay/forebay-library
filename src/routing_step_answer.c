@@ -198,7 +198,32 @@ static cJSON *walk_json(const step_walk *walk) {
     return json;
 }
 
+/**
+ * Has a reply tell the client not to repeat the request; 0 when memory runs out.
+ *
+ * @implNote Repeated by itself, a prompt that was meant for a provider would arrive as one that nothing is chosen for.
+ */
+static int forbid_repeating(cJSON *step) {
+    cJSON *reply = cJSON_GetObjectItemCaseSensitive(step, "reply");
+    if (reply == NULL) {
+        return 1;
+    }
+    cJSON *headers = cJSON_GetObjectItemCaseSensitive(reply, "headers");
+    if (headers == NULL) {
+        headers = cJSON_AddObjectToObject(reply, "headers");
+    }
+    if (headers == NULL) {
+        return 0;
+    }
+    remove_header(headers, SHOULD_RETRY);
+    return cJSON_AddStringToObject(headers, SHOULD_RETRY, "false") != NULL;
+}
+
 cJSON *routing_answer_of(step_walk *walk, cJSON *step, int expects_report) {
+    if (walk->is_choice_gone && !forbid_repeating(step)) {
+        cJSON_Delete(step);
+        step = NULL;
+    }
     cJSON *answer = service_wrap("step", step);
     cJSON *log = walk->log;
     cJSON *notices = walk->notices;

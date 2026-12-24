@@ -227,7 +227,9 @@ static spisor_status pass_over(const service_reply *reply, catalog_prepared *pre
     prepared->declined = prepared->settings;
     prepared->settings = NULL;
     cJSON_Delete(prepared->doubt);
-    prepared->doubt = cJSON_CreateString(detail);
+    char *doubt = routing_formatted("%s, so choose the models again", detail);
+    prepared->doubt = doubt == NULL ? NULL : cJSON_CreateString(doubt);
+    spisor_memory_release(doubt);
     return prepared->doubt != NULL && routing_catalog_warn(log, PASSED_OVER_WARNING, detail)
                ? SPISOR_OK
                : SPISOR_OUT_OF_MEMORY;

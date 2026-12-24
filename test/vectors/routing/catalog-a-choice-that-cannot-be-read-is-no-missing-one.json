@@ -341,7 +341,7 @@
             "/asking"
           ],
           "$routing.unchosen": [
-            "/the stored model map routing.modelMap holds large as no list of {provider, model, name} or {ownLogin: true}"
+            "/the stored model map routing.modelMap holds large as no list of {provider, model, name} or {ownLogin: true}, so choose the models again"
           ]
         },
         "entries": []
@@ -360,7 +360,7 @@
             "/asking"
           ],
           "$routing.unchosen": [
-            "/the stored model map routing.modelMap holds large as no list of {provider, model, name} or {ownLogin: true}"
+            "/the stored model map routing.modelMap holds large as no list of {provider, model, name} or {ownLogin: true}, so choose the models again"
           ]
         },
         "entries": []
@@ -412,7 +412,7 @@
             "/asking"
           ],
           "$routing.unchosen": [
-            "/the setting routing is no record of settings"
+            "/the setting routing is no record of settings, so repair it"
           ]
         },
         "entries": []

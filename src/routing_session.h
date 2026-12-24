@@ -53,6 +53,9 @@ char *routing_place_of_map(const cJSON *wording);
 /** The reply to a request while the stored map cannot be read, saying why and where to repair it. */
 cJSON *routing_unreadable_step(const char *why, const cJSON *wording);
 
+/** The reply to a prompt while it cannot be told whether a model is chosen: `why`, which says what to do about it, and where. */
+cJSON *routing_doubtful_step(const char *why, const cJSON *wording);
+
 /** The reply to a request that carries a prompt no provider takes, in a session that keeps its prompts. */
 cJSON *routing_kept_prompt_step(void);
 

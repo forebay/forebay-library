@@ -399,7 +399,7 @@ static int is_nothing_chosen(const cJSON *settings) {
     return cJSON_IsObject(map);
 }
 
-static const char NO_RECORD[] = "the setting routing is no record of settings";
+static const char NO_RECORD[] = "the setting routing is no record of settings, so repair it";
 
 /** Fills the slot that says the user chose no model, or why that cannot be told; none once one is chosen. */
 static int fill_unchosen_slot(const forebay_catalog *catalog, void **storage, forebay_slot *slots, size_t *count) {
