@@ -36,14 +36,14 @@ The rest is for people who work on this repository or build on it.
 ## What this is
 
 The forebay ecosystem's C library, `forebay-library`. `library.json` declares it in the weivel standard's
-format, `forebay-library` 0.4.0, with five services, `routing`, `accounts`, `anthropic`, `openai` and `gemini`, each one function of kind
+format, `forebay-library` 0.5.0, with six services, `routing`, `accounts`, `anthropic`, `openai`, `responses` and `gemini`, each one function of kind
 `definition` and its `description`, `forebay_<service>_definition_description`: the function's exported symbol
 (`forebay_routing_definition_of`, `forebay_accounts_definition_of`, `forebay_anthropic_definition_of`,
-`forebay_openai_definition_of`, `forebay_gemini_definition_of`)
+`forebay_openai_definition_of`, `forebay_responses_definition_of`, `forebay_gemini_definition_of`)
 answers a static C struct that begins with its `size`, then the provider's `context`, then one function pointer
 per operation and one release per kind of answer, living until the library is unloaded. The structs are declared
 in `include/forebay/routing.h`, `include/forebay/accounts.h`, `include/forebay/anthropic.h` and
-`include/forebay/openai.h` and `include/forebay/gemini.h`, which document every operation, what it takes
+`include/forebay/openai.h`, `include/forebay/responses.h` and `include/forebay/gemini.h`, which document every operation, what it takes
 and answers, and every refusal; this file says what they decide. No JSON crosses the boundary. The reply kinds both
 `routing` and `anthropic` answer with are `include/forebay/reply.h`'s.
 
@@ -79,8 +79,8 @@ model map a slot per tier and the default, each served by `forebay_assignment`s 
 | operation | decides |
 | --- | --- |
 | `tiers` | the tiers: `tier_regex` group 1 over the tier source's ranking, ordered by `tier_order`, unknown last |
-| `model_map` | the map stored in the user's settings, its entries kept, healed within their provider, or derived, and whether it healed; every stored slot stays, one no tier names too, found whatever the case of its letters, and one whose models the catalog dropped heals inside its provider or stays as stored; a stored map of any shape but spisor/library's `include/spisor/model_map.h` (an object of tiers to lists of `{provider, model, name?}`) is refused naming the slot at fault, never reshaped, and so is a slot no id can be matched to: one with no name, with a space at an end, stored twice in two cases, or under a `$routing.` name |
-| `resolve` | the chain and its notices for a requested model: exact id, the slot whose name the id contains (one the user filled before a derived one, then the longest name), an offered model, then the default |
+| `model_map` | the map stored in the user's settings, every entry kept in the user's order, one that is no longer offered too, and which slots nobody set another one's chain serves; every stored slot stays, one no tier names too, found whatever the case of its letters; a stored map of any shape but spisor/library's `include/spisor/model_map.h` (an object of tiers to lists of `{provider, model, name?}`) is refused naming the slot at fault, never reshaped, and so is a slot no id can be matched to: one with no name, with a space at an end, stored twice in two cases, or under a `$routing.` name |
+| `resolve` | the chain and its notices for a requested model: exact id, a picked id goes to the model itself and what the user put behind it in the first slot that holds it, and to nobody once it is not offered; a name of the application's own goes to the filled slot whose name it contains (the longest name first), then to the default |
 | `outcome` | whether a response was rate limited (on 429) and its reset: the retry hint in milliseconds when given, else the `retry-after` header in seconds |
 | `step` | the next thing a proxy plugin does for one request, the log lines to write, and the walk to hand back with the report of what happened |
 | `pass_through` | the target (the request path appended to the upstream's origin and path, trailing slashes dropped) and the request headers without the hop-by-hop set, `host` and `content-length`, and without an `authorization` equal to the placeholder, then `host` (with the port only when the upstream names one) and `content-length` set; a relative, non-http(s) or userinfo-carrying upstream, and a path not starting with `/`, are refused |
@@ -96,9 +96,7 @@ model map a slot per tier and the default, each served by `forebay_assignment`s 
 A refusal answers REFUSED with the refusal saying what to repair. Windows has no `regcomp`, so one matcher
 serves every platform: `^ $`, literals, `.`, classes, `\d \w \s`, `* + ?` on one atom and at most one
 capture group. A pattern using anything else is refused naming the construct. `notices` lists
-`model_switched` when the default tier serves a model nothing offers (unless `native_model_pattern`
-says it is the application's own), then `healed` when the chain's primary is derived; both are
-listed when both apply, in that order. A model `unserved_model_pattern` matches counts as not offered, since the
+`healed` when the chain is a copy the user did not choose for the name asked for. A model `unserved_model_pattern` matches counts as not offered, since the
 profile never serves it.
 `step` walks a request's chain without ever calling into the plugin: the plugin performs each step,
 reports what happened, and hands back the walk it was given, an opaque `forebay_walk` the library owns, present
@@ -123,20 +121,45 @@ a 500 stays the client's. A refused key is told in the notice `key_refused`, and
 never the provider's 401: a client that sent a login of its own would take that one for refused and renew it. **A 401 is a refused key
 and a 403 a refused request**, as often a model, a region or a text the account may not have: with nobody behind it that is a 503
 too, which gives the reason in the vendor's own words, and no key is called refused. A 410 with nobody behind it answers refresh
-models once, which the host has the catalog know of first (`MODEL_GONE`), so the user's map heals to what is offered now.
+models once, which the host has the catalog know of first (`MODEL_GONE`), and a model that is then not listed any more is an
+error that names it.
 **A request goes on along the map as it is after each target, and asks no target twice.** The host reads the catalog again once
 one failed and hands every later step the map, so what the user took out meanwhile, their own login above all, gets nothing,
 and what they put in may be asked. The walk names what it asked and goes on over a refresh: after a 504 a vendor may have done
 the work, so a second call could be paid for twice. A target the host did not ask is reported as `unasked` with the reason,
 which a 503 repeats when nobody is left. An entry whose
-provider is not in `providers` is skipped and logged, never called. A step also answers the `notices` an
-application may show its user, each its kind, the model the request asked for and one plain sentence: `model_switched`
-and `healed` as the first step's resolve lists them, `fallback` when an entry after the first served,
+provider is not in `providers` is skipped and logged, never called.
+**A limit that ends within five seconds is waited out**, once a request, by a step of its own (`FOREBAY_STEP_WAIT`), after which
+the same account is asked again if the map still holds the target. Another account or model has the whole conversation to read anew, which costs the user more. A longer limit
+is left at once, and the first account serves again as soon as it is over.
+**Before a provider's 401, 402, 403 or 429 counts for its entry, its other accounts are asked.** Such a failure names the
+`account` it happened on, as the provider answered it. The step then answers list accounts (`provider`, `model`), once an
+entry, the host reports what the provider's `accounts` operation answers (`FOREBAY_REPORT_ACCOUNTS`), and call provider names
+the `account` to serve on: the next available one in the provider's order, which is the user's, each once a request. There is
+no other strategy here, and no other fault moves to the next account, since a vendor that is down is down for all of them.
+With none left the last failure counts for the entry as above, but when it is an account's own fault too and another account is
+limited, the entry counts as limited until the first of them frees, one that was not asked included. A vendor down for a moment
+or a model that went keeps its own answer. The user is told nothing of a switch but of a refused key, which `key_refused` names
+the account of whoever answers then; the log names both accounts, and for every request the one that served. A step also answers the `notices` an
+application may show its user, each its kind, the model the request asked for and one plain sentence: `healed`
+as the first step's resolve lists it, `fallback` when an entry after the first served,
 `provider_changed` when another provider serves a model the user mapped to none than did before, and `rate_limited`
 when the request is refused as rate limited. A step answering refresh models raises no resolve
-notice, since the refresh may find the model offered; `healed` is not raised when the model serving is the one the
-request names.
-**A prompt goes upstream only from a bare session: the user mapped no model, and no provider runs, was offered without
+notice, since the refresh may find the model offered; `healed` says that the default stands in for a slot nobody set, and is not
+raised when the model serving is the one the request names.
+**While the user has chosen no model, the application's own login answers, whoever runs, where the host can send there.** A
+message and a count go to it as if every model were set to it, a batch when every model in it is the service's own, and what
+the proxy else answers itself goes up too. No provider is called, waited for or named. A window that sends no login, or asks
+for a model by a provider's name, is refused with a 503 that says no model is chosen and how to choose one. A catalog says
+that nothing is chosen with the slot `$routing.unchosen`, which holds why where that cannot be told: settings that cannot be
+read or hold a map of another shape are never taken for no choice, as the user may just have made one, so every prompt is
+then a 503 but in a session of no provider at all, where it can be meant for nobody else. A choice made before stands as long
+as the settings cannot be read. A request on its way to a provider never goes on to the login because the user takes the
+choice back meanwhile, and the reply that ends it tells the client not to repeat it, since the repeated one would be a request
+nothing is chosen for. An answer that breaks off after its first event can carry no such word, and a
+request repeated after a failure that was handed on while the choice still stood is a new one to every rule here. A host without `own_service` goes on as below.
+
+**Else a prompt goes upstream only from a bare session: the user mapped no model, and no provider runs, was offered without
 answering, or left since the catalog was opened, and the host says that the session was to run none.** A step answers ask
 session before it sends one there and before it refuses a model nothing serves; the host then hands the same step the
 providers the session was to run, each serving, awaited, or neither, with one line why (`forebay_session_plan`). One that
@@ -149,7 +172,7 @@ to enable that one.
 Routing's own fallback comes first, the chain's other entries and a default that runs. A provider that has not answered
 which models it serves is told apart from one that does not run, after one refresh, by the answer's words; it has no name
 before its first answer, which is where the contract gives one, so without a slot the answer names none. While the stored
-map cannot be read every prompt is a 503 saying why.
+map cannot be read every prompt is a 503 saying why, but for the session of no provider above.
 **A model the user set to their own login goes to the application's own service**, whatever else the session holds: a target
 `{"ownLogin": true}` in the map, an assignment without provider and model here. The host tells in `own_service` what the
 request came with, from which the step tells whether the application sent a login; no answer, walk or log holds it. The
@@ -165,25 +188,40 @@ host hands back with later requests for the model, so the login is passed over u
 A provider's model beside the login gets `most_output`, since the application measures its replies for its own model: a
 maximum above it is lowered.
 The default slot takes the login over only when the user put it first in the first filled slot; behind a provider it is that
-model's alone, and a stale model before it does not move it up. A count goes the same way, and a batch when every model in
+model's alone, and a model before it that is gone does not move it up. A count goes the same way, and a batch when every model in
 it is set there.
+**Who answers a prompt:**
+1. A model you chose answers itself, whether you set it in the interface or picked it in the application's own list.
+2. If it cannot answer, only the models you put behind it are asked, in your order.
+3. If none of them can, or your model is not offered any more, you get an error that names it and says how to choose another.
+4. What the application asks for by itself, such as a small model for work in the background, goes to what you chose for that
+   name, else to your default, else to the first model you chose.
+5. No other model gets your prompt because its name is similar or it comes from the same provider.
+
+An application may keep a picked model for its new windows too, so a refusal of one says to pick another where it was picked,
+with the words the host hands in `pick_model`; the interface cannot change it.
+
+An id is one the application asks by itself when it is the name of a slot or of a tier in `tier_order` or `tier_fallback`, or `native_model_pattern` matches it, also when a
+provider lists a model of that very id; any other id was picked and is matched whole. A provider is asked only for a model it
+lists, whatever plugin has its name, so a target that is gone, mistyped or taken out during the request is passed over like one
+that does not run. One provider name may stand for several vendors, which is why nothing of the same provider stands in. While a
+provider is still asked for its models, a chosen one nobody lists yet waits once for that round.
 **A session follows a changed model map**: a host hands `catalog_event` the settings as they are now with every read, and one
 that differs from the last starts a round and is derived at once. Settings no map can be derived from are passed over with
 one warning, the last map staying. Only the map may change so: the profile is the one the catalog was opened with. A map that
 names a model its provider has not listed, as one added a moment ago, has every request wait once for the round the change
 started (`$routing.ahead`) before the model counts as gone.
-**Two plugins that answer one provider name share it**: their models are listed together, each is asked for what it alone offers,
-and a model that went from one is not replaced by a like one of the other. Which plugin offers what the host tells apart, and it
-asks neither for a model both offer. While one of them has not answered, the other is still asked for its models: an entry of the
-map would have to name the plugin beside the provider (S-232).
+**Two plugins that answer one provider name share it**: their models are listed together and each is asked for what it alone offers. Which plugin offers what the host tells apart, and it
+asks neither for a model both offer. A model neither lists is asked of nobody, also while one of them has not answered. One that both offer goes to the first that
+answered until the other has answered too: only a map that names the plugin beside the provider will tell them apart (S-232).
 **An application that shortens a conversation by the size it is told reads `served_entries`**: each model with the smallest
 window and output limit of every target its chain holds, so none of them is sent more than it takes. They follow a changed
 map. The user's own login counts for none of it, a size nobody states as the profile's default, and a provider that left with
-what it stated last, so switching one off shrinks nothing. An application that is told each target's own size reads `entries`.
+what it stated last, so switching one off shrinks nothing. A model its provider is there without offering counts for nothing, as it is asked for nothing. An application that is told each target's own size reads `entries`.
 **A 503 only the user can end carries `x-should-retry: false`**, since the clients of Anthropic and OpenAI else repeat it
 for over a minute without a word. One whose provider has not answered yet does not, until each such provider is silent.
 **A model whose provider answered waits for no other**: one the user's slot serves, once every provider of its chain runs,
-and one served as itself. A derived slot waits for the open round, since the answer may move it.
+and one served as itself. A slot nobody set waits for the open round, since the answer may bring the model asked for itself.
 **Of two providers that offer a model no slot of the user names, the first in order serves it**, but the other does
 until the first has answered. The host hands a step the provider that last answered the model as `served_by`, and once
 the first answers in its place the step says so, in the log and as the notice `provider_changed`; a slot in the model map keeps it at one.
@@ -215,7 +253,7 @@ provider. Time and randomness are arguments (`now`, `random` in [0, 1)).
 | `list` | the accounts; a missing or unreadable store lists as empty |
 | `upsert` | whether the account was added, updated or unchanged, matched by `id`, members the store does not know kept, compared with key order ignored and array order kept |
 | `remove` | whether an account was removed |
-| `acquire` | the claimed account's `id` and whether it is available now, after writing the cursor and `lastUsed` (not available, with its time, when hybrid claimed the soonest-free account while every account is cooling), else none and the next time any account frees, when one ever does; round-robin, sticky, hybrid, and any other strategy as hybrid |
+| `acquire` | the claimed account's `id` and whether it is available now, after writing the cursor and `lastUsed` (not available, with its time, when hybrid claimed the soonest-free account while every account is cooling), else none and the next time any account frees, when one ever does; round-robin, sticky, hybrid, and any other strategy as hybrid; with an `id` that account alone, available or none with the time it frees, by no strategy and moving no cursor |
 | `report` | whether a success, a rate limit (its reset, else the backoff), an error, a disable (with its reason) or a quota reading changed the store |
 | `token_expired` | whether a token has no expiry or expires within the skew of now, 60000 ms by default |
 | `has_capacity` | whether any pool has a remaining fraction above 0 |
@@ -326,6 +364,43 @@ each fix; a vector the service refuses says `refused` in place of an `output`. `
 definition, a stream decode also split in two at every byte and fed a byte at a time, and `openai_out_of_memory_test`
 fails each allocation of every vector, singly and from that one on.
 
+## The responses service
+
+`responses` asks a server that speaks OpenAI's Responses format, which OpenAI's models from GPT-5.4 on need for tools and
+thinking together: it writes the request and reads the answer, whole or streamed. It does not serve an application that
+speaks the format itself.
+
+- **The system prompt is the first item of `input`, a `developer` message**, not `instructions`: from GPT-6.2 on the vendor
+  puts those behind the input and bills them uncached every time. Nothing before the newest turn is ever rewritten, since a
+  change there costs the cache and the thinking after it.
+- **Nothing is stored by the vendor** (`store` false), so its encrypted `reasoning` items have to come back unchanged. Each
+  travels to the application in the `signature` of a thinking block, `$responses:{"origin":...,"item":...}`, and is taken
+  out again for a request to the same `origin`, the caller's word for who can read it. Sealed thinking the vendor refused
+  all the same is named by the caller as `refused`, with the mark `encode_request` answered for it, and stays out with
+  all before it, so no later turn is refused for it again. A message beside it goes without the id it had. A message's `phase`, which the vendor
+  asks for back too, travels in an empty thinking block before the message.
+- **A tool call the answer was cut off in can never be taken for a whole one.** A whole answer leaves it out. In a
+  stream, where its beginning is told already, its arguments end in a `{` that makes them no JSON. It is not held back
+  until it is whole, since Claude Code gives a stream up after five minutes without a byte.
+- **A model that may think is not sent `temperature` and `top_p`**, which it refuses, unless the caller knows better.
+- **Content the format has no part for is a text saying so**, since a model shown an empty tool result takes it for one.
+- **Tools are sent with `strict` false.** Left out, the vendor would rewrite a schema until it fits its strict mode.
+
+`test/vectors/responses/` is written from OpenAI's reference as of 2026-12-24; `responses_test` and
+`responses_out_of_memory_test` run it as `openai`'s are run.
+
+## Effort, and what a format has no place for
+
+`effort` of a request is one word in all formats: Anthropic's `output_config.effort`, `reasoning_effort` of `openai`,
+`reasoning.effort` of `responses`, and Gemini's `thinkingLevel`, which takes the place of a thinking budget. An encoder
+writes the word it is given: which words a model takes is the caller's to know. Anthropic's effort can change inside a
+conversation, by a system turn; `decode_request` reads the one the last turn runs at. `output_schema`, the JSON Schema an
+answer must follow, is written by `anthropic` and `responses`.
+
+No encoder leaves anything out without saying so: `encode_request` of every format answers `left_out`, the names of what
+the request held and the format has no place for, which `left_out_test` checks. Cache marks are the exception, since the
+other vendors cache by themselves.
+
 ## The gemini service
 
 `gemini` translates the Gemini `generateContent` bodies and `streamGenerateContent` SSE stream to and from the same IR,
@@ -417,7 +492,7 @@ with its documents in `test/vectors/ir/`; nothing here validates against it.
 
 A `v*` tag runs `intisy/workflows`' `library.yml`, which builds `forebay_library-linux-x64.so` and
 `forebay_library-win32-x64.dll`, and publishes them with `library.json` and `SHA256SUMS` as a GitHub release.
-Publishing is halted, and that workflow cannot release the 0.4.0 declaration yet: it reads a top-level
+Publishing is halted, and that workflow cannot release the 0.5.0 declaration yet: it reads a top-level
 `binary` the weivel standard's format does not have (spisor S-92). The releases below are the JSON builds.
 
 ### Released
