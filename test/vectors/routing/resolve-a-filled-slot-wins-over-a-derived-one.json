@@ -15,7 +15,8 @@
         "sonnet",
         "haiku"
       ],
-      "tierRegex": "^claude-([a-z]+)-\\d"
+      "tierRegex": "^claude-([a-z]+)-\\d",
+      "nativeModelPattern": "^claude-"
     },
     "map": {
       "sonnet": [

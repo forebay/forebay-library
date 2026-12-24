@@ -16,22 +16,36 @@ static const forebay_catalog_model *model_among(const forebay_catalog_provider *
     return NULL;
 }
 
-/** The target as its provider stated it last, one that left included; NULL for one nobody stated. */
-static const forebay_catalog_model *stated_target(const forebay_catalog *catalog,
-                                                  const forebay_catalog_read_answer *answer, const cJSON *target) {
+/** What a target's provider says of it: its model, NULL for none, and whether the provider is there without offering it. */
+typedef struct target_state {
+    const forebay_catalog_model *stated;
+    int is_withdrawn;
+} target_state;
+
+/** @implNote Two plugins may answer one provider name, so each of that name is looked through. */
+static target_state offered_state(const forebay_catalog_read_answer *answer, const char *provider, const char *id) {
+    target_state state = {NULL, 0};
+    for (size_t index = 0; index < answer->provider_count && state.stated == NULL; index++) {
+        if (strcmp(answer->providers[index].provider, provider) == 0) {
+            state.stated = model_among(&answer->providers[index], id);
+            state.is_withdrawn = state.stated == NULL;
+        }
+    }
+    return state;
+}
+
+/** The target as its provider stated it last, one that left included. */
+static target_state state_of(const forebay_catalog *catalog, const forebay_catalog_read_answer *answer, const cJSON *target) {
     const char *provider = cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(target, "provider"));
     const char *id = cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(target, "model"));
-    for (size_t index = 0; index < answer->provider_count; index++) {
-        if (strcmp(answer->providers[index].provider, provider) == 0) {
-            return model_among(&answer->providers[index], id);
-        }
-    }
-    for (const catalog_kept *gone = catalog->gone; gone != NULL; gone = gone->next) {
+    target_state state = offered_state(answer, provider, id);
+    const catalog_kept *gone = catalog->gone;
+    for (; !state.is_withdrawn && state.stated == NULL && gone != NULL; gone = gone->next) {
         if (strcmp(gone->provider.provider, provider) == 0) {
-            return model_among(&gone->provider, id);
+            state.stated = model_among(&gone->provider, id);
         }
     }
-    return NULL;
+    return state;
 }
 
 /** Takes a target's limit, or `assumed` for one it does not state, where it is smaller; 0 is unknown and never smaller. */
@@ -49,7 +63,10 @@ static void set_limit(uint32_t *is_present, uint64_t *limit, uint64_t smallest) 
     }
 }
 
-/** @implNote The application's own login is passed over: an application that reads these limits cannot use it. */
+/**
+ * @implNote The application's own login is passed over: an application that reads these limits cannot use it. So is a model its
+ * provider no longer offers, which is asked for nothing.
+ */
 static void take_chain_limits(const forebay_catalog *catalog, const forebay_catalog_read_answer *answer,
                               const cJSON *chain, forebay_catalog_model *entry) {
     uint64_t context = 0;
@@ -59,7 +76,11 @@ static void take_chain_limits(const forebay_catalog *catalog, const forebay_cata
         if (routing_is_own_login(target)) {
             continue;
         }
-        const forebay_catalog_model *stated = stated_target(catalog, answer, target);
+        const target_state state = state_of(catalog, answer, target);
+        const forebay_catalog_model *stated = state.stated;
+        if (state.is_withdrawn) {
+            continue;
+        }
         take_smaller(&context, stated != NULL && stated->has_context ? stated->context : 0,
                      catalog->defaults.default_context);
         take_smaller(&output, stated != NULL && stated->has_output ? stated->output : 0, catalog->defaults.default_output);

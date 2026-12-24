@@ -1,0 +1,68 @@
+{
+  "direction": "encodeRequest",
+  "input": {
+    "model": "m",
+    "stream": true,
+    "messages": [
+      {
+        "role": "user",
+        "content": [
+          {
+            "kind": "text",
+            "text": "hi"
+          }
+        ]
+      },
+      {
+        "role": "assistant",
+        "content": [
+          {
+            "kind": "thinking",
+            "text": "",
+            "signature": "$responses:{\"origin\":\"here\",\"item\":{\"id\":\"rs\",\"type\":\"reasoning\",\"summary\":[],\"content\":[{\"type\":\"reasoning_text\",\"text\":\"c\"}],\"signature\":\"SIG\"}}"
+          },
+          {
+            "kind": "text",
+            "text": "ok"
+          }
+        ]
+      }
+    ]
+  },
+  "output": {
+    "body": {
+      "model": "m",
+      "input": [
+        {
+          "type": "message",
+          "role": "user",
+          "content": [
+            {
+              "type": "input_text",
+              "text": "hi"
+            }
+          ]
+        },
+        {
+          "id": "rs",
+          "type": "reasoning",
+          "summary": [],
+          "content": [
+            {
+              "type": "reasoning_text",
+              "text": "c"
+            }
+          ],
+          "signature": "SIG"
+        },
+        {
+          "type": "message",
+          "role": "assistant",
+          "content": "ok"
+        }
+      ],
+      "store": false,
+      "stream": true
+    }
+  }
+}

@@ -160,7 +160,8 @@
           ],
           "$routing.unanswered": [
             "/asking"
-          ]
+          ],
+          "$routing.unchosen": []
         },
         "entries": []
       },
@@ -183,13 +184,10 @@
           "alpha"
         ],
         "map": {
-          "large": [
-            "alpha/large-1"
-          ],
+          "large": [],
           "small": [],
-          "default": [
-            "alpha/large-1"
-          ]
+          "default": [],
+          "$routing.unchosen": []
         },
         "entries": [
           "large-1"

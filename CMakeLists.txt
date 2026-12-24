@@ -80,7 +80,9 @@ add_library(forebay_objects OBJECT
     src/gemini_tables.c
     src/index_map.c
     src/ir_check.c
+    src/ir_request.c
     src/json_scan.c
+    src/left_out.c
     src/openai_decode_parts.c
     src/openai_decode_request.c
     src/openai_decode_response.c
@@ -93,6 +95,15 @@ add_library(forebay_objects OBJECT
     src/openai_stream_decoder.c
     src/openai_stream_encoder.c
     src/openai_tables.c
+    src/responses_decode_response.c
+    src/responses_decode_stream.c
+    src/responses_definition.c
+    src/responses_encode_input.c
+    src/responses_encode_request.c
+    src/responses_note.c
+    src/responses_sealed.c
+    src/responses_stream_decoder.c
+    src/responses_tables.c
     src/routing_answers.c
     src/routing_arguments.c
     src/routing_arrival.c
@@ -118,6 +129,7 @@ add_library(forebay_objects OBJECT
     src/routing_step.c
     src/routing_step_answer.c
     src/routing_step_output.c
+    src/routing_next_account.c
     src/routing_step_walk.c
     src/routing_support.c
     src/routing_tiers.c
@@ -168,6 +180,8 @@ weivel_describe(forebay_library
         ANSWERED_BY forebay_anthropic_definition_of
     SERVICE forebay_openai_definition SYMBOL forebay_openai_definition_description
         ANSWERED_BY forebay_openai_definition_of
+    SERVICE forebay_responses_definition SYMBOL forebay_responses_definition_description
+        ANSWERED_BY forebay_responses_definition_of
     SERVICE forebay_gemini_definition SYMBOL forebay_gemini_definition_description
         ANSWERED_BY forebay_gemini_definition_of
     SERVICE forebay_provider_definition SYMBOL forebay_provider_definition_description)

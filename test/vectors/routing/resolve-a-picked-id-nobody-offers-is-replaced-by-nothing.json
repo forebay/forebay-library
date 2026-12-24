@@ -1,0 +1,53 @@
+{
+  "source": "spisor S-246: a model picked by its id is an error once nobody offers it",
+  "function": "resolve",
+  "argument": {
+    "profile": {
+      "defaultContext": 200000,
+      "defaultOutput": 64000,
+      "upstream": "http://127.0.0.1:1",
+      "tierSourceProvider": "ok",
+      "tierOrder": [
+        "opus"
+      ],
+      "tierFallback": [
+        "opus"
+      ],
+      "tierRegex": "^claude-([a-z]+)-\\d",
+      "envPrefix": "ANTHROPIC",
+      "nativeModelPattern": "^claude-"
+    },
+    "map": {
+      "opus": [
+        {
+          "provider": "alpha",
+          "model": "y",
+          "name": "y",
+          "derived": false
+        }
+      ],
+      "default": [
+        {
+          "provider": "alpha",
+          "model": "y",
+          "name": "y",
+          "derived": false
+        }
+      ]
+    },
+    "models": {
+      "alpha": {
+        "models": {
+          "y": {
+            "name": "y"
+          }
+        }
+      }
+    },
+    "requestedModel": "gone-opus"
+  },
+  "result": {
+    "chain": [],
+    "notices": []
+  }
+}

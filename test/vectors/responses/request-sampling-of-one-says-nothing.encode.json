@@ -1,0 +1,43 @@
+{
+  "direction": "encodeRequest",
+  "input": {
+    "model": "m",
+    "stream": true,
+    "messages": [
+      {
+        "role": "user",
+        "content": [
+          {
+            "kind": "text",
+            "text": "hi"
+          }
+        ]
+      }
+    ],
+    "temperature": 1,
+    "topP": 1,
+    "effort": "low"
+  },
+  "output": {
+    "body": {
+      "model": "m",
+      "input": [
+        {
+          "type": "message",
+          "role": "user",
+          "content": [
+            {
+              "type": "input_text",
+              "text": "hi"
+            }
+          ]
+        }
+      ],
+      "store": false,
+      "stream": true,
+      "reasoning": {
+        "effort": "low"
+      }
+    }
+  }
+}

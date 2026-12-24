@@ -29,7 +29,10 @@ extern "C" {
  */
 typedef struct forebay_provider_stream forebay_provider_stream;
 
-/** A request to serve and the client's headers to forward. First shape ends at `header_count`. */
+/**
+ * A request to serve and the client's headers to forward. First shape ends at `header_count`. `account` is the provider's
+ * account to serve it on and no other, one its `accounts` listed; NULL leaves the pick to the provider.
+ */
 typedef struct forebay_provider_handle_argument {
     uint32_t size;
     const forebay_ir_request *request;
@@ -37,6 +40,7 @@ typedef struct forebay_provider_handle_argument {
     size_t header_count;
     /** Drawn at random by the consumer for each call, so two consumers of one provider never collide. */
     uint64_t token;
+    const char *account;
 } forebay_provider_handle_argument;
 
 /** The call to end, by the token its handle argument carried. First shape ends at `token`. */
@@ -58,7 +62,9 @@ typedef enum forebay_provider_handle_kind {
 
 /**
  * A whole `response`, the upstream's `failure`, a `stream` to read with `next`, or the `message` of a thrown call, as
- * `kind` says; the members of the other kinds are NULL. First shape ends at `stream`.
+ * `kind` says; the members of the other kinds are NULL. `account` is the account the request was served on or failed on, NULL when
+ * none was, as when all of them are limited, and for a provider that has no accounts. A provider that names one offers `accounts`.
+ * First shape ends at `stream`.
  */
 typedef struct forebay_provider_handle_answer {
     uint32_t size;
@@ -68,6 +74,7 @@ typedef struct forebay_provider_handle_answer {
     const forebay_ir_failure *failure;
     forebay_provider_stream *stream;
     const char *message;
+    const char *account;
 } forebay_provider_handle_answer;
 
 /** What a stream gave next. Append-only: a published value keeps its number. */
@@ -98,6 +105,20 @@ typedef struct forebay_provider_models_answer {
     forebay_catalog_provider provider;
     void *storage;
 } forebay_provider_models_answer;
+
+/** The accounts that can serve `model`, as the catalog names it. First shape ends at `model`. */
+typedef struct forebay_provider_accounts_argument {
+    uint32_t size;
+    const char *model;
+} forebay_provider_accounts_argument;
+
+/** The accounts in the order the user has them asked, none for a model the provider cannot serve. First shape ends at `storage`. */
+typedef struct forebay_provider_accounts_answer {
+    uint32_t size;
+    const forebay_provider_account *accounts;
+    size_t count;
+    void *storage;
+} forebay_provider_accounts_answer;
 
 /**
  * The provider contract. Every operation answers OK with its answer filled, MALFORMED for an argument or an answer
@@ -134,6 +155,10 @@ typedef struct forebay_provider_definition {
      * rules of this contract never make it REFUSED.
      */
     spisor_status (*cancel)(void *context, const forebay_provider_cancel_argument *argument, spisor_refusal *refusal);
+    /** The accounts a request for a model may be served on, asked once one of them failed. It asks no upstream. */
+    spisor_status (*accounts)(void *context, const forebay_provider_accounts_argument *argument,
+                              forebay_provider_accounts_answer *answer, spisor_refusal *refusal);
+    void (*release_accounts_answer)(void *context, forebay_provider_accounts_answer *answer);
 } forebay_provider_definition;
 
 #ifdef __cplusplus

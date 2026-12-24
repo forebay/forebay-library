@@ -140,11 +140,10 @@ static forebay_catalog_provider *providers_of(const forebay_catalog *catalog, co
     return providers;
 }
 
-static cJSON *derivation_call(const forebay_catalog *catalog, const cJSON *settings, const cJSON *contested,
-                              const forebay_catalog_provider *providers, size_t count) {
+static cJSON *derivation_call(const forebay_catalog *catalog, const cJSON *settings, const forebay_catalog_provider *providers,
+                              size_t count) {
     cJSON *call = cJSON_CreateObject();
     if (call == NULL || !routing_add_json(call, "profile", cJSON_CreateObjectReference(catalog->profile->child)) ||
-        (contested != NULL && !routing_add_json(call, "contested", cJSON_CreateArrayReference(contested->child))) ||
         !routing_add_json(call, "settings", cJSON_CreateObjectReference(settings->child)) ||
         !routing_add_json(call, "models", routing_catalog_json(providers, count))) {
         cJSON_Delete(call);
@@ -223,9 +222,14 @@ static int passes_over(const forebay_catalog *catalog, const catalog_prepared *p
 
 /** Puts the prepared settings aside with a warning; OUT_OF_MEMORY when that runs out. */
 static spisor_status pass_over(const service_reply *reply, catalog_prepared *prepared, cJSON *log) {
+    const char *detail = reply->refusal->detail == NULL ? "" : reply->refusal->detail;
     prepared->declined = prepared->settings;
     prepared->settings = NULL;
-    return routing_catalog_warn(log, PASSED_OVER_WARNING, reply->refusal->detail == NULL ? "" : reply->refusal->detail)
+    cJSON_Delete(prepared->doubt);
+    char *doubt = routing_formatted("%s, so choose the models again", detail);
+    prepared->doubt = doubt == NULL ? NULL : cJSON_CreateString(doubt);
+    spisor_memory_release(doubt);
+    return prepared->doubt != NULL && routing_catalog_warn(log, PASSED_OVER_WARNING, detail)
                ? SPISOR_OK
                : SPISOR_OUT_OF_MEMORY;
 }
@@ -235,9 +239,8 @@ static spisor_status derive_once(const forebay_catalog *catalog, const catalog_r
                                  cJSON *log) {
     size_t count = 0;
     const cJSON *settings = prepared->settings != NULL ? prepared->settings : catalog->settings;
-    const cJSON *contested = prepared->contested != NULL ? prepared->contested : catalog->contested;
     forebay_catalog_provider *providers = providers_of(catalog, round, prepared->kept, &count);
-    cJSON *call = providers == NULL ? NULL : derivation_call(catalog, settings, contested, providers, count);
+    cJSON *call = providers == NULL ? NULL : derivation_call(catalog, settings, providers, count);
     spisor_refusal refusal = SPISOR_INIT(spisor_refusal);
     service_reply reply = {SPISOR_OK, NULL, &refusal};
     spisor_status status = SPISOR_OUT_OF_MEMORY;

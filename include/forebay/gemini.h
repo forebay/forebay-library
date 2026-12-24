@@ -75,14 +75,16 @@ typedef struct forebay_gemini_encode_response_argument {
 
 /**
  * Bytes the service wrote, a body of UTF-8 JSON or a stream's SSE text, `bytes` of `length` with a NUL after them, the
- * provider's until release_body. Every operation that writes bytes answers this, so one release serves them all. First
- * shape ends at `storage`.
+ * provider's until release_body. Every operation that writes bytes answers this, so one release serves them all.
+ * `left_out` is what a request held that the format has no place for, named for a user and joined by commas, NULL for
+ * nothing and for any other bytes. First shape ends at `storage`.
  */
 typedef struct forebay_gemini_body_answer {
     uint32_t size;
     const uint8_t *bytes;
     size_t length;
     void *storage;
+    const char *left_out;
 } forebay_gemini_body_answer;
 
 /**
@@ -169,7 +171,8 @@ typedef struct forebay_gemini_definition {
      * system or its body's had other members (its parts then empty), `tools` when the request has tools or other tool
      * entries, grouped as `$toolsLayout` grouped them when it places exactly the tools and the other entries (each item
      * a record of `other` or of a whole count of `declarations` from 0 to 2^53), else in one entry, `toolConfig`,
-     * `generationConfig` when it holds anything or was empty, thinking that is off as a `thinkingBudget` of 0, then the
+     * `generationConfig` when it holds anything or was empty, an effort as a `thinkingLevel` in place of any
+     * budget, `none` and, without an effort, thinking that is off as a `thinkingBudget` of 0, then the
      * request's own extensions, every member spelled in snake_case when `$snakeCase` is set. A tool result is a
      * `functionResponse` named by its own `$nameRaw`, or with no name for `$nameIsAbsent`; one of another format is
      * named by the tool use of its id in the request, else by its id (all before its `#<ordinal>` for one read from a
@@ -240,7 +243,8 @@ typedef struct forebay_gemini_definition {
      * finish reason and the usage, each count it lacks taken from the message start's usage; and an error's frame is
      * `{"error":...}` of its `message`, `status` and extensions. A message start and stop, a text or thinking block
      * start and stop write nothing. MALFORMED when `encoder` is NULL, for an event the header does not name, and for a
-     * tool's joined input that is not JSON.
+     * tool's joined input that is not JSON, at the message delta of an answer that ended well; in one that was cut off
+     * such a call is left out.
      */
     spisor_status (*stream_encode)(void *context, const forebay_gemini_stream_encode_argument *argument,
                                    forebay_gemini_body_answer *answer, spisor_refusal *refusal);

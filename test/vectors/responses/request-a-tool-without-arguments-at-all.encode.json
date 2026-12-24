@@ -1,0 +1,74 @@
+{
+  "direction": "encodeRequest",
+  "input": {
+    "model": "m",
+    "stream": true,
+    "messages": [
+      {
+        "role": "user",
+        "content": [
+          {
+            "kind": "text",
+            "text": "hi"
+          }
+        ]
+      },
+      {
+        "role": "assistant",
+        "content": [
+          {
+            "kind": "tool_use",
+            "id": "c",
+            "name": "f",
+            "input": null
+          }
+        ]
+      },
+      {
+        "role": "user",
+        "content": [
+          {
+            "kind": "tool_result",
+            "toolUseId": "c",
+            "content": [
+              {
+                "kind": "text",
+                "text": "r"
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "output": {
+    "body": {
+      "model": "m",
+      "input": [
+        {
+          "type": "message",
+          "role": "user",
+          "content": [
+            {
+              "type": "input_text",
+              "text": "hi"
+            }
+          ]
+        },
+        {
+          "type": "function_call",
+          "call_id": "c",
+          "name": "f",
+          "arguments": "{}"
+        },
+        {
+          "type": "function_call_output",
+          "call_id": "c",
+          "output": "r"
+        }
+      ],
+      "store": false,
+      "stream": true
+    }
+  }
+}

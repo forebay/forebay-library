@@ -195,7 +195,8 @@
           "default": [],
           "$routing.unanswered": [
             "/silent"
-          ]
+          ],
+          "$routing.unchosen": []
         },
         "entries": []
       },
@@ -218,13 +219,10 @@
           "alpha"
         ],
         "map": {
-          "large": [
-            "alpha/large-1"
-          ],
+          "large": [],
           "small": [],
-          "default": [
-            "alpha/large-1"
-          ]
+          "default": [],
+          "$routing.unchosen": []
         },
         "entries": [
           "large-1"
@@ -239,13 +237,10 @@
           "alpha"
         ],
         "map": {
-          "large": [
-            "alpha/large-9"
-          ],
+          "large": [],
           "small": [],
-          "default": [
-            "alpha/large-9"
-          ]
+          "default": [],
+          "$routing.unchosen": []
         },
         "entries": [
           "large-9"

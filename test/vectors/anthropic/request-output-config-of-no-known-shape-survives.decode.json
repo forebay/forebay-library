@@ -1,0 +1,51 @@
+{
+  "direction": "decodeRequest",
+  "input": {
+    "model": "m",
+    "max_tokens": 10,
+    "messages": [
+      {
+        "role": "user",
+        "content": [
+          {
+            "type": "text",
+            "text": "hi"
+          }
+        ]
+      }
+    ],
+    "stream": false,
+    "output_config": {
+      "effort": 5,
+      "format": {
+        "type": "grammar",
+        "text": "x"
+      }
+    }
+  },
+  "output": {
+    "model": "m",
+    "maxTokens": 10,
+    "stream": false,
+    "messages": [
+      {
+        "role": "user",
+        "content": [
+          {
+            "kind": "text",
+            "text": "hi"
+          }
+        ]
+      }
+    ],
+    "extensions": {
+      "$anthropic.outputConfigExtra": {
+        "effort": 5,
+        "format": {
+          "type": "grammar",
+          "text": "x"
+        }
+      }
+    }
+  }
+}

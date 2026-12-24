@@ -6,6 +6,7 @@
 #include "forebay/ir.h"
 #include "forebay/openai.h"
 #include "forebay/provider.h"
+#include "forebay/responses.h"
 #include "forebay/routing.h"
 
 /**
@@ -66,6 +67,7 @@ static void print_accounts_layouts(void) {
     FIELD(forebay_accounts_acquire_argument, lane);
     FIELD(forebay_accounts_acquire_argument, strategy);
     FIELD(forebay_accounts_acquire_argument, now);
+    FIELD(forebay_accounts_acquire_argument, id);
     SIZE(forebay_accounts_acquire_argument);
     FIELD(forebay_accounts_acquire_answer, size);
     FIELD(forebay_accounts_acquire_answer, kind);
@@ -237,6 +239,9 @@ static void print_routing_layouts(void) {
     FIELD(forebay_report, has_retry_after);
     FIELD(forebay_report, retry_after_milliseconds);
     FIELD(forebay_report, now);
+    FIELD(forebay_report, account);
+    FIELD(forebay_report, accounts);
+    FIELD(forebay_report, account_count);
     SIZE(forebay_report);
     FIELD(forebay_planned_provider, id);
     FIELD(forebay_planned_provider, is_serving);
@@ -287,6 +292,7 @@ static void print_routing_layouts(void) {
     FIELD(forebay_step_argument, served_by);
     FIELD(forebay_step_argument, session);
     FIELD(forebay_step_argument, own_service);
+    FIELD(forebay_step_argument, pick_model);
     SIZE(forebay_step_argument);
     FIELD(forebay_log_line, level);
     FIELD(forebay_log_line, message);
@@ -321,6 +327,8 @@ static void print_routing_layouts(void) {
     FIELD(forebay_step_answer, most_output);
     FIELD(forebay_step_answer, is_login_refused);
     FIELD(forebay_step_answer, closes_connection);
+    FIELD(forebay_step_answer, account);
+    FIELD(forebay_step_answer, wait_milliseconds);
     SIZE(forebay_step_answer);
     FIELD(forebay_limits_answer, size);
     FIELD(forebay_limits_answer, max_request_bytes);
@@ -360,6 +368,7 @@ static void print_routing_layouts(void) {
     FIELD(forebay_catalog_event_argument, message);
     FIELD(forebay_catalog_event_argument, timer);
     FIELD(forebay_catalog_event_argument, settings);
+    FIELD(forebay_catalog_event_argument, settings_unread);
     SIZE(forebay_catalog_event_argument);
     FIELD(forebay_catalog_event_answer, size);
     FIELD(forebay_catalog_event_answer, wait_round);
@@ -551,6 +560,7 @@ static void print_anthropic_layouts(void) {
     FIELD(forebay_anthropic_body_answer, content_type);
     FIELD(forebay_anthropic_body_answer, headers);
     FIELD(forebay_anthropic_body_answer, header_count);
+    FIELD(forebay_anthropic_body_answer, left_out);
     SIZE(forebay_anthropic_body_answer);
     FIELD(forebay_anthropic_stream_decode_argument, size);
     FIELD(forebay_anthropic_stream_decode_argument, decoder);
@@ -753,6 +763,9 @@ static void print_ir_layouts(void) {
     FIELD(forebay_ir_request, stop_sequence_count);
     FIELD(forebay_ir_request, metadata);
     FIELD(forebay_ir_request, extensions);
+    FIELD(forebay_ir_request, effort);
+    FIELD(forebay_ir_request, output_schema);
+    FIELD(forebay_ir_request, shows_thinking);
     SIZE(forebay_ir_request);
     FIELD(forebay_ir_response, size);
     FIELD(forebay_ir_response, id);
@@ -814,6 +827,7 @@ static void print_openai_layouts(void) {
     FIELD(forebay_openai_body_answer, bytes);
     FIELD(forebay_openai_body_answer, length);
     FIELD(forebay_openai_body_answer, storage);
+    FIELD(forebay_openai_body_answer, left_out);
     SIZE(forebay_openai_body_answer);
     FIELD(forebay_openai_stream_decode_argument, size);
     FIELD(forebay_openai_stream_decode_argument, decoder);
@@ -852,6 +866,56 @@ static void print_openai_layouts(void) {
     SIZE(forebay_openai_definition);
 }
 
+static void print_responses_layouts(void) {
+    FIELD(forebay_responses_encode_request_argument, size);
+    FIELD(forebay_responses_encode_request_argument, request);
+    FIELD(forebay_responses_encode_request_argument, origin);
+    FIELD(forebay_responses_encode_request_argument, refused);
+    FIELD(forebay_responses_encode_request_argument, refused_count);
+    FIELD(forebay_responses_encode_request_argument, takes_sampling);
+    SIZE(forebay_responses_encode_request_argument);
+    FIELD(forebay_responses_body_answer, size);
+    FIELD(forebay_responses_body_answer, bytes);
+    FIELD(forebay_responses_body_answer, length);
+    FIELD(forebay_responses_body_answer, storage);
+    FIELD(forebay_responses_body_answer, left_out);
+    FIELD(forebay_responses_body_answer, last_sealed);
+    SIZE(forebay_responses_body_answer);
+    FIELD(forebay_responses_body_argument, size);
+    FIELD(forebay_responses_body_argument, bytes);
+    FIELD(forebay_responses_body_argument, length);
+    FIELD(forebay_responses_body_argument, origin);
+    SIZE(forebay_responses_body_argument);
+    FIELD(forebay_responses_response_answer, size);
+    FIELD(forebay_responses_response_answer, response);
+    FIELD(forebay_responses_response_answer, storage);
+    SIZE(forebay_responses_response_answer);
+    FIELD(forebay_responses_stream_decode_argument, size);
+    FIELD(forebay_responses_stream_decode_argument, decoder);
+    FIELD(forebay_responses_stream_decode_argument, bytes);
+    FIELD(forebay_responses_stream_decode_argument, length);
+    FIELD(forebay_responses_stream_decode_argument, origin);
+    SIZE(forebay_responses_stream_decode_argument);
+    FIELD(forebay_responses_events_answer, size);
+    FIELD(forebay_responses_events_answer, events);
+    FIELD(forebay_responses_events_answer, event_count);
+    FIELD(forebay_responses_events_answer, storage);
+    SIZE(forebay_responses_events_answer);
+    FIELD(forebay_responses_definition, size);
+    FIELD(forebay_responses_definition, context);
+    FIELD(forebay_responses_definition, encode_request);
+    FIELD(forebay_responses_definition, decode_response);
+    FIELD(forebay_responses_definition, stream_decoder_open);
+    FIELD(forebay_responses_definition, stream_decode);
+    FIELD(forebay_responses_definition, stream_decode_finish);
+    FIELD(forebay_responses_definition, release_body);
+    FIELD(forebay_responses_definition, release_response);
+    FIELD(forebay_responses_definition, release_events);
+    FIELD(forebay_responses_definition, release_stream_decoder);
+    FIELD(forebay_responses_definition, release_refusal);
+    SIZE(forebay_responses_definition);
+}
+
 static void print_gemini_layouts(void) {
     FIELD(forebay_gemini_body_argument, size);
     FIELD(forebay_gemini_body_argument, bytes);
@@ -875,6 +939,7 @@ static void print_gemini_layouts(void) {
     FIELD(forebay_gemini_body_answer, bytes);
     FIELD(forebay_gemini_body_answer, length);
     FIELD(forebay_gemini_body_answer, storage);
+    FIELD(forebay_gemini_body_answer, left_out);
     SIZE(forebay_gemini_body_answer);
     FIELD(forebay_gemini_stream_decode_argument, size);
     FIELD(forebay_gemini_stream_decode_argument, decoder);
@@ -919,6 +984,7 @@ static void print_provider_layouts(void) {
     FIELD(forebay_provider_handle_argument, headers);
     FIELD(forebay_provider_handle_argument, header_count);
     FIELD(forebay_provider_handle_argument, token);
+    FIELD(forebay_provider_handle_argument, account);
     SIZE(forebay_provider_handle_argument);
     FIELD(forebay_provider_cancel_argument, size);
     FIELD(forebay_provider_cancel_argument, token);
@@ -929,6 +995,7 @@ static void print_provider_layouts(void) {
     FIELD(forebay_provider_handle_answer, failure);
     FIELD(forebay_provider_handle_answer, stream);
     FIELD(forebay_provider_handle_answer, message);
+    FIELD(forebay_provider_handle_answer, account);
     SIZE(forebay_provider_handle_answer);
     FIELD(forebay_provider_next_answer, size);
     FIELD(forebay_provider_next_answer, kind);
@@ -949,7 +1016,23 @@ static void print_provider_layouts(void) {
     FIELD(forebay_provider_definition, release_handle_answer);
     FIELD(forebay_provider_definition, release_refusal);
     FIELD(forebay_provider_definition, cancel);
+    FIELD(forebay_provider_definition, accounts);
+    FIELD(forebay_provider_definition, release_accounts_answer);
     SIZE(forebay_provider_definition);
+    FIELD(forebay_provider_accounts_argument, size);
+    FIELD(forebay_provider_accounts_argument, model);
+    SIZE(forebay_provider_accounts_argument);
+    FIELD(forebay_provider_accounts_answer, size);
+    FIELD(forebay_provider_accounts_answer, accounts);
+    FIELD(forebay_provider_accounts_answer, count);
+    FIELD(forebay_provider_accounts_answer, storage);
+    SIZE(forebay_provider_accounts_answer);
+    FIELD(forebay_provider_account, id);
+    FIELD(forebay_provider_account, kind);
+    FIELD(forebay_provider_account, available);
+    FIELD(forebay_provider_account, knows_available_at);
+    FIELD(forebay_provider_account, available_at);
+    SIZE(forebay_provider_account);
 }
 
 int main(void) {
@@ -958,6 +1041,7 @@ int main(void) {
     print_ir_layouts();
     print_anthropic_layouts();
     print_openai_layouts();
+    print_responses_layouts();
     print_gemini_layouts();
     print_provider_layouts();
     return 0;

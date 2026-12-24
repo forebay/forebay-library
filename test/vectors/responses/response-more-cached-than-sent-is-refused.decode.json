@@ -1,0 +1,23 @@
+{
+  "direction": "decodeResponse",
+  "input": {
+    "id": "resp_1",
+    "object": "response",
+    "model": "m",
+    "status": "completed",
+    "output": [],
+    "usage": {
+      "input_tokens": 10,
+      "input_tokens_details": {
+        "cached_tokens": 6,
+        "cache_write_tokens": 5
+      },
+      "output_tokens": 1,
+      "output_tokens_details": {
+        "reasoning_tokens": 0
+      },
+      "total_tokens": 11
+    }
+  },
+  "refused": true
+}

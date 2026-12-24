@@ -1,0 +1,77 @@
+{
+  "source": "spisor S-246: a provider that offers several endpoints lists another vendor's model whose id holds the slot's name",
+  "function": "modelMap",
+  "argument": {
+    "profile": {
+      "defaultContext": 200000,
+      "defaultOutput": 64000,
+      "upstream": "http://127.0.0.1:1",
+      "tierSourceProvider": "antigravity",
+      "tierOrder": [
+        "opus",
+        "sonnet",
+        "haiku",
+        "fable"
+      ],
+      "tierFallback": [
+        "opus",
+        "sonnet",
+        "haiku",
+        "fable"
+      ],
+      "tierRegex": "^claude-([a-z]+)-\\d",
+      "envPrefix": "ANTHROPIC",
+      "nativeModelPattern": null
+    },
+    "settings": {
+      "routing": {
+        "modelMap": {
+          "opus": [
+            {
+              "provider": "endpoints",
+              "model": "work/opus"
+            }
+          ]
+        }
+      }
+    },
+    "models": {
+      "endpoints": {
+        "models": {
+          "home/my-opus": {
+            "name": "My Opus"
+          },
+          "home/my-haiku": {
+            "name": "My Haiku"
+          }
+        }
+      }
+    }
+  },
+  "result": {
+    "map": {
+      "opus": [
+        {
+          "provider": "endpoints",
+          "model": "work/opus",
+          "name": "work/opus",
+          "derived": false
+        }
+      ],
+      "sonnet": [],
+      "haiku": [],
+      "fable": [],
+      "default": [
+        {
+          "provider": "endpoints",
+          "model": "work/opus",
+          "name": "work/opus",
+          "derived": true
+        }
+      ]
+    },
+    "healed": [
+      "default"
+    ]
+  }
+}

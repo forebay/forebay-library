@@ -222,10 +222,12 @@
         ],
         "map": {
           "sonnet": [
-            "alpha/fast"
+            "alpha/fast",
+            "alpha/big"
           ],
           "default": [
-            "alpha/fast"
+            "alpha/fast",
+            "alpha/big"
           ],
           "$routing.ahead": []
         },
@@ -292,10 +294,12 @@
         ],
         "map": {
           "sonnet": [
-            "alpha/fast"
+            "alpha/fast",
+            "alpha/never"
           ],
           "default": [
-            "alpha/fast"
+            "alpha/fast",
+            "alpha/never"
           ],
           "$routing.ahead": []
         },
@@ -324,10 +328,12 @@
         ],
         "map": {
           "sonnet": [
-            "alpha/fast"
+            "alpha/fast",
+            "alpha/never"
           ],
           "default": [
-            "alpha/fast"
+            "alpha/fast",
+            "alpha/never"
           ]
         },
         "entries": [

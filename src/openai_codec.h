@@ -44,11 +44,11 @@ openai_content_shape openai_decode_content(wire_reader *reader, const cJSON *con
 
 /**
  * The blocks of an assistant message: its `reasoning_content` as a thinking block, then its content, then its
- * `tool_calls` as tool use blocks.
+ * `tool_calls` as tool use blocks, less those that are not whole when `is_cut` says the answer was cut off.
  *
  * @return the content's shape.
  */
-openai_content_shape openai_decode_message_blocks(body_reading *reading, const cJSON *message,
+openai_content_shape openai_decode_message_blocks(body_reading *reading, const cJSON *message, int is_cut,
                                                   const forebay_ir_block **blocks, size_t *count);
 
 /**
@@ -64,6 +64,9 @@ cJSON *openai_encode_usage(wire_writer *writer, const forebay_ir_usage *usage);
 
 /** The IR stop reason of a wire finish reason, static text. */
 const char *openai_stop_reason_to_ir(const char *finish_reason);
+
+/** Whether an answer that finished for that reason may end in the middle of what the model wrote. */
+int openai_is_cut_for(const char *finish_reason);
 
 /** The wire finish reason of an IR stop reason, static text. */
 const char *openai_stop_reason_to_wire(const char *stop_reason);

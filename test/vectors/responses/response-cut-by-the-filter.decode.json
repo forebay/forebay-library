@@ -1,0 +1,19 @@
+{
+  "direction": "decodeResponse",
+  "input": {
+    "id": "resp_1",
+    "object": "response",
+    "model": "m",
+    "status": "incomplete",
+    "output": [],
+    "incomplete_details": {
+      "reason": "content_filter"
+    }
+  },
+  "output": {
+    "id": "resp_1",
+    "model": "m",
+    "stopReason": "refusal",
+    "content": []
+  }
+}

@@ -23,7 +23,18 @@
       "envPrefix": "ANTHROPIC",
       "nativeModelPattern": null
     },
-    "settings": {"routing": {}},
+    "settings": {
+      "routing": {
+        "modelMap": {
+          "haiku": [
+            {
+              "provider": "antigravity",
+              "model": "m-haiku"
+            }
+          ]
+        }
+      }
+    },
     "models": {
       "antigravity": {
         "models": {
@@ -43,7 +54,7 @@
           "provider": "antigravity",
           "model": "m-haiku",
           "name": "Haiku",
-          "derived": true
+          "derived": false
         }
       ],
       "fable": [],
@@ -57,7 +68,6 @@
       ]
     },
     "healed": [
-      "haiku",
       "default"
     ]
   }

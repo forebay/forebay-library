@@ -42,6 +42,7 @@ static int copy_tool(const gemini_open_tool *tool, gemini_open_tool *copy) {
 int gemini_encode_state_copy(const gemini_encode_state *state, gemini_encode_state *copy) {
     memset(copy, 0, sizeof *copy);
     copy->start_usage = state->start_usage;
+    copy->has_unreadable_call = state->has_unreadable_call;
     int copied = copy_text(state->id, &copy->id) && copy_text(state->model, &copy->model);
     if (copied && state->tool_count > 0) {
         copy->tools = spisor_memory_allocate_zeroed(state->tool_count, sizeof *copy->tools);
@@ -260,18 +261,14 @@ static cJSON *function_call_part(wire_writer *writer, const gemini_open_tool *to
     return part;
 }
 
-/** The function call part of the tool use whose block stops, which closes it. */
-static spisor_status close_tool(gemini_encode_feed *feed, wire_writer *writer, gemini_open_tool *tool,
-                                ir_problem *problem) {
+/** The function call part of the tool use whose block stops, which closes it; none for arguments that are no JSON. */
+static spisor_status close_tool(gemini_encode_feed *feed, wire_writer *writer, gemini_open_tool *tool) {
     int unreadable = 0;
     cJSON *args = joined_args(tool, &unreadable);
-    if (unreadable) {
-        problem->member = "the tool input deltas of a tool use";
-        problem->rule = "JSON once joined";
-        return SPISOR_MALFORMED;
-    }
-    spisor_status status = append_part(feed, writer, function_call_part(writer, tool, args));
     gemini_encode_state *state = &feed->state;
+    state->has_unreadable_call |= unreadable ? 1u : 0u;
+    spisor_status status =
+        unreadable ? SPISOR_OK : append_part(feed, writer, function_call_part(writer, tool, args));
     release_tool(tool);
     *tool = state->tools[--state->tool_count];
     return status;
@@ -286,10 +283,9 @@ static spisor_status add_tool_input(gemini_encode_feed *feed, const forebay_ir_e
                                                                                              : SPISOR_OUT_OF_MEMORY;
 }
 
-static spisor_status encode_block_stop(gemini_encode_feed *feed, wire_writer *writer, const forebay_ir_event *event,
-                                       ir_problem *problem) {
+static spisor_status encode_block_stop(gemini_encode_feed *feed, wire_writer *writer, const forebay_ir_event *event) {
     gemini_open_tool *tool = tool_of(&feed->state, event->index);
-    return tool == NULL ? SPISOR_OK : close_tool(feed, writer, tool, problem);
+    return tool == NULL ? SPISOR_OK : close_tool(feed, writer, tool);
 }
 
 static spisor_status encode_block_start(gemini_encode_feed *feed, wire_writer *writer,
@@ -303,8 +299,19 @@ static spisor_status encode_block_start(gemini_encode_feed *feed, wire_writer *w
     return SPISOR_OK;
 }
 
-static spisor_status encode_message_delta(gemini_encode_feed *feed, wire_writer *writer,
-                                          const forebay_ir_event *event) {
+/** Whether an answer of that stop reason ended where the model meant it to. */
+static int ended_well(const char *stop_reason) {
+    return stop_reason == NULL || strcmp(stop_reason, "tool_use") == 0 || strcmp(stop_reason, "end_turn") == 0;
+}
+
+/** @implNote Only here is it known whether a call that is no JSON was cut off, and so rightly left out. */
+static spisor_status encode_message_delta(gemini_encode_feed *feed, wire_writer *writer, const forebay_ir_event *event,
+                                          ir_problem *problem) {
+    if (feed->state.has_unreadable_call && ended_well(event->stop_reason)) {
+        problem->member = "the tool input deltas of a tool use";
+        problem->rule = "JSON once joined";
+        return SPISOR_MALFORMED;
+    }
     const spisor_value *recorded = wire_extension_of(event->extensions, GEMINI_EXTENSION_FINISH_REASON_RAW);
     const char *mapped = gemini_stop_reason_to_wire(event->stop_reason);
     cJSON *chunk = chunk_of(writer, feed, wire_new_array(writer),
@@ -361,10 +368,10 @@ spisor_status gemini_encode_event(gemini_encode_feed *feed, const forebay_ir_eve
         status = add_tool_input(feed, event);
         break;
     case FOREBAY_IR_EVENT_CONTENT_BLOCK_STOP:
-        status = encode_block_stop(feed, &writer, event, problem);
+        status = encode_block_stop(feed, &writer, event);
         break;
     case FOREBAY_IR_EVENT_MESSAGE_DELTA:
-        status = encode_message_delta(feed, &writer, event);
+        status = encode_message_delta(feed, &writer, event, problem);
         break;
     case FOREBAY_IR_EVENT_ERROR:
         status = encode_error(feed, &writer, event);

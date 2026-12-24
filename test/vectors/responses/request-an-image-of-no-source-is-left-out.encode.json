@@ -1,0 +1,46 @@
+{
+  "direction": "encodeRequest",
+  "input": {
+    "model": "m",
+    "stream": true,
+    "messages": [
+      {
+        "role": "user",
+        "content": [
+          {
+            "kind": "text",
+            "text": "hi"
+          },
+          {
+            "kind": "image",
+            "mediaType": ""
+          }
+        ]
+      }
+    ]
+  },
+  "output": {
+    "body": {
+      "model": "m",
+      "input": [
+        {
+          "type": "message",
+          "role": "user",
+          "content": [
+            {
+              "type": "input_text",
+              "text": "hi"
+            },
+            {
+              "type": "input_text",
+              "text": "[Something of type image stood here. It was left out, since it cannot be sent to this model.]"
+            }
+          ]
+        }
+      ],
+      "store": false,
+      "stream": true
+    },
+    "leftOut": "an image that is neither in the request nor at an address"
+  }
+}

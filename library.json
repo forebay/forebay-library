@@ -1,6 +1,6 @@
 {
   "importName": "forebay-library",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "services": [
     {
       "id": "routing",
@@ -42,6 +42,17 @@
         {
           "name": "definition",
           "symbol": "forebay_openai_definition_of",
+          "kind": "definition"
+        }
+      ]
+    },
+    {
+      "id": "responses",
+      "description": "forebay_responses_definition_description",
+      "functions": [
+        {
+          "name": "definition",
+          "symbol": "forebay_responses_definition_of",
           "kind": "definition"
         }
       ]

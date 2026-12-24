@@ -12,6 +12,9 @@
 /** Whether the plan is known and holds no provider of this session, those enabled for the next one left out. */
 int routing_plan_is_empty(const cJSON *plan);
 
+/** Whether the plan is known to hold no provider at all, none enabled for the next session either. */
+int routing_plan_names_nobody(const cJSON *plan);
+
 /** Whether one of its providers may still come; one that serves counts as such until the session `saw_any` provider. */
 int routing_plan_awaits(const cJSON *plan, int saw_any);
 
@@ -20,6 +23,9 @@ int routing_plan_awaits(const cJSON *plan, int saw_any);
 
 /** What a changed model map needs, which a session reads again at every request. */
 #define ROUTING_SEND_AGAIN "send the prompt again"
+
+/** Whether the user switched off one of the providers named, an array of texts. */
+int routing_plan_switched_off(const cJSON *plan, const cJSON *names);
 
 /** Whether one of the providers named, an array of texts, is in the plan. */
 int routing_plan_holds(const cJSON *plan, const cJSON *names);

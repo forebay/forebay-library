@@ -42,7 +42,7 @@ const running = ["alpha", "beta"];
 /** A request for a model the "large" slot serves, alpha first and beta after it. */
 const firstStep = {
   providers: running,
-  profile: {},
+  profile: { native_model_pattern: "^acme-" },
   slots: [
     {
       slot: "large",
@@ -51,6 +51,10 @@ const firstStep = {
         { provider: "beta", model: "beta-large", name: "Beta Large", derived: 0 },
       ],
     },
+  ],
+  catalog: [
+    { provider: "alpha", models: [{ id: "alpha-large" }] },
+    { provider: "beta", models: [{ id: "beta-large" }] },
   ],
   model: requested,
   interface_command: "host-cli ui",

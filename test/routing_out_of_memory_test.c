@@ -239,7 +239,8 @@ static void a_refused_timer_reported_again_does_what_it_would_have(void) {
 static const forebay_assignment chain[] = {{"alpha", "alpha-large", "Alpha Large", 0},
                                            {"beta", "beta-large", "Beta Large", 0}};
 static const forebay_slot slots[] = {{"large", chain, 2}};
-static const forebay_slot default_slots[] = {{"default", chain, 2}};
+static const forebay_assignment copied[] = {{"alpha", "alpha-large", "Alpha Large", 1}};
+static const forebay_slot default_slots[] = {{"default", copied, 1}};
 static const forebay_assignment gone[] = {{"gamma", "acme-large-1", NULL, 0}};
 static const forebay_slot gone_slots[] = {{"$routing.gone", gone, 1}};
 static const forebay_slot unanswered_slots[] = {{"large", chain, 2}, {"$routing.unanswered", NULL, 0}};
@@ -248,8 +249,12 @@ static const forebay_slot silent_slots[] = {{"large", chain, 2}, {"$routing.unan
 static const forebay_slot unreadable_slots[] = {{"$routing.unreadable", gone, 1}};
 static const char *const running[] = {"alpha", "beta"};
 static const forebay_catalog_model alpha_models[] = {{"alpha-large", "Alpha Large", 0, 0, 1, 8192}};
-static const forebay_catalog_provider catalog[] = {{"alpha", alpha_models, 1, 0, NULL, 0, NULL}};
-static const forebay_routing_profile profile = {sizeof(forebay_routing_profile), NULL, NULL, 0, NULL, 0, NULL, NULL,
+static const forebay_catalog_model beta_models[] = {{"beta-large", "Beta Large", 0, 0, 0, 0}};
+static const forebay_catalog_provider catalog[] = {{"alpha", alpha_models, 1, 0, NULL, 0, NULL},
+                                                   {"beta", beta_models, 1, 0, NULL, 0, NULL}};
+static const forebay_catalog_provider others[] = {{"alpha", beta_models, 1, 0, NULL, 0, NULL},
+                                                  {"beta", alpha_models, 1, 0, NULL, 0, NULL}};
+static const forebay_routing_profile profile = {sizeof(forebay_routing_profile), NULL, NULL, 0, NULL, 0, NULL, "^acme-",
                                                 NULL, 0, 0};
 
 static const forebay_planned_provider planned[] = {{"far", 0, 1, 0, 0, "it is starting"},
@@ -270,7 +275,7 @@ static forebay_step_argument first_step(void) {
     argument.slots = slots;
     argument.slot_count = 1;
     argument.catalog = catalog;
-    argument.catalog_count = 1;
+    argument.catalog_count = 2;
     argument.model = "acme-large-1";
     argument.interface_command = "host-cli ui";
     argument.settings_file = "/home/settings.json";
@@ -337,6 +342,21 @@ static void every_failure_of_a_report(const forebay_walk *walk, uint32_t kind, c
     every_failure_of_step(&later, whole_kind, name, mode);
 }
 
+/** The call made once a short limit was waited out. */
+static void every_failure_after_a_wait(const forebay_step_argument *limited, allocation_failure_mode mode) {
+    const forebay_routing_definition *routing = routing_definition();
+    const forebay_report waited = report_of(FOREBAY_REPORT_WAITED, NULL);
+    forebay_step_answer answer = SPISOR_INIT(forebay_step_answer);
+    if (routing->step(NULL, limited, &answer, NULL) != SPISOR_OK || answer.walk == NULL) {
+        support_fail("a wait", "the step answered no walk to go on with");
+        return;
+    }
+    const forebay_step_argument later = later_step(answer.walk, &waited);
+    every_failure_of_step(&later, FOREBAY_STEP_CALL_PROVIDER, "later step, waited", mode);
+    routing->release_walk(NULL, answer.walk);
+    routing->release_step_answer(NULL, &answer);
+}
+
 static void every_failure_of_a_waiting_failure(const forebay_walk *walk, allocation_failure_mode mode) {
     static const forebay_pair headers[] = {{"Retry-After", "30"}, {"x-trace", "t"}};
     forebay_report report = report_of(FOREBAY_REPORT_FAILURE, NULL);
@@ -349,6 +369,12 @@ static void every_failure_of_a_waiting_failure(const forebay_walk *walk, allocat
     every_failure_of_step(&later, FOREBAY_STEP_REPLY, "later step, a failure naming its wait", mode);
     report.status = 401;
     every_failure_of_step(&later, FOREBAY_STEP_CALL_PROVIDER, "later step, a refused key", mode);
+    report.status = 429;
+    report.retry_after_milliseconds = 30000;
+    every_failure_of_step(&later, FOREBAY_STEP_CALL_PROVIDER, "later step, a limit", mode);
+    report.retry_after_milliseconds = 1500;
+    every_failure_of_step(&later, FOREBAY_STEP_WAIT, "later step, a short limit", mode);
+    every_failure_after_a_wait(&later, mode);
     report.status = 403;
     report.message = "{\"error\":{\"message\":\"not in your region\"}}";
     later.provider_count = 1;
@@ -362,18 +388,22 @@ static void every_failure_of_a_waiting_failure(const forebay_walk *walk, allocat
  */
 static void every_failure_of_the_noticed_steps(const forebay_walk *walk, allocation_failure_mode mode) {
     const forebay_routing_definition *routing = routing_definition();
-    forebay_step_argument switched = first_step();
+    forebay_step_argument picked = first_step();
     forebay_report thrown = report_of(FOREBAY_REPORT_THROWN, "boom");
     forebay_step_argument after_throw = later_step(walk, &thrown);
     forebay_step_answer answer = SPISOR_INIT(forebay_step_answer);
     spisor_refusal refusal = SPISOR_INIT(spisor_refusal);
-    forebay_step_argument switched_onto_default = first_step();
-    switched.model = "mystery-1";
-    switched_onto_default.model = "mystery-1";
-    switched_onto_default.slots = default_slots;
-    every_failure_of_step(&switched, FOREBAY_STEP_REFRESH_MODELS, "first step switching the model", mode);
-    every_failure_of_step(&switched_onto_default, FOREBAY_STEP_CALL_PROVIDER,
-                          "first step switching the model onto a default it calls", mode);
+    forebay_step_argument unset = first_step();
+    picked.model = "mystery-1";
+    unset.model = "acme-small-1";
+    unset.slots = default_slots;
+    every_failure_of_step(&picked, FOREBAY_STEP_REFRESH_MODELS, "first step, a picked model nobody offers", mode);
+    picked.refreshed = 1;
+    picked.pick_model = "/pick";
+    every_failure_of_step(&picked, FOREBAY_STEP_REPLY, "first step, a picked model that is gone", mode);
+    picked.model = "beta-large";
+    every_failure_of_step(&picked, FOREBAY_STEP_CALL_PROVIDER, "first step, a picked model behind another", mode);
+    every_failure_of_step(&unset, FOREBAY_STEP_CALL_PROVIDER, "first step, a name nobody chose a model for", mode);
     if (routing->step(NULL, &after_throw, &answer, &refusal) != SPISOR_OK || answer.walk == NULL) {
         support_fail("noticed steps", "the step after a throw answered no walk");
         return;
@@ -384,6 +414,40 @@ static void every_failure_of_the_noticed_steps(const forebay_walk *walk, allocat
                               "later step, a rate limit with no entry left", mode);
     routing->release_walk(NULL, answer.walk);
     routing->release_step_answer(NULL, &answer);
+}
+
+/** The walk a step has to answer, NULL once it did not. */
+static forebay_walk *walk_after(const forebay_step_argument *argument, const char *label) {
+    forebay_step_answer answer = SPISOR_INIT(forebay_step_answer);
+    if (routing_definition()->step(NULL, argument, &answer, NULL) != SPISOR_OK || answer.walk == NULL) {
+        support_fail(label, "the step answered no walk");
+    }
+    forebay_walk *walk = answer.walk;
+    routing_definition()->release_step_answer(NULL, &answer);
+    return walk;
+}
+
+/** A limited account: its provider asked for the others, the next one called, that one serving and that one limited too. */
+static void every_failure_of_the_next_account(const forebay_walk *walk, allocation_failure_mode mode) {
+    static const forebay_provider_account listed[] = {
+        {"1", NULL, 0, 1, 61000}, {"2", NULL, 0, 1, 21000}, {"3", "acme.api-key", 1, 0, 0}};
+    forebay_report limited = report_of(FOREBAY_REPORT_FAILURE, NULL);
+    forebay_report accounts = report_of(FOREBAY_REPORT_ACCOUNTS, NULL);
+    limited.account = "1";
+    accounts.accounts = listed;
+    accounts.account_count = 3;
+    forebay_step_argument after_limit = later_step(walk, &limited);
+    every_failure_of_step(&after_limit, FOREBAY_STEP_LIST_ACCOUNTS, "later step, a limited account", mode);
+    forebay_walk *listing = walk_after(&after_limit, "a limited account");
+    forebay_step_argument after_list = later_step(listing, &accounts);
+    every_failure_of_step(&after_list, FOREBAY_STEP_CALL_PROVIDER, "later step, the next account", mode);
+    forebay_walk *moved = walk_after(&after_list, "the next account");
+    every_failure_of_a_report(moved, FOREBAY_REPORT_STREAMED, NULL, FOREBAY_STEP_DONE, "later step, an account serving", mode);
+    limited.account = "3";
+    forebay_step_argument after_last = later_step(moved, &limited);
+    every_failure_of_step(&after_last, FOREBAY_STEP_CALL_PROVIDER, "later step, no account left", mode);
+    routing_definition()->release_walk(NULL, moved);
+    routing_definition()->release_walk(NULL, listing);
 }
 
 /** With no provider running: a model mapped to two, one of a provider that left, one nobody lists, and a bare session. */
@@ -432,6 +496,10 @@ static void every_failure_of_the_unrouted_steps(allocation_failure_mode mode) {
     batch.operation = FOREBAY_OPERATION_OTHER_PROMPT;
     forebay_step_argument listed = first_step();
     listed.operation = FOREBAY_OPERATION_ANSWERED_HERE;
+    forebay_step_argument vanished = first_step();
+    vanished.catalog = others;
+    vanished.refreshed = 1;
+    every_failure_of_step(&vanished, FOREBAY_STEP_REPLY, "first step, chosen models that are gone", mode);
     every_failure_of_step(&unanswered, FOREBAY_STEP_REPLY, "first step, providers that have not answered", mode);
     every_failure_of_step(&silent, FOREBAY_STEP_REPLY, "first step, a provider past its wait", mode);
     every_failure_of_step(&listed, FOREBAY_STEP_ANSWER_HERE, "first step, what the proxy answers itself", mode);
@@ -498,6 +566,7 @@ static void every_failure_of_the_own_login(allocation_failure_mode mode) {
     asked.operation = FOREBAY_OPERATION_OTHER_PROMPT;
     every_failure_of_step(&asked, FOREBAY_STEP_PASS_THROUGH, "first step, a batch for the own login", mode);
     asked.operation = FOREBAY_OPERATION_ANSWERED_HERE;
+    own.has_body = 0;
     every_failure_of_step(&asked, FOREBAY_STEP_PASS_THROUGH, "first step, a lookup for the own login", mode);
     asked.operation = FOREBAY_OPERATION_MESSAGE;
     asked.slots = own_only_slots;
@@ -544,6 +613,9 @@ static void every_failure_after_the_map_changed(const forebay_walk *walk, alloca
     every_failure_of_step(&resumed, FOREBAY_STEP_CALL_PROVIDER, "a walk gone on with, another target", mode);
     resumed.slots = own_only_slots;
     every_failure_of_step(&resumed, FOREBAY_STEP_REPLY, "a walk gone on with, nobody left", mode);
+    resumed.slots = slots;
+    resumed.catalog = others;
+    every_failure_of_step(&resumed, FOREBAY_STEP_REPLY, "a walk gone on with, every target gone", mode);
     routing->release_walk(NULL, answer.walk);
     routing->release_step_answer(NULL, &answer);
 }
@@ -572,6 +644,7 @@ static void every_failure_of_the_steps(allocation_failure_mode mode) {
     every_failure_of_a_report(answer.walk, FOREBAY_REPORT_STREAM_FAILED, NULL, FOREBAY_STEP_END_STREAM,
                               "later step, a failed stream with no message", mode);
     every_failure_of_a_waiting_failure(answer.walk, mode);
+    every_failure_of_the_next_account(answer.walk, mode);
     every_failure_of_the_noticed_steps(answer.walk, mode);
     every_failure_after_the_map_changed(answer.walk, mode);
     routing->release_walk(NULL, answer.walk);

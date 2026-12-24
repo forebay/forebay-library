@@ -2,14 +2,17 @@
 
 #include <string.h>
 
-#define NOTICE_SWITCHED "model_switched"
+#include "ascii_case.h"
+
 #define NOTICE_HEALED "healed"
 
 typedef struct resolution {
     const cJSON *chain;
     cJSON *owned_chain;
-    int switched;
     int healed;
+    /** Whether a model no slot holds answers itself. */
+    int is_offered;
+    int is_picked;
 } resolution;
 
 /** The map with every chain as a list, without the slots routing keeps for itself, which serve nothing. */
@@ -27,27 +30,6 @@ static cJSON *normalized_map(const cJSON *map) {
         }
     }
     return normalized;
-}
-
-/**
- * The first chain that holds the model `requested`; not one of the own login for a name that login answers itself, which a
- * provider's model of the same name would else lead to it.
- */
-static const cJSON *chain_serving_model(const cJSON *map, const char *requested, int is_native) {
-    const cJSON *chain = NULL;
-    cJSON_ArrayForEach(chain, map) {
-        const cJSON *assignment = NULL;
-        if (is_native && routing_holds_own_login(chain)) {
-            continue;
-        }
-        cJSON_ArrayForEach(assignment, chain) {
-            const char *model = cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(assignment, "model"));
-            if (model != NULL && strcmp(model, requested) == 0) {
-                return chain;
-            }
-        }
-    }
-    return NULL;
 }
 
 static int primary_is_derived(const cJSON *chain) {
@@ -110,51 +92,93 @@ static int matches_native(const routing_pattern *native, const char *requested) 
     return native != NULL && routing_pattern_find(native, requested, NULL, NULL);
 }
 
-static const cJSON *slot_chain_or_default(const cJSON *map, const char *slot) {
-    const cJSON *chain = cJSON_GetObjectItemCaseSensitive(map, slot);
-    if (cJSON_GetArraySize(chain) > 0) {
-        return chain;
+static int names_a_slot(const cJSON *map, const char *requested) {
+    const cJSON *chain = NULL;
+    cJSON_ArrayForEach(chain, map) {
+        if (ascii_equals_ignoring_case(chain->string, requested)) {
+            return 1;
+        }
     }
-    return cJSON_GetObjectItemCaseSensitive(map, ROUTING_DEFAULT_SLOT);
+    return 0;
 }
 
-/** The chain already serving the exact id, unless it is routing's own and the user filled a slot for the id. */
-static const cJSON *chain_for_exact_id(const cJSON *map, const char *requested, int is_native) {
-    const cJSON *serving = requested[0] == '\0' ? NULL : chain_serving_model(map, requested, is_native);
-    const cJSON *slot = cJSON_GetObjectItemCaseSensitive(map, slot_for_model(map, requested));
-    int is_overruled = primary_is_derived(serving) && strcmp(slot_for_model(map, requested), ROUTING_DEFAULT_SLOT) != 0 &&
-                       routing_is_mapped(slot);
-    return is_overruled ? slot : serving;
+static int names_a_tier(const cJSON *tiers, const char *requested) {
+    const cJSON *tier = NULL;
+    cJSON_ArrayForEach(tier, tiers) {
+        if (cJSON_IsString(tier) && ascii_equals_ignoring_case(tier->valuestring, requested)) {
+            return 1;
+        }
+    }
+    return 0;
 }
 
 /**
- * The four steps in order: a chain already serving the exact model id; the closest slot whose name
- * the id contains; a model a provider offers, served as itself; the default chain.
+ * Whether the user picked the model by its id, as they do where the models are listed.
  *
- * @implNote Reaching the default slot for a model nobody offers is announced as a switch unless
- * the profile says the id is the application's own.
+ * @implNote The application asks by its own names without the user having picked one, and a window by those of the slots it is
+ * handed, which are tiers the map need not hold any more. A provider may list a model under such a name too, which then keeps
+ * the application's meaning.
  */
-static int resolve_chain(const cJSON *map, const cJSON *catalog, const char *requested,
-                         int is_native, const routing_pattern *native, resolution *resolved) {
-    resolved->chain = chain_for_exact_id(map, requested, is_native);
-    resolved->owned_chain = NULL;
-    resolved->switched = 0;
-    resolved->healed = 0;
-    if (resolved->chain == NULL) {
-        const char *slot = slot_for_model(map, requested);
-        if (strcmp(slot, ROUTING_DEFAULT_SLOT) == 0 && requested[0] != '\0') {
-            const cJSON *offered = catalog_entry_for(catalog, requested);
-            if (offered != NULL) {
-                resolved->owned_chain = single_chain(offered);
-                resolved->chain = resolved->owned_chain;
-                return resolved->owned_chain != NULL;
-            }
-            if (!matches_native(native, requested)) {
-                resolved->switched = 1;
-            }
+static int is_picked(const routing_resolver *resolver, const char *requested) {
+    return requested[0] != '\0' && !matches_native(resolver->native, requested) && !names_a_slot(resolver->map, requested) &&
+           !names_a_tier(resolver->tier_order, requested) && !names_a_tier(resolver->tier_fallback, requested);
+}
+
+/** Copies the chain from its model `picked` on into `taken`, nothing of one that does not hold it; 0 when memory runs out. */
+static int take_from_picked(cJSON *taken, const cJSON *chain, const char *picked) {
+    const cJSON *entry = NULL;
+    cJSON_ArrayForEach(entry, chain) {
+        const char *model = cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(entry, "model"));
+        int is_reached = cJSON_GetArraySize(taken) > 0 || (model != NULL && strcmp(model, picked) == 0);
+        if (is_reached && !service_push(taken, cJSON_Duplicate(entry, 1))) {
+            return 0;
         }
-        resolved->chain = slot_chain_or_default(map, slot);
     }
+    return 1;
+}
+
+/** The picked model and what the user put behind it in the first chain of theirs that holds it, empty for none. */
+static cJSON *chain_from_picked(const cJSON *map, const char *picked) {
+    cJSON *taken = cJSON_CreateArray();
+    const cJSON *chain = NULL;
+    cJSON_ArrayForEach(chain, map) {
+        if (taken == NULL || cJSON_GetArraySize(taken) > 0) {
+            break;
+        }
+        if (routing_is_mapped(chain) && !take_from_picked(taken, chain, picked)) {
+            cJSON_Delete(taken);
+            return NULL;
+        }
+    }
+    return taken;
+}
+
+/** @implNote No slot stands in for a picked model that is gone, so its chain is empty then. */
+static int resolve_picked(const cJSON *map, const cJSON *catalog, const char *picked, resolution *resolved) {
+    const cJSON *offered = catalog_entry_for(catalog, picked);
+    resolved->is_picked = 1;
+    resolved->owned_chain = chain_from_picked(map, picked);
+    if (resolved->owned_chain != NULL && resolved->owned_chain->child == NULL && offered != NULL) {
+        cJSON_Delete(resolved->owned_chain);
+        resolved->owned_chain = single_chain(offered);
+        resolved->is_offered = 1;
+    }
+    resolved->chain = resolved->owned_chain;
+    return resolved->owned_chain != NULL;
+}
+
+/**
+ * A picked model answers itself; any other name goes to the closest slot whose name it holds, when that is filled, else to the
+ * default.
+ */
+static int resolve_chain(const routing_resolver *resolver, const char *requested, resolution *resolved) {
+    const cJSON *map = resolver->map;
+    *resolved = (resolution){NULL, NULL, 0, 0, 0};
+    if (is_picked(resolver, requested)) {
+        return resolve_picked(map, resolver->catalog, requested, resolved);
+    }
+    const cJSON *chosen = cJSON_GetObjectItemCaseSensitive(map, slot_for_model(map, requested));
+    resolved->chain = cJSON_GetArraySize(chosen) > 0 ? chosen : cJSON_GetObjectItemCaseSensitive(map, ROUTING_DEFAULT_SLOT);
     resolved->healed = primary_is_derived(resolved->chain);
     return 1;
 }
@@ -164,8 +188,7 @@ static int add_notices(cJSON *result, const resolution *resolved) {
     if (notices == NULL) {
         return 0;
     }
-    if ((resolved->switched && !service_push(notices, cJSON_CreateString(NOTICE_SWITCHED))) ||
-        (resolved->healed && !service_push(notices, cJSON_CreateString(NOTICE_HEALED)))) {
+    if (resolved->healed && !service_push(notices, cJSON_CreateString(NOTICE_HEALED))) {
         cJSON_Delete(notices);
         return 0;
     }
@@ -178,7 +201,8 @@ static cJSON *answer_for(const resolution *resolved, int is_native) {
         !service_add(result, "chain",
                      resolved->chain == NULL ? cJSON_CreateArray() : cJSON_Duplicate(resolved->chain, 1)) ||
         !add_notices(result, resolved) ||
-        cJSON_AddBoolToObject(result, "isOffered", resolved->owned_chain != NULL) == NULL ||
+        cJSON_AddBoolToObject(result, "isOffered", resolved->is_offered) == NULL ||
+        cJSON_AddBoolToObject(result, "isPicked", resolved->is_picked) == NULL ||
         cJSON_AddBoolToObject(result, "isNative", is_native) == NULL) {
         cJSON_Delete(result);
         return NULL;
@@ -198,7 +222,9 @@ static int compile_native_pattern(const routing_profile *profile, routing_patter
 
 int routing_open_resolver(const routing_profile *profile, const cJSON *map, const cJSON *models,
                           routing_resolver *resolver, routing_refusal *refusal) {
-    *resolver = (routing_resolver){NULL, NULL, NULL};
+    *resolver = (routing_resolver){NULL, NULL, NULL, NULL, NULL};
+    resolver->tier_order = profile->tier_order;
+    resolver->tier_fallback = profile->tier_fallback;
     routing_pattern *unserved = NULL;
     if (compile_native_pattern(profile, &resolver->native, refusal) &&
         routing_compile_unserved_pattern(profile, &unserved, refusal)) {
@@ -217,14 +243,14 @@ void routing_close_resolver(routing_resolver *resolver) {
     cJSON_Delete(resolver->map);
     cJSON_Delete(resolver->catalog);
     routing_pattern_free(resolver->native);
-    *resolver = (routing_resolver){NULL, NULL, NULL};
+    *resolver = (routing_resolver){NULL, NULL, NULL, NULL, NULL};
 }
 
 cJSON *routing_resolved_by(const routing_resolver *resolver, const char *requested) {
     const routing_pattern *native = resolver->native;
     int is_native = native == NULL || matches_native(native, requested);
     resolution resolved;
-    if (!resolve_chain(resolver->map, resolver->catalog, requested, is_native, native, &resolved)) {
+    if (!resolve_chain(resolver, requested, &resolved)) {
         return NULL;
     }
     cJSON *result = answer_for(&resolved, is_native);

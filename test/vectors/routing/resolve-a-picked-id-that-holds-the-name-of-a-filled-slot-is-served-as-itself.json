@@ -1,0 +1,67 @@
+{
+  "source": "spisor S-246: a model picked by its id is not replaced by the one of a slot its id is like",
+  "function": "resolve",
+  "argument": {
+    "profile": {
+      "defaultContext": 200000,
+      "defaultOutput": 64000,
+      "upstream": "http://127.0.0.1:1",
+      "tierSourceProvider": "ok",
+      "tierOrder": [
+        "opus"
+      ],
+      "tierFallback": [
+        "opus"
+      ],
+      "tierRegex": "^claude-([a-z]+)-\\d",
+      "envPrefix": "ANTHROPIC",
+      "nativeModelPattern": "^claude-"
+    },
+    "map": {
+      "opus": [
+        {
+          "provider": "alpha",
+          "model": "y",
+          "name": "y",
+          "derived": false
+        }
+      ],
+      "default": [
+        {
+          "provider": "alpha",
+          "model": "y",
+          "name": "y",
+          "derived": false
+        }
+      ]
+    },
+    "models": {
+      "alpha": {
+        "models": {
+          "y": {
+            "name": "y"
+          }
+        }
+      },
+      "beta": {
+        "models": {
+          "my-opus-large": {
+            "name": "my-opus-large"
+          }
+        }
+      }
+    },
+    "requestedModel": "my-opus-large"
+  },
+  "result": {
+    "chain": [
+      {
+        "provider": "beta",
+        "model": "my-opus-large",
+        "name": "my-opus-large",
+        "derived": false
+      }
+    ],
+    "notices": []
+  }
+}

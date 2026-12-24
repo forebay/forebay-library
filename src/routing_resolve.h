@@ -4,13 +4,15 @@
 #include "routing_support.h"
 
 /** The profile members routing_resolution reads, for routing_read_profile. */
-#define ROUTING_RESOLUTION_NEEDS (NEEDS_NATIVE_PATTERN | NEEDS_UNSERVED_PATTERN)
+#define ROUTING_RESOLUTION_NEEDS (NEEDS_NATIVE_PATTERN | NEEDS_UNSERVED_PATTERN | NEEDS_TIER_NAMES)
 
-/** A model map and a catalog, read once to resolve any number of models over them. */
+/** A model map and a catalog, read once to resolve any number of models over them; the tier lists are the profile's, borrowed. */
 typedef struct routing_resolver {
     cJSON *map;
     cJSON *catalog;
     routing_pattern *native;
+    const cJSON *tier_order;
+    const cJSON *tier_fallback;
 } routing_resolver;
 
 /** 1 with `resolver` open, to be closed; 0 with it empty, as routing_resolution answers NULL. */

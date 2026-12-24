@@ -161,10 +161,13 @@
       "additionalProperties": false,
       "required": ["model", "messages", "stream"],
       "properties": {
+        "effort": { "$ref": "#/definitions/NullableString" },
         "extensions": { "$ref": "#/definitions/Extensions" },
         "maxTokens": { "$ref": "#/definitions/NullableCount" },
         "messages": { "type": "array", "items": { "$ref": "#/definitions/IrMessage" } },
         "metadata": { "type": ["object", "null"] },
+        "outputSchema": { "type": ["object", "null"] },
+        "showsThinking": { "type": ["boolean", "null"] },
         "model": { "type": "string" },
         "stopSequences": { "type": ["array", "null"], "items": { "type": "string" } },
         "stream": { "type": "boolean" },

@@ -1,0 +1,85 @@
+{
+  "direction": "encodeRequest",
+  "input": {
+    "model": "m",
+    "stream": true,
+    "messages": [
+      {
+        "role": "user",
+        "content": [
+          {
+            "kind": "text",
+            "text": "hi"
+          }
+        ]
+      },
+      {
+        "role": "assistant",
+        "content": [
+          {
+            "kind": "tool_use",
+            "id": "c",
+            "name": "f",
+            "input": {}
+          },
+          {
+            "kind": "thinking",
+            "text": "",
+            "signature": "$responses:{\"origin\":\"here\",\"item\":{\"id\":\"rs_1\",\"type\":\"reasoning\",\"summary\":[],\"encrypted_content\":\"gAAA+/=\"}}"
+          },
+          {
+            "kind": "thinking",
+            "text": "",
+            "signature": "$responses:{\"origin\":\"here\",\"item\":{\"id\":\"rs_2\",\"type\":\"reasoning\",\"summary\":[{\"type\":\"summary_text\",\"text\":\"a\"}],\"encrypted_content\":\"B\",\"status\":\"completed\"}}"
+          }
+        ]
+      },
+      {
+        "role": "user",
+        "content": [
+          {
+            "kind": "tool_result",
+            "toolUseId": "c",
+            "content": [
+              {
+                "kind": "text",
+                "text": "r"
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "output": {
+    "body": {
+      "model": "m",
+      "input": [
+        {
+          "type": "message",
+          "role": "user",
+          "content": [
+            {
+              "type": "input_text",
+              "text": "hi"
+            }
+          ]
+        },
+        {
+          "type": "function_call",
+          "call_id": "c",
+          "name": "f",
+          "arguments": "{}"
+        },
+        {
+          "type": "function_call_output",
+          "call_id": "c",
+          "output": "r"
+        }
+      ],
+      "store": false,
+      "stream": true
+    },
+    "leftOut": "thinking that led to nothing"
+  }
+}

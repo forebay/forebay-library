@@ -27,6 +27,12 @@
 /** The slot held, empty, while a changed map names a model no provider listed yet and the round it started is open. */
 #define ROUTING_AHEAD_SLOT ROUTING_RESERVED_SLOTS "ahead"
 
+/**
+ * The slot held while the user has chosen no model: empty, or, while that cannot be told for sure, with one assignment whose
+ * model says why. Only a host that sends to the application's own service goes by it.
+ */
+#define ROUTING_UNCHOSEN_SLOT ROUTING_RESERVED_SLOTS "unchosen"
+
 /** The slot held while no model map could be derived, its one assignment's model saying why. */
 #define ROUTING_UNREADABLE_SLOT ROUTING_RESERVED_SLOTS "unreadable"
 
@@ -45,14 +51,14 @@ typedef struct routing_profile {
     const char *tier_regex;
     const char *native_model_pattern;
     const char *unserved_model_pattern;
-    /** The provider names more than one plugin goes by, NULL for none; the catalog's, not the application's. */
-    const cJSON *contested;
 } routing_profile;
 
 typedef enum routing_profile_need {
     NEEDS_TIERS = 1,
     NEEDS_NATIVE_PATTERN = 4,
-    NEEDS_UNSERVED_PATTERN = 8
+    NEEDS_UNSERVED_PATTERN = 8,
+    /** The two tier lists, which may be missing. */
+    NEEDS_TIER_NAMES = 16
 } routing_profile_need;
 
 spisor_status routing_answer_refusal(const routing_refusal *refusal, service_reply *reply);

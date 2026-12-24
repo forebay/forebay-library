@@ -1,3 +1,5 @@
+#include <string.h>
+
 #include "openai_codec.h"
 #include "stop_reason_map.h"
 #include "usage_map.h"
@@ -58,4 +60,9 @@ const forebay_ir_usage *openai_decode_usage(wire_reader *reader, const cJSON *wi
 
 cJSON *openai_encode_usage(wire_writer *writer, const forebay_ir_usage *usage) {
     return usage_encode(writer, &OPENAI_USAGE, usage);
+}
+
+int openai_is_cut_for(const char *finish_reason) {
+    return finish_reason != NULL &&
+           (strcmp(finish_reason, "length") == 0 || strcmp(finish_reason, "content_filter") == 0);
 }

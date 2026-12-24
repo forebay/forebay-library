@@ -15,8 +15,8 @@
  * IR that breaks its header, and the byte form of a body.
  */
 
-#define REQUEST_VECTOR_COUNT 25
-#define RESPONSE_VECTOR_COUNT 16
+#define REQUEST_VECTOR_COUNT 38
+#define RESPONSE_VECTOR_COUNT 17
 #define RATE_LIMIT_VECTOR_COUNT 22
 #define DECODE_VECTOR_COUNT 41
 #define ROUTE_VECTOR_COUNT 51

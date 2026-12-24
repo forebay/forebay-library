@@ -1,0 +1,64 @@
+{
+  "source": "spisor S-246: an id picked where the models are listed is no name of a slot nobody filled",
+  "function": "resolve",
+  "argument": {
+    "profile": {
+      "defaultContext": 200000,
+      "defaultOutput": 64000,
+      "upstream": "http://127.0.0.1:1",
+      "tierSourceProvider": "ok",
+      "tierOrder": [
+        "opus"
+      ],
+      "tierFallback": [
+        "opus"
+      ],
+      "tierRegex": "^claude-([a-z]+)-\\d",
+      "envPrefix": "ANTHROPIC",
+      "nativeModelPattern": "^claude-"
+    },
+    "map": {
+      "opus": [
+        {
+          "provider": "ok",
+          "model": "m-ok",
+          "name": "m-ok",
+          "derived": false
+        }
+      ],
+      "default": [
+        {
+          "provider": "ok",
+          "model": "m-ok",
+          "name": "m-ok",
+          "derived": false
+        }
+      ],
+      "haiku": []
+    },
+    "models": {
+      "zed": {
+        "models": {
+          "local-haiku": {
+            "name": "Local"
+          },
+          "claude-haiku-9": {
+            "name": "Nine"
+          }
+        }
+      }
+    },
+    "requestedModel": "local-haiku"
+  },
+  "result": {
+    "chain": [
+      {
+        "provider": "zed",
+        "model": "local-haiku",
+        "name": "Local",
+        "derived": false
+      }
+    ],
+    "notices": []
+  }
+}

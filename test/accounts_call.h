@@ -180,6 +180,7 @@ static inline int accounts_read_call(const cJSON *step, const char *store, accou
     call->acquire.store = store;
     call->acquire.lane = accounts_optional_text(argument, "lane");
     call->acquire.strategy = accounts_strategy_named(accounts_optional_text(argument, "strategy"));
+    call->acquire.id = accounts_optional_text(argument, "id");
     accounts_optional_number(argument, "now", &call->acquire.now);
     accounts_read_report(argument, store, &call->report);
     call->token.has_expires = accounts_optional_number(argument, "expires", &call->token.expires);

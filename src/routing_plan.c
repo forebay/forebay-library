@@ -52,6 +52,10 @@ int routing_plan_is_empty(const cJSON *plan) {
     return 1;
 }
 
+int routing_plan_names_nobody(const cJSON *plan) {
+    return plan != NULL && text_of(plan, "unknown") == NULL && cJSON_GetArraySize(planned_of(plan)) == 0;
+}
+
 int routing_plan_awaits(const cJSON *plan, int saw_any) {
     const cJSON *provider = NULL;
     cJSON_ArrayForEach(provider, planned_of(plan)) {
@@ -157,6 +161,16 @@ static int blame_the_unknown(const cJSON *plan, routing_plan_verdict *verdict) {
         routing_formatted("it cannot be told which providers this session has, as %s", text_of(plan, "unknown"));
     verdict->way_out = fix == NULL ? ROUTING_START_AGAIN : fix;
     return verdict->wrong != NULL;
+}
+
+int routing_plan_switched_off(const cJSON *plan, const cJSON *names) {
+    const cJSON *provider = NULL;
+    cJSON_ArrayForEach(provider, planned_of(plan)) {
+        if (is_switched_off(provider, 0) && routing_is_listed(names, text_of(provider, "id"))) {
+            return 1;
+        }
+    }
+    return 0;
 }
 
 int routing_plan_holds(const cJSON *plan, const cJSON *names) {

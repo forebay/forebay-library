@@ -1,0 +1,42 @@
+{
+  "direction": "decodeStream",
+  "input": [
+    "data: {\"id\":\"x\",\"model\":\"m\",\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"a\",\"type\":\"function\",\"function\":{\"name\":\"f\",\"arguments\":\"\"}}]}}]}\n\n",
+    "data: {\"error\":{\"type\":\"server_error\",\"message\":\"no\"}}\n\n"
+  ],
+  "output": [
+    {
+      "event": "message_start",
+      "id": "x",
+      "model": "m",
+      "role": "assistant"
+    },
+    {
+      "event": "content_block_start",
+      "index": 0,
+      "blockKind": "tool_use",
+      "toolUseId": "a",
+      "toolName": "f"
+    },
+    {
+      "event": "tool_input_delta",
+      "index": 0,
+      "partialJson": ""
+    },
+    {
+      "event": "tool_input_delta",
+      "index": 0,
+      "partialJson": "{"
+    },
+    {
+      "event": "error",
+      "errorType": "server_error",
+      "message": "no"
+    },
+    {
+      "event": "error",
+      "errorType": "invalid_stream",
+      "message": "the stream ended before its finish reason"
+    }
+  ]
+}

@@ -2,7 +2,8 @@
 
 #include "ir_json.h"
 
-static const char *const OPAQUE_KEYS[] = {"extensions", "raw", "input", "inputSchema", "metadata"};
+static const char *const OPAQUE_KEYS[] = {"extensions", "raw", "input", "inputSchema", "metadata",
+                                          "outputSchema"};
 
 static int is_opaque_key(const char *key) {
     for (size_t index = 0; index < sizeof OPAQUE_KEYS / sizeof OPAQUE_KEYS[0]; index++) {

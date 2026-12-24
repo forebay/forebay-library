@@ -161,14 +161,11 @@
           "alpha"
         ],
         "map": {
-          "large": [
-            "alpha/large-1"
-          ],
+          "large": [],
           "small": [],
-          "default": [
-            "alpha/large-1"
-          ],
-          "$routing.gone": []
+          "default": [],
+          "$routing.gone": [],
+          "$routing.unchosen": []
         },
         "entries": [
           "large-1"

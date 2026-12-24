@@ -8,7 +8,7 @@
 #include "routing_support.h"
 
 #define MOST_TIMERS 3
-#define RESERVED_SLOTS 4
+#define RESERVED_SLOTS 5
 
 /** Longer than a provider that starts slowly takes, and short of what a user waits before a word. */
 #define SILENT_AFTER_MILLISECONDS 10000
@@ -228,6 +228,11 @@ void routing_catalog_commit(forebay_catalog *catalog, const catalog_plan *plan, 
         take_tree(&catalog->declined, &prepared->declined);
     }
     take_tree(&catalog->contested, &prepared->contested);
+    if (prepared->has_doubt_news) {
+        cJSON_Delete(catalog->doubt);
+        catalog->doubt = prepared->doubt;
+        prepared->doubt = NULL;
+    }
     catalog->is_ahead |= plan->takes_settings;
     if (plan->closes) {
         catalog->is_ahead = 0;
@@ -374,6 +379,40 @@ static int is_map_ahead(const forebay_catalog *catalog) {
     return 0;
 }
 
+static int is_nothing(const cJSON *setting) {
+    return setting == NULL || cJSON_IsNull(setting);
+}
+
+/** Whether the settings held choose no model for any slot; ones of another shape are no such choice. */
+static int is_nothing_chosen(const cJSON *settings) {
+    const cJSON *routing = cJSON_GetObjectItemCaseSensitive(settings, "routing");
+    const cJSON *map = cJSON_GetObjectItemCaseSensitive(routing, "modelMap");
+    const cJSON *chain = NULL;
+    if (is_nothing(routing) || (cJSON_IsObject(routing) && is_nothing(map))) {
+        return 1;
+    }
+    cJSON_ArrayForEach(chain, map) {
+        if (!cJSON_IsArray(chain) || chain->child != NULL) {
+            return 0;
+        }
+    }
+    return cJSON_IsObject(map);
+}
+
+static const char NO_RECORD[] = "the setting routing is no record of settings, so repair it";
+
+/** Fills the slot that says the user chose no model, or why that cannot be told; none once one is chosen. */
+static int fill_unchosen_slot(const forebay_catalog *catalog, void **storage, forebay_slot *slots, size_t *count) {
+    const cJSON *routing = cJSON_GetObjectItemCaseSensitive(catalog->settings, "routing");
+    int is_misshapen = !is_nothing(routing) && !cJSON_IsObject(routing);
+    const char *doubt = is_misshapen ? NO_RECORD : cJSON_GetStringValue(catalog->doubt);
+    if (catalog->unreadable != NULL || (!is_misshapen && !is_nothing_chosen(catalog->settings))) {
+        return 1;
+    }
+    return doubt == NULL ? forebay_storage_text(storage, ROUTING_UNCHOSEN_SLOT, &slots[(*count)++].slot)
+                         : fill_saying_slot(storage, ROUTING_UNCHOSEN_SLOT, doubt, &slots[(*count)++]);
+}
+
 /** Fills the slots routing keeps for itself that the catalog's state calls for; 0 when memory runs out. */
 static int fill_reserved_slots(const forebay_catalog *catalog, void **storage, forebay_slot *slots, size_t *count) {
     const char *state = unanswered_state(catalog);
@@ -385,6 +424,9 @@ static int fill_reserved_slots(const forebay_catalog *catalog, void **storage, f
         return 0;
     }
     if (is_map_ahead(catalog) && !forebay_storage_text(storage, ROUTING_AHEAD_SLOT, &slots[(*count)++].slot)) {
+        return 0;
+    }
+    if (!fill_unchosen_slot(catalog, storage, slots, count)) {
         return 0;
     }
     return catalog->unreadable == NULL || fill_saying_slot(storage, ROUTING_UNREADABLE_SLOT,

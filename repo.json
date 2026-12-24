@@ -57,7 +57,7 @@
       "at": [
         "github:1434914426"
       ],
-      "commit": "80d2d98fdd4f6906fc35123214564007047b3265",
+      "commit": "034e988ebf0b394f58ada693998a04b566e53965",
       "path": "siblings/library"
     },
     {
@@ -66,7 +66,8 @@
         "github:1455223370"
       ],
       "commit": "978889f7c84df35f9847f0aee5387eaae6e61c61",
-      "path": "siblings/core"
+      "path": "siblings/core",
+      "pinned": "S-240"
     },
     {
       "id": "git:d343862b1b1c21340122e4cc3c30793431ffad22",
@@ -74,7 +75,8 @@
         "github:1456093642"
       ],
       "commit": "b90233d91cd171dc44ff738fb1c8f6c50ba1348a",
-      "path": "siblings/standard"
+      "path": "siblings/standard",
+      "pinned": "S-240"
     },
     {
       "id": "git:c6dddbd02bad9654ed58cdb0feb360934d105dec",

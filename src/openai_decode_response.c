@@ -1,3 +1,5 @@
+#include <string.h>
+
 #include "openai_codec.h"
 #include "stop_reason_map.h"
 #include "wire_read.h"
@@ -21,12 +23,12 @@ static void put_leftovers(wire_reader *reader, wire_extension_list *extensions, 
     }
 }
 
-static void decode_message(body_reading *reading, const cJSON *message, forebay_ir_response *response,
+static void decode_message(body_reading *reading, const cJSON *message, int is_cut, forebay_ir_response *response,
                            wire_extension_list *extensions) {
     wire_reader *reader = &reading->reader;
     wire_extensions_put_json(reader, extensions, OPENAI_EXTENSION_MESSAGE_ROLE_RAW, wire_member(message, "role"));
     openai_content_shape shape =
-        openai_decode_message_blocks(reading, message, &response->content, &response->content_count);
+        openai_decode_message_blocks(reading, message, is_cut, &response->content, &response->content_count);
     if (shape == OPENAI_CONTENT_PARTS && cJSON_IsArray(wire_member(message, "content"))) {
         wire_extensions_put_flag(reader, extensions, OPENAI_EXTENSION_CONTENT_IS_PARTS);
     } else if (shape == OPENAI_CONTENT_ABSENT) {
@@ -46,7 +48,7 @@ static void decode_choice(body_reading *reading, const cJSON *choice, forebay_ir
                              finish_text == NULL ? NULL : finish_reason);
     const cJSON *message = wire_map(wire_member(choice, "message"));
     if (message != NULL) {
-        decode_message(reading, message, response, extensions);
+        decode_message(reading, message, openai_is_cut_for(finish_text), response, extensions);
     }
     put_leftovers(reader, extensions, OPENAI_EXTENSION_CHOICE_EXTRA_RAW, choice, WIRE_KEYS_OF(CHOICE_CONSUMED));
 }

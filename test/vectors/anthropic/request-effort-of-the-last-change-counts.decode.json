@@ -1,0 +1,111 @@
+{
+  "direction": "decodeRequest",
+  "input": {
+    "model": "m",
+    "max_tokens": 10,
+    "stream": false,
+    "messages": [
+      {
+        "role": "user",
+        "content": [
+          {
+            "type": "text",
+            "text": "hi"
+          }
+        ]
+      },
+      {
+        "role": "system",
+        "content": [],
+        "output_config": {
+          "effort": "low"
+        }
+      },
+      {
+        "role": "assistant",
+        "content": [
+          {
+            "type": "text",
+            "text": "ok"
+          }
+        ]
+      },
+      {
+        "role": "user",
+        "content": [
+          {
+            "type": "text",
+            "text": "hi"
+          }
+        ]
+      },
+      {
+        "role": "system",
+        "content": [],
+        "output_config": {
+          "effort": "max"
+        }
+      }
+    ],
+    "output_config": {
+      "effort": "high"
+    }
+  },
+  "output": {
+    "model": "m",
+    "maxTokens": 10,
+    "stream": false,
+    "messages": [
+      {
+        "role": "user",
+        "content": [
+          {
+            "kind": "text",
+            "text": "hi"
+          }
+        ]
+      },
+      {
+        "role": "system",
+        "content": [],
+        "extensions": {
+          "$anthropic.extra": {
+            "output_config": {
+              "effort": "low"
+            }
+          }
+        }
+      },
+      {
+        "role": "assistant",
+        "content": [
+          {
+            "kind": "text",
+            "text": "ok"
+          }
+        ]
+      },
+      {
+        "role": "user",
+        "content": [
+          {
+            "kind": "text",
+            "text": "hi"
+          }
+        ]
+      },
+      {
+        "role": "system",
+        "content": [],
+        "extensions": {
+          "$anthropic.extra": {
+            "output_config": {
+              "effort": "max"
+            }
+          }
+        }
+      }
+    ],
+    "effort": "max"
+  }
+}

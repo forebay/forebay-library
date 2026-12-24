@@ -1,0 +1,30 @@
+{
+  "direction": "encodeResponse",
+  "input": {
+    "id": "r",
+    "model": "m",
+    "stopReason": "end_turn",
+    "content": [
+      {
+        "kind": "thinking",
+        "text": "",
+        "signature": "$responses:{}"
+      }
+    ]
+  },
+  "output": {
+    "id": "r",
+    "type": "message",
+    "role": "assistant",
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "",
+        "signature": "$responses:{}"
+      }
+    ],
+    "model": "m",
+    "stop_reason": "end_turn",
+    "stop_sequence": null
+  }
+}

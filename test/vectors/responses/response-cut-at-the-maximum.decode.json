@@ -1,0 +1,35 @@
+{
+  "direction": "decodeResponse",
+  "input": {
+    "id": "resp_1",
+    "object": "response",
+    "model": "m",
+    "status": "incomplete",
+    "output": [
+      {
+        "id": "fc_c",
+        "call_id": "c",
+        "type": "function_call",
+        "name": "f",
+        "arguments": "{}",
+        "status": "completed"
+      }
+    ],
+    "incomplete_details": {
+      "reason": "max_output_tokens"
+    }
+  },
+  "output": {
+    "id": "resp_1",
+    "model": "m",
+    "stopReason": "max_tokens",
+    "content": [
+      {
+        "kind": "tool_use",
+        "id": "c",
+        "name": "f",
+        "input": {}
+      }
+    ]
+  }
+}

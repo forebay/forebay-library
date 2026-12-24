@@ -1,0 +1,63 @@
+{
+  "direction": "encodeRequest",
+  "input": {
+    "model": "m",
+    "stream": true,
+    "messages": [
+      {
+        "role": "user",
+        "content": [
+          {
+            "kind": "text",
+            "text": "hi"
+          }
+        ]
+      }
+    ],
+    "tools": [
+      {
+        "name": "f",
+        "inputSchema": {
+          "type": "object"
+        }
+      }
+    ],
+    "toolChoice": {
+      "type": "tool",
+      "name": "f"
+    }
+  },
+  "output": {
+    "body": {
+      "model": "m",
+      "input": [
+        {
+          "type": "message",
+          "role": "user",
+          "content": [
+            {
+              "type": "input_text",
+              "text": "hi"
+            }
+          ]
+        }
+      ],
+      "store": false,
+      "stream": true,
+      "tools": [
+        {
+          "type": "function",
+          "name": "f",
+          "parameters": {
+            "type": "object"
+          },
+          "strict": false
+        }
+      ],
+      "tool_choice": {
+        "type": "function",
+        "name": "f"
+      }
+    }
+  }
+}

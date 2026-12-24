@@ -1,6 +1,7 @@
 #include <string.h>
 
 #include "data_url.h"
+#include "ir_request.h"
 #include "openai_codec.h"
 #include "spisor/allocation.h"
 #include "naula/json.h"
@@ -130,10 +131,14 @@ static cJSON *encode_tool_call(wire_writer *writer, const forebay_ir_block *tool
     return call;
 }
 
-/** The first thinking block, whose text is the message's `reasoning_content`; NULL for none. */
+static int is_empty_note(const forebay_ir_block *block) {
+    return ir_is_noted_thinking(block) && block->text[0] == '\0';
+}
+
+/** The first thinking block that says anything or is no other service's note, the message's `reasoning_content`; NULL for none. */
 static const forebay_ir_block *reasoning_of(const forebay_ir_block *blocks, size_t count) {
     for (size_t index = 0; index < count; index++) {
-        if (blocks[index].kind == FOREBAY_IR_BLOCK_THINKING) {
+        if (blocks[index].kind == FOREBAY_IR_BLOCK_THINKING && !is_empty_note(&blocks[index])) {
             return &blocks[index];
         }
     }

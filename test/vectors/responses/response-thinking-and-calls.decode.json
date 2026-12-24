@@ -1,0 +1,89 @@
+{
+  "direction": "decodeResponse",
+  "input": {
+    "id": "resp_1",
+    "object": "response",
+    "model": "m",
+    "status": "completed",
+    "output": [
+      {
+        "id": "rs_2",
+        "type": "reasoning",
+        "summary": [
+          {
+            "type": "summary_text",
+            "text": "a"
+          }
+        ],
+        "encrypted_content": "B",
+        "status": "completed"
+      },
+      {
+        "id": "msg_1",
+        "type": "message",
+        "status": "completed",
+        "role": "assistant",
+        "content": [
+          {
+            "type": "output_text",
+            "text": "I look.",
+            "annotations": [],
+            "logprobs": []
+          }
+        ],
+        "phase": "commentary"
+      },
+      {
+        "id": "fc_c",
+        "call_id": "c",
+        "type": "function_call",
+        "name": "read",
+        "arguments": "{\"path\": \"a\"}",
+        "status": "completed"
+      },
+      {
+        "id": "fc_d",
+        "call_id": "d",
+        "type": "function_call",
+        "name": "now",
+        "arguments": "",
+        "status": "completed"
+      }
+    ]
+  },
+  "output": {
+    "id": "resp_1",
+    "model": "m",
+    "stopReason": "tool_use",
+    "content": [
+      {
+        "kind": "thinking",
+        "text": "a",
+        "signature": "$responses:{\"origin\":\"here\",\"item\":{\"id\":\"rs_2\",\"type\":\"reasoning\",\"summary\":[{\"type\":\"summary_text\",\"text\":\"a\"}],\"encrypted_content\":\"B\",\"status\":\"completed\"}}"
+      },
+      {
+        "kind": "thinking",
+        "text": "",
+        "signature": "$responses:{\"origin\":\"here\",\"item\":{\"type\":\"message\",\"id\":\"msg_1\",\"phase\":\"commentary\"}}"
+      },
+      {
+        "kind": "text",
+        "text": "I look."
+      },
+      {
+        "kind": "tool_use",
+        "id": "c",
+        "name": "read",
+        "input": {
+          "path": "a"
+        }
+      },
+      {
+        "kind": "tool_use",
+        "id": "d",
+        "name": "now",
+        "input": {}
+      }
+    ]
+  }
+}

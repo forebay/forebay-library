@@ -148,15 +148,10 @@
           "beta"
         ],
         "map": {
-          "large": [
-            "alpha/large-9"
-          ],
-          "small": [
-            "beta/small-2"
-          ],
-          "default": [
-            "alpha/large-9"
-          ]
+          "large": [],
+          "small": [],
+          "default": [],
+          "$routing.unchosen": []
         },
         "entries": [
           "large-9",

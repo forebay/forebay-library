@@ -1,0 +1,586 @@
+{
+  "source": "spisor DECISIONS rev 402: no choice is told apart from one that cannot be read, which stands while the settings do, and from one made before",
+  "function": "catalog",
+  "argument": {
+    "open": {
+      "now": 0,
+      "profile": {
+        "defaultContext": 1000,
+        "defaultOutput": 100,
+        "tierSourceProvider": "source",
+        "tierOrder": [
+          "large",
+          "small"
+        ],
+        "tierFallback": [
+          "large",
+          "small"
+        ],
+        "tierRegex": "^([a-z]+)-\\d"
+      },
+      "settings": {}
+    },
+    "events": [
+      {
+        "event": "read",
+        "now": 11,
+        "implementations": [
+          "a"
+        ],
+        "settings": {
+          "routing": {
+            "modelMap": {
+              "large": []
+            }
+          }
+        }
+      },
+      {
+        "event": "snapshot"
+      },
+      {
+        "event": "read",
+        "now": 12,
+        "implementations": [
+          "a"
+        ],
+        "settings": {
+          "routing": {
+            "modelMap": {
+              "large": []
+            }
+          }
+        },
+        "settingsUnread": "config.json cannot be read"
+      },
+      {
+        "event": "snapshot"
+      },
+      {
+        "event": "read",
+        "now": 13,
+        "implementations": [
+          "a"
+        ],
+        "settings": {
+          "routing": {
+            "modelMap": {
+              "large": []
+            }
+          }
+        }
+      },
+      {
+        "event": "snapshot"
+      },
+      {
+        "event": "read",
+        "now": 14,
+        "implementations": [
+          "a"
+        ],
+        "settings": {
+          "routing": {
+            "modelMap": {
+              "large": "alpha"
+            }
+          }
+        }
+      },
+      {
+        "event": "snapshot"
+      },
+      {
+        "event": "read",
+        "now": 15,
+        "implementations": [
+          "a"
+        ],
+        "settings": {
+          "routing": {
+            "modelMap": {
+              "large": "alpha"
+            }
+          }
+        }
+      },
+      {
+        "event": "snapshot"
+      },
+      {
+        "event": "read",
+        "now": 16,
+        "implementations": [
+          "a"
+        ],
+        "settings": {
+          "routing": {
+            "modelMap": {
+              "large": []
+            }
+          }
+        }
+      },
+      {
+        "event": "snapshot"
+      },
+      {
+        "event": "read",
+        "now": 17,
+        "implementations": [
+          "a"
+        ],
+        "settings": {
+          "routing": 5
+        }
+      },
+      {
+        "event": "snapshot"
+      },
+      {
+        "event": "read",
+        "now": 18,
+        "implementations": [
+          "a"
+        ],
+        "settings": {}
+      },
+      {
+        "event": "snapshot"
+      },
+      {
+        "event": "read",
+        "now": 19,
+        "implementations": [
+          "a"
+        ],
+        "settings": {
+          "routing": {
+            "modelMap": {
+              "large": [
+                {
+                  "provider": "alpha",
+                  "model": "large-1"
+                }
+              ]
+            }
+          }
+        }
+      },
+      {
+        "event": "snapshot"
+      },
+      {
+        "event": "read",
+        "now": 20,
+        "implementations": [
+          "a"
+        ],
+        "settings": {
+          "routing": {
+            "modelMap": {
+              "large": [
+                {
+                  "provider": "alpha",
+                  "model": "large-1"
+                }
+              ]
+            }
+          }
+        },
+        "settingsUnread": "config.json is gone"
+      },
+      {
+        "event": "snapshot"
+      },
+      {
+        "event": "read",
+        "now": 21,
+        "implementations": [
+          "a"
+        ],
+        "settings": {
+          "routing": {
+            "modelMap": {
+              "large": "alpha"
+            }
+          }
+        }
+      },
+      {
+        "event": "snapshot"
+      },
+      {
+        "event": "read",
+        "now": 22,
+        "implementations": [
+          "a"
+        ],
+        "settings": {
+          "routing": {
+            "modelMap": {
+              "large": []
+            }
+          }
+        }
+      },
+      {
+        "event": "snapshot"
+      }
+    ]
+  },
+  "result": {
+    "open": [
+      {
+        "set": "period",
+        "round": 0,
+        "due": 3600000
+      }
+    ],
+    "events": [
+      {
+        "ask": {
+          "round": 1,
+          "implementations": [
+            "a"
+          ],
+          "budgetMilliseconds": 2000
+        },
+        "timers": [
+          {
+            "set": "roundClose",
+            "round": 1,
+            "due": 2011
+          }
+        ],
+        "wait": 1
+      },
+      {
+        "implementations": [],
+        "providers": [],
+        "map": {
+          "large": [],
+          "small": [],
+          "default": [],
+          "$routing.unanswered": [
+            "/asking"
+          ],
+          "$routing.unchosen": []
+        },
+        "entries": []
+      },
+      {
+        "wait": 1
+      },
+      {
+        "implementations": [],
+        "providers": [],
+        "map": {
+          "large": [],
+          "small": [],
+          "default": [],
+          "$routing.unanswered": [
+            "/asking"
+          ],
+          "$routing.unchosen": [
+            "/config.json cannot be read"
+          ]
+        },
+        "entries": []
+      },
+      {
+        "wait": 1
+      },
+      {
+        "implementations": [],
+        "providers": [],
+        "map": {
+          "large": [],
+          "small": [],
+          "default": [],
+          "$routing.unanswered": [
+            "/asking"
+          ],
+          "$routing.unchosen": []
+        },
+        "entries": []
+      },
+      {
+        "ask": {
+          "round": 2,
+          "implementations": [],
+          "budgetMilliseconds": 2000
+        },
+        "timers": [
+          {
+            "clear": "roundClose",
+            "round": 1
+          },
+          {
+            "set": "roundClose",
+            "round": 2,
+            "due": 2014
+          }
+        ],
+        "wait": 2,
+        "log": [
+          {
+            "level": "warn",
+            "message": "the changed model map could not be derived, so the one before it stays: the stored model map routing.modelMap holds large as no list of {provider, model, name} or {ownLogin: true}"
+          }
+        ]
+      },
+      {
+        "implementations": [],
+        "providers": [],
+        "map": {
+          "large": [],
+          "small": [],
+          "default": [],
+          "$routing.unanswered": [
+            "/asking"
+          ],
+          "$routing.unchosen": [
+            "/the stored model map routing.modelMap holds large as no list of {provider, model, name} or {ownLogin: true}, so choose the models again"
+          ]
+        },
+        "entries": []
+      },
+      {
+        "wait": 2
+      },
+      {
+        "implementations": [],
+        "providers": [],
+        "map": {
+          "large": [],
+          "small": [],
+          "default": [],
+          "$routing.unanswered": [
+            "/asking"
+          ],
+          "$routing.unchosen": [
+            "/the stored model map routing.modelMap holds large as no list of {provider, model, name} or {ownLogin: true}, so choose the models again"
+          ]
+        },
+        "entries": []
+      },
+      {
+        "wait": 2
+      },
+      {
+        "implementations": [],
+        "providers": [],
+        "map": {
+          "large": [],
+          "small": [],
+          "default": [],
+          "$routing.unanswered": [
+            "/asking"
+          ],
+          "$routing.unchosen": []
+        },
+        "entries": []
+      },
+      {
+        "ask": {
+          "round": 3,
+          "implementations": [],
+          "budgetMilliseconds": 2000
+        },
+        "timers": [
+          {
+            "clear": "roundClose",
+            "round": 2
+          },
+          {
+            "set": "roundClose",
+            "round": 3,
+            "due": 2017
+          }
+        ],
+        "wait": 3
+      },
+      {
+        "implementations": [],
+        "providers": [],
+        "map": {
+          "large": [],
+          "small": [],
+          "default": [],
+          "$routing.unanswered": [
+            "/asking"
+          ],
+          "$routing.unchosen": [
+            "/the setting routing is no record of settings, so repair it"
+          ]
+        },
+        "entries": []
+      },
+      {
+        "ask": {
+          "round": 4,
+          "implementations": [],
+          "budgetMilliseconds": 2000
+        },
+        "timers": [
+          {
+            "clear": "roundClose",
+            "round": 3
+          },
+          {
+            "set": "roundClose",
+            "round": 4,
+            "due": 2018
+          }
+        ],
+        "wait": 4
+      },
+      {
+        "implementations": [],
+        "providers": [],
+        "map": {
+          "large": [],
+          "small": [],
+          "default": [],
+          "$routing.unanswered": [
+            "/asking"
+          ],
+          "$routing.unchosen": []
+        },
+        "entries": []
+      },
+      {
+        "ask": {
+          "round": 5,
+          "implementations": [],
+          "budgetMilliseconds": 2000
+        },
+        "timers": [
+          {
+            "clear": "roundClose",
+            "round": 4
+          },
+          {
+            "set": "roundClose",
+            "round": 5,
+            "due": 2019
+          }
+        ],
+        "wait": 5
+      },
+      {
+        "implementations": [],
+        "providers": [],
+        "map": {
+          "large": [
+            "alpha/large-1"
+          ],
+          "small": [],
+          "default": [
+            "alpha/large-1"
+          ],
+          "$routing.unanswered": [
+            "/asking"
+          ]
+        },
+        "entries": []
+      },
+      {
+        "wait": 5
+      },
+      {
+        "implementations": [],
+        "providers": [],
+        "map": {
+          "large": [
+            "alpha/large-1"
+          ],
+          "small": [],
+          "default": [
+            "alpha/large-1"
+          ],
+          "$routing.unanswered": [
+            "/asking"
+          ]
+        },
+        "entries": []
+      },
+      {
+        "ask": {
+          "round": 6,
+          "implementations": [],
+          "budgetMilliseconds": 2000
+        },
+        "timers": [
+          {
+            "clear": "roundClose",
+            "round": 5
+          },
+          {
+            "set": "roundClose",
+            "round": 6,
+            "due": 2021
+          }
+        ],
+        "wait": 6,
+        "log": [
+          {
+            "level": "warn",
+            "message": "the changed model map could not be derived, so the one before it stays: the stored model map routing.modelMap holds large as no list of {provider, model, name} or {ownLogin: true}"
+          }
+        ]
+      },
+      {
+        "implementations": [],
+        "providers": [],
+        "map": {
+          "large": [
+            "alpha/large-1"
+          ],
+          "small": [],
+          "default": [
+            "alpha/large-1"
+          ],
+          "$routing.unanswered": [
+            "/asking"
+          ]
+        },
+        "entries": []
+      },
+      {
+        "ask": {
+          "round": 7,
+          "implementations": [],
+          "budgetMilliseconds": 2000
+        },
+        "timers": [
+          {
+            "clear": "roundClose",
+            "round": 6
+          },
+          {
+            "set": "roundClose",
+            "round": 7,
+            "due": 2022
+          }
+        ],
+        "wait": 7
+      },
+      {
+        "implementations": [],
+        "providers": [],
+        "map": {
+          "large": [],
+          "small": [],
+          "default": [],
+          "$routing.unanswered": [
+            "/asking"
+          ],
+          "$routing.unchosen": []
+        },
+        "entries": []
+      }
+    ]
+  }
+}

@@ -58,6 +58,12 @@
     "map": {
       "opus": [
         {
+          "derived": false,
+          "provider": "groq",
+          "model": "gone",
+          "name": "gone"
+        },
+        {
           "ownLogin": true,
           "derived": false
         }
@@ -75,8 +81,8 @@
       "default": [
         {
           "provider": "groq",
-          "model": "llama-large",
-          "name": "Llama Large",
+          "model": "gone",
+          "name": "gone",
           "derived": true
         }
       ]

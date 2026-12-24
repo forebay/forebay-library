@@ -1,0 +1,74 @@
+{
+  "direction": "encodeRequest",
+  "input": {
+    "model": "m",
+    "stream": true,
+    "messages": [
+      {
+        "role": "user",
+        "content": [
+          {
+            "kind": "text",
+            "text": "hi"
+          }
+        ]
+      }
+    ],
+    "tools": [
+      {
+        "name": "web_search",
+        "inputSchema": null,
+        "extensions": {
+          "$anthropic.extra": {
+            "type": "web_search_20250305"
+          }
+        }
+      },
+      {
+        "name": "f",
+        "inputSchema": {
+          "type": "object"
+        },
+        "extensions": {
+          "$anthropic.extra": {
+            "type": "custom"
+          }
+        }
+      }
+    ],
+    "toolChoice": {
+      "type": "tool",
+      "name": "web_search"
+    }
+  },
+  "output": {
+    "body": {
+      "model": "m",
+      "input": [
+        {
+          "type": "message",
+          "role": "user",
+          "content": [
+            {
+              "type": "input_text",
+              "text": "hi"
+            }
+          ]
+        }
+      ],
+      "store": false,
+      "stream": true,
+      "tools": [
+        {
+          "type": "function",
+          "name": "f",
+          "parameters": {
+            "type": "object"
+          },
+          "strict": false
+        }
+      ]
+    },
+    "leftOut": "the tool web_search_20250305"
+  }
+}

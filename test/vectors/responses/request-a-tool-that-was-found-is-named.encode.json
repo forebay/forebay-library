@@ -1,0 +1,112 @@
+{
+  "direction": "encodeRequest",
+  "input": {
+    "model": "m",
+    "stream": true,
+    "messages": [
+      {
+        "role": "user",
+        "content": [
+          {
+            "kind": "text",
+            "text": "hi"
+          }
+        ]
+      },
+      {
+        "role": "assistant",
+        "content": [
+          {
+            "kind": "tool_use",
+            "id": "c",
+            "name": "search",
+            "input": {}
+          }
+        ]
+      },
+      {
+        "role": "user",
+        "content": [
+          {
+            "kind": "tool_result",
+            "toolUseId": "c",
+            "content": [
+              {
+                "kind": "unknown",
+                "raw": {
+                  "type": "tool_reference",
+                  "tool_name": "f"
+                }
+              },
+              {
+                "kind": "unknown",
+                "raw": {
+                  "type": "tool_reference",
+                  "tool_name": "g"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "tools": [
+      {
+        "name": "f",
+        "inputSchema": {
+          "type": "object"
+        }
+      }
+    ]
+  },
+  "output": {
+    "body": {
+      "model": "m",
+      "input": [
+        {
+          "type": "message",
+          "role": "user",
+          "content": [
+            {
+              "type": "input_text",
+              "text": "hi"
+            }
+          ]
+        },
+        {
+          "type": "function_call",
+          "call_id": "c",
+          "name": "search",
+          "arguments": "{}"
+        },
+        {
+          "type": "function_call_output",
+          "call_id": "c",
+          "output": [
+            {
+              "type": "input_text",
+              "text": "The tool \"f\" is available."
+            },
+            {
+              "type": "input_text",
+              "text": "[Something of type tool_reference stood here. It was left out, since it cannot be sent to this model.]"
+            }
+          ]
+        }
+      ],
+      "store": false,
+      "stream": true,
+      "tools": [
+        {
+          "type": "function",
+          "name": "f",
+          "parameters": {
+            "type": "object"
+          },
+          "strict": false
+        }
+      ]
+    },
+    "leftOut": "content of type tool_reference"
+  }
+}

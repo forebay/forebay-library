@@ -55,6 +55,7 @@ typedef struct told {
     double rest_until;
     uint32_t is_login_refused;
     uint32_t closes_connection;
+    int is_final;
     forebay_walk *walk;
 } told;
 
@@ -74,8 +75,20 @@ static void write_step(const forebay_step_answer *answer, char *text, size_t roo
     }
 }
 
+/** Whether the client is told, once and for all, not to repeat the request. */
+static int forbids_repeating(const forebay_step_answer *answer) {
+    int said = 0;
+    int is_repeated = 0;
+    for (size_t index = 0; index < answer->header_count; index++) {
+        int is_it = strcmp(answer->headers[index].name, "x-should-retry") == 0 || strcmp(answer->headers[index].name, "X-Should-Retry") == 0;
+        said += is_it;
+        is_repeated += is_it && strcmp(answer->headers[index].value, "false") != 0;
+    }
+    return said == 1 && is_repeated == 0;
+}
+
 static told step_with(const forebay_step_argument *argument) {
-    told result = {"", "", "", 0, 0, 0, NULL};
+    told result = {"", "", "", 0, 0, 0, 0, NULL};
     forebay_step_answer answer = SPISOR_INIT(forebay_step_answer);
     spisor_refusal refusal = SPISOR_INIT(spisor_refusal);
     if (routing()->step(NULL, argument, &answer, &refusal) != SPISOR_OK) {
@@ -87,6 +100,7 @@ static told step_with(const forebay_step_argument *argument) {
         result.rest_until = answer.has_rest_until ? answer.rest_until : 0;
         result.is_login_refused = answer.is_login_refused;
         result.closes_connection = answer.closes_connection;
+        result.is_final = forbids_repeating(&answer);
         result.walk = answer.walk;
     }
     routing()->release_step_answer(NULL, &answer);
@@ -114,11 +128,25 @@ static forebay_own_service own_service_of(const scenario *asked) {
     return own;
 }
 
-static told step_of(const scenario *asked, int knows_own_service, const forebay_walk *walk, const forebay_report *report) {
+static const forebay_session_plan NO_PLAN = {(uint32_t)sizeof(forebay_session_plan), NULL, 0, NULL, NULL};
+
+/** What a step is asked beside the scenario: the slots a catalog answered, the session's plan and the models offered. */
+typedef struct surroundings {
+    const forebay_slot *slots;
+    size_t slot_count;
+    const forebay_session_plan *plan;
+    const forebay_catalog_provider *catalog;
+} surroundings;
+
+static const forebay_catalog_model ALPHA_LARGE = {"alpha-large", "Alpha Large", 0, 0, 0, 0};
+static const forebay_catalog_model BETA_LARGE = {"beta-large", "Beta Large", 0, 0, 0, 0};
+/** What the providers offer where a scenario says nothing of it. */
+static const forebay_catalog_provider BOTH_OFFER[2] = {{"alpha", &ALPHA_LARGE, 1, 0, NULL, 0, NULL}, {"beta", &BETA_LARGE, 1, 0, NULL, 0, NULL}};
+
+static told step_among(const scenario *asked, const surroundings *around, int knows_own_service, const forebay_walk *walk,
+                       const forebay_report *report) {
     forebay_own_service own = own_service_of(asked);
     forebay_routing_profile profile = SPISOR_INIT(forebay_routing_profile);
-    forebay_session_plan plan = SPISOR_INIT(forebay_session_plan);
-    forebay_slot slot = {"large", asked->chain, asked->chain_count};
     forebay_step_argument argument = SPISOR_INIT(forebay_step_argument);
     profile.native_model_pattern = "^acme-";
     argument.providers = RUNNING;
@@ -128,17 +156,25 @@ static told step_of(const scenario *asked, int knows_own_service, const forebay_
         argument.provider_count = 2;
     }
     argument.profile = &profile;
-    argument.slots = &slot;
-    argument.slot_count = 1;
+    argument.slots = around->slots;
+    argument.slot_count = around->slot_count;
+    argument.catalog = around->catalog == NULL ? BOTH_OFFER : around->catalog;
+    argument.catalog_count = around->catalog == NULL ? 2 : 1;
     argument.model = asked->model;
     argument.operation = asked->operation;
     argument.interface_command = "host-cli ui";
     argument.settings_file = "/settings.json";
-    argument.session = &plan;
+    argument.session = around->plan;
     argument.own_service = knows_own_service ? &own : NULL;
     argument.walk = walk;
     argument.report = report;
     return step_with(&argument);
+}
+
+static told step_of(const scenario *asked, int knows_own_service, const forebay_walk *walk, const forebay_report *report) {
+    forebay_slot slot = {"large", asked->chain, asked->chain_count};
+    surroundings around = {&slot, 1, &NO_PLAN, NULL};
+    return step_among(asked, &around, knows_own_service, walk, report);
 }
 
 static void expect_text(const char *actual, const char *expected, const char *label) {
@@ -285,7 +321,8 @@ static void a_providers_model_behind_the_login_leads_no_other_name_to_it(void) {
     static const forebay_assignment alone[1] = {{"beta", "acme-small-1", "Small", 0}};
     static const forebay_slot both[2] = {{"large", behind, 2}, {"small", alone, 1}};
     expect_routed(both, 2, "acme-small-1", "acme-small-1", "provider beta acme-small-1");
-    expect_routed(both, 1, "acme-small-1", "acme-small-1", "provider beta acme-small-1");
+    static const forebay_slot stands_in[2] = {{"large", behind, 2}, {"default", behind, 2}};
+    expect_routed(stands_in, 2, "acme-small-1", "acme-small-1", "own");
     expect_routed(both, 2, "acme-small-1", "acme-large-1", "own");
 }
 
@@ -295,15 +332,12 @@ static void only_a_model_of_the_applications_own_is_sent_there(void) {
     asked.model = "beta-large";
     asked.is_beta_running = 0;
     expect_first(asked,
-                 "reply 503 of 2|the provider beta is not running, so nothing serves beta-large: map the model to another provider "
-                 "in routing.modelMap of /settings.json, then send the prompt again, or enable it, then close every window and start again",
+                 "reply 503 of 2|the provider beta is not running, so nothing serves beta-large: pick another model in the "
+                 "application's own list, then send the prompt again, or enable it, then close every window and start again",
                  "a provider's model, though the login follows");
     asked = asking(&OWN, 1);
     asked.model = "other-large";
-    expect_first(asked,
-                 "reply 503 of 2|other-large goes to your own login, but it answers only the application's own models, and this is "
-                 "none: open a new window, or map the model to another target in routing.modelMap of /settings.json, then send the prompt again",
-                 "a model of nobody");
+    expect_first(asked, "refresh", "a picked model of nobody");
 }
 
 static void a_host_that_cannot_send_there_passes_it_over(void) {
@@ -482,6 +516,7 @@ static void a_batch_goes_there_when_every_model_in_it_does(void) {
 static void a_lookup_goes_where_its_model_goes_first(void) {
     scenario lookup = asking(OWN_FIRST, 2);
     lookup.operation = FOREBAY_OPERATION_ANSWERED_HERE;
+    lookup.has_body = 0;
     expect_first(lookup, "pass", "to the login's service");
     lookup.login = NULL;
     expect_first(lookup, "here", "without a login");
@@ -491,6 +526,9 @@ static void a_lookup_goes_where_its_model_goes_first(void) {
     lookup.login = &LOGIN;
     lookup.model = NULL;
     expect_first(lookup, "here", "a listing");
+    lookup.model = OWN_MODEL;
+    lookup.has_body = 1;
+    expect_first(lookup, "here", "a prompt that cannot be read, though the login answers its model");
 }
 
 /** One step over another chain than the walk began with, as after the user changed the map meanwhile. */
@@ -575,7 +613,245 @@ static void a_window_opened_without_the_login_is_told_who_answers(void) {
     routing()->release_walk(NULL, answer.walk);
 }
 
+/** What a provider that runs answers the tiers with when nobody chose it. */
+static const forebay_assignment DERIVED = {"beta", "beta-large", "Beta Large", 1};
+static const forebay_assignment WHY = {"", "/settings.json cannot be read", NULL, 0};
+static const forebay_catalog_model OFFERED[2] = {{"beta-large", "Beta Large", 1, 1, 1, 1}, {OWN_MODEL, "Beta's Own", 1, 1, 1, 1}};
+static const forebay_catalog_provider BETAS = {"beta", OFFERED, 2, 0, NULL, 0, NULL};
+static const forebay_slot NOTHING[1] = {{"$routing.unchosen", NULL, 0}};
+static const forebay_slot NOTHING_BESIDE_OFFERS[3] = {{"large", &DERIVED, 1}, {"default", &DERIVED, 1}, {"$routing.unchosen", NULL, 0}};
+static const forebay_slot IN_DOUBT[2] = {{"large", &DERIVED, 1}, {"$routing.unchosen", &WHY, 1}};
+static const forebay_slot UNREADABLE[1] = {{"$routing.unreadable", &WHY, 1}};
+static const forebay_planned_provider PLANNED_BETA = {"beta", 0, 1, 0, 0, "it is starting"};
+
+static forebay_session_plan beta_is_starting(void) {
+    forebay_session_plan plan = SPISOR_INIT(forebay_session_plan);
+    plan.providers = &PLANNED_BETA;
+    plan.provider_count = 1;
+    return plan;
+}
+
+static void expect_among(scenario asked, surroundings around, const char *expected, const char *label) {
+    told answer = step_among(&asked, &around, 1, NULL, NULL);
+    expect_text(answer.step, expected, label);
+    routing()->release_walk(NULL, answer.walk);
+}
+
+/** What answers `asked` in each session that has a provider while nothing is chosen. */
+static void expect_in_every_session(scenario asked, const char *expected, const char *label) {
+    forebay_session_plan starting = beta_is_starting();
+    char named[160];
+    scenario away = asked;
+    away.is_beta_running = 0;
+    snprintf(named, sizeof named, "%s, the provider running with models", label);
+    expect_among(asked, (surroundings){NOTHING_BESIDE_OFFERS, 3, NULL, &BETAS}, expected, named);
+    snprintf(named, sizeof named, "%s, the provider running without any", label);
+    expect_among(asked, (surroundings){NOTHING, 1, NULL, NULL}, expected, named);
+    snprintf(named, sizeof named, "%s, the provider still starting", label);
+    expect_among(away, (surroundings){NOTHING, 1, &starting, NULL}, expected, named);
+}
+
+static void with_nothing_chosen_the_login_answers_whoever_runs(void) {
+    static const char *const OWN_ONES[2] = {OWN_MODEL, "acme-small-2"};
+    static const char *const MIXED[2] = {OWN_MODEL, "beta-large"};
+    scenario asked = asking(NULL, 0);
+    expect_in_every_session(asked, "own", "a message");
+    asked.operation = FOREBAY_OPERATION_COUNT_TOKENS;
+    expect_in_every_session(asked, "own", "a count");
+    asked.operation = FOREBAY_OPERATION_ANSWERED_HERE;
+    expect_in_every_session(asked, "pass", "a lookup");
+    asked.model = "beta-large";
+    expect_in_every_session(asked, "here", "a provider's model in what the proxy cannot read");
+    asked.model = NULL;
+    expect_in_every_session(asked, "here", "a prompt that cannot be read and names no model");
+    asked.has_body = 0;
+    expect_in_every_session(asked, "pass", "a listing");
+    asked.has_body = 1;
+    asked.operation = FOREBAY_OPERATION_OTHER_PROMPT;
+    asked.models = OWN_ONES;
+    asked.model_count = 2;
+    expect_in_every_session(asked, "pass", "a batch of its models");
+    asked.models = MIXED;
+    expect_in_every_session(asked,
+                            "reply 400 of 5|a batch, and any other request but /v1/messages, goes to your own login alone, and beta-large is "
+                            "none of its models: leave it out or send it to /v1/messages",
+                            "a batch with a provider's model");
+    asked.model_count = 0;
+    expect_in_every_session(asked,
+                            "reply 400 of 5|it cannot be told which models this request asks for, so it is not sent on: name a model in it, "
+                            "or in each of its requests",
+                            "a prompt that names no model");
+}
+
+static void with_nothing_chosen_a_provider_gets_nothing_a_window_asks_it_by_name(void) {
+    scenario asked = asking(NULL, 0);
+    asked.model = "beta-large";
+    expect_in_every_session(asked,
+                            "reply 503 of 2|no model is chosen, so your Claude login answers, and beta-large is none of its models: pick one of "
+                            "them in the application's own list, then send the prompt again",
+                            "a provider's model");
+}
+
+/** A window opened while a tier was set goes on asking by its name, which no other pick changes. */
+static void a_tiers_name_is_no_pick_while_it_is_no_slot(void) {
+    static const char *const TIERS[1] = {"swift"};
+    static const forebay_slot unchosen = {"$routing.unchosen", NULL, 0};
+    static const forebay_assignment copied[1] = {{NULL, NULL, NULL, 1}};
+    static const forebay_slot own_default = {"default", copied, 1};
+    scenario asked = asking(NULL, 0);
+    forebay_own_service own = own_service_of(&asked);
+    forebay_routing_profile profile = SPISOR_INIT(forebay_routing_profile);
+    forebay_step_argument argument = SPISOR_INIT(forebay_step_argument);
+    profile.native_model_pattern = "^acme-";
+    profile.tier_order = TIERS;
+    profile.tier_order_count = 1;
+    argument.providers = RUNNING;
+    argument.provider_count = 1;
+    argument.profile = &profile;
+    argument.slots = &unchosen;
+    argument.slot_count = 1;
+    argument.model = "swift";
+    argument.refreshed = 1;
+    argument.operation = FOREBAY_OPERATION_MESSAGE;
+    argument.interface_command = "host-cli ui";
+    argument.settings_file = "/settings.json";
+    argument.session = &NO_PLAN;
+    argument.own_service = &own;
+    told answer = step_with(&argument);
+    expect_text(answer.step, "reply 503 of 2|no model is chosen, so your Claude login answers, and swift is none of its models: open a new "
+                             "window, or choose a model in routing.modelMap of /settings.json, then send the prompt again", "nothing chosen");
+    argument.slots = &own_default;
+    answer = step_with(&argument);
+    expect_text(answer.step, "reply 503 of 2|swift goes to your own login, but this window was opened without it: open a new window, or map the "
+                             "model to another target in routing.modelMap of /settings.json, then send the prompt again", "the login first");
+}
+
+static void with_nothing_chosen_and_no_login_nothing_is_sent(void) {
+    const char *refused = "reply 503 of 2|no model is chosen, and this window was opened without your Claude login: choose a model in "
+                          "routing.modelMap of /settings.json, then send the prompt again, or sign in and open a new window";
+    static const char *const OWN_ONES[1] = {OWN_MODEL};
+    scenario asked = asking(NULL, 0);
+    asked.login = &PLACEHOLDER;
+    expect_in_every_session(asked, refused, "a message");
+    asked.operation = FOREBAY_OPERATION_COUNT_TOKENS;
+    expect_in_every_session(asked, refused, "a count");
+    asked.operation = FOREBAY_OPERATION_OTHER_PROMPT;
+    asked.models = OWN_ONES;
+    asked.model_count = 1;
+    expect_in_every_session(asked, refused, "a batch");
+    asked.operation = FOREBAY_OPERATION_ANSWERED_HERE;
+    expect_in_every_session(asked, "here", "a lookup");
+}
+
+static void a_session_without_any_provider_is_as_without_the_proxy(void) {
+    scenario asked = asking(NULL, 0);
+    asked.is_beta_running = 0;
+    expect_among(asked, (surroundings){NOTHING, 1, NULL, NULL}, "session", "the session is asked first");
+    expect_among(asked, (surroundings){NOTHING, 1, &NO_PLAN, NULL}, "pass", "no provider there");
+    asked.login = &PLACEHOLDER;
+    expect_among(asked, (surroundings){NOTHING, 1, &NO_PLAN, NULL}, "pass", "nor a login, which the service itself asks for");
+    asked.login = &LOGIN;
+    expect_among(asked, (surroundings){IN_DOUBT + 1, 1, &NO_PLAN, NULL}, "pass", "settings that cannot be read, meant for nobody else");
+    expect_among(asked, (surroundings){UNREADABLE, 1, &NO_PLAN, NULL}, "pass", "a damaged map, meant for nobody else");
+}
+
+/** The user may just have chosen a provider, so what cannot be read is never taken for no choice. */
+static void a_choice_that_cannot_be_read_is_no_missing_one(void) {
+    const char *refused = "reply 503 of 2|no request is routed, since /settings.json cannot be read: repair it in /settings.json, then send "
+                          "the prompt again";
+    const char *doubted = "reply 503 of 2|nothing was sent: /settings.json cannot be read. The interface, which host-cli ui opens, shows it "
+                          "too; then send the prompt again";
+    forebay_session_plan starting = beta_is_starting();
+    static const forebay_planned_provider NEXT_BETA = {"beta", 0, 0, 1, 0, "it was enabled since"};
+    forebay_session_plan enabled_since = starting;
+    enabled_since.providers = &NEXT_BETA;
+    const uint32_t operations[] = {FOREBAY_OPERATION_MESSAGE, FOREBAY_OPERATION_COUNT_TOKENS, FOREBAY_OPERATION_OTHER_PROMPT};
+    for (size_t index = 0; index < sizeof operations / sizeof operations[0]; index++) {
+        scenario asked = asking(NULL, 0);
+        asked.operation = operations[index];
+        expect_among(asked, (surroundings){IN_DOUBT, 2, NULL, &BETAS}, doubted, "settings in doubt beside a provider that runs");
+        expect_among(asked, (surroundings){UNREADABLE, 1, NULL, NULL}, refused, "a damaged map beside a provider that runs");
+        asked.is_beta_running = 0;
+        expect_among(asked, (surroundings){IN_DOUBT + 1, 1, &starting, NULL}, doubted, "settings in doubt beside one that starts");
+        expect_among(asked, (surroundings){IN_DOUBT + 1, 1, &enabled_since, NULL}, doubted, "settings in doubt beside one enabled since");
+    }
+}
+
+static void a_host_that_cannot_send_there_goes_on_as_before(void) {
+    scenario asked = asking(NULL, 0);
+    surroundings around = {NOTHING_BESIDE_OFFERS, 3, NULL, &BETAS};
+    told answer = step_among(&asked, &around, 0, NULL, NULL);
+    expect_text(answer.step, "provider beta beta-large", "nothing chosen in another application");
+    routing()->release_walk(NULL, answer.walk);
+    around = (surroundings){IN_DOUBT, 2, NULL, &BETAS};
+    answer = step_among(&asked, &around, 0, NULL, NULL);
+    expect_text(answer.step, "provider beta beta-large", "nor what is in doubt there");
+    routing()->release_walk(NULL, answer.walk);
+}
+
+/** One step with a model chosen or none, then the next of the same request after `report`. */
+static told after_a_change(surroundings before, surroundings since, const forebay_report *report, const char *began, const char *label) {
+    scenario asked = asking(NULL, 0);
+    told first = step_among(&asked, &before, 1, NULL, NULL);
+    expect_text(first.step, began, label);
+    told next = step_among(&asked, &since, 1, first.walk, report);
+    routing()->release_walk(NULL, first.walk);
+    return next;
+}
+
+static void a_choice_taken_back_sends_no_running_prompt_to_the_login(void) {
+    static const forebay_slot CHOSEN[1] = {{"large", &BETA, 1}};
+    const surroundings chosen = {CHOSEN, 1, NULL, NULL};
+    const surroundings nothing = {NOTHING_BESIDE_OFFERS, 3, NULL, NULL};
+    const surroundings doubt = {IN_DOUBT, 2, NULL, NULL};
+    const uint32_t statuses[] = {401, 403, 429, 500, 503, 529};
+    static const forebay_pair REPEAT = {"X-Should-Retry", "true"};
+    forebay_report report = SPISOR_INIT(forebay_report);
+    report.kind = FOREBAY_REPORT_FAILURE;
+    report.now = NOW;
+    report.headers = &REPEAT;
+    report.header_count = 1;
+    for (size_t index = 0; index < sizeof statuses / sizeof statuses[0]; index++) {
+        report.status = statuses[index];
+        const surroundings later[] = {nothing, doubt};
+        for (size_t change = 0; change < 2; change++) {
+            told next = after_a_change(chosen, later[change], &report, "provider beta beta-large", "a chosen provider asked");
+            if (strncmp(next.step, "own", 3) == 0 || strcmp(next.step, "pass") == 0) {
+                support_failf("a choice taken back", "a prompt %u ended at the provider went on as \"%s\"", report.status, next.step);
+            }
+            if (!next.is_final) {
+                support_failf("a choice taken back", "the client may repeat what %u ended at the provider: \"%s\"", report.status, next.step);
+            }
+            routing()->release_walk(NULL, next.walk);
+        }
+    }
+    report.status = 410;
+    told gone = after_a_change(chosen, nothing, &report, "provider beta beta-large", "a chosen provider asked");
+    expect_text(gone.step, "refresh", "a model that is no more");
+    routing()->release_walk(NULL, gone.walk);
+    report.status = 529;
+    told unchanged = after_a_change(chosen, chosen, &report, "provider beta beta-large", "a chosen provider asked");
+    if (unchanged.is_final) {
+        support_fail("a choice that stands", "the client may not repeat what the provider failed at");
+    }
+    routing()->release_walk(NULL, unchanged.walk);
+    told still = after_a_change(nothing, nothing, &report, "own", "nothing chosen");
+    expect_text(still.step, "own's answer", "the login's failure is the client's");
+    routing()->release_walk(NULL, still.walk);
+    told since = after_a_change(nothing, chosen, &report, "own", "nothing chosen");
+    expect_text(since.step, "provider beta beta-large", "a model chosen meanwhile may answer");
+    routing()->release_walk(NULL, since.walk);
+}
+
 int main(void) {
+    with_nothing_chosen_the_login_answers_whoever_runs();
+    with_nothing_chosen_a_provider_gets_nothing_a_window_asks_it_by_name();
+    a_tiers_name_is_no_pick_while_it_is_no_slot();
+    with_nothing_chosen_and_no_login_nothing_is_sent();
+    a_session_without_any_provider_is_as_without_the_proxy();
+    a_choice_that_cannot_be_read_is_no_missing_one();
+    a_host_that_cannot_send_there_goes_on_as_before();
+    a_choice_taken_back_sends_no_running_prompt_to_the_login();
     a_login_taken_out_of_the_map_gets_nothing_of_a_prompt_that_runs();
     a_window_opened_without_the_login_is_told_who_answers();
     a_failure_is_told_before_what_the_window_lacks();

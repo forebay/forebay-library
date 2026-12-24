@@ -84,7 +84,14 @@ spisor_status gemini_stream_encode_finish(void *context, const forebay_gemini_st
     return encode_events(argument, answer, refusal, "gemini's stream_encode_finish");
 }
 
-GEMINI_RELEASE_ANSWER(gemini_release_body, forebay_gemini_body_answer, GEMINI_BODY_ANSWER_SHAPE)
+void gemini_release_body(void *context, forebay_gemini_body_answer *answer) {
+    (void)context;
+    if (answer != NULL && spisor_has_shape(answer->size, GEMINI_BODY_ANSWER_SHAPE)) {
+        forebay_storage_release(answer->storage);
+        SPISOR_CLEAR_ANSWER(answer, spisor_has_shape(answer->size, GEMINI_LEFT_OUT_SHAPE) ? GEMINI_LEFT_OUT_SHAPE
+                                                                                     : GEMINI_BODY_ANSWER_SHAPE);
+    }
+}
 
 void gemini_release_stream_encoder(void *context, forebay_gemini_stream_encoder *encoder) {
     (void)context;

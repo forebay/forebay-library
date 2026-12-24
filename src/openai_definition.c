@@ -1,6 +1,7 @@
 #include "forebay/openai.h"
 #include "body_read.h"
 #include "ir_check.h"
+#include "left_out.h"
 #include "openai_codec.h"
 #include "openai_operations.h"
 #include "wire_body.h"
@@ -67,6 +68,18 @@ static int is_empty_body(const forebay_openai_body_answer *answer) {
     return SPISOR_IS_EMPTY_COUNTED_ANSWER(answer, OPENAI_BODY_ANSWER_SHAPE, answer->length);
 }
 
+/** Says what the format had no place for, to an answer that reaches it; the answer is empty again when memory runs out. */
+static spisor_status tell_left_out(const forebay_ir_request *request, forebay_openai_body_answer *answer) {
+    if (!spisor_has_shape(answer->size, OPENAI_LEFT_OUT_SHAPE)) {
+        return SPISOR_OK;
+    }
+    spisor_status status = left_out_tell(request, LEFT_OUT_KEEPS_STOP_SEQUENCES, "$openai.", &answer->storage, &answer->left_out);
+    if (status != SPISOR_OK) {
+        openai_release_body(NULL, answer);
+    }
+    return status;
+}
+
 static spisor_status encode_request(void *context, const forebay_openai_encode_request_argument *argument,
                                     forebay_openai_body_answer *answer, spisor_refusal *refusal) {
     (void)context;
@@ -80,7 +93,8 @@ static spisor_status encode_request(void *context, const forebay_openai_encode_r
     }
     wire_writer writer = {SPISOR_OK, NULL};
     cJSON *wire = openai_encode_request_object(&writer, argument->request);
-    return finish_body(&writer, wire, answer, refusal);
+    spisor_status status = finish_body(&writer, wire, answer, refusal);
+    return status == SPISOR_OK ? tell_left_out(argument->request, answer) : status;
 }
 
 static spisor_status encode_response(void *context, const forebay_openai_encode_response_argument *argument,

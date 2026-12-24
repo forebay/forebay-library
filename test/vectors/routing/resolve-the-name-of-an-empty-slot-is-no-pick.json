@@ -1,0 +1,70 @@
+{
+  "source": "spisor S-246: a window asks by a slot's name without the user having picked it",
+  "function": "resolve",
+  "argument": {
+    "profile": {
+      "defaultContext": 200000,
+      "defaultOutput": 64000,
+      "upstream": "http://127.0.0.1:1",
+      "tierSourceProvider": "ok",
+      "tierOrder": [
+        "opus"
+      ],
+      "tierFallback": [
+        "opus"
+      ],
+      "tierRegex": "^claude-([a-z]+)-\\d",
+      "envPrefix": "ANTHROPIC",
+      "nativeModelPattern": "^claude-"
+    },
+    "map": {
+      "opus": [
+        {
+          "provider": "alpha",
+          "model": "y",
+          "name": "y",
+          "derived": false
+        }
+      ],
+      "haiku": [],
+      "default": [
+        {
+          "provider": "alpha",
+          "model": "y",
+          "name": "y",
+          "derived": true
+        }
+      ]
+    },
+    "models": {
+      "alpha": {
+        "models": {
+          "y": {
+            "name": "y"
+          }
+        }
+      },
+      "beta": {
+        "models": {
+          "Haiku": {
+            "name": "Haiku"
+          }
+        }
+      }
+    },
+    "requestedModel": "Haiku"
+  },
+  "result": {
+    "chain": [
+      {
+        "provider": "alpha",
+        "model": "y",
+        "name": "y",
+        "derived": true
+      }
+    ],
+    "notices": [
+      "healed"
+    ]
+  }
+}

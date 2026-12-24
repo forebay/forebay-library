@@ -90,6 +90,11 @@ spisor_status ir_json_write_request(const forebay_ir_request *request, cJSON **j
     ir_write_count(&writer, built, "topK", request->has_top_k, request->top_k);
     ir_write_opaque(&writer, built, "metadata", request->metadata);
     ir_write_opaque(&writer, built, "extensions", request->extensions);
+    ir_write_text(&writer, built, "effort", request->effort);
+    ir_write_opaque(&writer, built, "outputSchema", request->output_schema);
+    if (request->shows_thinking) {
+        ir_write_flag(&writer, built, "showsThinking", request->shows_thinking);
+    }
     return ir_write_finish(&writer, built, json);
 }
 
