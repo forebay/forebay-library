@@ -3,12 +3,12 @@
 
 /**
  * @file
- * forebay-library's `accounts` service: the pool of accounts a provider plugin rotates through, kept in one JSON
+ * forebay-library's `accounts` service: the pool of accounts a connector rotates through, kept in one JSON
  * store file per provider and changed under that file's lock, so two processes sharing a store never lose a write.
  * A size-prefixed struct is read only up to its `size`. Text the caller hands in is NUL-terminated UTF-8 borrowed for
  * the call; what an answer or a refusal points at is the provider's until the release for its kind.
  *
- * An account and a quota reading are the provider plugin's own records, so they cross as spisor_value records: the
+ * An account and a quota reading are the connector's own records, so they cross as spisor_value records: the
  * store keeps every member it is given, and reads only `id`, `enabled`, `coolingDownUntil`, `cooldownReason`,
  * `disabledReason`, `lastUsed`, `rateLimitResetTimes` and `quota` itself. No member at any depth may be named
  * `access`, `refresh`, `accessToken`, `refreshToken`, `idToken` or `apiKey`: tokens live in the plugin's secrets.

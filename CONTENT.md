@@ -241,7 +241,7 @@ binary links; a vector naming `"status": 1` is a call the definition refuses as 
 ## The accounts service
 
 `accounts` holds the account selection, health reporting, backoff and store of basekit's `AccountManager` as
-operations a provider plugin calls once per attempt; the attempt loop, the network and every
+operations a connector calls once per attempt; the attempt loop, the network and every
 token stay in the provider. Every store function takes `store`, the path of the provider's `accounts.json`
 (its `ctx.paths.state`). The file is `{ format: 1, accounts, activeIndex, activeIndexByLane }`, one pool per
 provider. Time and randomness are arguments (`now`, `random` in [0, 1)). A file that states another `format` was written by

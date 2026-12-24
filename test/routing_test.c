@@ -144,7 +144,7 @@ static void refuses_malformed_model_entries(void) {
     spisor_refusal refusal = SPISOR_INIT(spisor_refusal);
     forebay_model_entries_argument argument = SPISOR_INIT(forebay_model_entries_argument);
     forebay_model_entries_answer answer = SPISOR_INIT(forebay_model_entries_answer);
-    const forebay_catalog_model unnamed = {NULL, "x", 0, 0, 0, 0};
+    const forebay_catalog_model unnamed = {.name = "x"};
     const forebay_catalog_provider provider = {"p", &unnamed, 1, 0, NULL, 0, NULL};
     expect_malformed(routing->model_entries(NULL, NULL, &answer, &refusal), &refusal, "entries without an argument");
     expect_malformed(routing->model_entries(NULL, &argument, &answer, &refusal), &refusal,
@@ -252,7 +252,7 @@ static void a_profile_short_of_its_defaults_fills_no_default(void) {
     const forebay_routing_definition *routing = routing_definition();
     spisor_refusal refusal = SPISOR_INIT(spisor_refusal);
     forebay_routing_profile short_profile = tier_profile;
-    const forebay_catalog_model models[] = {{"own", "Own", 1, 5, 0, 0}, {"none", NULL, 0, 0, 0, 0}};
+    const forebay_catalog_model models[] = {{"own", "Own", 1, 5, 0, 0, 0, NULL, 0}, {"none", NULL, 0, 0, 0, 0, 0, NULL, 0}};
     const forebay_catalog_provider provider = {"p", models, 2, 0, NULL, 0, NULL};
     forebay_model_entries_argument argument = SPISOR_INIT(forebay_model_entries_argument);
     forebay_model_entries_answer answer = SPISOR_INIT(forebay_model_entries_answer);
