@@ -178,6 +178,15 @@ static char *joined(const cJSON *names) {
     return text;
 }
 
+/** @implNote A picked model stays picked in the application, so choosing another one in the interface would change nothing. */
+char *routing_other_model(const step_walk *walk) {
+    if (!walk->is_picked) {
+        return routing_formatted("choose another model in the interface, which %s opens", walk->interface_command);
+    }
+    return walk->pick_model == NULL ? routing_formatted("pick another model in the application's own list")
+                                    : routing_formatted("pick another model with %s", walk->pick_model);
+}
+
 static int push_once(cJSON *names, const char *name) {
     return routing_is_listed(names, name) || service_push(names, cJSON_CreateString(name));
 }
@@ -211,14 +220,15 @@ static char *not_offered_message(const step_walk *walk, const cJSON *models, con
     int is_itself = is_one && strcmp(models->child->valuestring, walk->requested) == 0;
     char *gone = joined(models);
     char *providers = joined(names);
-    char *message = gone == NULL || providers == NULL
+    char *other = routing_other_model(walk);
+    char *message = gone == NULL || providers == NULL || other == NULL
                         ? NULL
-                        : routing_formatted("%s %s chosen%s%s, but %s %s not offer %s: choose another model in the interface, which "
-                                            "%s opens, then " ROUTING_SEND_AGAIN,
+                        : routing_formatted("%s %s chosen%s%s, but %s %s not offer %s: %s, then " ROUTING_SEND_AGAIN,
                                             gone, is_one ? "is" : "are", is_itself ? "" : " for ",
                                             is_itself ? "" : routing_walk_asked_for(walk), providers,
                                             cJSON_GetArraySize(names) == 1 ? "does" : "do", is_one ? "it" : "them",
-                                            walk->interface_command);
+                                            other);
+    spisor_memory_release(other);
     spisor_memory_release(gone);
     spisor_memory_release(providers);
     return message;
@@ -295,29 +305,50 @@ static int is_mapped_to_nobody(const routing_session *session, const cJSON *abse
            cJSON_GetObjectItemCaseSensitive(session->plan, "unknown") == NULL && !routing_plan_holds(session->plan, absent);
 }
 
+/** How the user goes on without the providers they switched off, to free; NULL when memory runs out. */
+static char *way_out_of_switched_off(const step_walk *walk, int count) {
+    const char *which = count > 1 ? "one of them" : "it";
+    char *other = routing_other_model(walk);
+    char *way_out = other == NULL       ? NULL
+                    : walk->is_picked ? routing_formatted("switch %s on again in the interface, which %s opens, or %s", which,
+                                                            walk->interface_command, other)
+                                        : routing_formatted("switch %s on again or %s", which, other);
+    spisor_memory_release(other);
+    return way_out;
+}
+
+/** How the user has another model answer than one mapped to a provider the session was never to run, to free. */
+static char *other_target(const step_walk *walk, const cJSON *wording) {
+    if (walk->is_picked) {
+        return routing_other_model(walk);
+    }
+    char *place = routing_place_of_map(wording);
+    char *way_out = place == NULL ? NULL : routing_formatted("map the model to another provider in %s", place);
+    spisor_memory_release(place);
+    return way_out;
+}
+
 /** What the user can do about what the verdict blames, to free; NULL when memory runs out. */
-static char *way_out_of(const routing_session *session, const cJSON *absent, const routing_plan_verdict *verdict,
-                        const cJSON *wording) {
+static char *way_out_of(const routing_session *session, const step_walk *walk, const cJSON *absent,
+                        const routing_plan_verdict *verdict, const cJSON *wording) {
     if (verdict->switched_off > 0) {
-        return routing_formatted("switch %s on again or choose another model in the interface, which %s opens",
-                                 verdict->switched_off > 1 ? "one of them" : "it", text_of(wording, "interfaceCommand"));
+        return way_out_of_switched_off(walk, verdict->switched_off);
     }
     if (verdict->may_end_itself || !is_mapped_to_nobody(session, absent)) {
         return routing_formatted("%s", verdict->way_out);
     }
-    char *place = routing_place_of_map(wording);
-    char *way_out = place == NULL ? NULL
-                                  : routing_formatted("map the model to another provider in %s, then " ROUTING_SEND_AGAIN
-                                                      ", or enable %s, then " ROUTING_START_AGAIN,
-                                                      place, cJSON_GetArraySize(absent) > 1 ? "one of them" : "it");
-    spisor_memory_release(place);
+    char *other = other_target(walk, wording);
+    char *way_out = other == NULL ? NULL
+                                  : routing_formatted("%s, then " ROUTING_SEND_AGAIN ", or enable %s, then " ROUTING_START_AGAIN, other,
+                                                      cJSON_GetArraySize(absent) > 1 ? "one of them" : "it");
+    spisor_memory_release(other);
     return way_out;
 }
 
 cJSON *routing_unserved_step(const routing_session *session, const step_walk *walk, const cJSON *absent,
                              const cJSON *wording) {
     routing_plan_verdict verdict = {NULL, NULL, 0, 0};
-    char *way_out = judge(session, absent, &verdict) ? way_out_of(session, absent, &verdict, wording) : NULL;
+    char *way_out = judge(session, absent, &verdict) ? way_out_of(session, walk, absent, &verdict, wording) : NULL;
     char *message = way_out == NULL ? NULL
                                     : routing_formatted("%s, so nothing serves %s: %s", verdict.wrong,
                                                         routing_walk_asked_for(walk), way_out);

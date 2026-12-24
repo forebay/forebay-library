@@ -16,6 +16,7 @@
 #define STEP_SERVED_BY_SHAPE SPISOR_SHAPE_THROUGH(forebay_step_argument, served_by)
 #define STEP_SESSION_SHAPE SPISOR_SHAPE_THROUGH(forebay_step_argument, session)
 #define STEP_OWN_SERVICE_SHAPE SPISOR_SHAPE_THROUGH(forebay_step_argument, own_service)
+#define STEP_PICK_MODEL_SHAPE SPISOR_SHAPE_THROUGH(forebay_step_argument, pick_model)
 #define PLAN_SHAPE SPISOR_SHAPE_THROUGH(forebay_session_plan, unknown_fix)
 #define STEP_ANSWER_SHAPE SPISOR_SHAPE_THROUGH(forebay_step_answer, storage)
 #define STEP_OUTPUT_SHAPE SPISOR_SHAPE_THROUGH(forebay_step_answer, output)
@@ -285,6 +286,11 @@ static int add_map(cJSON *call, const forebay_step_argument *argument) {
            routing_add_json(call, "models", routing_catalog_json(argument->catalog, argument->catalog_count));
 }
 
+static int add_pick(cJSON *call, const forebay_step_argument *argument) {
+    int is_named = spisor_has_shape(argument->size, STEP_PICK_MODEL_SHAPE) && argument->pick_model != NULL;
+    return !is_named || cJSON_AddStringToObject(call, "pickModel", argument->pick_model) != NULL;
+}
+
 static cJSON *first_step_json(const forebay_step_argument *argument) {
     const forebay_session_plan *plan = plan_of(argument);
     cJSON *call = cJSON_CreateObject();
@@ -294,7 +300,7 @@ static cJSON *first_step_json(const forebay_step_argument *argument) {
         !routing_add_json(call, "request", request_json(argument)) ||
         !routing_add_json(call, "refreshed", cJSON_CreateBool(argument->refreshed != 0)) ||
         (plan != NULL && !routing_add_json(call, "session", plan_json(plan))) || !add_own_service(call, argument) ||
-        !routing_add_json(call, "wording", wording_json(argument))) {
+        !add_pick(call, argument) || !routing_add_json(call, "wording", wording_json(argument))) {
         cJSON_Delete(call);
         return NULL;
     }
@@ -373,7 +379,7 @@ static cJSON *later_step_json(const forebay_step_argument *argument) {
     if (call == NULL || !routing_add_json(call, "walk", cJSON_CreateObjectReference(argument->walk->tree->child)) ||
         !routing_add_json(call, "providers", routing_texts_json(argument->providers, argument->provider_count)) ||
         (argument->report != NULL && !routing_add_json(call, "report", report_json(argument->report))) ||
-        !add_map(call, argument) || !add_own_service(call, argument)) {
+        !add_map(call, argument) || !add_own_service(call, argument) || !add_pick(call, argument)) {
         cJSON_Delete(call);
         return NULL;
     }

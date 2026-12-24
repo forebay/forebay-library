@@ -437,6 +437,11 @@ typedef struct forebay_step_argument {
     const forebay_session_plan *session;
     /** NULL for a host that cannot send to the application's own service; also NULL when `size` ends before it. */
     const forebay_own_service *own_service;
+    /**
+     * How the user picks another model in the application, as `with` goes on, such as a command of it; NULL for its own list
+     * of models, also when `size` ends before it.
+     */
+    const char *pick_model;
 } forebay_step_argument;
 
 /** What the caller does next. Append-only: a published value keeps its number. */

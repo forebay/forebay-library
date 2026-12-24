@@ -12,6 +12,7 @@ typedef struct resolution {
     int healed;
     /** Whether a model no slot holds answers itself. */
     int is_offered;
+    int is_picked;
 } resolution;
 
 /** The map with every chain as a list, without the slots routing keeps for itself, which serve nothing. */
@@ -143,6 +144,7 @@ static cJSON *chain_from_picked(const cJSON *map, const char *picked) {
 /** @implNote No slot stands in for a picked model that is gone, so its chain is empty then. */
 static int resolve_picked(const cJSON *map, const cJSON *catalog, const char *picked, resolution *resolved) {
     const cJSON *offered = catalog_entry_for(catalog, picked);
+    resolved->is_picked = 1;
     resolved->owned_chain = chain_from_picked(map, picked);
     if (resolved->owned_chain != NULL && resolved->owned_chain->child == NULL && offered != NULL) {
         cJSON_Delete(resolved->owned_chain);
@@ -159,7 +161,7 @@ static int resolve_picked(const cJSON *map, const cJSON *catalog, const char *pi
  */
 static int resolve_chain(const cJSON *map, const cJSON *catalog, const char *requested, const routing_pattern *native,
                          resolution *resolved) {
-    *resolved = (resolution){NULL, NULL, 0, 0};
+    *resolved = (resolution){NULL, NULL, 0, 0, 0};
     if (is_picked(map, requested, native)) {
         return resolve_picked(map, catalog, requested, resolved);
     }
@@ -188,6 +190,7 @@ static cJSON *answer_for(const resolution *resolved, int is_native) {
                      resolved->chain == NULL ? cJSON_CreateArray() : cJSON_Duplicate(resolved->chain, 1)) ||
         !add_notices(result, resolved) ||
         cJSON_AddBoolToObject(result, "isOffered", resolved->is_offered) == NULL ||
+        cJSON_AddBoolToObject(result, "isPicked", resolved->is_picked) == NULL ||
         cJSON_AddBoolToObject(result, "isNative", is_native) == NULL) {
         cJSON_Delete(result);
         return NULL;

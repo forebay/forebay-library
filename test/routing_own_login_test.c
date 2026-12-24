@@ -332,8 +332,8 @@ static void only_a_model_of_the_applications_own_is_sent_there(void) {
     asked.model = "beta-large";
     asked.is_beta_running = 0;
     expect_first(asked,
-                 "reply 503 of 2|the provider beta is not running, so nothing serves beta-large: map the model to another provider "
-                 "in routing.modelMap of /settings.json, then send the prompt again, or enable it, then close every window and start again",
+                 "reply 503 of 2|the provider beta is not running, so nothing serves beta-large: pick another model in the "
+                 "application's own list, then send the prompt again, or enable it, then close every window and start again",
                  "a provider's model, though the login follows");
     asked = asking(&OWN, 1);
     asked.model = "other-large";

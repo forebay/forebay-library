@@ -44,6 +44,9 @@ int routing_session_maps_own_login(const routing_session *session);
  */
 int routing_session_is_settled(const routing_session *session, const step_walk *walk);
 
+/** How the user comes to another model, as a sentence goes on after a colon; to free, NULL when memory runs out. */
+char *routing_other_model(const step_walk *walk);
+
 /** The names of the running providers that do not offer the chain's target of theirs, each once; NULL when memory runs out. */
 cJSON *routing_unlisted_providers(const step_walk *walk, const cJSON *providers);
 
