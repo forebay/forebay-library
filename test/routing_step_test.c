@@ -1554,6 +1554,21 @@ static void an_account_that_was_waited_for_is_known_without_being_named(void) {
         release_walk(expect_noticed_step(&next, ALPHA_ON("b"), MOVES[index], "[]", 1, label));
         release_walk(walk);
     }
+    for (int is_alone = 0; is_alone < 2; is_alone++) {
+        const char *label = is_alone ? "a removed account, nobody left" : "a removed account, the next model";
+        const char *running = is_alone ? ALPHA_ALONE_RUNS : BOTH_RUNNING;
+        forebay_walk *walk = followed(walk_calling_alpha(label), running, LIMITED_ON("a", "5"), WAIT_FOR("5000"), NULL, 1, label);
+        walk = followed(walk, running, WAITED, ALPHA_ON("a"), "[]", 1, label);
+        walk = followed(walk, running, UNNAMED[1], LIST_ALPHA, "[]", 1, label);
+        step_result last = reported_step(walk, running, ACCOUNTS(""));
+        release_walk(expect_noticed_step(&last, is_alone ? "{\"kind\":\"reply\",\"reply\":{\"kind\":\"apiError\",\"status\":503,\"message\":\"alpha answered 401 "
+                                                   "for alpha-large, as its account a cannot be used, and nothing serves " REQUESTED ": check its "
+                                                   "accounts in the interface, which " INTERFACE_COMMAND " opens, then send the prompt again\"" NO_RETRY "}}"
+                                                 : BETA_CALLED,
+                                         is_alone ? NULL : "[{\"level\":\"warn\",\"message\":\"alpha answered 401 for alpha-large, so the next chain "
+                                                           "entry serves " REQUESTED "\"}]", "[]", is_alone ? 0 : 1, label));
+        release_walk(walk);
+    }
     release_walk(followed(walk_calling_alpha("an account never named"), BOTH_RUNNING, ALPHA_ANSWERED(401), BETA_CALLED, NULL, 1, "an account never named"));
 }
 
@@ -1698,6 +1713,21 @@ static void a_refusal_names_no_model_the_user_took_out(void) {
     standing_catalog = "{\"alpha\":{\"models\":{\"my-large\":{}}}}";
     step_result gone = reported_step(looking, "[\"alpha\"]", NULL);
     release_walk(expect_step(&gone, NOT_OFFERED("alpha-newer is", "alpha does not offer it"), NULL, 0, label));
+    release_walk(looking);
+    release_walk(walk);
+}
+
+/** Where nothing the user put there can be named, the refusal names what was asked rather than nothing. */
+static void a_refusal_always_names_a_model(void) {
+    const char *label = "a_refusal_always_names_a_model";
+    step_result begun = step_among("{" ALPHA_ALONE "}", "{\"alpha\":{\"models\":{\"alpha-large\":{}}}}", "{\"model\":\"" REQUESTED "\"}", 0);
+    forebay_walk *walk = expect_step(&begun, CALL_ALPHA, "[]", 1, label);
+    step_result went = reported_step(walk, "[\"alpha\"]", ALPHA_ANSWERED(410));
+    forebay_walk *looking = expect_step(&went, REFRESH, "[]", 1, label);
+    standing_map = "{\"large\":[" GAMMA_ENTRY "]}";
+    standing_catalog = "{\"alpha\":{\"models\":{\"my-large\":{}}}}";
+    step_result gone = reported_step(looking, "[\"alpha\"]", NULL);
+    release_walk(expect_step(&gone, ALPHA_IS_GONE, NULL, 0, label));
     release_walk(looking);
     release_walk(walk);
 }
@@ -2088,6 +2118,7 @@ int main(void) {
     an_empty_chain_asks_for_a_refresh_once();
     a_picked_model_is_replaced_by_nothing_but_what_stands_behind_it();
     a_refusal_names_no_model_the_user_took_out();
+    a_refusal_always_names_a_model();
     a_refresh_finding_a_default_goes_to_it();
     a_fallback_to_the_same_model_at_another_provider_names_both_providers();
     a_fallback_from_the_model_the_request_names_says_the_request();

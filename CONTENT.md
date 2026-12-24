@@ -76,7 +76,7 @@ model map a slot per tier and the default, each served by `forebay_assignment`s 
 | --- | --- |
 | `tiers` | the tiers: `tier_regex` group 1 over the tier source's ranking, ordered by `tier_order`, unknown last |
 | `model_map` | the map stored in the user's settings, every entry kept in the user's order, one that is no longer offered too, and which slots nobody set another one's chain serves; every stored slot stays, one no tier names too, found whatever the case of its letters; a stored map of any shape but spisor/library's `include/spisor/model_map.h` (an object of tiers to lists of `{provider, model, name?}`) is refused naming the slot at fault, never reshaped, and so is a slot no id can be matched to: one with no name, with a space at an end, stored twice in two cases, or under a `$routing.` name |
-| `resolve` | the chain and its notices for a requested model: exact id, a picked id goes to the model itself and what the user put behind it in the first slot that holds it, and to nobody once it is not offered; a name of the application's own goes to the filled slot whose name it contains (the longest name first), then to the default |
+| `resolve` | the chain and its notices for a requested model: a picked id goes to the model itself and what the user put behind it in the first slot that holds it, and to nobody once it is not offered; a name of the application's own goes to the filled slot whose name it contains (the longest name first), then to the default |
 | `outcome` | whether a response was rate limited (on 429) and its reset: the retry hint in milliseconds when given, else the `retry-after` header in seconds |
 | `step` | the next thing a proxy plugin does for one request, the log lines to write, and the walk to hand back with the report of what happened |
 | `pass_through` | the target (the request path appended to the upstream's origin and path, trailing slashes dropped) and the request headers without the hop-by-hop set, `host` and `content-length`, and without an `authorization` equal to the placeholder, then `host` (with the port only when the upstream names one) and `content-length` set; a relative, non-http(s) or userinfo-carrying upstream, and a path not starting with `/`, are refused |
@@ -197,8 +197,10 @@ it is set there.
 An application may keep a picked model for its new windows too, so a refusal of one says to pick another where it was picked,
 with the words the host hands in `pick_model`; the interface cannot change it.
 
-An id is one the application asks by itself when it is the name of a slot or of a tier in `tier_order` or `tier_fallback`, or `native_model_pattern` matches it, also when a
-provider lists a model of that very id; any other id was picked and is matched whole. A provider is asked only for a model it
+An id is one the application asks by itself when it is the name of a slot or of a tier in `tier_order` or `tier_fallback`, or
+`native_model_pattern` matches it, also when a provider lists a model of that very id; any other id was picked and is matched
+whole. A picked model that stands in one of the user's orders belongs to the provider it was chosen at: another that offers the
+same id is not asked in its place. The application's own login answers no picked model. A provider is asked only for a model it
 lists, whatever plugin has its name, so a target that is gone, mistyped or taken out during the request is passed over like one
 that does not run. One provider name may stand for several vendors, which is why nothing of the same provider stands in. While a
 provider is still asked for its models, a chosen one nobody lists yet waits once for that round.

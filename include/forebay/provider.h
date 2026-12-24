@@ -63,7 +63,9 @@ typedef enum forebay_provider_handle_kind {
 /**
  * A whole `response`, the upstream's `failure`, a `stream` to read with `next`, or the `message` of a thrown call, as
  * `kind` says; the members of the other kinds are NULL. `account` is the account the request was served on or failed on, NULL when
- * none was, as when all of them are limited, and for a provider that has no accounts. A provider that names one offers `accounts`.
+ * none was, as when all of them are limited, and for a provider that has no accounts. A provider that names one offers `accounts`,
+ * and names it whenever the vendor refused it: a refusal without a name is taken for one by the provider's own notes, as of an
+ * account that was removed, and no key is then told as refused.
  * First shape ends at `stream`.
  */
 typedef struct forebay_provider_handle_answer {
