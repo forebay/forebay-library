@@ -16,6 +16,8 @@
 #define INTERFACE_COMMAND "host-cli ui"
 #define SETTINGS_FILE "/home/settings.json"
 static const char *settings_file = SETTINGS_FILE;
+/** With what a scenario's application has another model picked, NULL for its own list. */
+static const char *pick_model = NULL;
 #define TWO_ENTRIES                                                                                        \
     "{\"large\":[{\"provider\":\"alpha\",\"model\":\"alpha-large\",\"name\":\"Alpha Large\",\"derived\":false}," \
     "{\"provider\":\"beta\",\"model\":\"beta-large\",\"name\":\"Beta Large\",\"derived\":false}]}"
@@ -40,8 +42,13 @@ static const char *settings_file = SETTINGS_FILE;
 #define NO_RETRY ",\"headers\":{\"x-should-retry\":\"false\"}"
 #define ALPHA_ALONE                                                                                              \
     "\"large\":[{\"provider\":\"alpha\",\"model\":\"alpha-large\",\"name\":\"Alpha Large\",\"derived\":false}]"
+#define NOTHING_CHOSEN_FOR(name)                                                                                 \
+    "no running provider offers a model for " name ": choose one in the interface, which " INTERFACE_COMMAND " opens, " \
+    "then send the prompt again"
+#define PICK_ANOTHER "pick another model in the application's own list"
+#define PICK_AGAIN ": " PICK_ANOTHER ", then send the prompt again, or enable it, then close every window and start again"
 #define NOBODY_OFFERS(model)                                                                                     \
-    "no running provider offers " model ": choose another model, or sign in to a provider that offers it in the " \
+    "no running provider offers " model ": " PICK_ANOTHER ", or sign in to a provider that offers it in the "    \
     "interface, which " INTERFACE_COMMAND " opens, then send the prompt again"
 /** What a refusal ends with: how a provider of the session comes back, and what a model mapped to none of it needs. */
 #define START_AGAIN ": close every window and start again"
@@ -259,6 +266,7 @@ static step_result first_step_over(const char *profile, const char *map, const c
     argument.refreshed = (uint32_t)refreshed;
     argument.interface_command = INTERFACE_COMMAND;
     argument.settings_file = settings_file;
+    argument.pick_model = pick_model;
     step_result result = step_with(&argument);
     cJSON_Delete(profile_json);
     cJSON_Delete(map_json);
@@ -335,6 +343,7 @@ static step_result reported_step(const forebay_walk *walk, const char *providers
     argument.catalog = routing_catalog_of(catalog_json, &argument.catalog_count);
     argument.walk = walk;
     argument.refreshed = report == NULL;
+    argument.pick_model = pick_model;
     if (report != NULL) {
         read_report(report_json, &read);
         argument.report = &read;
@@ -593,7 +602,7 @@ static void without_a_settings_file_the_interface_alone_is_named(void) {
                     label);
     step_result none = first_step("{}", "{}", "[\"beta\"]", "{\"model\":\"" REQUESTED "\"}", 1);
     release_walk(expect_noticed_step(&none,
-                             "{\"kind\":\"reply\",\"reply\":{\"kind\":\"apiError\",\"status\":503,\"message\":\"" NOBODY_OFFERS(REQUESTED) "\"" NO_RETRY "}}",
+                             "{\"kind\":\"reply\",\"reply\":{\"kind\":\"apiError\",\"status\":503,\"message\":\"" NOTHING_CHOSEN_FOR(REQUESTED) "\"" NO_RETRY "}}",
                              "[]", "[]",
                              0, label));
     settings_file = SETTINGS_FILE;
@@ -643,10 +652,10 @@ static void a_mapped_model_whose_provider_is_gone_is_refused_naming_it(void) {
                     label);
     step_result by_id = first_step("{}", "{" ALPHA_ALONE "}", "[]", "{\"model\":\"alpha-large\"}", 0);
     expect_unserved(&by_id, "",
-                    "the provider alpha is not running, so nothing serves alpha-large" MAP_AGAIN("it"), label);
+                    "the provider alpha is not running, so nothing serves alpha-large" PICK_AGAIN, label);
     step_result by_default = first_step("{}", DEFAULT_ENTRY, "[]", "{\"model\":\"unknown\"}", 0);
     expect_unserved(&by_default, "",
-                    "the provider alpha is not running, so nothing serves unknown" MAP_AGAIN("it"), label);
+                    "the provider alpha is not running, so nothing serves unknown" PICK_AGAIN, label);
 }
 
 static void a_model_of_no_slot_is_refused_while_another_is_mapped(void) {
@@ -1613,7 +1622,7 @@ static void an_empty_chain_asks_for_a_refresh_once(void) {
     step_result refreshed = first_step("{}", "{}", BOTH_RUNNING, "{\"model\":\"" REQUESTED "\"}", 1);
     release_walk(expect_step(&refreshed,
                              "{\"kind\":\"reply\",\"reply\":{\"kind\":\"apiError\",\"status\":503,\"message\":\""
-                             NOBODY_OFFERS(REQUESTED) "\"" NO_RETRY "}}", "[]", 0, label));
+                             NOTHING_CHOSEN_FOR(REQUESTED) "\"" NO_RETRY "}}", "[]", 0, label));
 }
 
 /** A model the user picked where the models are listed is a choice like one in the map. */
@@ -1631,8 +1640,13 @@ static void a_picked_model_is_replaced_by_nothing_but_what_stands_behind_it(void
     standing_catalog = TWO_LEFT;
     step_result gone = reported_step(looking, BOTH_RUNNING, NULL);
     release_walk(expect_step(&gone, "{\"kind\":\"reply\",\"reply\":{\"kind\":\"apiError\",\"status\":503,\"message\":\"my-large is chosen, but alpha "
-                             "does not offer it: choose another model in the interface, which " INTERFACE_COMMAND " opens, then send the prompt "
-                             "again\"" NO_RETRY "}}", NULL, 0, "one that went"));
+                             "does not offer it: " PICK_ANOTHER ", then send the prompt again\"" NO_RETRY "}}", NULL, 0, "one that went"));
+    pick_model = "/pick";
+    step_result again = reported_step(looking, BOTH_RUNNING, NULL);
+    pick_model = NULL;
+    release_walk(expect_step(&again, "{\"kind\":\"reply\",\"reply\":{\"kind\":\"apiError\",\"status\":503,\"message\":\"my-large is chosen, but alpha "
+                             "does not offer it: pick another model with /pick, then send the prompt again\"" NO_RETRY "}}", NULL, 0,
+                             "the application's command"));
     release_walk(looking);
     release_walk(walk);
     for (int is_refreshed = 0; is_refreshed < 2; is_refreshed++) {
@@ -1640,6 +1654,16 @@ static void a_picked_model_is_replaced_by_nothing_but_what_stands_behind_it(void
         release_walk(expect_step(&absent, is_refreshed ? "{\"kind\":\"reply\",\"reply\":{\"kind\":\"apiError\",\"status\":503,\"message\":\""
                                                          NOBODY_OFFERS("my-large") "\"" NO_RETRY "}}" : REFRESH, "[]", 0, "one that is gone"));
     }
+    step_result off = first_step("{}", "{}", "[]", "{\"model\":\"gone-1\",\"session\":{" SWITCHED_OFF("gamma") "}}", 1);
+    expect_unserved(&off, "", "the provider gamma is switched off, so nothing serves gone-1: switch it on again in the interface, which "
+                    INTERFACE_COMMAND " opens, or " PICK_ANOTHER, "one whose provider is switched off");
+    step_result unasked = first_step_over("{}", CHOSEN, OFFERED, BOTH_RUNNING, picked, 0);
+    walk = expect_step(&unasked, "{\"kind\":\"callProvider\",\"provider\":\"alpha\",\"model\":\"my-large\"}", "[]", 1, "one the host does not ask");
+    step_result refused = reported_step(walk, BOTH_RUNNING, "{\"kind\":\"unasked\",\"message\":\"the provider alpha was switched off\"}");
+    release_walk(expect_step(&refused, "{\"kind\":\"reply\",\"reply\":{\"kind\":\"apiError\",\"status\":503,\"message\":\"the provider alpha was "
+                             "switched off, so nothing serves my-large: " PICK_ANOTHER ", then send the prompt again\"" NO_RETRY "}}", NULL, 0,
+                             "one the host does not ask"));
+    release_walk(walk);
     step_result second = step_among(CHOSEN, OFFERED, "{\"model\":\"beta-large\"}", 0);
     release_walk(expect_step(&second, CALL_BETA, "[]", 1, "one that stands behind another"));
 }

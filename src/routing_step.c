@@ -48,10 +48,12 @@ static cJSON *estimated(step_walk *walk) {
 
 /** Ends a request whose last target the host could not ask, which only the user can change. */
 static cJSON *refuse_unasked(step_walk *walk) {
-    char *message = routing_formatted("%s, so nothing serves %s: choose another model in the interface, which %s opens, then "
-                                      ROUTING_SEND_AGAIN,
-                                      walk->unasked, routing_walk_asked_for(walk), walk->interface_command);
+    char *other = routing_other_model(walk);
+    char *message = other == NULL ? NULL
+                                  : routing_formatted("%s, so nothing serves %s: %s, then " ROUTING_SEND_AGAIN, walk->unasked,
+                                                      routing_walk_asked_for(walk), other);
     cJSON *step = message == NULL ? NULL : routing_final_reply_step("apiError", SERVICE_UNAVAILABLE, message);
+    spisor_memory_release(other);
     spisor_memory_release(message);
     return routing_answer_of(walk, step, 0);
 }
@@ -425,12 +427,17 @@ static cJSON *refuse_for_key(step_walk *walk) {
 /** Ends the request that a provider refused itself and nobody else serves, in the vendor's words when it gave any. */
 static cJSON *refuse_for_request(step_walk *walk, const cJSON *report) {
     const char *reason = cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(report, "reason"));
-    return refuse_unanswered(walk, FORBIDDEN,
-                             routing_formatted("%s refused the request for %s with %d and nothing else serves %s: map the model to "
-                                               "another target in the interface, which %s opens, then " ROUTING_SEND_AGAIN "%s%s",
-                                               routing_walk_provider(walk, walk->index), routing_walk_model(walk, walk->index),
-                                               FORBIDDEN, walk->requested, walk->interface_command,
-                                               reason == NULL ? "" : ". It said: ", reason == NULL ? "" : reason));
+    char *other = walk->is_picked ? routing_other_model(walk)
+                                  : routing_formatted("map the model to another target in the interface, which %s opens",
+                                                      walk->interface_command);
+    char *message = other == NULL
+                        ? NULL
+                        : routing_formatted("%s refused the request for %s with %d and nothing else serves %s: %s, then " ROUTING_SEND_AGAIN
+                                            "%s%s",
+                                            routing_walk_provider(walk, walk->index), routing_walk_model(walk, walk->index), FORBIDDEN,
+                                            walk->requested, other, reason == NULL ? "" : ". It said: ", reason == NULL ? "" : reason);
+    spisor_memory_release(other);
+    return refuse_unanswered(walk, FORBIDDEN, message);
 }
 
 /** Whether a later entry may answer for a provider that answered `status`; one that no longer offers the model never will. */
@@ -699,6 +706,7 @@ static spisor_status follow_map(step_walk *walk, const service_call *call, cJSON
         return status;
     }
     cJSON *chain = cJSON_GetObjectItemCaseSensitive(resolution, "chain");
+    walk->is_picked = cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(resolution, "isPicked"));
     if (!is_same_chain(walk->chain, chain)) {
         walk->is_taken_out = !holds_target(chain, cJSON_GetArrayItem(walk->chain, walk->index));
         *followed = take_outputs(chain, call, routing_session_maps_own_login(&session)) ? chain_after_the_asked(walk, chain) : NULL;
@@ -768,6 +776,7 @@ static spisor_status continue_walk(const service_call *call, const cJSON *provid
     const cJSON *handed_back = cJSON_GetObjectItemCaseSensitive(call->argument, "walk");
     walk.own = cJSON_GetObjectItemCaseSensitive(call->argument, "own");
     walk.models = cJSON_GetObjectItemCaseSensitive(call->argument, "models");
+    walk.pick_model = cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(call->argument, "pickModel"));
     if (!routing_walk_start(&walk) || !routing_walk_read(handed_back, &walk)) {
         status = service_out_of_memory(reply);
     } else {
@@ -777,15 +786,28 @@ static spisor_status continue_walk(const service_call *call, const cJSON *provid
     return status;
 }
 
-static cJSON *no_model_step(const step_walk *walk, const routing_session *session, const cJSON *wording) {
-    const char *command = cJSON_GetObjectItemCaseSensitive(wording, "interfaceCommand")->valuestring;
+/** What to do about a model nobody offers, to free; NULL when memory runs out. */
+static char *nobody_offers(const step_walk *walk) {
+    if (!walk->is_picked) {
+        return routing_formatted("no running provider offers a model for %s: choose one in the interface, which %s opens",
+                                 routing_walk_asked_for(walk), walk->interface_command);
+    }
+    char *other = routing_other_model(walk);
+    char *message = other == NULL ? NULL
+                                  : routing_formatted("no running provider offers %s: %s, or sign in to a provider that offers it in "
+                                                      "the interface, which %s opens",
+                                                      walk->requested, other, walk->interface_command);
+    spisor_memory_release(other);
+    return message;
+}
+
+static cJSON *no_model_step(const step_walk *walk, const routing_session *session) {
     char *next = routing_plan_of_next(session->plan);
-    char *message = next == NULL ? NULL
-                                 : routing_formatted("no running provider offers %s: choose another model, or sign in to a provider "
-                                                     "that offers it in the interface, which %s opens, then " ROUTING_SEND_AGAIN "%s",
-                                                     routing_walk_asked_for(walk), command, next);
+    char *wrong = nobody_offers(walk);
+    char *message = next == NULL || wrong == NULL ? NULL : routing_formatted("%s, then " ROUTING_SEND_AGAIN "%s", wrong, next);
     cJSON *step = message == NULL ? NULL : routing_final_reply_step("apiError", SERVICE_UNAVAILABLE, message);
     spisor_memory_release(next);
+    spisor_memory_release(wrong);
     spisor_memory_release(message);
     return step;
 }
@@ -923,7 +945,7 @@ static cJSON *unserved(step_walk *walk, const routing_session *session, const cJ
                            cJSON_GetArraySize(session->providers) == 0)) {
         answer = refuse_unserved(walk, session, absent, wording);
     } else if (absent != NULL && raise_resolve_notices(walk, notices)) {
-        answer = routing_answer_of(walk, no_model_step(walk, session, wording), 0);
+        answer = routing_answer_of(walk, no_model_step(walk, session), 0);
     }
     cJSON_Delete(absent);
     return answer;
@@ -951,6 +973,7 @@ static cJSON *walk_over(step_walk *walk, const cJSON *resolution, const routing_
     walk->interface_command =
         cJSON_GetObjectItemCaseSensitive(cJSON_GetObjectItemCaseSensitive(call->argument, "wording"), "interfaceCommand")->valuestring;
     walk->is_own_model = cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(resolution, "isNative"));
+    walk->is_picked = cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(resolution, "isPicked"));
     walk->is_slot_name = cJSON_HasObjectItem(cJSON_GetObjectItemCaseSensitive(call->argument, "map"), walk->requested);
     if (!log_resolve_notices(walk, notices)) {
         return NULL;
@@ -1218,6 +1241,7 @@ static spisor_status start_walk(const service_call *call, const cJSON *providers
         cJSON_GetObjectItemCaseSensitive(cJSON_GetObjectItemCaseSensitive(call->argument, "request"), "model");
     step_walk walk = {0};
     walk.models = cJSON_GetObjectItemCaseSensitive(call->argument, "models");
+    walk.pick_model = cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(call->argument, "pickModel"));
     if (!routing_walk_start(&walk)) {
         status = service_out_of_memory(reply);
     } else if (is_left_to_own(call, &session)) {

@@ -398,6 +398,9 @@ static void every_failure_of_the_noticed_steps(const forebay_walk *walk, allocat
     unset.model = "acme-small-1";
     unset.slots = default_slots;
     every_failure_of_step(&picked, FOREBAY_STEP_REFRESH_MODELS, "first step, a picked model nobody offers", mode);
+    picked.refreshed = 1;
+    picked.pick_model = "/pick";
+    every_failure_of_step(&picked, FOREBAY_STEP_REPLY, "first step, a picked model that is gone", mode);
     picked.model = "beta-large";
     every_failure_of_step(&picked, FOREBAY_STEP_CALL_PROVIDER, "first step, a picked model behind another", mode);
     every_failure_of_step(&unset, FOREBAY_STEP_CALL_PROVIDER, "first step, a name nobody chose a model for", mode);

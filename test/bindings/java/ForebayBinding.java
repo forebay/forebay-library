@@ -112,8 +112,9 @@ public final class ForebayBinding {
         List<Object> catalog = List.of(
                 Map.of("provider", "alpha", "models", List.of(Map.of("id", "alpha-large"))),
                 Map.of("provider", "beta", "models", List.of(Map.of("id", "beta-large"))));
-        return Map.of("providers", RUNNING, "profile", Map.of(), "catalog", catalog, "slots", List.of(Map.of("slot", "large",
-                "chain", chain)), "model", REQUESTED, "interface_command", "host-cli ui", "settings_file",
+        return Map.of("providers", RUNNING, "profile", Map.of("native_model_pattern", "^acme-"), "catalog", catalog,
+                "slots", List.of(Map.of("slot", "large", "chain", chain)), "model", REQUESTED,
+                "interface_command", "host-cli ui", "settings_file",
                 "/home/settings.json");
     }
 

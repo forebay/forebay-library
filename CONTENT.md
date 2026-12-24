@@ -194,6 +194,9 @@ it is set there.
    name, else to your default, else to the first model you chose.
 5. No other model gets your prompt because its name is similar or it comes from the same provider.
 
+An application may keep a picked model for its new windows too, so a refusal of one says to pick another where it was picked,
+with the words the host hands in `pick_model`; the interface cannot change it.
+
 An id is one the application asks by itself when it is the name of a slot or `native_model_pattern` matches it, also when a
 provider lists a model of that very id; any other id was picked and is matched whole. A provider is asked only for a model it
 lists, whatever plugin has its name, so a target that is gone, mistyped or taken out during the request is passed over like one

@@ -292,6 +292,7 @@ static void print_routing_layouts(void) {
     FIELD(forebay_step_argument, served_by);
     FIELD(forebay_step_argument, session);
     FIELD(forebay_step_argument, own_service);
+    FIELD(forebay_step_argument, pick_model);
     SIZE(forebay_step_argument);
     FIELD(forebay_log_line, level);
     FIELD(forebay_log_line, message);
