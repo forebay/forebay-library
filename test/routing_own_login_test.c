@@ -692,6 +692,40 @@ static void with_nothing_chosen_a_provider_gets_nothing_a_window_asks_it_by_name
                             "a provider's model");
 }
 
+/** A window opened while a tier was set goes on asking by its name, which no other pick changes. */
+static void a_tiers_name_is_no_pick_while_it_is_no_slot(void) {
+    static const char *const TIERS[1] = {"swift"};
+    static const forebay_slot unchosen = {"$routing.unchosen", NULL, 0};
+    static const forebay_assignment copied[1] = {{NULL, NULL, NULL, 1}};
+    static const forebay_slot own_default = {"default", copied, 1};
+    scenario asked = asking(NULL, 0);
+    forebay_own_service own = own_service_of(&asked);
+    forebay_routing_profile profile = SPISOR_INIT(forebay_routing_profile);
+    forebay_step_argument argument = SPISOR_INIT(forebay_step_argument);
+    profile.native_model_pattern = "^acme-";
+    profile.tier_order = TIERS;
+    profile.tier_order_count = 1;
+    argument.providers = RUNNING;
+    argument.provider_count = 1;
+    argument.profile = &profile;
+    argument.slots = &unchosen;
+    argument.slot_count = 1;
+    argument.model = "swift";
+    argument.refreshed = 1;
+    argument.operation = FOREBAY_OPERATION_MESSAGE;
+    argument.interface_command = "host-cli ui";
+    argument.settings_file = "/settings.json";
+    argument.session = &NO_PLAN;
+    argument.own_service = &own;
+    told answer = step_with(&argument);
+    expect_text(answer.step, "reply 503 of 2|no model is chosen, so your Claude login answers, and swift is none of its models: open a new "
+                             "window, or choose a model in routing.modelMap of /settings.json, then send the prompt again", "nothing chosen");
+    argument.slots = &own_default;
+    answer = step_with(&argument);
+    expect_text(answer.step, "reply 503 of 2|swift goes to your own login, but this window was opened without it: open a new window, or map the "
+                             "model to another target in routing.modelMap of /settings.json, then send the prompt again", "the login first");
+}
+
 static void with_nothing_chosen_and_no_login_nothing_is_sent(void) {
     const char *refused = "reply 503 of 2|no model is chosen, and this window was opened without your Claude login: choose a model in "
                           "routing.modelMap of /settings.json, then send the prompt again, or sign in and open a new window";
@@ -812,6 +846,7 @@ static void a_choice_taken_back_sends_no_running_prompt_to_the_login(void) {
 int main(void) {
     with_nothing_chosen_the_login_answers_whoever_runs();
     with_nothing_chosen_a_provider_gets_nothing_a_window_asks_it_by_name();
+    a_tiers_name_is_no_pick_while_it_is_no_slot();
     with_nothing_chosen_and_no_login_nothing_is_sent();
     a_session_without_any_provider_is_as_without_the_proxy();
     a_choice_that_cannot_be_read_is_no_missing_one();

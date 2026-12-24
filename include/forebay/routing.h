@@ -37,7 +37,7 @@ typedef struct forebay_assignment {
     uint32_t derived;
 } forebay_assignment;
 
-/** One slot of the model map, such as `opus`: its chain of assignments, best first. */
+/** One slot of the model map, such as `large`: its chain of assignments, best first. */
 typedef struct forebay_slot {
     const char *slot;
     const forebay_assignment *chain;
@@ -144,7 +144,8 @@ typedef struct forebay_model_map_answer {
 } forebay_model_map_answer;
 
 /**
- * The chain that serves `requested_model`. An id that `native_model_pattern` matches or that is a slot's name is one the
+ * The chain that serves `requested_model`. An id that `native_model_pattern` matches, or that is the name of a slot or of a
+ * tier in `tier_order` or `tier_fallback`, is one the
  * application asks by itself: the filled slot whose name it contains whatever the case serves it, the longest name first, else
  * `default`. Any other was picked by the user: that model itself, with the targets behind it in the first slot of theirs that
  * holds it, and an empty chain once nobody offers it and no slot holds it.

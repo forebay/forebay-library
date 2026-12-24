@@ -56,7 +56,9 @@ typedef struct routing_profile {
 typedef enum routing_profile_need {
     NEEDS_TIERS = 1,
     NEEDS_NATIVE_PATTERN = 4,
-    NEEDS_UNSERVED_PATTERN = 8
+    NEEDS_UNSERVED_PATTERN = 8,
+    /** The two tier lists, which may be missing. */
+    NEEDS_TIER_NAMES = 16
 } routing_profile_need;
 
 spisor_status routing_answer_refusal(const routing_refusal *refusal, service_reply *reply);

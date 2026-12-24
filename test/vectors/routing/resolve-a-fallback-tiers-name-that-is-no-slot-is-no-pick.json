@@ -1,0 +1,68 @@
+{
+  "source": "spisor S-246: the tiers a provider lists may leave out one of the fallback that the application still asks by",
+  "function": "resolve",
+  "argument": {
+    "profile": {
+      "defaultContext": 200000,
+      "defaultOutput": 64000,
+      "upstream": "http://127.0.0.1:1",
+      "tierSourceProvider": "ok",
+      "tierOrder": [],
+      "tierFallback": [
+        "opus",
+        "swift"
+      ],
+      "tierRegex": "^claude-([a-z]+)-\\d",
+      "envPrefix": "ANTHROPIC",
+      "nativeModelPattern": "^claude-"
+    },
+    "map": {
+      "opus": [
+        {
+          "provider": "alpha",
+          "model": "y",
+          "name": "y",
+          "derived": false
+        }
+      ],
+      "default": [
+        {
+          "provider": "alpha",
+          "model": "y",
+          "name": "y",
+          "derived": true
+        }
+      ]
+    },
+    "models": {
+      "alpha": {
+        "models": {
+          "y": {
+            "name": "y"
+          }
+        }
+      },
+      "beta": {
+        "models": {
+          "swift": {
+            "name": "Swift"
+          }
+        }
+      }
+    },
+    "requestedModel": "swift"
+  },
+  "result": {
+    "chain": [
+      {
+        "provider": "alpha",
+        "model": "y",
+        "name": "y",
+        "derived": true
+      }
+    ],
+    "notices": [
+      "healed"
+    ]
+  }
+}

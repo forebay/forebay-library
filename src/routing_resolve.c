@@ -102,14 +102,26 @@ static int names_a_slot(const cJSON *map, const char *requested) {
     return 0;
 }
 
+static int names_a_tier(const cJSON *tiers, const char *requested) {
+    const cJSON *tier = NULL;
+    cJSON_ArrayForEach(tier, tiers) {
+        if (cJSON_IsString(tier) && ascii_equals_ignoring_case(tier->valuestring, requested)) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
 /**
  * Whether the user picked the model by its id, as they do where the models are listed.
  *
  * @implNote The application asks by its own names without the user having picked one, and a window by those of the slots it is
- * handed. A provider may list a model under such a name too, which then keeps the application's meaning.
+ * handed, which are tiers the map need not hold any more. A provider may list a model under such a name too, which then keeps
+ * the application's meaning.
  */
-static int is_picked(const cJSON *map, const char *requested, const routing_pattern *native) {
-    return requested[0] != '\0' && !matches_native(native, requested) && !names_a_slot(map, requested);
+static int is_picked(const routing_resolver *resolver, const char *requested) {
+    return requested[0] != '\0' && !matches_native(resolver->native, requested) && !names_a_slot(resolver->map, requested) &&
+           !names_a_tier(resolver->tier_order, requested) && !names_a_tier(resolver->tier_fallback, requested);
 }
 
 /** Copies the chain from its model `picked` on into `taken`, nothing of one that does not hold it; 0 when memory runs out. */
@@ -159,11 +171,11 @@ static int resolve_picked(const cJSON *map, const cJSON *catalog, const char *pi
  * A picked model answers itself; any other name goes to the closest slot whose name it holds, when that is filled, else to the
  * default.
  */
-static int resolve_chain(const cJSON *map, const cJSON *catalog, const char *requested, const routing_pattern *native,
-                         resolution *resolved) {
+static int resolve_chain(const routing_resolver *resolver, const char *requested, resolution *resolved) {
+    const cJSON *map = resolver->map;
     *resolved = (resolution){NULL, NULL, 0, 0, 0};
-    if (is_picked(map, requested, native)) {
-        return resolve_picked(map, catalog, requested, resolved);
+    if (is_picked(resolver, requested)) {
+        return resolve_picked(map, resolver->catalog, requested, resolved);
     }
     const cJSON *chosen = cJSON_GetObjectItemCaseSensitive(map, slot_for_model(map, requested));
     resolved->chain = cJSON_GetArraySize(chosen) > 0 ? chosen : cJSON_GetObjectItemCaseSensitive(map, ROUTING_DEFAULT_SLOT);
@@ -210,7 +222,9 @@ static int compile_native_pattern(const routing_profile *profile, routing_patter
 
 int routing_open_resolver(const routing_profile *profile, const cJSON *map, const cJSON *models,
                           routing_resolver *resolver, routing_refusal *refusal) {
-    *resolver = (routing_resolver){NULL, NULL, NULL};
+    *resolver = (routing_resolver){NULL, NULL, NULL, NULL, NULL};
+    resolver->tier_order = profile->tier_order;
+    resolver->tier_fallback = profile->tier_fallback;
     routing_pattern *unserved = NULL;
     if (compile_native_pattern(profile, &resolver->native, refusal) &&
         routing_compile_unserved_pattern(profile, &unserved, refusal)) {
@@ -229,14 +243,14 @@ void routing_close_resolver(routing_resolver *resolver) {
     cJSON_Delete(resolver->map);
     cJSON_Delete(resolver->catalog);
     routing_pattern_free(resolver->native);
-    *resolver = (routing_resolver){NULL, NULL, NULL};
+    *resolver = (routing_resolver){NULL, NULL, NULL, NULL, NULL};
 }
 
 cJSON *routing_resolved_by(const routing_resolver *resolver, const char *requested) {
     const routing_pattern *native = resolver->native;
     int is_native = native == NULL || matches_native(native, requested);
     resolution resolved;
-    if (!resolve_chain(resolver->map, resolver->catalog, requested, native, &resolved)) {
+    if (!resolve_chain(resolver, requested, &resolved)) {
         return NULL;
     }
     cJSON *result = answer_for(&resolved, is_native);
