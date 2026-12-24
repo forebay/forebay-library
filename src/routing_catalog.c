@@ -14,6 +14,7 @@
 #define OPEN_ANSWER_SHAPE SPISOR_SHAPE_THROUGH(forebay_catalog_open_answer, storage)
 #define EVENT_SHAPE SPISOR_SHAPE_THROUGH(forebay_catalog_event_argument, timer)
 #define EVENT_SETTINGS_SHAPE SPISOR_SHAPE_THROUGH(forebay_catalog_event_argument, settings)
+#define EVENT_UNREAD_SHAPE SPISOR_SHAPE_THROUGH(forebay_catalog_event_argument, settings_unread)
 #define EVENT_ANSWER_SHAPE SPISOR_SHAPE_THROUGH(forebay_catalog_event_answer, storage)
 #define READ_SHAPE SPISOR_SHAPE_THROUGH(forebay_catalog_read_argument, catalog)
 #define READ_ANSWER_SHAPE SPISOR_SHAPE_THROUGH(forebay_catalog_read_answer, storage)
@@ -40,6 +41,7 @@ void routing_release_catalog(void *context, forebay_catalog *catalog) {
     cJSON_Delete(catalog->profile);
     cJSON_Delete(catalog->settings);
     cJSON_Delete(catalog->declined);
+    cJSON_Delete(catalog->doubt);
     cJSON_Delete(catalog->contested);
     spisor_memory_release(catalog);
 }
@@ -168,13 +170,26 @@ static const spisor_value *settings_of(const forebay_catalog_event_argument *eve
     return event->kind == FOREBAY_CATALOG_READ && spisor_has_shape(event->size, EVENT_SETTINGS_SHAPE) ? event->settings : NULL;
 }
 
-/** The event's settings when they are news to the catalog, to free, in *settings, NULL else. */
-static spisor_status read_settings(const forebay_catalog_event_argument *event, cJSON **settings, spisor_refusal *refusal) {
+/** Why the settings cannot be read now, NULL for a READ that says they can and for any other event. */
+static const char *unread_of(const forebay_catalog_event_argument *event) {
+    return event->kind == FOREBAY_CATALOG_READ && spisor_has_shape(event->size, EVENT_UNREAD_SHAPE) ? event->settings_unread : NULL;
+}
+
+/** Takes what the event says of the settings as they are now, unless it hands the ones passed over again; 0 out of memory. */
+static int read_doubt(const forebay_catalog_event_argument *event, int is_declined, catalog_prepared *prepared) {
+    const char *unread = unread_of(event);
+    prepared->has_doubt_news = unread != NULL || !is_declined;
+    prepared->doubt = unread == NULL ? NULL : cJSON_CreateString(unread);
+    return unread == NULL || prepared->doubt != NULL;
+}
+
+/** The event's settings when they are news to the catalog, in the prepared ones, NULL else, and what it says of them. */
+static spisor_status read_settings(const forebay_catalog_event_argument *event, catalog_prepared *prepared, spisor_refusal *refusal) {
     const spisor_value *given = settings_of(event);
     const forebay_catalog *catalog = event->catalog;
-    *settings = NULL;
+    cJSON **settings = &prepared->settings;
     if (given == NULL) {
-        return SPISOR_OK;
+        return unread_of(event) == NULL || read_doubt(event, 0, prepared) ? SPISOR_OK : SPISOR_OUT_OF_MEMORY;
     }
     if (given->kind != SPISOR_VALUE_RECORD) {
         return forebay_refuse_member(refusal, "settings", "a settings record, or NULL for no news");
@@ -185,7 +200,7 @@ static spisor_status read_settings(const forebay_catalog_event_argument *event, 
         cJSON_Delete(*settings);
         *settings = NULL;
     }
-    return status;
+    return status == SPISOR_OK && !read_doubt(event, is_declined, prepared) ? SPISOR_OUT_OF_MEMORY : status;
 }
 
 /** Allocates all the event needs, the log lines included; OUT_OF_MEMORY with what it took left in `prepared`. */
@@ -223,6 +238,7 @@ static void discard(catalog_prepared *prepared) {
     cJSON_Delete(prepared->settings);
     cJSON_Delete(prepared->declined);
     cJSON_Delete(prepared->contested);
+    cJSON_Delete(prepared->doubt);
 }
 
 static int is_empty_event_answer(const forebay_catalog_event_answer *answer) {
@@ -239,14 +255,15 @@ spisor_status routing_catalog_event(void *context, const forebay_catalog_event_a
     }
     catalog_plan plan;
     spisor_status status = check_event(argument, refusal);
-    catalog_prepared prepared = {NULL, NULL, NULL, NULL, NULL, NULL, NULL};
+    catalog_prepared prepared = {0};
     if (status == SPISOR_OK) {
         status = routing_catalog_decide(argument->catalog, argument, &plan, refusal);
     }
     if (status == SPISOR_OK) {
-        status = read_settings(argument, &prepared.settings, refusal);
+        status = read_settings(argument, &prepared, refusal);
     }
     if (status != SPISOR_OK) {
+        discard(&prepared);
         return status;
     }
     if (prepared.settings != NULL) {

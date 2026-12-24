@@ -23,13 +23,16 @@ static int is_in_state(const cJSON *unanswered, const char *state) {
 routing_session routing_session_of(const cJSON *map, const cJSON *providers, const cJSON *plan) {
     const cJSON *unreadable = cJSON_GetObjectItemCaseSensitive(map, ROUTING_UNREADABLE_SLOT);
     const cJSON *unanswered = cJSON_GetObjectItemCaseSensitive(map, ROUTING_UNANSWERED_SLOT);
+    const cJSON *unchosen = cJSON_GetObjectItemCaseSensitive(map, ROUTING_UNCHOSEN_SLOT);
     routing_session session = {map, providers, cJSON_GetObjectItemCaseSensitive(map, ROUTING_GONE_SLOT), NULL,
                                unanswered != NULL, is_in_state(unanswered, ROUTING_ASKING),
                                is_in_state(unanswered, ROUTING_SILENT),
-                               cJSON_GetObjectItemCaseSensitive(map, ROUTING_AHEAD_SLOT) != NULL, plan};
+                               cJSON_GetObjectItemCaseSensitive(map, ROUTING_AHEAD_SLOT) != NULL, plan, 0, NULL};
     if (unreadable != NULL) {
         session.unreadable = unreadable->child == NULL ? "" : text_of(unreadable->child, "model");
     }
+    session.is_unchosen = unchosen != NULL && unchosen->child == NULL;
+    session.doubt = unchosen == NULL || unchosen->child == NULL ? NULL : text_of(unchosen->child, "model");
     return session;
 }
 
@@ -88,13 +91,13 @@ char *routing_place_of_map(const cJSON *wording) {
                         : routing_formatted("the interface, which %s opens", text_of(wording, "interfaceCommand"));
 }
 
-cJSON *routing_unreadable_step(const routing_session *session, const cJSON *wording) {
+cJSON *routing_unreadable_step(const char *why, const cJSON *wording) {
     const char *file = text_of(wording, "settingsFile");
     char *message = file != NULL ? routing_formatted("no request is routed, since %s: repair it in %s, then " ROUTING_SEND_AGAIN,
-                                                     session->unreadable, file)
+                                                     why, file)
                                  : routing_formatted("no request is routed, since %s: choose the models again in the interface, "
                                                      "which %s opens, then " ROUTING_SEND_AGAIN,
-                                                     session->unreadable, text_of(wording, "interfaceCommand"));
+                                                     why, text_of(wording, "interfaceCommand"));
     cJSON *step = message == NULL ? NULL : routing_final_reply_step("apiError", SERVICE_UNAVAILABLE, message);
     spisor_memory_release(message);
     return step;

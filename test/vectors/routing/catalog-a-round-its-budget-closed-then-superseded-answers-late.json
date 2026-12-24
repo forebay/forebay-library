@@ -118,7 +118,8 @@
           "large": [],
           "small": [],
           "default": [],
-          "$routing.unanswered": []
+          "$routing.unanswered": [],
+          "$routing.unchosen": []
         },
         "entries": []
       },
@@ -169,7 +170,8 @@
           ],
           "default": [
             "alpha/large-9"
-          ]
+          ],
+          "$routing.unchosen": []
         },
         "entries": [
           "large-9",

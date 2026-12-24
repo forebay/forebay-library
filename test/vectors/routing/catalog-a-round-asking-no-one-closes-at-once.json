@@ -115,7 +115,8 @@
           "default": [],
           "$routing.gone": [
             "alpha/large-1"
-          ]
+          ],
+          "$routing.unchosen": []
         },
         "entries": []
       }

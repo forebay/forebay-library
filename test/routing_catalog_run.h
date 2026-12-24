@@ -167,6 +167,7 @@ static inline void routing_catalog_event_of(const cJSON *json, forebay_catalog_e
     if (cJSON_HasObjectItem(json, "settings") && spisor_vector_value(json, "settings", settings)) {
         argument->settings = &settings->root;
     }
+    argument->settings_unread = routing_text_of(json, "settingsUnread");
 }
 
 /** Zeroes an answer whole, padding included, and sets its size, so a non-OK call's answer can be read byte by byte. */

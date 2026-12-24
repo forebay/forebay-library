@@ -195,7 +195,8 @@
           "default": [],
           "$routing.unanswered": [
             "/silent"
-          ]
+          ],
+          "$routing.unchosen": []
         },
         "entries": []
       },
@@ -224,7 +225,8 @@
           "small": [],
           "default": [
             "alpha/large-1"
-          ]
+          ],
+          "$routing.unchosen": []
         },
         "entries": [
           "large-1"
@@ -245,7 +247,8 @@
           "small": [],
           "default": [
             "alpha/large-9"
-          ]
+          ],
+          "$routing.unchosen": []
         },
         "entries": [
           "large-9"

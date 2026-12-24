@@ -661,6 +661,30 @@ static cJSON *chain_after_the_asked(const step_walk *walk, const cJSON *chain) {
     return followed;
 }
 
+/** Whether the user chose no model, or that cannot be told, and the host can send to the own service of the application. */
+static int is_left_to_own(const service_call *call, const routing_session *session) {
+    return cJSON_HasObjectItem(call->argument, "own") && (session->is_unchosen || session->doubt != NULL || session->unreadable != NULL);
+}
+
+/**
+ * Has the resolution lead nowhere but to the own login the walk is at, now that nothing is chosen; 0 when memory runs out.
+ *
+ * @implNote A request on its way to a provider was meant for it, so it never goes on to the own login because the user took
+ * the choice back meanwhile.
+ */
+static int keep_what_was_asked(const step_walk *walk, cJSON *resolution) {
+    cJSON *chain = cJSON_CreateArray();
+    if (chain == NULL || (routing_walk_is_own(walk, walk->index) && !service_push(chain, routing_own_login(0)))) {
+        cJSON_Delete(chain);
+        return 0;
+    }
+    if (!cJSON_ReplaceItemInObjectCaseSensitive(resolution, "chain", chain)) {
+        cJSON_Delete(chain);
+        return 0;
+    }
+    return 1;
+}
+
 /**
  * Has the walk go on along the chain the map holds now, `*followed` keeping it: what the user took out of the map while a
  * target was asked gets nothing any more, and what they put in may be asked. A chain that is still the same is left as it is.
@@ -669,6 +693,10 @@ static spisor_status follow_map(step_walk *walk, const service_call *call, cJSON
     spisor_status status = SPISOR_OK;
     routing_session session = routing_session_of(cJSON_GetObjectItemCaseSensitive(call->argument, "map"), NULL, NULL);
     cJSON *resolution = resolved(call, walk->requested, reply, &status);
+    if (resolution != NULL && is_left_to_own(call, &session) && !keep_what_was_asked(walk, resolution)) {
+        cJSON_Delete(resolution);
+        return service_out_of_memory(reply);
+    }
     if (resolution == NULL) {
         return status;
     }
@@ -964,28 +992,34 @@ static int may_own_take(const service_call *call, const routing_session *session
            routing_own_has_login(cJSON_GetObjectItemCaseSensitive(call->argument, "own"));
 }
 
-static cJSON *foreign_model_step(const char *model) {
+static cJSON *foreign_model_step(const char *model, const char *fault) {
     char *message = routing_formatted("a batch, and any other request but /v1/messages, goes to your own login alone, and %s is "
-                                      "not mapped to it: leave it out or send it to /v1/messages",
-                                      model);
+                                      "%s: leave it out or send it to /v1/messages",
+                                      model, fault);
     cJSON *step = message == NULL ? NULL : routing_reply_step("invalidRequest", BAD_REQUEST, message);
     spisor_memory_release(message);
     return step;
 }
 
+static cJSON *unnamed_model_step(void) {
+    return routing_reply_step("invalidRequest", BAD_REQUEST,
+                              "it cannot be told which models this request asks for, so it is not sent on: name a model in it, or in "
+                              "each of its requests");
+}
+
 /**
- * Sends a prompt no provider takes to the own login when the user mapped every model in it there.
+ * Sends a prompt no provider takes to the own login when the user mapped every model in it there, or chose no model at all.
  *
  * @implNote The login's place in a chain does not count here, as nobody before it could answer such a request. One without
  * a body, such as the reading of a batch, holds no prompt.
  */
-static spisor_status own_prompt(const service_call *call, step_walk *walk, service_reply *reply) {
+static spisor_status own_prompt(const service_call *call, const routing_session *session, step_walk *walk, service_reply *reply) {
     const cJSON *own = cJSON_GetObjectItemCaseSensitive(call->argument, "own");
     const cJSON *models = cJSON_GetObjectItemCaseSensitive(own, "models");
     int is_bodiless = !cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(own, "hasBody"));
     const cJSON *model = NULL;
     if (models->child == NULL && !is_bodiless) {
-        return service_answer(routing_answer_of(walk, routing_kept_prompt_step(), 0), reply);
+        return service_answer(routing_answer_of(walk, session->is_unchosen ? unnamed_model_step() : routing_kept_prompt_step(), 0), reply);
     }
     cJSON_ArrayForEach(model, models) {
         spisor_status status = SPISOR_OK;
@@ -993,11 +1027,12 @@ static spisor_status own_prompt(const service_call *call, step_walk *walk, servi
         if (resolution == NULL) {
             return status;
         }
-        int is_owns = routing_holds_own_login(cJSON_GetObjectItemCaseSensitive(resolution, "chain")) &&
-                      cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(resolution, "isNative"));
+        int is_mapped = session->is_unchosen || routing_holds_own_login(cJSON_GetObjectItemCaseSensitive(resolution, "chain"));
+        int is_native = cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(resolution, "isNative"));
         cJSON_Delete(resolution);
-        if (!is_owns) {
-            return service_answer(routing_answer_of(walk, foreign_model_step(model->valuestring), 0), reply);
+        if (!is_mapped || !is_native) {
+            const char *fault = session->is_unchosen ? "none of its models" : "not mapped to it";
+            return service_answer(routing_answer_of(walk, foreign_model_step(model->valuestring, fault), 0), reply);
         }
     }
     return service_answer(routing_answer_of(walk, routing_kind_step("passThrough"), 0), reply);
@@ -1028,9 +1063,102 @@ static cJSON *unrouted_step(const service_call *call, const routing_session *ses
         return routing_kind_step("answerHere");
     }
     if (session->unreadable != NULL) {
-        return routing_unreadable_step(session, cJSON_GetObjectItemCaseSensitive(call->argument, "wording"));
+        return routing_unreadable_step(session->unreadable, cJSON_GetObjectItemCaseSensitive(call->argument, "wording"));
     }
     return routing_kept_prompt_step();
+}
+
+/** Refuses a prompt the own login cannot answer while no model is chosen. */
+static cJSON *refuse_unchosen(step_walk *walk, const cJSON *wording) {
+    char *place = routing_place_of_map(wording);
+    const char *login = routing_own_login_name(walk->own);
+    char *message = NULL;
+    if (place != NULL && routing_own_has_login(walk->own)) {
+        message = routing_formatted("no model is chosen, so your %s answers, and %s is none of its models: open a new window, or choose a "
+                                    "model in %s, then " ROUTING_SEND_AGAIN,
+                                    login, routing_walk_asked_for(walk), place);
+    } else if (place != NULL) {
+        message = routing_formatted("no model is chosen, and this window was opened without your %s: choose a model in %s, then "
+                                    ROUTING_SEND_AGAIN ", or sign in and open a new window",
+                                    login, place);
+    }
+    cJSON *step = message == NULL ? NULL : routing_final_reply_step("apiError", SERVICE_UNAVAILABLE, message);
+    int is_logged = step != NULL && routing_walk_log(walk, "warn", "refused: %s", message);
+    spisor_memory_release(message);
+    spisor_memory_release(place);
+    if (!is_logged) {
+        cJSON_Delete(step);
+        return NULL;
+    }
+    return routing_answer_of(walk, step, 0);
+}
+
+/** Has the own login answer the message, or the count, as if the user had set the model to it. */
+static spisor_status own_message(const service_call *call, const char *model, step_walk *walk, service_reply *reply) {
+    spisor_status status = SPISOR_OK;
+    const cJSON *wording = cJSON_GetObjectItemCaseSensitive(call->argument, "wording");
+    cJSON *resolution = resolved(call, model, reply, &status);
+    cJSON *chain = cJSON_CreateArray();
+    if (resolution != NULL && (chain == NULL || !service_push(chain, routing_own_login(0)))) {
+        status = service_out_of_memory(reply);
+    } else if (resolution != NULL) {
+        walk->requested = model;
+        walk->chain = chain;
+        walk->is_count = is_operation(call, "countTokens");
+        walk->is_own_model = cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(resolution, "isNative"));
+        status = service_answer(does_own_serve(walk) ? next_entry(walk, NULL, 0) : refuse_unchosen(walk, wording), reply);
+    }
+    cJSON_Delete(chain);
+    cJSON_Delete(resolution);
+    return status;
+}
+
+/** Answers a request while the user has chosen no model, or while that cannot be told. */
+static spisor_status unchosen(const service_call *call, const routing_session *session, step_walk *walk, service_reply *reply) {
+    const cJSON *request = cJSON_GetObjectItemCaseSensitive(call->argument, "request");
+    const char *model = cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(request, "model"));
+    const cJSON *wording = cJSON_GetObjectItemCaseSensitive(call->argument, "wording");
+    const char *doubt = session->unreadable != NULL ? session->unreadable : session->doubt;
+    int has_login;
+    walk->own = cJSON_GetObjectItemCaseSensitive(call->argument, "own");
+    walk->requested = model == NULL ? "" : model;
+    walk->interface_command = cJSON_GetObjectItemCaseSensitive(wording, "interfaceCommand")->valuestring;
+    has_login = routing_own_has_login(walk->own);
+    if (is_operation(call, "answeredHere")) {
+        return service_answer(routing_answer_of(walk, routing_kind_step(has_login && doubt == NULL ? "passThrough" : "answerHere"), 0), reply);
+    }
+    if (doubt != NULL) {
+        return service_answer(routing_answer_of(walk, routing_unreadable_step(doubt, wording), 0), reply);
+    }
+    if (!is_operation(call, "otherPrompt")) {
+        return own_message(call, walk->requested, walk, reply);
+    }
+    return has_login ? own_prompt(call, session, walk, reply) : service_answer(refuse_unchosen(walk, wording), reply);
+}
+
+/**
+ * The step of a request while nothing is chosen, or while that cannot be told, that no provider comes into; NULL for none.
+ *
+ * @implNote What is in doubt keeps every prompt but where no provider was ever there: it can then be meant for nobody else.
+ */
+static const char *step_beside_nobody(const service_call *call, const routing_session *session) {
+    if (is_passed_through(call)) {
+        return "passThrough";
+    }
+    if (routing_session_saw_any(session)) {
+        return NULL;
+    }
+    if (session->plan == NULL) {
+        return "askSession";
+    }
+    int is_sure = session->doubt == NULL && session->unreadable == NULL;
+    int is_nobody_there = is_sure ? routing_plan_is_empty(session->plan) : routing_plan_names_nobody(session->plan);
+    return is_nobody_there ? "passThrough" : NULL;
+}
+
+static spisor_status start_unchosen(const service_call *call, const routing_session *session, step_walk *walk, service_reply *reply) {
+    const char *step = step_beside_nobody(call, session);
+    return step != NULL ? service_answer(routing_answer_of(walk, routing_kind_step(step), 0), reply) : unchosen(call, session, walk, reply);
 }
 
 static spisor_status start_walk(const service_call *call, const cJSON *providers, service_reply *reply) {
@@ -1043,10 +1171,12 @@ static spisor_status start_walk(const service_call *call, const cJSON *providers
     step_walk walk = {0};
     if (!routing_walk_start(&walk)) {
         status = service_out_of_memory(reply);
+    } else if (is_left_to_own(call, &session)) {
+        status = start_unchosen(call, &session, &walk, reply);
     } else if (is_routed(call, &session)) {
         status = routed(call, &session, &walk, reply);
     } else if (may_own_take(call, &session) && is_operation(call, "otherPrompt")) {
-        status = own_prompt(call, &walk, reply);
+        status = own_prompt(call, &session, &walk, reply);
     } else if (may_own_take(call, &session) && is_operation(call, "answeredHere") && model != NULL) {
         status = looked_up(call, model->valuestring, &walk, reply);
     } else {

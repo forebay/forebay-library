@@ -12,6 +12,9 @@
 /** Whether the plan is known and holds no provider of this session, those enabled for the next one left out. */
 int routing_plan_is_empty(const cJSON *plan);
 
+/** Whether the plan is known to hold no provider at all, none enabled for the next session either. */
+int routing_plan_names_nobody(const cJSON *plan);
+
 /** Whether one of its providers may still come; one that serves counts as such until the session `saw_any` provider. */
 int routing_plan_awaits(const cJSON *plan, int saw_any);
 

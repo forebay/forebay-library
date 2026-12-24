@@ -383,6 +383,13 @@ typedef struct forebay_own_service {
  * chain running, or as itself; for any other the step answers refresh models once, which waits for the round. It does so for
  * every model while `slots` hold `$routing.ahead`.
  *
+ * While `slots` hold `$routing.unchosen`, empty, and `own_service` is set, the application's own service answers, whoever runs,
+ * and no provider is called: a message and a count of a model `native_model_pattern` matches, another prompt whose every model it
+ * matches, and what the proxy else answers itself. Without a login in `own_service` nothing is sent, and a prompt is refused
+ * saying that no model is chosen. While that slot says why the choice cannot be told, or `$routing.unreadable` is held, every
+ * prompt is refused, but in a session of no provider at all, whose own service it can alone be meant for. A request already on its way
+ * to a provider never goes on to that service because the user chose nothing meanwhile.
+ *
  * The application's own service is asked besides only as the target a chain names, with `own_service` set, a login in it and
  * a model `native_model_pattern` matches; else that target is passed over, and is refused when no other is left. A 401
  * is its client's first, which can renew the login and ask again; one for a login refused before, or within a minute of a refusal,
@@ -655,7 +662,9 @@ typedef struct forebay_catalog_open_answer {
  * `implementation` in `round` settled, with `models`, its answer, or with `failed` 1 and its `message`. TIMER: the
  * `timer` of `round` fired, a period timer carrying `implementations` too. A READ may carry `settings`, the user's settings
  * record as it is now, NULL for no news: one that differs from the last starts a round, and the model map is derived from
- * it. One no map can be derived from is passed over with a warning while an earlier map stands. First shape ends at `timer`.
+ * it. One no map can be derived from is passed over with a warning while an earlier map stands. `settings_unread` says why the
+ * settings as they are now cannot be read, NULL when they can: those read before then hold, but are not taken for ones in which
+ * the user chose nothing. First shape ends at `timer`.
  */
 typedef struct forebay_catalog_event_argument {
     uint32_t size;
@@ -673,6 +682,7 @@ typedef struct forebay_catalog_event_argument {
     /** A forebay_catalog_timer_kind. */
     uint32_t timer;
     const spisor_value *settings;
+    const char *settings_unread;
 } forebay_catalog_event_argument;
 
 /**
@@ -712,7 +722,8 @@ typedef struct forebay_catalog_read_argument {
  * had listed, `$routing.unanswered` while one offered has never answered or none was asked for, its one assignment's
  * `model` `asking` while an open round asks it and `silent` once each such was first asked 10 seconds or more before the
  * latest event, `$routing.ahead`, empty, while the round a changed map started is open and the map names a model that a
- * provider has not listed so far, as one added a moment ago, and `$routing.unreadable` while no map could be derived, its one assignment's `model` saying why; and the
+ * provider has not listed so far, as one added a moment ago, `$routing.unchosen` while the user has chosen no model, empty, or
+ * with one assignment whose `model` says why that cannot be told for sure, and `$routing.unreadable` while no map could be derived, its one assignment's `model` saying why; and the
  * entries `model_entries` lists over those providers. `served_entries` are those entries, in that order, for an application
  * that counts with the limits it is told of the model it asks for: each limit is the smallest of the providers' models the
  * map sends that id to. One nobody stated, or 0, counts as the profile's default, and as unknown where that is 0 or absent;

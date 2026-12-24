@@ -70,6 +70,8 @@ struct forebay_catalog {
     int is_ahead;
     /** The names two implementations answered at once, a list, NULL for none so far. */
     cJSON *contested;
+    /** Why the settings as they are now cannot be gone by, a text, while those held are earlier ones; NULL when they can. */
+    cJSON *doubt;
     /** The settings passed over last, as no map can be derived from them, NULL for none, so they warn once. */
     cJSON *declined;
 };
@@ -103,6 +105,9 @@ typedef struct catalog_prepared {
     cJSON *settings;
     cJSON *declined;
     cJSON *contested;
+    /** What the catalog's doubt becomes when has_doubt_news, NULL for none. */
+    cJSON *doubt;
+    int has_doubt_news;
 } catalog_prepared;
 
 /**

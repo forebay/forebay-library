@@ -156,7 +156,8 @@
           ],
           "default": [
             "alpha/large-9"
-          ]
+          ],
+          "$routing.unchosen": []
         },
         "entries": [
           "large-9",
