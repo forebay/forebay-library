@@ -182,9 +182,10 @@ static int push_once(cJSON *names, const char *name) {
     return routing_is_listed(names, name) || service_push(names, cJSON_CreateString(name));
 }
 
-/** Collects the targets their running providers do not offer; 0 when memory runs out. */
+/** Collects the targets their running providers do not offer, but one the user took out meanwhile; 0 when memory runs out. */
 static int name_unlisted(const step_walk *walk, const cJSON *providers, cJSON *models, cJSON *names) {
-    for (int index = 0; index < cJSON_GetArraySize(walk->chain); index++) {
+    int size = cJSON_GetArraySize(walk->chain);
+    for (int index = walk->is_taken_out && size > 1 ? 1 : 0; index < size; index++) {
         if (routing_walk_is_unlisted(walk, providers, index) &&
             (!push_once(models, routing_walk_model(walk, index)) || !push_once(names, routing_walk_provider(walk, index)))) {
             return 0;
@@ -207,13 +208,15 @@ cJSON *routing_unlisted_providers(const step_walk *walk, const cJSON *providers)
 
 static char *not_offered_message(const step_walk *walk, const cJSON *models, const cJSON *names) {
     int is_one = cJSON_GetArraySize(models) == 1;
+    int is_itself = is_one && strcmp(models->child->valuestring, walk->requested) == 0;
     char *gone = joined(models);
     char *providers = joined(names);
     char *message = gone == NULL || providers == NULL
                         ? NULL
-                        : routing_formatted("%s %s chosen for %s, but %s %s not offer %s: choose another model in the interface, which "
+                        : routing_formatted("%s %s chosen%s%s, but %s %s not offer %s: choose another model in the interface, which "
                                             "%s opens, then " ROUTING_SEND_AGAIN,
-                                            gone, is_one ? "is" : "are", routing_walk_asked_for(walk), providers,
+                                            gone, is_one ? "is" : "are", is_itself ? "" : " for ",
+                                            is_itself ? "" : routing_walk_asked_for(walk), providers,
                                             cJSON_GetArraySize(names) == 1 ? "does" : "do", is_one ? "it" : "them",
                                             walk->interface_command);
     spisor_memory_release(gone);

@@ -1,0 +1,75 @@
+{
+  "source": "spisor S-246: an id that could be both keeps the application's meaning",
+  "function": "resolve",
+  "argument": {
+    "profile": {
+      "defaultContext": 200000,
+      "defaultOutput": 64000,
+      "upstream": "http://127.0.0.1:1",
+      "tierSourceProvider": "ok",
+      "tierOrder": [
+        "opus"
+      ],
+      "tierFallback": [
+        "opus"
+      ],
+      "tierRegex": "^claude-([a-z]+)-\\d",
+      "envPrefix": "ANTHROPIC",
+      "nativeModelPattern": "^claude-"
+    },
+    "map": {
+      "opus": [
+        {
+          "provider": "beta",
+          "model": "claude-haiku-9",
+          "name": "claude-haiku-9",
+          "derived": false
+        }
+      ],
+      "haiku": [
+        {
+          "provider": "alpha",
+          "model": "y",
+          "name": "y",
+          "derived": false
+        }
+      ],
+      "default": [
+        {
+          "provider": "alpha",
+          "model": "y",
+          "name": "y",
+          "derived": false
+        }
+      ]
+    },
+    "models": {
+      "alpha": {
+        "models": {
+          "y": {
+            "name": "y"
+          }
+        }
+      },
+      "beta": {
+        "models": {
+          "claude-haiku-9": {
+            "name": "claude-haiku-9"
+          }
+        }
+      }
+    },
+    "requestedModel": "claude-haiku-9"
+  },
+  "result": {
+    "chain": [
+      {
+        "provider": "alpha",
+        "model": "y",
+        "name": "y",
+        "derived": false
+      }
+    ],
+    "notices": []
+  }
+}

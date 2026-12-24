@@ -76,7 +76,7 @@ model map a slot per tier and the default, each served by `forebay_assignment`s 
 | --- | --- |
 | `tiers` | the tiers: `tier_regex` group 1 over the tier source's ranking, ordered by `tier_order`, unknown last |
 | `model_map` | the map stored in the user's settings, every entry kept in the user's order, one that is no longer offered too, and which slots nobody set another one's chain serves; every stored slot stays, one no tier names too, found whatever the case of its letters; a stored map of any shape but spisor/library's `include/spisor/model_map.h` (an object of tiers to lists of `{provider, model, name?}`) is refused naming the slot at fault, never reshaped, and so is a slot no id can be matched to: one with no name, with a space at an end, stored twice in two cases, or under a `$routing.` name |
-| `resolve` | the chain and its notices for a requested model: exact id, the filled slot whose name the id contains (the longest name first), an offered model, then the default; an id `native_model_pattern` matches is one the application asks by itself, so where its slot is empty it goes to the default whoever offers it, while any other was picked by its id and is served as itself |
+| `resolve` | the chain and its notices for a requested model: exact id, a picked id goes to the model itself and what the user put behind it in the first slot that holds it, and to nobody once it is not offered; a name of the application's own goes to the filled slot whose name it contains (the longest name first), then to the default |
 | `outcome` | whether a response was rate limited (on 429) and its reset: the retry hint in milliseconds when given, else the `retry-after` header in seconds |
 | `step` | the next thing a proxy plugin does for one request, the log lines to write, and the walk to hand back with the report of what happened |
 | `pass_through` | the target (the request path appended to the upstream's origin and path, trailing slashes dropped) and the request headers without the hop-by-hop set, `host` and `content-length`, and without an `authorization` equal to the placeholder, then `host` (with the port only when the upstream names one) and `content-length` set; a relative, non-http(s) or userinfo-carrying upstream, and a path not starting with `/`, are refused |
@@ -92,9 +92,7 @@ model map a slot per tier and the default, each served by `forebay_assignment`s 
 A refusal answers REFUSED with the refusal saying what to repair. Windows has no `regcomp`, so one matcher
 serves every platform: `^ $`, literals, `.`, classes, `\d \w \s`, `* + ?` on one atom and at most one
 capture group. A pattern using anything else is refused naming the construct. `notices` lists
-`model_switched` when the default tier serves a model nothing offers (unless `native_model_pattern`
-says it is the application's own), then `healed` when the chain's primary is derived; both are
-listed when both apply, in that order. A model `unserved_model_pattern` matches counts as not offered, since the
+`healed` when the chain is a copy the user did not choose for the name asked for. A model `unserved_model_pattern` matches counts as not offered, since the
 profile never serves it.
 `step` walks a request's chain without ever calling into the plugin: the plugin performs each step,
 reports what happened, and hands back the walk it was given, an opaque `forebay_walk` the library owns, present
@@ -139,12 +137,12 @@ With none left the last failure counts for the entry as above, but when it is an
 limited, the entry counts as limited until the first of them frees, one that was not asked included. A vendor down for a moment
 or a model that went keeps its own answer. The user is told nothing of a switch but of a refused key, which `key_refused` names
 the account of whoever answers then; the log names both accounts, and for every request the one that served. A step also answers the `notices` an
-application may show its user, each its kind, the model the request asked for and one plain sentence: `model_switched`
-and `healed` as the first step's resolve lists them, `fallback` when an entry after the first served,
+application may show its user, each its kind, the model the request asked for and one plain sentence: `healed`
+as the first step's resolve lists it, `fallback` when an entry after the first served,
 `provider_changed` when another provider serves a model the user mapped to none than did before, and `rate_limited`
 when the request is refused as rate limited. A step answering refresh models raises no resolve
-notice, since the refresh may find the model offered; `healed` says that the default stands in for a slot nobody set, and is not raised when the model serving is the one the
-request names.
+notice, since the refresh may find the model offered; `healed` says that the default stands in for a slot nobody set, and is not
+raised when the model serving is the one the request names.
 **While the user has chosen no model, the application's own login answers, whoever runs, where the host can send there.** A
 message and a count go to it as if every model were set to it, a batch when every model in it is the service's own, and what
 the proxy else answers itself goes up too. No provider is called, waited for or named. A window that sends no login, or asks
@@ -188,19 +186,27 @@ maximum above it is lowered.
 The default slot takes the login over only when the user put it first in the first filled slot; behind a provider it is that
 model's alone, and a model before it that is gone does not move it up. A count goes the same way, and a batch when every model in
 it is set there.
-**What the user chose is never replaced.** A provider is asked only for a model it lists, whatever plugin has its name, so an entry of
-the map that is gone, mistyped or taken out during the request is passed over like one that does not run, and the next of the
-user's own order answers. With none after it the request is a 503 that names the chosen model, its provider and how to choose
-another. No model is taken because it is of the same provider or its id holds the slot's name: one provider name may stand
-for several vendors, and the prompt would reach one the user never chose. While a provider is still asked for its models, a
-chosen one nobody lists yet waits once for that round.
+**Who answers a prompt:**
+1. A model you chose answers itself, whether you set it in the interface or picked it in the application's own list.
+2. If it cannot answer, only the models you put behind it are asked, in your order.
+3. If none of them can, or your model is not offered any more, you get an error that names it and says how to choose another.
+4. What the application asks for by itself, such as a small model for work in the background, goes to what you chose for that
+   name, else to your default, else to the first model you chose.
+5. No other model gets your prompt because its name is similar or it comes from the same provider.
+
+An id is one the application asks by itself when it is the name of a slot or `native_model_pattern` matches it, also when a
+provider lists a model of that very id; any other id was picked and is matched whole. A provider is asked only for a model it
+lists, whatever plugin has its name, so a target that is gone, mistyped or taken out during the request is passed over like one
+that does not run. One provider name may stand for several vendors, which is why nothing of the same provider stands in. While a
+provider is still asked for its models, a chosen one nobody lists yet waits once for that round.
 **A session follows a changed model map**: a host hands `catalog_event` the settings as they are now with every read, and one
 that differs from the last starts a round and is derived at once. Settings no map can be derived from are passed over with
 one warning, the last map staying. Only the map may change so: the profile is the one the catalog was opened with. A map that
 names a model its provider has not listed, as one added a moment ago, has every request wait once for the round the change
 started (`$routing.ahead`) before the model counts as gone.
 **Two plugins that answer one provider name share it**: their models are listed together and each is asked for what it alone offers. Which plugin offers what the host tells apart, and it
-asks neither for a model both offer. A model neither lists is asked of nobody, also while one of them has not answered.
+asks neither for a model both offer. A model neither lists is asked of nobody, also while one of them has not answered. One that both offer goes to the first that
+answered until the other has answered too: only a map that names the plugin beside the provider will tell them apart (S-232).
 **An application that shortens a conversation by the size it is told reads `served_entries`**: each model with the smallest
 window and output limit of every target its chain holds, so none of them is sent more than it takes. They follow a changed
 map. The user's own login counts for none of it, a size nobody states as the profile's default, and a provider that left with

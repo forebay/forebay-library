@@ -1,0 +1,85 @@
+{
+  "source": "spisor S-246: a picked model that is gone leaves the user's own order",
+  "function": "resolve",
+  "argument": {
+    "profile": {
+      "defaultContext": 200000,
+      "defaultOutput": 64000,
+      "upstream": "http://127.0.0.1:1",
+      "tierSourceProvider": "ok",
+      "tierOrder": [
+        "opus"
+      ],
+      "tierFallback": [
+        "opus"
+      ],
+      "tierRegex": "^claude-([a-z]+)-\\d",
+      "envPrefix": "ANTHROPIC",
+      "nativeModelPattern": "^claude-"
+    },
+    "map": {
+      "opus": [
+        {
+          "provider": "alpha",
+          "model": "y",
+          "name": "y",
+          "derived": false
+        },
+        {
+          "provider": "beta",
+          "model": "x",
+          "name": "x",
+          "derived": false
+        },
+        {
+          "provider": "beta",
+          "model": "z",
+          "name": "z",
+          "derived": false
+        }
+      ],
+      "default": [
+        {
+          "provider": "alpha",
+          "model": "y",
+          "name": "y",
+          "derived": false
+        }
+      ]
+    },
+    "models": {
+      "alpha": {
+        "models": {
+          "y": {
+            "name": "y"
+          }
+        }
+      },
+      "beta": {
+        "models": {
+          "z": {
+            "name": "z"
+          }
+        }
+      }
+    },
+    "requestedModel": "x"
+  },
+  "result": {
+    "chain": [
+      {
+        "provider": "beta",
+        "model": "x",
+        "name": "x",
+        "derived": false
+      },
+      {
+        "provider": "beta",
+        "model": "z",
+        "name": "z",
+        "derived": false
+      }
+    ],
+    "notices": []
+  }
+}

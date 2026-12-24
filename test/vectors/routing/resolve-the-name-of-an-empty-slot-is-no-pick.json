@@ -1,5 +1,5 @@
 {
-  "source": "Router.route: model_switched is announced first, then the healed primary",
+  "source": "spisor S-246: a window asks by a slot's name without the user having picked it",
   "function": "resolve",
   "argument": {
     "profile": {
@@ -15,40 +15,55 @@
       ],
       "tierRegex": "^claude-([a-z]+)-\\d",
       "envPrefix": "ANTHROPIC",
-      "nativeModelPattern": null
+      "nativeModelPattern": "^claude-"
     },
     "map": {
       "opus": [
         {
-          "provider": "ok",
-          "model": "m-ok",
-          "name": "m-ok",
+          "provider": "alpha",
+          "model": "y",
+          "name": "y",
           "derived": false
         }
       ],
+      "haiku": [],
       "default": [
         {
-          "provider": "ok",
-          "model": "m-ok",
-          "name": "m-ok",
+          "provider": "alpha",
+          "model": "y",
+          "name": "y",
           "derived": true
         }
       ]
     },
-    "models": {},
-    "requestedModel": "mystery-1"
+    "models": {
+      "alpha": {
+        "models": {
+          "y": {
+            "name": "y"
+          }
+        }
+      },
+      "beta": {
+        "models": {
+          "Haiku": {
+            "name": "Haiku"
+          }
+        }
+      }
+    },
+    "requestedModel": "Haiku"
   },
   "result": {
     "chain": [
       {
-        "provider": "ok",
-        "model": "m-ok",
-        "name": "m-ok",
+        "provider": "alpha",
+        "model": "y",
+        "name": "y",
         "derived": true
       }
     ],
     "notices": [
-      "model_switched",
       "healed"
     ]
   }

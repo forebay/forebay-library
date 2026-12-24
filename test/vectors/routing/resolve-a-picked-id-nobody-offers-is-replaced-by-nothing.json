@@ -1,5 +1,5 @@
 {
-  "source": "Router.resolveAssignmentForModel step 4 announces the switch",
+  "source": "spisor S-246: a model picked by its id is an error once nobody offers it",
   "function": "resolve",
   "argument": {
     "profile": {
@@ -15,40 +15,39 @@
       ],
       "tierRegex": "^claude-([a-z]+)-\\d",
       "envPrefix": "ANTHROPIC",
-      "nativeModelPattern": null
+      "nativeModelPattern": "^claude-"
     },
     "map": {
       "opus": [
         {
-          "provider": "ok",
-          "model": "m-ok",
-          "name": "m-ok",
+          "provider": "alpha",
+          "model": "y",
+          "name": "y",
           "derived": false
         }
       ],
       "default": [
         {
-          "provider": "ok",
-          "model": "m-ok",
-          "name": "m-ok",
+          "provider": "alpha",
+          "model": "y",
+          "name": "y",
           "derived": false
         }
       ]
     },
-    "models": {},
-    "requestedModel": "mystery-1"
+    "models": {
+      "alpha": {
+        "models": {
+          "y": {
+            "name": "y"
+          }
+        }
+      }
+    },
+    "requestedModel": "gone-opus"
   },
   "result": {
-    "chain": [
-      {
-        "provider": "ok",
-        "model": "m-ok",
-        "name": "m-ok",
-        "derived": false
-      }
-    ],
-    "notices": [
-      "model_switched"
-    ]
+    "chain": [],
+    "notices": []
   }
 }

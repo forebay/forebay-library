@@ -321,7 +321,8 @@ static void a_providers_model_behind_the_login_leads_no_other_name_to_it(void) {
     static const forebay_assignment alone[1] = {{"beta", "acme-small-1", "Small", 0}};
     static const forebay_slot both[2] = {{"large", behind, 2}, {"small", alone, 1}};
     expect_routed(both, 2, "acme-small-1", "acme-small-1", "provider beta acme-small-1");
-    expect_routed(both, 1, "acme-small-1", "acme-small-1", "provider beta acme-small-1");
+    static const forebay_slot stands_in[2] = {{"large", behind, 2}, {"default", behind, 2}};
+    expect_routed(stands_in, 2, "acme-small-1", "acme-small-1", "own");
     expect_routed(both, 2, "acme-small-1", "acme-large-1", "own");
 }
 
@@ -336,10 +337,7 @@ static void only_a_model_of_the_applications_own_is_sent_there(void) {
                  "a provider's model, though the login follows");
     asked = asking(&OWN, 1);
     asked.model = "other-large";
-    expect_first(asked,
-                 "reply 503 of 2|other-large goes to your own login, but it answers only the application's own models, and this is "
-                 "none: open a new window, or map the model to another target in routing.modelMap of /settings.json, then send the prompt again",
-                 "a model of nobody");
+    expect_first(asked, "refresh", "a picked model of nobody");
 }
 
 static void a_host_that_cannot_send_there_passes_it_over(void) {
