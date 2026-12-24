@@ -35,7 +35,7 @@ struct forebay_walk {
 static uint32_t step_kind_of(const char *kind) {
     static const char *const kinds[] = {"passThrough", "refreshModels", "callProvider",  "reply",
                                         "endStream",   "done",          "estimateTokens", "answerHere", "askSession",
-                                        "callOwnService", "answerOwnService", "listAccounts"};
+                                        "callOwnService", "answerOwnService", "listAccounts", "wait"};
     for (uint32_t index = 0; kind != NULL && index < sizeof kinds / sizeof kinds[0]; index++) {
         if (strcmp(kinds[index], kind) == 0) {
             return FOREBAY_STEP_PASS_THROUGH + index;
@@ -351,7 +351,7 @@ static int add_accounts(cJSON *json, const forebay_report *report) {
 }
 
 static cJSON *report_json(const forebay_report *report) {
-    static const char *const kinds[] = {"response", "streamed", "streamFailed", "thrown", "failure", "unasked", "accounts"};
+    static const char *const kinds[] = {"response", "streamed", "streamFailed", "thrown", "failure", "unasked", "accounts", "waited"};
     cJSON *json = cJSON_CreateObject();
     if (json == NULL || cJSON_AddStringToObject(json, "kind", kinds[report->kind - FOREBAY_REPORT_RESPONSE]) == NULL ||
         cJSON_AddBoolToObject(json, "afterBytes", report->after_bytes != 0) == NULL ||
@@ -399,15 +399,16 @@ static int are_accounts(const forebay_report *report) {
     return 1;
 }
 
-/** Whether the report is of what the walk's last step asked for: the accounts, or how a call went. */
+/** Whether the report is of what the walk's last step asked for: the accounts, a wait, or how a call went. */
 static int is_what_was_asked(const forebay_walk *walk, const forebay_report *report) {
     int were_accounts_asked = cJSON_GetObjectItemCaseSensitive(walk->tree, "failed") != NULL;
-    return were_accounts_asked == (report->kind == FOREBAY_REPORT_ACCOUNTS);
+    int was_wait_asked = cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(walk->tree, "isWaiting"));
+    return were_accounts_asked == (report->kind == FOREBAY_REPORT_ACCOUNTS) && was_wait_asked == (report->kind == FOREBAY_REPORT_WAITED);
 }
 
 static int is_report(const forebay_report *report) {
     return report != NULL && spisor_has_shape(report->size, REPORT_SHAPE) && report->kind >= FOREBAY_REPORT_RESPONSE &&
-           report->kind <= FOREBAY_REPORT_ACCOUNTS && are_accounts(report) && routing_are_pairs(report->headers, report->header_count) &&
+           report->kind <= FOREBAY_REPORT_WAITED && are_accounts(report) && routing_are_pairs(report->headers, report->header_count) &&
            is_http_status(report->status) && forebay_is_finite(report->retry_after_milliseconds) &&
            forebay_is_finite(report->now);
 }
