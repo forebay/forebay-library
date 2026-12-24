@@ -101,9 +101,15 @@ static int keep_every_stored(cJSON *kept, const cJSON *stored_chain) {
     return 1;
 }
 
-/** Heals a fully stale chain inside the provider it named, else leaves it as it was stored. */
-static int heal_or_keep(cJSON *picked, const cJSON *catalog, const cJSON *stored_chain, const char *keyword) {
-    const cJSON *healed = derive_in(catalog, text_of(stored_chain->child, "provider"), keyword);
+/**
+ * Heals a fully stale chain inside the provider it named, else leaves it as it was stored.
+ *
+ * @implNote Never inside a name two plugins go by, as the prompts of one would then go to the other.
+ */
+static int heal_or_keep(cJSON *picked, const cJSON *catalog, const cJSON *stored_chain, const routing_profile *profile,
+                        const char *keyword) {
+    const char *provider = text_of(stored_chain->child, "provider");
+    const cJSON *healed = routing_is_listed(profile->contested, provider) ? NULL : derive_in(catalog, provider, keyword);
     return healed != NULL ? derive_into(picked, healed) : keep_every_stored(picked, stored_chain);
 }
 
@@ -124,7 +130,7 @@ static cJSON *pick(const cJSON *catalog, const cJSON *stored_map, const routing_
         ok = ok && keep_stored(picked, catalog, stored_entry);
     }
     if (ok && cJSON_GetArraySize(picked) == 0) {
-        ok = cJSON_GetArraySize(stored_chain) > 0 ? heal_or_keep(picked, catalog, stored_chain, keyword)
+        ok = cJSON_GetArraySize(stored_chain) > 0 ? heal_or_keep(picked, catalog, stored_chain, profile, keyword)
                                                   : derive_unset(picked, catalog, profile, keyword);
     }
     cJSON_Delete(stored_chain);
@@ -352,12 +358,13 @@ static int refuses_stored_map(const cJSON *stored, service_reply *reply, spisor_
 }
 
 static spisor_status answer_call(const cJSON *profile_json, const cJSON *settings, const cJSON *models,
-                                 service_reply *reply) {
+                                 const cJSON *contested, service_reply *reply) {
     spisor_status status = SPISOR_OK;
     routing_profile profile;
     if (!routing_read_profile(profile_json, NEEDS_TIERS | NEEDS_UNSERVED_PATTERN, &profile, reply, &status)) {
         return status;
     }
+    profile.contested = contested;
     routing_refusal refusal = {0, "", NULL};
     cJSON *tiers = routing_detect_tiers(&profile, models, &refusal);
     if (tiers == NULL) {
@@ -390,5 +397,6 @@ static spisor_status answer_call(const cJSON *profile_json, const cJSON *setting
 spisor_status routing_model_map_call(const cJSON *argument, service_reply *reply) {
     return answer_call(cJSON_GetObjectItemCaseSensitive(argument, "profile"),
                        cJSON_GetObjectItemCaseSensitive(argument, "settings"),
-                       cJSON_GetObjectItemCaseSensitive(argument, "models"), reply);
+                       cJSON_GetObjectItemCaseSensitive(argument, "models"),
+                       cJSON_GetObjectItemCaseSensitive(argument, "contested"), reply);
 }

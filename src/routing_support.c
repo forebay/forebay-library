@@ -160,6 +160,16 @@ static int append_if_valid(cJSON *chain, const cJSON *entry) {
     return !is_valid_entry(entry) || service_push(chain, assignment_from(entry));
 }
 
+int routing_is_listed(const cJSON *texts, const char *text) {
+    const cJSON *listed = NULL;
+    cJSON_ArrayForEach(listed, texts) {
+        if (strcmp(listed->valuestring, text) == 0) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
 int routing_is_reserved_slot(const char *slot) {
     return strncmp(slot, ROUTING_RESERVED_SLOTS, strlen(ROUTING_RESERVED_SLOTS)) == 0;
 }

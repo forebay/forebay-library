@@ -13,6 +13,21 @@ static const char OTHER_CHOICE[] = "more than one choice is not supported";
 
 static const char *const ERROR_CONSUMED[] = {"type", "message"};
 
+static const wire_refusal_reason TOO_MANY_BLOCKS = {
+    "the stream has more than 4096 pieces of content in one answer, which no answer has",
+    "ask again, or ask another server: this one's streams do not end"};
+
+/** Puts an entry in the feed's table; 0, the feed refused or out of memory, when it cannot hold one more. */
+static int remember(openai_decode_feed *feed, index_map *copy, const index_map *held, uint64_t key, uint64_t index) {
+    if (copy->count >= INDEX_MAP_MOST_OF_A_STREAM) {
+        feed->base.refused = &TOO_MANY_BLOCKS;
+        return 0;
+    }
+    int is_put = index_map_put(copy, held, key, index);
+    feed->base.reader.out_of_memory |= !is_put;
+    return is_put;
+}
+
 static void add_indexed(openai_decode_feed *feed, uint32_t kind, uint64_t index) {
     forebay_ir_event *event = event_feed_add(&feed->base, kind);
     if (event != NULL) {
@@ -23,8 +38,7 @@ static void add_indexed(openai_decode_feed *feed, uint32_t kind, uint64_t index)
 /** Opens a block: the next index, recorded as open, and its content block start; NULL once memory has run out. */
 static forebay_ir_event *open_block(openai_decode_feed *feed, uint32_t block_kind, uint64_t *index) {
     *index = feed->state.next_block_index++;
-    if (!index_map_put(&feed->state.open_blocks, &feed->held->open_blocks, *index, 0)) {
-        feed->base.reader.out_of_memory = 1;
+    if (!remember(feed, &feed->state.open_blocks, &feed->held->open_blocks, *index, 0)) {
         return NULL;
     }
     forebay_ir_event *start = event_feed_add(&feed->base, FOREBAY_IR_EVENT_CONTENT_BLOCK_START);
@@ -79,9 +93,7 @@ static void add_tool_call(openai_decode_feed *feed, const cJSON *call) {
     const cJSON *function = wire_map(wire_member(call, "function"));
     if (!index_map_find(&feed->state.tool_blocks, call_index, &block_index)) {
         forebay_ir_event *start = open_block(feed, FOREBAY_IR_BLOCK_TOOL_USE, &block_index);
-        if (!index_map_put(&feed->state.tool_blocks, &feed->held->tool_blocks, call_index, block_index)) {
-            feed->base.reader.out_of_memory = 1;
-        }
+        remember(feed, &feed->state.tool_blocks, &feed->held->tool_blocks, call_index, block_index);
         if (start != NULL) {
             start->tool_use_id = wire_copy_text(&feed->base.reader, wire_string(wire_member(call, "id")));
             start->tool_name = wire_copy_text(&feed->base.reader, wire_string(wire_member(function, "name")));

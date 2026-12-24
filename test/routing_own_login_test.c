@@ -39,10 +39,12 @@ typedef struct scenario {
     uint32_t has_body;
     double refused_at;
     uint32_t is_refused_login;
+    /** The two providers that run, NULL for beta alone. */
+    const char *const *running;
 } scenario;
 
 static scenario asking(const forebay_assignment *chain, size_t count) {
-    return (scenario){chain, count, OWN_MODEL, FOREBAY_OPERATION_MESSAGE, &LOGIN, 1, 0, NULL, 0, 1, 0, 0};
+    return (scenario){chain, count, OWN_MODEL, FOREBAY_OPERATION_MESSAGE, &LOGIN, 1, 0, NULL, 0, 1, 0, 0, NULL};
 }
 
 /** One step's answer as words, its reply's or log's text after a bar. */
@@ -108,6 +110,7 @@ static forebay_own_service own_service_of(const scenario *asked) {
     own.refused_at = asked->refused_at;
     own.is_refused_login = asked->is_refused_login;
     own.sign_in = "type /login";
+    own.login = "Claude login";
     return own;
 }
 
@@ -120,6 +123,10 @@ static told step_of(const scenario *asked, int knows_own_service, const forebay_
     profile.native_model_pattern = "^acme-";
     argument.providers = RUNNING;
     argument.provider_count = asked->is_beta_running ? 1 : 0;
+    if (asked->running != NULL) {
+        argument.providers = asked->running;
+        argument.provider_count = 2;
+    }
     argument.profile = &profile;
     argument.slots = &slot;
     argument.slot_count = 1;
@@ -161,8 +168,8 @@ static void what_the_user_did_not_set_never_reaches_it(void) {
     scenario away = asking(&BETA, 1);
     away.is_beta_running = 0;
     expect_first(away,
-                 "reply 503 of 2|the provider beta is not running, so nothing serves " OWN_MODEL ": enable it or map the model to "
-                 "another provider in routing.modelMap of /settings.json, then close every window and start again",
+                 "reply 503 of 2|the provider beta is not running, so nothing serves " OWN_MODEL ": map the model to another provider "
+                 "in routing.modelMap of /settings.json, then send the prompt again, or enable it, then close every window and start again",
                  "a slot without it whose provider is gone");
     scenario batch = asking(&BETA, 1);
     batch.operation = FOREBAY_OPERATION_OTHER_PROMPT;
@@ -178,9 +185,9 @@ static void a_login_is_needed_and_told_from_the_placeholder(void) {
     static const forebay_pair BLANK = {"authorization", " "};
     static const forebay_pair OTHER = {"x-app", "cli"};
     const char *missing =
-        "reply 503 of 2|" OWN_MODEL " goes to your own login, but the application sent no login of its own: sign in to the "
-        "application itself and start it again, or map the model to another target in routing.modelMap of /settings.json, then "
-        "close every window and start again";
+        "reply 503 of 2|" OWN_MODEL " goes to your own login, but this window was opened without it: open a new "
+        "window, or map the model to another target in routing.modelMap of /settings.json, then "
+        "send the prompt again";
     const forebay_pair *const none[] = {NULL, &PLACEHOLDER, &PLACEHOLDER_KEY, &BLANK, &OTHER};
     scenario asked = asking(&OWN, 1);
     asked.login = &KEY;
@@ -193,7 +200,7 @@ static void a_login_is_needed_and_told_from_the_placeholder(void) {
     both.login = NULL;
     told answer = step_of(&both, 1, NULL, NULL);
     expect_text(answer.step, "provider beta beta-large", "no login, another target");
-    expect_text(answer.log, "your own login was passed over for " OWN_MODEL ": the application sent no login of its own", "and why");
+    expect_text(answer.log, "your own login was passed over for " OWN_MODEL ": this window was opened without it", "and why");
     routing()->release_walk(NULL, answer.walk);
 }
 
@@ -288,14 +295,14 @@ static void only_a_model_of_the_applications_own_is_sent_there(void) {
     asked.model = "beta-large";
     asked.is_beta_running = 0;
     expect_first(asked,
-                 "reply 503 of 2|the provider beta is not running, so nothing serves beta-large: enable it or map the model to "
-                 "another provider in routing.modelMap of /settings.json, then close every window and start again",
+                 "reply 503 of 2|the provider beta is not running, so nothing serves beta-large: map the model to another provider "
+                 "in routing.modelMap of /settings.json, then send the prompt again, or enable it, then close every window and start again",
                  "a provider's model, though the login follows");
     asked = asking(&OWN, 1);
     asked.model = "other-large";
     expect_first(asked,
                  "reply 503 of 2|other-large goes to your own login, but it answers only the application's own models, and this is "
-                 "none: map the model to another target in routing.modelMap of /settings.json, then close every window and start again",
+                 "none: open a new window, or map the model to another target in routing.modelMap of /settings.json, then send the prompt again",
                  "a model of nobody");
 }
 
@@ -303,7 +310,7 @@ static void a_host_that_cannot_send_there_passes_it_over(void) {
     scenario both = asking(OWN_FIRST, 2);
     told answer = step_of(&both, 0, NULL, NULL);
     expect_text(answer.step, "provider beta beta-large", "another target");
-    expect_text(answer.log, "your own login was passed over for " OWN_MODEL ": this proxy cannot send to the application's own service",
+    expect_text(answer.log, "your own login was passed over for " OWN_MODEL ": this application cannot use that login",
                 "and why");
     routing()->release_walk(NULL, answer.walk);
 }
@@ -486,7 +493,93 @@ static void a_lookup_goes_where_its_model_goes_first(void) {
     expect_first(lookup, "here", "a listing");
 }
 
+/** One step over another chain than the walk began with, as after the user changed the map meanwhile. */
+static void expect_followed(scenario began, scenario now, uint32_t status, const char *expected, const char *label) {
+    forebay_report failed = SPISOR_INIT(forebay_report);
+    failed.kind = FOREBAY_REPORT_FAILURE;
+    failed.status = status;
+    failed.now = NOW;
+    told first = step_of(&began, 1, NULL, NULL);
+    told next = step_of(&now, 1, first.walk, &failed);
+    expect_text(next.step, expected, label);
+    routing()->release_walk(NULL, next.walk);
+    routing()->release_walk(NULL, first.walk);
+}
+
+/** The login is the user's own, so a prompt that runs never reaches it once they took it out of the map. */
+static void a_login_taken_out_of_the_map_gets_nothing_of_a_prompt_that_runs(void) {
+    expect_followed(asking(OWN_LAST, 2), asking(&BETA, 1), 529, "reply 529 of 3|", "the login taken out behind a provider");
+    expect_followed(asking(OWN_FIRST, 2), asking(&OWN, 1), 529, "own's answer", "the provider taken out behind the login");
+    expect_followed(asking(&BETA, 1), asking(OWN_LAST, 2), 529, "own", "the login put behind a provider");
+}
+
+/** What a target failed with says more than why the login behind it was passed over, and comes first. */
+static void a_failure_is_told_before_what_the_window_lacks(void) {
+    scenario asked = asking(OWN_LAST, 2);
+    asked.login = &PLACEHOLDER;
+    forebay_report thrown = SPISOR_INIT(forebay_report);
+    thrown.kind = FOREBAY_REPORT_THROWN;
+    thrown.message = "it could not be reached";
+    told first = step_of(&asked, 1, NULL, NULL);
+    told next = step_of(&asked, 1, first.walk, &thrown);
+    expect_text(next.step,
+                "reply 502 of 1|no chain entry could serve the request: it could not be reached; your own login was passed over, as "
+                "this window was opened without it",
+                "the provider's failure first");
+    routing()->release_walk(NULL, next.walk);
+    routing()->release_walk(NULL, first.walk);
+}
+
+/** The line names the login the map holds, so it is told only while the map still does. */
+static void a_login_taken_out_of_the_map_is_told_of_no_more(void) {
+    scenario began = asking(OWN_BETWEEN + 1, 2);
+    began.login = &PLACEHOLDER;
+    scenario now = asking(OWN_BETWEEN, 1);
+    now.login = &PLACEHOLDER;
+    static const char *const BOTH[2] = {"alpha", "beta"};
+    now.running = BOTH;
+    forebay_report failed = SPISOR_INIT(forebay_report);
+    failed.kind = FOREBAY_REPORT_FAILURE;
+    failed.status = 503;
+    failed.now = NOW;
+    told first = step_of(&began, 1, NULL, NULL);
+    told next = step_of(&now, 1, first.walk, &failed);
+    expect_text(next.step, "provider alpha alpha-large", "the target put there answers");
+    expect_text(next.notice, "", "with no word of the login");
+    routing()->release_walk(NULL, next.walk);
+    routing()->release_walk(NULL, first.walk);
+}
+
+static void a_window_opened_without_the_login_is_told_who_answers(void) {
+    const char *line = "forebay: This window was opened without your Claude login. Open a new one to use it; until then beta-large answers.";
+    scenario asked = asking(OWN_FIRST, 2);
+    asked.login = &PLACEHOLDER;
+    told answer = step_of(&asked, 1, NULL, NULL);
+    expect_text(answer.step, "provider beta beta-large", "the next target answers");
+    expect_text(answer.notice, line, "a window with the placeholder alone");
+    routing()->release_walk(NULL, answer.walk);
+    asked.login = &LOGIN;
+    asked.model = "large";
+    answer = step_of(&asked, 1, NULL, NULL);
+    expect_text(answer.step, "provider beta beta-large", "the slot's name is no model of the login's");
+    expect_text(answer.notice, line, "a window that asks by the slot's name");
+    routing()->release_walk(NULL, answer.walk);
+    asked.model = "other-large";
+    answer = step_of(&asked, 1, NULL, NULL);
+    expect_text(answer.notice, "", "a model that is none of the login's in any window");
+    routing()->release_walk(NULL, answer.walk);
+    asked = asking(OWN_LAST, 2);
+    asked.login = NULL;
+    answer = step_of(&asked, 1, NULL, NULL);
+    expect_text(answer.notice, "", "a provider that comes first anyway");
+    routing()->release_walk(NULL, answer.walk);
+}
+
 int main(void) {
+    a_login_taken_out_of_the_map_gets_nothing_of_a_prompt_that_runs();
+    a_window_opened_without_the_login_is_told_who_answers();
+    a_failure_is_told_before_what_the_window_lacks();
+    a_login_taken_out_of_the_map_is_told_of_no_more();
     a_providers_model_behind_the_login_leads_no_other_name_to_it();
     a_reply_measured_for_the_applications_own_model_is_lowered();
     the_chain_is_followed_in_the_users_order();

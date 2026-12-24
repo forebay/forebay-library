@@ -27,6 +27,13 @@
     "{\"type\":\"text\",\"text\":\"forebay: Your own login was refused, so another model answers until you sign in again: " sign_in end \
     "\"}"
 #define TOLD TOLD_AS("type /login.", "\\n\\n")
+#define KEY_TOLD_AS(model, end) \
+    "{\"type\":\"text\",\"text\":\"forebay: The key for " model " was refused, so another one answers until you change it." end "\"}"
+#define KEY_TOLD KEY_TOLD_AS("groq/fast", "\\n\\n")
+#define WINDOW_TOLD \
+    "{\"type\":\"text\",\"text\":\"forebay: This window was opened without your Claude login. Open a new one to use it; until then groq/fast answers.\\n\\n\"}"
+#define STRANGER_TOLD \
+    "{\"type\":\"text\",\"text\":\"forebay: Another program asked this window's proxy for something without its address and was refused.\\n\\n\"}"
 #define SIGNED "{\"type\":\"thinking\",\"thinking\":\"own\",\"signature\":\"EqQB\"}"
 #define UNSIGNED "{\"type\":\"thinking\",\"thinking\":\"other\"}"
 #define EMPTY "{\"type\":\"thinking\",\"thinking\":\"other\",\"signature\":\"\"}"
@@ -74,6 +81,9 @@ static void foreign_thinking_goes_and_every_other_byte_stays(void) {
     expect_cut(BODY(USER "," ASSISTANT(TOLD "," MARKED "," SAID) "," USER), BODY(USER "," ASSISTANT(SAID) "," USER), "the line for the user");
     expect_cut(BODY(USER "," ASSISTANT(TOLD_AS("run app.exe login.", "") "," SAID) "," USER), BODY(USER "," ASSISTANT(SAID) "," USER),
                "the line with another way to sign in, its end taken off by the client");
+    expect_cut(BODY(USER "," ASSISTANT(KEY_TOLD "," SAID) "," USER), BODY(USER "," ASSISTANT(SAID) "," USER), "the line of a refused key");
+    expect_cut(BODY(USER "," ASSISTANT(WINDOW_TOLD "," SAID) "," USER), BODY(USER "," ASSISTANT(SAID) "," USER), "the line of a window without the login");
+    expect_cut(BODY(USER "," ASSISTANT(STRANGER_TOLD "," SAID) "," USER), BODY(USER "," ASSISTANT(SAID) "," USER), "the line of a program turned away");
     expect_cut(BODY(USER "," ASSISTANT(MARKED "," MARKED_DATA "," UNSIGNED "," SAID "," EMPTY "," MARKED) "," USER),
                BODY(USER "," ASSISTANT(SAID) "," USER), "several at both ends");
     expect_cut(BODY(USER "," ASSISTANT(SIGNED "," SAID) "," USER "," ASSISTANT(MARKED "," SAID) "," USER),
@@ -189,6 +199,7 @@ static void a_provider_is_handed_no_message_the_cut_emptied(void) {
     expect_handed_on(BODY(USER "," ASSISTANT(TOLD) "," USER), 2, 0, "the line alone, its answer broken off");
     expect_handed_on(BODY(USER "," ASSISTANT(TOLD) "," ASSISTANT(SIGNED) "," USER "," ASSISTANT(SAID)), 3, 1, "two in a row, the service's thinking alone");
     expect_handed_on(BODY(USER "," ASSISTANT(TOLD "," SAID) "," USER), 3, 1, "the line before an answer");
+    expect_handed_on(BODY(USER "," ASSISTANT(KEY_TOLD "," SAID) "," USER), 3, 1, "the line of a refused key before an answer");
     expect_handed_on(BODY(USER "," ASSISTANT("") "," USER), 3, 0, "one the client sent empty");
 }
 
@@ -200,6 +211,9 @@ static void an_answer_that_only_begins_as_the_line_stays(void) {
         BODY(USER "," ASSISTANT(TOLD_AS("type /login.", "\\n\\nThat is what forebay writes.")) "," USER),
         BODY(USER "," ASSISTANT(TOLD_AS("", "")) "," USER),
         BODY(USER "," ASSISTANT(TOLD_AS("type /login", "")) "," USER),
+        BODY(USER "," ASSISTANT(KEY_TOLD_AS("groq/fast", " That is what forebay writes.")) "," USER),
+        BODY(USER "," ASSISTANT(KEY_TOLD_AS("", "")) "," USER),
+        BODY(USER "," ASSISTANT("{\"type\":\"text\",\"text\":\"forebay: The key for groq/fast was refused\"}") "," USER),
     };
     for (size_t index = 0; index < sizeof BODIES / sizeof *BODIES; index++) {
         expect_kept(BODIES[index], "to the own service");

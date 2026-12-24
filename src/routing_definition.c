@@ -35,7 +35,9 @@
 #define REPLY_HEADERS_SHAPE SPISOR_SHAPE_THROUGH(forebay_reply_headers_argument, rewritten)
 #define REPLY_HEADERS_ANSWER_SHAPE SPISOR_SHAPE_THROUGH(forebay_reply_headers_answer, storage)
 #define ARRIVAL_SHAPE SPISOR_SHAPE_THROUGH(forebay_arrival_argument, port)
+#define ARRIVAL_EARLIER_SHAPE SPISOR_SHAPE_THROUGH(forebay_arrival_argument, earlier_secret_count)
 #define ARRIVAL_ANSWER_SHAPE SPISOR_SHAPE_THROUGH(forebay_arrival_answer, storage)
+#define ARRIVAL_HEADERS_SHAPE SPISOR_SHAPE_THROUGH(forebay_arrival_answer, header_count)
 #define PORT_SHAPE SPISOR_SHAPE_THROUGH(forebay_port_argument, failure)
 #define PORT_FAILURE_SHAPE SPISOR_SHAPE_THROUGH(forebay_port_failure, detail)
 #define PORT_ANSWER_SHAPE SPISOR_SHAPE_THROUGH(forebay_port_answer, storage)
@@ -287,15 +289,24 @@ static spisor_status reply_headers(void *context, const forebay_reply_headers_ar
                           &answer->storage, REPLY_HEADERS_ANSWER_SHAPE, refusal);
 }
 
+/** How many headers an answer already counts, 0 for one whose size stops short of them. */
+static size_t arrival_headers_held(const forebay_arrival_answer *answer) {
+    return spisor_has_shape(answer->size, ARRIVAL_HEADERS_SHAPE) ? answer->header_count : 0;
+}
+
 static spisor_status arrival(void *context, const forebay_arrival_argument *argument, forebay_arrival_answer *answer,
                              spisor_refusal *refusal) {
     (void)context;
     if (argument == NULL || !spisor_has_shape(argument->size, ARRIVAL_SHAPE) ||
-        !SPISOR_IS_EMPTY_ANSWER(answer, ARRIVAL_ANSWER_SHAPE)) {
+        !SPISOR_IS_EMPTY_COUNTED_ANSWER(answer, ARRIVAL_ANSWER_SHAPE, arrival_headers_held(answer))) {
         return spisor_refuse_shape(refusal, "routing's arrival");
     }
     if (argument->path == NULL || !routing_are_pairs(argument->headers, argument->header_count)) {
         return forebay_refuse_member(refusal, "path or the headers", "complete, with every text set");
+    }
+    if (spisor_has_shape(argument->size, ARRIVAL_EARLIER_SHAPE) &&
+        !routing_are_texts(argument->earlier_secrets, argument->earlier_secret_count)) {
+        return forebay_refuse_member(refusal, "earlier_secrets", "complete, with every text set");
     }
     if (argument->port == 0 || argument->port > 65535) {
         return forebay_refuse_member(refusal, "port", "a port number from 1 to 65535");

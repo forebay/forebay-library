@@ -62,10 +62,16 @@ struct forebay_catalog {
     /**
      * Why no map can be derived, a text, or NULL.
      *
-     * @implNote A map is refused for the settings and the profile, which a catalog never changes, so there is never an
-     * earlier map to keep.
+     * @implNote A map is refused for the settings and the profile alone, and settings that would have it refused are never
+     * taken over ones that gave a map.
      */
     cJSON *unreadable;
+    /** Whether the round the settings started when they changed last is open, until which a model they name may be news. */
+    int is_ahead;
+    /** The names two implementations answered at once, a list, NULL for none so far. */
+    cJSON *contested;
+    /** The settings passed over last, as no map can be derived from them, NULL for none, so they warn once. */
+    cJSON *declined;
 };
 
 /** What an event does to the catalog, decided before anything is allocated. */
@@ -85,6 +91,7 @@ typedef struct catalog_plan {
     int warns_failure;
     int warns_none_runs;
     int sets_period;
+    int takes_settings;
 } catalog_plan;
 
 /** What an event needs allocated before it changes the catalog; the commit takes each piece it holds. */
@@ -93,6 +100,9 @@ typedef struct catalog_prepared {
     catalog_kept *kept;
     cJSON *map;
     cJSON *unreadable;
+    cJSON *settings;
+    cJSON *declined;
+    cJSON *contested;
 } catalog_prepared;
 
 /**
@@ -101,6 +111,10 @@ typedef struct catalog_prepared {
  */
 spisor_status routing_catalog_decide(const forebay_catalog *catalog, const forebay_catalog_event_argument *event,
                                      catalog_plan *plan, spisor_refusal *refusal);
+
+/** Adds to the plan of a READ what settings that changed call for. */
+void routing_catalog_decide_settings(const forebay_catalog *catalog, const forebay_catalog_event_argument *event,
+                                     catalog_plan *plan);
 
 /**
  * Settles the ask a malformed answer names as a failed one, when it is owed. Its round closes with the next answer it
@@ -136,6 +150,12 @@ const catalog_kept *routing_catalog_kept_of(const forebay_catalog *catalog, cons
 
 /** Appends a warning line of `prefix` then `text` to `log`; 0 when memory runs out. */
 int routing_catalog_warn(cJSON *log, const char *prefix, const char *text);
+
+/**
+ * Notes the name of the prepared answer in `prepared->contested`, with a warning in `log`, when another implementation still
+ * offered answered it too, the first time; 0 when memory runs out.
+ */
+int routing_catalog_note_contested(const forebay_catalog *catalog, catalog_prepared *prepared, cJSON *log);
 
 /**
  * The model map over the answers `round` would read with the prepared answer kept, into `prepared->map`; a derivation

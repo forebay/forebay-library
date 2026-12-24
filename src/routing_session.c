@@ -25,7 +25,8 @@ routing_session routing_session_of(const cJSON *map, const cJSON *providers, con
     const cJSON *unanswered = cJSON_GetObjectItemCaseSensitive(map, ROUTING_UNANSWERED_SLOT);
     routing_session session = {map, providers, cJSON_GetObjectItemCaseSensitive(map, ROUTING_GONE_SLOT), NULL,
                                unanswered != NULL, is_in_state(unanswered, ROUTING_ASKING),
-                               is_in_state(unanswered, ROUTING_SILENT), plan};
+                               is_in_state(unanswered, ROUTING_SILENT),
+                               cJSON_GetObjectItemCaseSensitive(map, ROUTING_AHEAD_SLOT) != NULL, plan};
     if (unreadable != NULL) {
         session.unreadable = unreadable->child == NULL ? "" : text_of(unreadable->child, "model");
     }
@@ -50,16 +51,6 @@ int routing_session_is_bare(const routing_session *session) {
     return !routing_session_saw_any(session) && session->unreadable == NULL && !is_anything_mapped(session->map);
 }
 
-static int is_named_in(const cJSON *names, const char *name) {
-    const cJSON *listed = NULL;
-    cJSON_ArrayForEach(listed, names) {
-        if (strcmp(listed->valuestring, name) == 0) {
-            return 1;
-        }
-    }
-    return 0;
-}
-
 int routing_session_maps_own_login(const routing_session *session) {
     const cJSON *chain = NULL;
     cJSON_ArrayForEach(chain, session->map) {
@@ -73,7 +64,7 @@ int routing_session_maps_own_login(const routing_session *session) {
 int routing_session_runs_any(const routing_session *session, const cJSON *chain) {
     const cJSON *entry = NULL;
     cJSON_ArrayForEach(entry, chain) {
-        if (!routing_is_own_login(entry) && is_named_in(session->providers, text_of(entry, "provider"))) {
+        if (!routing_is_own_login(entry) && routing_is_listed(session->providers, text_of(entry, "provider"))) {
             return 1;
         }
     }
@@ -83,7 +74,7 @@ int routing_session_runs_any(const routing_session *session, const cJSON *chain)
 int routing_session_is_settled(const routing_session *session, const step_walk *walk) {
     const cJSON *entry = NULL;
     cJSON_ArrayForEach(entry, walk->chain) {
-        if (!routing_is_own_login(entry) && !is_named_in(session->providers, text_of(entry, "provider"))) {
+        if (!routing_is_own_login(entry) && !routing_is_listed(session->providers, text_of(entry, "provider"))) {
             return 0;
         }
     }
@@ -99,10 +90,10 @@ char *routing_place_of_map(const cJSON *wording) {
 
 cJSON *routing_unreadable_step(const routing_session *session, const cJSON *wording) {
     const char *file = text_of(wording, "settingsFile");
-    char *message = file != NULL ? routing_formatted("no request is routed, since %s: repair it in %s, then " ROUTING_START_AGAIN,
+    char *message = file != NULL ? routing_formatted("no request is routed, since %s: repair it in %s, then " ROUTING_SEND_AGAIN,
                                                      session->unreadable, file)
                                  : routing_formatted("no request is routed, since %s: choose the models again in the interface, "
-                                                     "which %s opens, then " ROUTING_START_AGAIN,
+                                                     "which %s opens, then " ROUTING_SEND_AGAIN,
                                                      session->unreadable, text_of(wording, "interfaceCommand"));
     cJSON *step = message == NULL ? NULL : routing_final_reply_step("apiError", SERVICE_UNAVAILABLE, message);
     spisor_memory_release(message);
@@ -121,7 +112,7 @@ static int name_absent(cJSON *names, const routing_session *session, const cJSON
     const cJSON *entry = NULL;
     cJSON_ArrayForEach(entry, chain) {
         const char *provider = routing_is_own_login(entry) ? "" : text_of(entry, "provider");
-        if (provider[0] != '\0' && !is_named_in(session->providers, provider) && !is_named_in(names, provider) &&
+        if (provider[0] != '\0' && !routing_is_listed(session->providers, provider) && !routing_is_listed(names, provider) &&
             !service_push(names, cJSON_CreateString(provider))) {
             return 0;
         }
@@ -257,8 +248,9 @@ static char *way_out_of(const routing_session *session, const cJSON *absent, con
     }
     char *place = routing_place_of_map(wording);
     char *way_out = place == NULL ? NULL
-                                  : routing_formatted("enable %s or map the model to another provider in %s, then " ROUTING_START_AGAIN,
-                                                      cJSON_GetArraySize(absent) > 1 ? "one of them" : "it", place);
+                                  : routing_formatted("map the model to another provider in %s, then " ROUTING_SEND_AGAIN
+                                                      ", or enable %s, then " ROUTING_START_AGAIN,
+                                                      place, cJSON_GetArraySize(absent) > 1 ? "one of them" : "it");
     spisor_memory_release(place);
     return way_out;
 }

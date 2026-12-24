@@ -266,6 +266,7 @@ static void print_routing_layouts(void) {
     FIELD(forebay_own_service, refused_at);
     FIELD(forebay_own_service, is_refused_login);
     FIELD(forebay_own_service, sign_in);
+    FIELD(forebay_own_service, login);
     SIZE(forebay_own_service);
     FIELD(forebay_step_argument, size);
     FIELD(forebay_step_argument, providers);
@@ -358,6 +359,7 @@ static void print_routing_layouts(void) {
     FIELD(forebay_catalog_event_argument, failed);
     FIELD(forebay_catalog_event_argument, message);
     FIELD(forebay_catalog_event_argument, timer);
+    FIELD(forebay_catalog_event_argument, settings);
     SIZE(forebay_catalog_event_argument);
     FIELD(forebay_catalog_event_answer, size);
     FIELD(forebay_catalog_event_answer, wait_round);
@@ -386,6 +388,8 @@ static void print_routing_layouts(void) {
     FIELD(forebay_catalog_read_answer, entries);
     FIELD(forebay_catalog_read_answer, entry_count);
     FIELD(forebay_catalog_read_answer, storage);
+    FIELD(forebay_catalog_read_answer, served_entries);
+    FIELD(forebay_catalog_read_answer, served_entry_count);
     SIZE(forebay_catalog_read_answer);
     FIELD(forebay_notice_due_argument, size);
     FIELD(forebay_notice_due_argument, notices);
@@ -427,6 +431,9 @@ static void print_routing_layouts(void) {
     FIELD(forebay_arrival_argument, headers);
     FIELD(forebay_arrival_argument, header_count);
     FIELD(forebay_arrival_argument, port);
+    FIELD(forebay_arrival_argument, secret);
+    FIELD(forebay_arrival_argument, earlier_secrets);
+    FIELD(forebay_arrival_argument, earlier_secret_count);
     SIZE(forebay_arrival_argument);
     FIELD(forebay_arrival_answer, size);
     FIELD(forebay_arrival_answer, kind);
@@ -436,6 +443,11 @@ static void print_routing_layouts(void) {
     FIELD(forebay_arrival_answer, reply_kind);
     FIELD(forebay_arrival_answer, message);
     FIELD(forebay_arrival_answer, storage);
+    FIELD(forebay_arrival_answer, path);
+    FIELD(forebay_arrival_answer, is_stranger);
+    FIELD(forebay_arrival_answer, notice);
+    FIELD(forebay_arrival_answer, headers);
+    FIELD(forebay_arrival_answer, header_count);
     SIZE(forebay_arrival_answer);
     FIELD(forebay_port_failure, size);
     FIELD(forebay_port_failure, in_use);

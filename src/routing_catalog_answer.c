@@ -8,7 +8,7 @@
 #include "routing_support.h"
 
 #define MOST_TIMERS 3
-#define RESERVED_SLOTS 3
+#define RESERVED_SLOTS 4
 
 /** Longer than a provider that starts slowly takes, and short of what a user waits before a word. */
 #define SILENT_AFTER_MILLISECONDS 10000
@@ -216,8 +216,21 @@ void routing_catalog_commit(forebay_catalog *catalog, const catalog_plan *plan, 
         prepared->kept = NULL;
     }
     take_tree(&catalog->unreadable, &prepared->unreadable);
+    if (prepared->map != NULL) {
+        cJSON_Delete(catalog->unreadable);
+        catalog->unreadable = NULL;
+    }
     take_tree(&catalog->map, &prepared->map);
+    if (plan->takes_settings) {
+        cJSON_Delete(catalog->declined);
+        catalog->declined = NULL;
+        take_tree(&catalog->settings, &prepared->settings);
+        take_tree(&catalog->declined, &prepared->declined);
+    }
+    take_tree(&catalog->contested, &prepared->contested);
+    catalog->is_ahead |= plan->takes_settings;
     if (plan->closes) {
+        catalog->is_ahead = 0;
         catalog->round->closed = 1;
         catalog->first_waiting = 0;
     }
@@ -324,6 +337,43 @@ static const char *unanswered_state(const forebay_catalog *catalog) {
     return round->closed ? "" : ROUTING_ASKING;
 }
 
+/** Whether an entry of the stored map names a model its provider, which has answered, has not listed. */
+static int is_unlisted(const forebay_catalog *catalog, const cJSON *entry) {
+    const char *provider = cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(entry, "provider"));
+    const char *model = cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(entry, "model"));
+    int is_known = 0;
+    for (const catalog_kept *kept = catalog->kept; provider != NULL && model != NULL && kept != NULL; kept = kept->next) {
+        if (strcmp(kept->provider.provider, provider) != 0) {
+            continue;
+        }
+        is_known = 1;
+        for (size_t index = 0; index < kept->provider.model_count; index++) {
+            if (strcmp(kept->provider.models[index].id, model) == 0) {
+                return 0;
+            }
+        }
+    }
+    return is_known;
+}
+
+/** Whether the map the user just changed names a model that the round it started may still bring. */
+static int is_map_ahead(const forebay_catalog *catalog) {
+    const cJSON *map = cJSON_GetObjectItemCaseSensitive(cJSON_GetObjectItemCaseSensitive(catalog->settings, "routing"), "modelMap");
+    const cJSON *chain = NULL;
+    const cJSON *entry = NULL;
+    if (!catalog->is_ahead) {
+        return 0;
+    }
+    cJSON_ArrayForEach(chain, map) {
+        cJSON_ArrayForEach(entry, chain) {
+            if (is_unlisted(catalog, entry)) {
+                return 1;
+            }
+        }
+    }
+    return 0;
+}
+
 /** Fills the slots routing keeps for itself that the catalog's state calls for; 0 when memory runs out. */
 static int fill_reserved_slots(const forebay_catalog *catalog, void **storage, forebay_slot *slots, size_t *count) {
     const char *state = unanswered_state(catalog);
@@ -332,6 +382,9 @@ static int fill_reserved_slots(const forebay_catalog *catalog, void **storage, f
         return 0;
     }
     if (state != NULL && !fill_unanswered_slot(storage, state, &slots[(*count)++])) {
+        return 0;
+    }
+    if (is_map_ahead(catalog) && !forebay_storage_text(storage, ROUTING_AHEAD_SLOT, &slots[(*count)++].slot)) {
         return 0;
     }
     return catalog->unreadable == NULL || fill_saying_slot(storage, ROUTING_UNREADABLE_SLOT,

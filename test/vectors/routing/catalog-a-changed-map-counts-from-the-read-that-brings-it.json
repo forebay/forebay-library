@@ -1,0 +1,302 @@
+{
+  "source": "spisor S-225: a map changed while windows are open is taken with the next request, and settings that say the same start nothing",
+  "function": "catalog",
+  "argument": {
+    "open": {
+      "now": 0,
+      "profile": {
+        "defaultContext": 1000,
+        "defaultOutput": 100,
+        "tierSourceProvider": "source",
+        "tierOrder": [
+          "large",
+          "small"
+        ],
+        "tierFallback": [
+          "large",
+          "small"
+        ],
+        "tierRegex": "^([a-z]+)-\\d"
+      },
+      "settings": {
+        "routing": {
+          "modelMap": {
+            "large": [
+              {
+                "provider": "alpha",
+                "model": "large-1"
+              }
+            ]
+          }
+        }
+      }
+    },
+    "events": [
+      {
+        "event": "read",
+        "now": 10,
+        "implementations": [
+          "a"
+        ],
+        "settings": {
+          "routing": {
+            "modelMap": {
+              "large": [
+                {
+                  "provider": "alpha",
+                  "model": "large-1"
+                }
+              ]
+            }
+          }
+        }
+      },
+      {
+        "event": "answered",
+        "now": 20,
+        "round": 1,
+        "implementation": "a",
+        "models": {
+          "alpha": {
+            "models": {
+              "large-1": {
+                "name": "Large 1"
+              },
+              "large-2": {
+                "name": "Large 2"
+              }
+            }
+          }
+        }
+      },
+      {
+        "event": "read",
+        "now": 30,
+        "implementations": [
+          "a"
+        ],
+        "settings": {
+          "routing": {
+            "modelMap": {
+              "large": [
+                {
+                  "provider": "alpha",
+                  "model": "large-1"
+                }
+              ]
+            }
+          }
+        }
+      },
+      {
+        "event": "snapshot"
+      },
+      {
+        "event": "read",
+        "now": 40,
+        "implementations": [
+          "a"
+        ],
+        "settings": {
+          "routing": {
+            "modelMap": {
+              "large": [
+                {
+                  "provider": "alpha",
+                  "model": "large-2"
+                }
+              ]
+            }
+          }
+        }
+      },
+      {
+        "event": "snapshot"
+      },
+      {
+        "event": "answered",
+        "now": 50,
+        "round": 2,
+        "implementation": "a",
+        "models": {
+          "alpha": {
+            "models": {
+              "large-1": {
+                "name": "Large 1"
+              },
+              "large-2": {
+                "name": "Large 2"
+              }
+            }
+          }
+        }
+      },
+      {
+        "event": "snapshot"
+      },
+      {
+        "event": "read",
+        "now": 60,
+        "implementations": [
+          "a"
+        ]
+      },
+      {
+        "event": "snapshot"
+      }
+    ]
+  },
+  "result": {
+    "open": [
+      {
+        "set": "period",
+        "round": 0,
+        "due": 3600000
+      }
+    ],
+    "events": [
+      {
+        "ask": {
+          "round": 1,
+          "implementations": [
+            "a"
+          ],
+          "budgetMilliseconds": 2000
+        },
+        "timers": [
+          {
+            "set": "roundClose",
+            "round": 1,
+            "due": 2010
+          }
+        ],
+        "wait": 1
+      },
+      {
+        "timers": [
+          {
+            "clear": "roundClose",
+            "round": 1
+          }
+        ],
+        "released": [
+          1
+        ]
+      },
+      {},
+      {
+        "implementations": [
+          "a"
+        ],
+        "providers": [
+          "alpha"
+        ],
+        "map": {
+          "large": [
+            "alpha/large-1"
+          ],
+          "small": [],
+          "default": [
+            "alpha/large-1"
+          ]
+        },
+        "entries": [
+          "large-1",
+          "large-2"
+        ]
+      },
+      {
+        "ask": {
+          "round": 2,
+          "implementations": [
+            "a"
+          ],
+          "budgetMilliseconds": 2000
+        },
+        "timers": [
+          {
+            "set": "roundClose",
+            "round": 2,
+            "due": 2040
+          }
+        ],
+        "wait": 2
+      },
+      {
+        "implementations": [
+          "a"
+        ],
+        "providers": [
+          "alpha"
+        ],
+        "map": {
+          "large": [
+            "alpha/large-2"
+          ],
+          "small": [],
+          "default": [
+            "alpha/large-2"
+          ]
+        },
+        "entries": [
+          "large-1",
+          "large-2"
+        ]
+      },
+      {
+        "timers": [
+          {
+            "clear": "roundClose",
+            "round": 2
+          }
+        ],
+        "released": [
+          2
+        ]
+      },
+      {
+        "implementations": [
+          "a"
+        ],
+        "providers": [
+          "alpha"
+        ],
+        "map": {
+          "large": [
+            "alpha/large-2"
+          ],
+          "small": [],
+          "default": [
+            "alpha/large-2"
+          ]
+        },
+        "entries": [
+          "large-1",
+          "large-2"
+        ]
+      },
+      {},
+      {
+        "implementations": [
+          "a"
+        ],
+        "providers": [
+          "alpha"
+        ],
+        "map": {
+          "large": [
+            "alpha/large-2"
+          ],
+          "small": [],
+          "default": [
+            "alpha/large-2"
+          ]
+        },
+        "entries": [
+          "large-1",
+          "large-2"
+        ]
+      }
+    ]
+  }
+}

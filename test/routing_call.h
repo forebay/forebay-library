@@ -206,6 +206,8 @@ static inline int routing_read_headers_calls(const cJSON *argument, routing_call
     }
     call->arrival.path = routing_text_of(argument, "path");
     call->arrival.port = (uint32_t)routing_number_of(argument, "port");
+    call->arrival.secret = routing_text_of(argument, "secret");
+    call->arrival.earlier_secrets = routing_texts_of(routing_member(argument, "earlierSecrets"), &call->arrival.earlier_secret_count);
     return routing_pairs_of(routing_member(argument, "headers"), &call->arrival.headers, &call->arrival.header_count);
 }
 
@@ -366,7 +368,13 @@ static inline cJSON *routing_arrival_json_of(const forebay_arrival_answer *answe
         cJSON_AddNumberToObject(result, "status", answer->status);
         cJSON_AddStringToObject(result, "contentType", answer->content_type);
         cJSON_AddStringToObject(result, "body", answer->body);
+    } else if (answer->kind == FOREBAY_ARRIVAL_ROUTE) {
+        cJSON_AddStringToObject(result, "path", answer->path);
     } else if (answer->kind == FOREBAY_ARRIVAL_REFUSE) {
+        cJSON_AddBoolToObject(result, "isStranger", answer->is_stranger != 0);
+        if (answer->is_stranger) {
+            cJSON_AddStringToObject(result, "notice", answer->notice);
+        }
         cJSON_AddItemToObject(result, "reply",
                               routing_reply_json_of(answer->reply_kind, answer->status, answer->message));
     }

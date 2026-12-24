@@ -6,6 +6,7 @@
 #include <string.h>
 
 #include "routing_blocks.h"
+#include "vector_reader.h"
 
 /**
  * @file
@@ -81,7 +82,25 @@ static inline cJSON *routing_catalog_event_json(const forebay_catalog_event_answ
     return result;
 }
 
-/** The snapshot as {implementations, providers, map, entries}, each slot as its chain of `provider/model`. */
+/** The limits of each entry that is served with others than it is listed with, as `context/output`. */
+static inline cJSON *routing_catalog_served_json(const forebay_catalog_read_answer *answer) {
+    cJSON *served = cJSON_CreateObject();
+    for (size_t index = 0; index < answer->served_entry_count; index++) {
+        const forebay_catalog_model *entry = &answer->served_entries[index];
+        const forebay_catalog_model *listed = &answer->entries[index];
+        char limits[64];
+        if (entry->context != listed->context || entry->output != listed->output) {
+            snprintf(limits, sizeof limits, "%.0f/%.0f", (double)entry->context, (double)entry->output);
+            cJSON_AddStringToObject(served, entry->id, limits);
+        }
+    }
+    return served;
+}
+
+/**
+ * The snapshot as {implementations, providers, map, entries, served}, each slot as its chain of `provider/model`, `served`
+ * only when it holds an entry.
+ */
 static inline cJSON *routing_catalog_read_json(const forebay_catalog_read_answer *answer) {
     cJSON *result = cJSON_CreateObject();
     cJSON *providers = cJSON_CreateArray();
@@ -108,6 +127,12 @@ static inline cJSON *routing_catalog_read_json(const forebay_catalog_read_answer
     cJSON_AddItemToObject(result, "providers", providers);
     cJSON_AddItemToObject(result, "map", map);
     cJSON_AddItemToObject(result, "entries", entries);
+    cJSON *served = routing_catalog_served_json(answer);
+    if (served->child != NULL) {
+        cJSON_AddItemToObject(result, "served", served);
+    } else {
+        cJSON_Delete(served);
+    }
     return result;
 }
 
@@ -121,12 +146,13 @@ static inline uint32_t routing_catalog_kind_named(const char *name, const char *
 }
 
 /** Reads an event of the vector into `argument`, its arrays from the vector's blocks. */
-static inline void routing_catalog_event_of(const cJSON *json, forebay_catalog_event_argument *argument) {
-    static const char *const kinds[] = {"read", "noModel", "answered", "timer"};
+static inline void routing_catalog_event_of(const cJSON *json, forebay_catalog_event_argument *argument,
+                                            spisor_value_tree *settings) {
+    static const char *const kinds[] = {"read", "noModel", "answered", "timer", "modelGone"};
     static const char *const timers[] = {"roundClose", "period"};
     const cJSON *implementations = cJSON_GetObjectItemCaseSensitive(json, "implementations");
     const cJSON *models = cJSON_GetObjectItemCaseSensitive(json, "models");
-    argument->kind = routing_catalog_kind_named(routing_text_of(json, "event"), kinds, 4);
+    argument->kind = routing_catalog_kind_named(routing_text_of(json, "event"), kinds, 5);
     argument->now = cJSON_GetNumberValue(cJSON_GetObjectItemCaseSensitive(json, "now"));
     argument->implementations = routing_texts_of(implementations, &argument->implementation_count);
     argument->round = routing_count_of(json, "round");
@@ -138,6 +164,9 @@ static inline void routing_catalog_event_of(const cJSON *json, forebay_catalog_e
     argument->failed = cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(json, "failed")) ? 1u : 0u;
     argument->message = routing_text_of(json, "message");
     argument->timer = routing_catalog_kind_named(routing_text_of(json, "timer"), timers, 2);
+    if (cJSON_HasObjectItem(json, "settings") && spisor_vector_value(json, "settings", settings)) {
+        argument->settings = &settings->root;
+    }
 }
 
 /** Zeroes an answer whole, padding included, and sets its size, so a non-OK call's answer can be read byte by byte. */
@@ -194,7 +223,8 @@ static inline cJSON *routing_catalog_report(forebay_catalog *catalog, const cJSO
     forebay_catalog_event_answer answer;
     spisor_refusal refusal = SPISOR_INIT(spisor_refusal);
     routing_catalog_empty(&answer, sizeof answer);
-    routing_catalog_event_of(json, &argument);
+    spisor_value_tree settings = SPISOR_INIT(spisor_value_tree);
+    routing_catalog_event_of(json, &argument, &settings);
     argument.catalog = catalog;
     routing_catalog_arm(guard, index);
     spisor_status status = routing->catalog_event(routing->context, &argument, &answer, &refusal);
@@ -213,6 +243,7 @@ static inline cJSON *routing_catalog_report(forebay_catalog *catalog, const cJSO
     }
     routing->release_catalog_event_answer(routing->context, &answer);
     routing->release_refusal(routing->context, &refusal);
+    spisor_value_release(&settings);
     return result;
 }
 

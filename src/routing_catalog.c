@@ -7,14 +7,17 @@
 #include "routing_arguments.h"
 #include "routing_catalog_state.h"
 #include "routing_limits.h"
+#include "routing_served_entries.h"
 #include "spisor/allocation.h"
 
 #define OPEN_SHAPE SPISOR_SHAPE_THROUGH(forebay_catalog_open_argument, settings)
 #define OPEN_ANSWER_SHAPE SPISOR_SHAPE_THROUGH(forebay_catalog_open_answer, storage)
 #define EVENT_SHAPE SPISOR_SHAPE_THROUGH(forebay_catalog_event_argument, timer)
+#define EVENT_SETTINGS_SHAPE SPISOR_SHAPE_THROUGH(forebay_catalog_event_argument, settings)
 #define EVENT_ANSWER_SHAPE SPISOR_SHAPE_THROUGH(forebay_catalog_event_answer, storage)
 #define READ_SHAPE SPISOR_SHAPE_THROUGH(forebay_catalog_read_argument, catalog)
 #define READ_ANSWER_SHAPE SPISOR_SHAPE_THROUGH(forebay_catalog_read_answer, storage)
+#define READ_SERVED_SHAPE SPISOR_SHAPE_THROUGH(forebay_catalog_read_answer, served_entry_count)
 #define PROFILE_DEFAULTS_SHAPE SPISOR_SHAPE_THROUGH(forebay_routing_profile, default_output)
 
 #define CATALOG_RULE "a catalog catalog_open answered"
@@ -36,6 +39,8 @@ void routing_release_catalog(void *context, forebay_catalog *catalog) {
     cJSON_Delete(catalog->unreadable);
     cJSON_Delete(catalog->profile);
     cJSON_Delete(catalog->settings);
+    cJSON_Delete(catalog->declined);
+    cJSON_Delete(catalog->contested);
     spisor_memory_release(catalog);
 }
 
@@ -118,7 +123,7 @@ static int is_list(const char *const *texts, size_t count) {
 }
 
 static int is_kind(const forebay_catalog_event_argument *event) {
-    return event->kind >= FOREBAY_CATALOG_READ && event->kind <= FOREBAY_CATALOG_TIMER &&
+    return event->kind >= FOREBAY_CATALOG_READ && event->kind <= FOREBAY_CATALOG_MODEL_GONE &&
            forebay_is_finite(event->now);
 }
 
@@ -159,6 +164,30 @@ static spisor_status check_event(const forebay_catalog_event_argument *event, sp
     return SPISOR_OK;
 }
 
+static const spisor_value *settings_of(const forebay_catalog_event_argument *event) {
+    return event->kind == FOREBAY_CATALOG_READ && spisor_has_shape(event->size, EVENT_SETTINGS_SHAPE) ? event->settings : NULL;
+}
+
+/** The event's settings when they are news to the catalog, to free, in *settings, NULL else. */
+static spisor_status read_settings(const forebay_catalog_event_argument *event, cJSON **settings, spisor_refusal *refusal) {
+    const spisor_value *given = settings_of(event);
+    const forebay_catalog *catalog = event->catalog;
+    *settings = NULL;
+    if (given == NULL) {
+        return SPISOR_OK;
+    }
+    if (given->kind != SPISOR_VALUE_RECORD) {
+        return forebay_refuse_member(refusal, "settings", "a settings record, or NULL for no news");
+    }
+    spisor_status status = forebay_json_of_member(given, "settings", settings, refusal);
+    int is_declined = catalog->declined != NULL && cJSON_Compare(*settings, catalog->declined, 1);
+    if (status == SPISOR_OK && (is_declined || cJSON_Compare(*settings, catalog->settings, 1))) {
+        cJSON_Delete(*settings);
+        *settings = NULL;
+    }
+    return status;
+}
+
 /** Allocates all the event needs, the log lines included; OUT_OF_MEMORY with what it took left in `prepared`. */
 static spisor_status prepare(const forebay_catalog *catalog, const catalog_plan *plan,
                              const forebay_catalog_event_argument *event, catalog_prepared *prepared, cJSON *log) {
@@ -176,7 +205,7 @@ static spisor_status prepare(const forebay_catalog *catalog, const catalog_plan 
     }
     if (plan->stores) {
         prepared->kept = routing_catalog_new_kept(event->implementation, event->models);
-        if (prepared->kept == NULL) {
+        if (prepared->kept == NULL || !routing_catalog_note_contested(catalog, prepared, log)) {
             return SPISOR_OUT_OF_MEMORY;
         }
     }
@@ -191,6 +220,9 @@ static void discard(catalog_prepared *prepared) {
     routing_catalog_free_kept(prepared->kept);
     cJSON_Delete(prepared->map);
     cJSON_Delete(prepared->unreadable);
+    cJSON_Delete(prepared->settings);
+    cJSON_Delete(prepared->declined);
+    cJSON_Delete(prepared->contested);
 }
 
 static int is_empty_event_answer(const forebay_catalog_event_answer *answer) {
@@ -207,13 +239,19 @@ spisor_status routing_catalog_event(void *context, const forebay_catalog_event_a
     }
     catalog_plan plan;
     spisor_status status = check_event(argument, refusal);
+    catalog_prepared prepared = {NULL, NULL, NULL, NULL, NULL, NULL, NULL};
     if (status == SPISOR_OK) {
         status = routing_catalog_decide(argument->catalog, argument, &plan, refusal);
+    }
+    if (status == SPISOR_OK) {
+        status = read_settings(argument, &prepared.settings, refusal);
     }
     if (status != SPISOR_OK) {
         return status;
     }
-    catalog_prepared prepared = {NULL, NULL, NULL, NULL};
+    if (prepared.settings != NULL) {
+        routing_catalog_decide_settings(argument->catalog, argument, &plan);
+    }
     cJSON *log = cJSON_CreateArray();
     status = prepare(argument->catalog, &plan, argument, &prepared, log);
     if (status == SPISOR_OK &&
@@ -231,21 +269,35 @@ spisor_status routing_catalog_event(void *context, const forebay_catalog_event_a
     return status;
 }
 
+static size_t read_answer_shape(const forebay_catalog_read_answer *answer) {
+    return spisor_has_shape(answer->size, READ_SERVED_SHAPE) ? READ_SERVED_SHAPE : READ_ANSWER_SHAPE;
+}
+
+/** How many served entries an answer already counts, 0 for one whose size stops short of them. */
+static size_t served_held(const forebay_catalog_read_answer *answer) {
+    return read_answer_shape(answer) == READ_ANSWER_SHAPE ? 0 : answer->served_entry_count;
+}
+
+static int fill_read(const forebay_catalog *catalog, forebay_catalog_read_answer *answer) {
+    return routing_catalog_fill_read(catalog, answer) &&
+           (read_answer_shape(answer) == READ_ANSWER_SHAPE || routing_fill_served_entries(catalog, answer));
+}
+
 spisor_status routing_catalog_read(void *context, const forebay_catalog_read_argument *argument,
                                    forebay_catalog_read_answer *answer, spisor_refusal *refusal) {
     (void)context;
     if (argument == NULL || !spisor_has_shape(argument->size, READ_SHAPE) ||
         !SPISOR_IS_EMPTY_COUNTED_ANSWER(answer, READ_ANSWER_SHAPE,
                                         answer->implementation_count | answer->provider_count | answer->slot_count |
-                                            answer->entry_count)) {
+                                            answer->entry_count | served_held(answer))) {
         return spisor_refuse_shape(refusal, "routing's catalog_read");
     }
     if (argument->catalog == NULL) {
         return forebay_refuse_member(refusal, "catalog", CATALOG_RULE);
     }
-    if (!routing_catalog_fill_read(argument->catalog, answer)) {
+    if (!fill_read(argument->catalog, answer)) {
         forebay_storage_release(answer->storage);
-        SPISOR_CLEAR_ANSWER(answer, READ_ANSWER_SHAPE);
+        SPISOR_CLEAR_ANSWER(answer, read_answer_shape(answer));
         return SPISOR_OUT_OF_MEMORY;
     }
     return SPISOR_OK;
@@ -254,7 +306,7 @@ spisor_status routing_catalog_read(void *context, const forebay_catalog_read_arg
 #define RELEASE_ANSWER(name, type, shape)                              \
     void name(void *context, type *answer) {                           \
         (void)context;                                                 \
-        if (answer != NULL && spisor_has_shape(answer->size, shape)) { \
+        if (answer != NULL && spisor_has_shape(answer->size, (shape))) { \
             forebay_storage_release(answer->storage);                  \
             SPISOR_CLEAR_ANSWER(answer, shape);                        \
         }                                                              \
@@ -262,4 +314,4 @@ spisor_status routing_catalog_read(void *context, const forebay_catalog_read_arg
 
 RELEASE_ANSWER(routing_release_catalog_open_answer, forebay_catalog_open_answer, OPEN_ANSWER_SHAPE)
 RELEASE_ANSWER(routing_release_catalog_event_answer, forebay_catalog_event_answer, EVENT_ANSWER_SHAPE)
-RELEASE_ANSWER(routing_release_catalog_read_answer, forebay_catalog_read_answer, READ_ANSWER_SHAPE)
+RELEASE_ANSWER(routing_release_catalog_read_answer, forebay_catalog_read_answer, read_answer_shape(answer))

@@ -222,7 +222,7 @@ static void refuses_malformed_catalog_events(void) {
     const char *const unnamed[] = {"a", NULL};
     event.catalog = opened_catalog("malformed catalog events");
     expect_malformed(routing->catalog_event(NULL, &event, &answer, &refusal), &refusal, "an event of no kind");
-    event.kind = FOREBAY_CATALOG_TIMER + 1;
+    event.kind = FOREBAY_CATALOG_MODEL_GONE + 1;
     expect_malformed(routing->catalog_event(NULL, &event, &answer, &refusal), &refusal, "an event of an unnamed kind");
     event.kind = FOREBAY_CATALOG_READ;
     event.now = INFINITY;

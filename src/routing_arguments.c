@@ -222,10 +222,28 @@ static cJSON *catalog_provider_json(const forebay_catalog_provider *provider) {
     return entry;
 }
 
+/** Adds to an entry the models only `provider`, another of its name, lists; 0 when memory runs out. */
+static int add_models_of(cJSON *entry, const forebay_catalog_provider *provider) {
+    cJSON *models = cJSON_GetObjectItemCaseSensitive(entry, "models");
+    for (size_t index = 0; index < provider->model_count; index++) {
+        const forebay_catalog_model *model = &provider->models[index];
+        if (cJSON_GetObjectItemCaseSensitive(models, model->id) == NULL && !set_json(models, model->id, model_json(model))) {
+            return 0;
+        }
+    }
+    return 1;
+}
+
+static int add_provider(cJSON *catalog, const forebay_catalog_provider *provider) {
+    cJSON *named = cJSON_GetObjectItemCaseSensitive(catalog, provider->provider);
+    return named != NULL ? add_models_of(named, provider)
+                         : set_json(catalog, provider->provider, catalog_provider_json(provider));
+}
+
 cJSON *routing_catalog_json(const forebay_catalog_provider *providers, size_t count) {
     cJSON *catalog = cJSON_CreateObject();
     for (size_t index = 0; catalog != NULL && index < count; index++) {
-        if (!set_json(catalog, providers[index].provider, catalog_provider_json(&providers[index]))) {
+        if (!add_provider(catalog, &providers[index])) {
             cJSON_Delete(catalog);
             return NULL;
         }

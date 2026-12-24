@@ -62,20 +62,10 @@ int routing_plan_awaits(const cJSON *plan, int saw_any) {
     return 0;
 }
 
-static int is_named_in(const cJSON *names, const char *name) {
-    const cJSON *listed = NULL;
-    cJSON_ArrayForEach(listed, names) {
-        if (strcmp(listed->valuestring, name) == 0) {
-            return 1;
-        }
-    }
-    return 0;
-}
-
 static int holds_any(const cJSON *plan, const cJSON *names) {
     const cJSON *provider = NULL;
     cJSON_ArrayForEach(provider, planned_of(plan)) {
-        if (is_named_in(names, text_of(provider, "id"))) {
+        if (routing_is_listed(names, text_of(provider, "id"))) {
             return 1;
         }
     }
@@ -99,12 +89,26 @@ typedef struct blamed {
     const char *reason;
 } blamed;
 
+/** Whether another plugin before this one goes by the same name and passes the test too. */
+static int is_named_before(const cJSON *plan, const cJSON *provider, int saw_any, provider_test test) {
+    const cJSON *earlier = NULL;
+    cJSON_ArrayForEach(earlier, planned_of(plan)) {
+        if (earlier == provider) {
+            return 0;
+        }
+        if (strcmp(text_of(earlier, "id"), text_of(provider, "id")) == 0 && test(earlier, saw_any)) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
 /** Fills who with the providers that pass test, of `only` when it is not NULL; 0 when memory runs out. */
 static int find(const cJSON *plan, int saw_any, const cJSON *only, provider_test test, blamed *who) {
     const cJSON *provider = NULL;
     cJSON_ArrayForEach(provider, planned_of(plan)) {
         const char *id = text_of(provider, "id");
-        if (!test(provider, saw_any) || (only != NULL && !is_named_in(only, id))) {
+        if (!test(provider, saw_any) || (only != NULL && !routing_is_listed(only, id)) || is_named_before(plan, provider, saw_any, test)) {
             continue;
         }
         if (!append(&who->names, routing_formatted("%s", id))) {

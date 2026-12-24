@@ -10,6 +10,7 @@
 
 #define RENEWAL_MILLISECONDS 60000
 #define OWN_SERVICE_SHAPE SPISOR_SHAPE_THROUGH(forebay_own_service, sign_in)
+#define OWN_LOGIN_SHAPE SPISOR_SHAPE_THROUGH(forebay_own_service, login)
 
 int routing_is_own_service(const forebay_own_service *service) {
     return spisor_has_shape(service->size, OWN_SERVICE_SHAPE) && routing_are_pairs(service->headers, service->header_count) &&
@@ -52,6 +53,10 @@ static int had_its_renewal(const forebay_own_service *service) {
            (service->is_refused_login || service->now - service->refused_at < RENEWAL_MILLISECONDS);
 }
 
+static const char *name_of_login(const forebay_own_service *service) {
+    return spisor_has_shape(service->size, OWN_LOGIN_SHAPE) && service->login != NULL ? service->login : "own login";
+}
+
 cJSON *routing_own_service_json(const forebay_own_service *service) {
     cJSON *json = cJSON_CreateObject();
     if (json == NULL || cJSON_AddBoolToObject(json, "hasLogin", has_login(service)) == NULL ||
@@ -60,7 +65,8 @@ cJSON *routing_own_service_json(const forebay_own_service *service) {
         !routing_add_json(json, "models", routing_texts_json(service->models, service->model_count)) ||
         cJSON_AddBoolToObject(json, "hasBody", service->has_body != 0) == NULL ||
         cJSON_AddBoolToObject(json, "hadItsRenewal", had_its_renewal(service)) == NULL ||
-        cJSON_AddStringToObject(json, "signIn", service->sign_in) == NULL) {
+        cJSON_AddStringToObject(json, "signIn", service->sign_in) == NULL ||
+        cJSON_AddStringToObject(json, "login", name_of_login(service)) == NULL) {
         cJSON_Delete(json);
         return NULL;
     }
@@ -75,6 +81,10 @@ double routing_own_rest(const cJSON *own) {
     const cJSON *rest = cJSON_GetObjectItemCaseSensitive(own, "restUntil");
     const cJSON *now = cJSON_GetObjectItemCaseSensitive(own, "now");
     return rest != NULL && rest->valuedouble > now->valuedouble ? rest->valuedouble : 0;
+}
+
+const char *routing_own_login_name(const cJSON *own) {
+    return cJSON_GetObjectItemCaseSensitive(own, "login")->valuestring;
 }
 
 int routing_own_had_its_renewal(const cJSON *own) {

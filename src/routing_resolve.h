@@ -6,6 +6,21 @@
 /** The profile members routing_resolution reads, for routing_read_profile. */
 #define ROUTING_RESOLUTION_NEEDS (NEEDS_NATIVE_PATTERN | NEEDS_UNSERVED_PATTERN)
 
+/** A model map and a catalog, read once to resolve any number of models over them. */
+typedef struct routing_resolver {
+    cJSON *map;
+    cJSON *catalog;
+    routing_pattern *native;
+} routing_resolver;
+
+/** 1 with `resolver` open, to be closed; 0 with it empty, as routing_resolution answers NULL. */
+int routing_open_resolver(const routing_profile *profile, const cJSON *map, const cJSON *models,
+                          routing_resolver *resolver, routing_refusal *refusal);
+void routing_close_resolver(routing_resolver *resolver);
+
+/** What routing_resolution answers for `requested`, NULL when memory runs out. */
+cJSON *routing_resolved_by(const routing_resolver *resolver, const char *requested);
+
 /**
  * {chain, notices, isOffered, isNative} for the requested model, `isOffered` true for one served as itself, no slot serving
  * it, and `isNative` for one of the application's own, any when the profile declares no pattern of them; or

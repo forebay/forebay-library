@@ -75,7 +75,7 @@ describe("forebay-library bound from its descriptions by weivel/typescript", () 
     const first = await step(firstStep);
     let next: StepAnswer | undefined;
     try {
-      next = await step({ providers: running, walk: first.walk, report: { kind: thrown, message: "boom" } });
+      next = await step({ ...firstStep, walk: first.walk, report: { kind: thrown, message: "boom" } });
 
       assert.equal(next.kind, callProvider);
       assert.equal(next.provider, "beta");

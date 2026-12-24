@@ -11,7 +11,12 @@
  * of the application's own service (routing_own_service.h), NULL for nothing, `is_own_model` whether the model asked for
  * is one that service answers, `is_count` whether only the tokens are asked for, `rest_until`, unless 0, until when
  * this step learned that service is limited, `is_login_refused` whether it learned that the service refuses the login, and
- * `is_standing_in` whether an entry before the one called has no running provider. The borrowed members point into the call being answered.
+ * `is_standing_in` whether an entry before the one called has no running provider, and `is_refreshed` whether the host asked
+ * for the models anew for this request, and `interface_command` what opens the interface. `asked` are the targets asked so
+ * far, each at most once for a request, `gone` the report of the one that no longer offered its model, NULL for none,
+ * `is_slot_name` whether the model asked for is the name of a slot, as a window is handed it in place of the application's
+ * own, and `lacks_login` whether the own login was passed over because the window was opened without it. `has_failed` is whether one that was asked
+ * failed, and `unasked` why the host did not ask the entry this step reads of, NULL for one it asked. The borrowed members point into the call being answered.
  */
 typedef struct step_walk {
     const char *requested;
@@ -27,6 +32,14 @@ typedef struct step_walk {
     double rest_until;
     int is_login_refused;
     int is_standing_in;
+    int is_refreshed;
+    const char *interface_command;
+    cJSON *asked;
+    const cJSON *gone;
+    int is_slot_name;
+    int lacks_login;
+    int has_failed;
+    const char *unasked;
     cJSON *log;
     cJSON *notices;
 } step_walk;
@@ -46,6 +59,9 @@ int routing_walk_notice(step_walk *walk, const char *kind, const char *format, .
 /** Takes message as the walk's failure; answers 0 when it is NULL. */
 int routing_walk_remember_failure(step_walk *walk, char *message);
 
+/** Remembers why an entry was not asked, after what one that was asked failed with, when one did; 0 when memory runs out. */
+int routing_walk_remember_unasked(step_walk *walk, const char *reason);
+
 /** Keeps reset_at and the headers it came with unless another limited entry answers again before; 0 names none. */
 void routing_walk_remember_limit(step_walk *walk, const cJSON *headers, double reset_at);
 
@@ -63,6 +79,15 @@ const char *routing_walk_model(const step_walk *walk, int index);
 
 /** The entry as a sentence names it, `alpha's alpha-large` or the own login; NULL when memory runs out. */
 char *routing_walk_target(const step_walk *walk, int index);
+
+/** Whether two entries of chains are one target: the own login, or one model of one provider. */
+int routing_walk_is_same_target(const cJSON *entry, const cJSON *other);
+
+/** Whether the entry was asked for this request already. */
+int routing_walk_was_asked(const step_walk *walk, int index);
+
+/** Notes the entry as asked; answers 0 when memory runs out. */
+int routing_walk_note_asked(step_walk *walk, int index);
 
 /** Reads a walk routing.step answered into walk; answers 0 when memory runs out. */
 int routing_walk_read(const cJSON *json, step_walk *walk);

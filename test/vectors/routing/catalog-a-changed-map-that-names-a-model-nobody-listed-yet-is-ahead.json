@@ -1,0 +1,340 @@
+{
+  "source": "spisor S-225: a model added a moment ago and chosen at once is waited for, until the round the change started closed, and one that is really gone no longer",
+  "function": "catalog",
+  "argument": {
+    "open": {
+      "now": 0,
+      "profile": {
+        "defaultContext": 200000,
+        "defaultOutput": 64000,
+        "tierSourceProvider": "opencode",
+        "tierOrder": [
+          "sonnet"
+        ],
+        "tierFallback": [
+          "sonnet"
+        ]
+      },
+      "settings": {
+        "routing": {
+          "modelMap": {
+            "sonnet": [
+              {
+                "provider": "alpha",
+                "model": "fast"
+              }
+            ]
+          }
+        }
+      }
+    },
+    "events": [
+      {
+        "event": "read",
+        "now": 0,
+        "implementations": [
+          "a"
+        ]
+      },
+      {
+        "event": "answered",
+        "now": 10,
+        "round": 1,
+        "implementation": "a",
+        "models": {
+          "alpha": {
+            "models": {
+              "fast": {}
+            }
+          }
+        }
+      },
+      {
+        "event": "snapshot"
+      },
+      {
+        "event": "read",
+        "now": 20,
+        "implementations": [
+          "a"
+        ],
+        "settings": {
+          "routing": {
+            "modelMap": {
+              "sonnet": [
+                {
+                  "provider": "alpha",
+                  "model": "fast"
+                },
+                {
+                  "provider": "alpha",
+                  "model": "big"
+                }
+              ]
+            }
+          }
+        }
+      },
+      {
+        "event": "snapshot"
+      },
+      {
+        "event": "answered",
+        "now": 30,
+        "round": 2,
+        "implementation": "a",
+        "models": {
+          "alpha": {
+            "models": {
+              "fast": {},
+              "big": {}
+            }
+          }
+        }
+      },
+      {
+        "event": "snapshot"
+      },
+      {
+        "event": "read",
+        "now": 40,
+        "implementations": [
+          "a"
+        ],
+        "settings": {
+          "routing": {
+            "modelMap": {
+              "sonnet": [
+                {
+                  "provider": "alpha",
+                  "model": "fast"
+                },
+                {
+                  "provider": "alpha",
+                  "model": "never"
+                }
+              ]
+            }
+          }
+        }
+      },
+      {
+        "event": "snapshot"
+      },
+      {
+        "event": "answered",
+        "now": 50,
+        "round": 3,
+        "implementation": "a",
+        "models": {
+          "alpha": {
+            "models": {
+              "fast": {},
+              "big": {}
+            }
+          }
+        }
+      },
+      {
+        "event": "snapshot"
+      }
+    ]
+  },
+  "result": {
+    "open": [
+      {
+        "set": "period",
+        "round": 0,
+        "due": 3600000
+      }
+    ],
+    "events": [
+      {
+        "ask": {
+          "round": 1,
+          "implementations": [
+            "a"
+          ],
+          "budgetMilliseconds": 2000
+        },
+        "timers": [
+          {
+            "set": "roundClose",
+            "round": 1,
+            "due": 2000
+          }
+        ],
+        "wait": 1
+      },
+      {
+        "timers": [
+          {
+            "clear": "roundClose",
+            "round": 1
+          }
+        ],
+        "released": [
+          1
+        ]
+      },
+      {
+        "implementations": [
+          "a"
+        ],
+        "providers": [
+          "alpha"
+        ],
+        "map": {
+          "sonnet": [
+            "alpha/fast"
+          ],
+          "default": [
+            "alpha/fast"
+          ]
+        },
+        "entries": [
+          "fast"
+        ]
+      },
+      {
+        "ask": {
+          "round": 2,
+          "implementations": [
+            "a"
+          ],
+          "budgetMilliseconds": 2000
+        },
+        "timers": [
+          {
+            "set": "roundClose",
+            "round": 2,
+            "due": 2020
+          }
+        ],
+        "wait": 2
+      },
+      {
+        "implementations": [
+          "a"
+        ],
+        "providers": [
+          "alpha"
+        ],
+        "map": {
+          "sonnet": [
+            "alpha/fast"
+          ],
+          "default": [
+            "alpha/fast"
+          ],
+          "$routing.ahead": []
+        },
+        "entries": [
+          "fast"
+        ]
+      },
+      {
+        "timers": [
+          {
+            "clear": "roundClose",
+            "round": 2
+          }
+        ],
+        "released": [
+          2
+        ]
+      },
+      {
+        "implementations": [
+          "a"
+        ],
+        "providers": [
+          "alpha"
+        ],
+        "map": {
+          "sonnet": [
+            "alpha/fast",
+            "alpha/big"
+          ],
+          "default": [
+            "alpha/fast",
+            "alpha/big"
+          ]
+        },
+        "entries": [
+          "fast",
+          "big"
+        ]
+      },
+      {
+        "ask": {
+          "round": 3,
+          "implementations": [
+            "a"
+          ],
+          "budgetMilliseconds": 2000
+        },
+        "timers": [
+          {
+            "set": "roundClose",
+            "round": 3,
+            "due": 2040
+          }
+        ],
+        "wait": 3
+      },
+      {
+        "implementations": [
+          "a"
+        ],
+        "providers": [
+          "alpha"
+        ],
+        "map": {
+          "sonnet": [
+            "alpha/fast"
+          ],
+          "default": [
+            "alpha/fast"
+          ],
+          "$routing.ahead": []
+        },
+        "entries": [
+          "fast",
+          "big"
+        ]
+      },
+      {
+        "timers": [
+          {
+            "clear": "roundClose",
+            "round": 3
+          }
+        ],
+        "released": [
+          3
+        ]
+      },
+      {
+        "implementations": [
+          "a"
+        ],
+        "providers": [
+          "alpha"
+        ],
+        "map": {
+          "sonnet": [
+            "alpha/fast"
+          ],
+          "default": [
+            "alpha/fast"
+          ]
+        },
+        "entries": [
+          "fast",
+          "big"
+        ]
+      }
+    ]
+  }
+}

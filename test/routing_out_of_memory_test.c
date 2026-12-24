@@ -324,9 +324,7 @@ static forebay_report report_of(uint32_t kind, const char *message) {
 }
 
 static forebay_step_argument later_step(const forebay_walk *walk, const forebay_report *report) {
-    forebay_step_argument later = SPISOR_INIT(forebay_step_argument);
-    later.providers = running;
-    later.provider_count = 2;
+    forebay_step_argument later = first_step();
     later.walk = walk;
     later.report = report;
     return later;
@@ -343,12 +341,18 @@ static void every_failure_of_a_waiting_failure(const forebay_walk *walk, allocat
     static const forebay_pair headers[] = {{"Retry-After", "30"}, {"x-trace", "t"}};
     forebay_report report = report_of(FOREBAY_REPORT_FAILURE, NULL);
     forebay_step_argument later = later_step(walk, &report);
-    report.status = 503;
+    report.status = 500;
     report.headers = headers;
     report.header_count = 2;
     report.has_retry_after = 1;
     report.retry_after_milliseconds = 1500;
     every_failure_of_step(&later, FOREBAY_STEP_REPLY, "later step, a failure naming its wait", mode);
+    report.status = 401;
+    every_failure_of_step(&later, FOREBAY_STEP_CALL_PROVIDER, "later step, a refused key", mode);
+    report.status = 403;
+    report.message = "{\"error\":{\"message\":\"not in your region\"}}";
+    later.provider_count = 1;
+    every_failure_of_step(&later, FOREBAY_STEP_REPLY, "later step, a refused request and nobody left", mode);
 }
 
 /**
@@ -473,6 +477,8 @@ static void every_failure_of_the_own_login(allocation_failure_mode mode) {
     limited.retry_after_milliseconds = 5000;
     forebay_step_argument after = later_step(answer.walk, &limited);
     after.own_service = &own;
+    after.slots = asked.slots;
+    after.slot_count = asked.slot_count;
     every_failure_of_step(&after, FOREBAY_STEP_CALL_PROVIDER, "later step, the own login limited", mode);
     limited.status = 529;
     every_failure_of_step(&after, FOREBAY_STEP_CALL_PROVIDER, "later step, the own service overloaded", mode);
@@ -518,6 +524,30 @@ static void every_failure_of_a_change(allocation_failure_mode mode) {
     routing->release_step_answer(NULL, &answer);
 }
 
+/** A report read over another map than the walk began with, and the walk gone on with once the models were asked for anew. */
+static void every_failure_after_the_map_changed(const forebay_walk *walk, allocation_failure_mode mode) {
+    const forebay_routing_definition *routing = routing_definition();
+    forebay_report failed = report_of(FOREBAY_REPORT_FAILURE, NULL);
+    forebay_step_answer answer = SPISOR_INIT(forebay_step_answer);
+    forebay_step_argument later = later_step(walk, &failed);
+    failed.status = 504;
+    later.slots = own_only_slots;
+    every_failure_of_step(&later, FOREBAY_STEP_REPLY, "later step, the map changed", mode);
+    failed.status = 410;
+    if (routing->step(NULL, &later, &answer, NULL) != SPISOR_OK || answer.kind != FOREBAY_STEP_REFRESH_MODELS || answer.walk == NULL) {
+        support_fail("a model that went", "the step answered no walk to go on with");
+        return;
+    }
+    forebay_step_argument resumed = first_step();
+    resumed.walk = answer.walk;
+    resumed.refreshed = 1;
+    every_failure_of_step(&resumed, FOREBAY_STEP_CALL_PROVIDER, "a walk gone on with, another target", mode);
+    resumed.slots = own_only_slots;
+    every_failure_of_step(&resumed, FOREBAY_STEP_REPLY, "a walk gone on with, nobody left", mode);
+    routing->release_walk(NULL, answer.walk);
+    routing->release_step_answer(NULL, &answer);
+}
+
 static void every_failure_of_the_steps(allocation_failure_mode mode) {
     const forebay_routing_definition *routing = routing_definition();
     forebay_step_argument first = first_step();
@@ -543,6 +573,7 @@ static void every_failure_of_the_steps(allocation_failure_mode mode) {
                               "later step, a failed stream with no message", mode);
     every_failure_of_a_waiting_failure(answer.walk, mode);
     every_failure_of_the_noticed_steps(answer.walk, mode);
+    every_failure_after_the_map_changed(answer.walk, mode);
     routing->release_walk(NULL, answer.walk);
     routing->release_step_answer(NULL, &answer);
 }
