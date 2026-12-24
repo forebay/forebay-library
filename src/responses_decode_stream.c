@@ -8,6 +8,9 @@ static const wire_refusal_reason TOO_MANY_PIECES = {
     "the stream has more than 4096 pieces of content in one answer, which no answer has",
     "ask again, or ask another server: this one's streams do not end"};
 
+/** What ends the arguments of a call that was cut off: no JSON, whatever came before it, so nobody takes it for whole. */
+static const char CUT_ARGUMENTS[] = "{";
+
 /** The bits of a place below its item's number, which hold the part within the item. */
 #define PART_BITS 24u
 
@@ -141,6 +144,7 @@ static void open_call(responses_decode_feed *feed, uint64_t item, const cJSON *c
         return;
     }
     feed->state.calls_a_tool = 1;
+    remember(feed, &feed->state.calls, &feed->held->calls, item, feed->state.next_block_index);
     forebay_ir_event *start = open_block(feed, FOREBAY_IR_BLOCK_TOOL_USE, place_of(item, 0));
     if (start != NULL) {
         start->tool_use_id = wire_copy_text(&feed->base.reader, wire_string(wire_member(call, "call_id")));
@@ -196,6 +200,28 @@ static void end_message_item(responses_decode_feed *feed, uint64_t number, const
     }
 }
 
+static void end_arguments(responses_decode_feed *feed, uint64_t number, const cJSON *item) {
+    const char *arguments = wire_string_or_empty(wire_member(item, "arguments"));
+    const char *status = wire_string(wire_member(item, "status"));
+    int is_cut = status != NULL && strcmp(status, "incomplete") == 0;
+    if (!is_among(&feed->state.written, number) && (!is_cut || arguments[0] != '\0')) {
+        add_arguments(feed, number, arguments);
+    }
+    if (is_cut) {
+        add_arguments(feed, number, CUT_ARGUMENTS);
+    }
+}
+
+/** Ends the arguments of the calls the answer was cut off in, whose items never ended. */
+static void end_cut_calls(responses_decode_feed *feed) {
+    for (size_t at = 0; at < feed->state.calls.count; at++) {
+        const index_entry call = feed->state.calls.entries[at];
+        if (!is_among(&feed->state.closed, call.index)) {
+            add_arguments(feed, call.key, CUT_ARGUMENTS);
+        }
+    }
+}
+
 /** Ends an item, giving what no delta did, and closes its blocks. */
 static void end_item(responses_decode_feed *feed, uint64_t number, const cJSON *item) {
     if (responses_is_type(item, "reasoning")) {
@@ -204,14 +230,13 @@ static void end_item(responses_decode_feed *feed, uint64_t number, const cJSON *
         end_message_item(feed, number, item);
     } else if (responses_is_type(item, "function_call")) {
         open_call(feed, number, item);
-        if (!is_among(&feed->state.written, number)) {
-            add_arguments(feed, number, wire_string_or_empty(wire_member(item, "arguments")));
-        }
+        end_arguments(feed, number, item);
     }
     close_blocks(feed, number, 0);
 }
 
 static void end_message(responses_decode_feed *feed, const cJSON *response) {
+    end_cut_calls(feed);
     close_blocks(feed, 0, 1);
     const forebay_ir_usage *usage =
         responses_decode_usage(&feed->base.reader, wire_member(response, "usage"), &feed->base.refused);

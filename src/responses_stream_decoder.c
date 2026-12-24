@@ -29,10 +29,12 @@ static void settle(forebay_responses_stream_decoder *decoder, responses_decode_f
     index_map_settle(&decoder->state.blocks, &feed->state.blocks, keep);
     index_map_settle(&decoder->state.closed, &feed->state.closed, keep);
     index_map_settle(&decoder->state.written, &feed->state.written, keep);
+    index_map_settle(&decoder->state.calls, &feed->state.calls, keep);
     if (keep) {
         feed->state.blocks = decoder->state.blocks;
         feed->state.closed = decoder->state.closed;
         feed->state.written = decoder->state.written;
+        feed->state.calls = decoder->state.calls;
         decoder->state = feed->state;
     }
 }
@@ -91,6 +93,7 @@ void responses_release_stream_decoder(void *context, forebay_responses_stream_de
         spisor_memory_release(decoder->state.blocks.entries);
         spisor_memory_release(decoder->state.closed.entries);
         spisor_memory_release(decoder->state.written.entries);
+        spisor_memory_release(decoder->state.calls.entries);
         spisor_memory_release(decoder);
     }
 }

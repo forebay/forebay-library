@@ -51,20 +51,30 @@ static void read_message(wire_reader *reader, const cJSON *item, const char *ori
     }
 }
 
-/** Whether a call's arguments end before their JSON does, as those of an answer cut at its maximum. */
-static int is_cut_call(body_reading *reading, const cJSON *item) {
-    const char *arguments = wire_string_or_empty(wire_member(item, "arguments"));
+static int is_json(body_reading *reading, const char *text) {
     cJSON *parsed = NULL;
     const char *reason = NULL;
-    int is_out_of_memory = naula_json_parse_keeping_last_value((const uint8_t *)arguments, strlen(arguments), &parsed,
-                                                               &reason) == NAULA_OUT_OF_MEMORY;
-    int is_cut = parsed == NULL && !is_out_of_memory && arguments[0] != '\0';
-    reading->reader.out_of_memory |= is_out_of_memory;
+    reading->reader.out_of_memory |= naula_json_parse_keeping_last_value((const uint8_t *)text, strlen(text), &parsed,
+                                                                         &reason) == NAULA_OUT_OF_MEMORY;
+    int is_whole = parsed != NULL;
     cJSON_Delete(parsed);
-    return is_cut;
+    return is_whole;
 }
 
-/** @implNote A call cut inside its arguments is left out: nobody can run it, and the answer's end says it was cut. */
+/**
+ * Whether a call of an answer that was cut off is not whole: by its own status, or because its arguments do not end, "" of
+ * a call without a status among them, which may be one cut before its first.
+ */
+static int is_cut_call(body_reading *reading, const cJSON *item) {
+    const char *arguments = wire_string_or_empty(wire_member(item, "arguments"));
+    const char *status = wire_string(wire_member(item, "status"));
+    if (status != NULL && strcmp(status, "completed") != 0) {
+        return 1;
+    }
+    return arguments[0] == '\0' ? status == NULL : !is_json(reading, arguments);
+}
+
+/** @implNote A call that is not whole is left out: nobody can run it, and the answer's end says it was cut. */
 static void read_call(body_reading *reading, const cJSON *item, block_list *list) {
     wire_reader *reader = &reading->reader;
     if (list->is_cut && is_cut_call(reading, item)) {

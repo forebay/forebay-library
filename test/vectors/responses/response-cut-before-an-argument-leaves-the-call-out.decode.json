@@ -1,0 +1,72 @@
+{
+  "direction": "decodeResponse",
+  "input": {
+    "id": "resp_1",
+    "object": "response",
+    "model": "m",
+    "status": "incomplete",
+    "output": [
+      {
+        "id": "fc_a",
+        "call_id": "a",
+        "type": "function_call",
+        "name": "f",
+        "arguments": "",
+        "status": "completed"
+      },
+      {
+        "id": "fc_b",
+        "call_id": "b",
+        "type": "function_call",
+        "name": "f",
+        "arguments": "{}",
+        "status": "completed"
+      },
+      {
+        "id": "fc_c",
+        "call_id": "c",
+        "type": "function_call",
+        "name": "f",
+        "arguments": "",
+        "status": "incomplete"
+      },
+      {
+        "id": "fc_d",
+        "call_id": "d",
+        "type": "function_call",
+        "name": "f",
+        "arguments": "{}",
+        "status": "incomplete"
+      },
+      {
+        "id": "fc_e",
+        "call_id": "e",
+        "type": "function_call",
+        "name": "f",
+        "arguments": ""
+      }
+    ],
+    "incomplete_details": {
+      "reason": "max_output_tokens"
+    }
+  },
+  "output": {
+    "id": "resp_1",
+    "model": "m",
+    "stopReason": "max_tokens",
+    "content": [
+      {
+        "kind": "tool_use",
+        "id": "a",
+        "name": "f",
+        "input": {}
+      },
+      {
+        "kind": "tool_use",
+        "id": "b",
+        "name": "f",
+        "input": {}
+      }
+    ]
+  }
+}

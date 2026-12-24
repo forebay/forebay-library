@@ -244,6 +244,49 @@ static void only_what_was_refused_is_left_out(void) {
     ask_after(3, refused + 1, 1, "2");
 }
 
+/** The assistant's messages of a conversation once the thinking before the first was refused. */
+static void a_message_goes_without_the_id_of_thinking_that_is_left_out(void) {
+    static const char SEALED_NOTE[] = "$responses:{\"origin\":\"o\",\"item\":{\"type\":\"reasoning\",\"id\":\"rs\","
+                                      "\"summary\":[],\"encrypted_content\":\"S0\"}}";
+    static const char LATER_NOTE[] = "$responses:{\"origin\":\"o\",\"item\":{\"type\":\"reasoning\",\"id\":\"rs\","
+                                     "\"summary\":[],\"encrypted_content\":\"S1\"}}";
+    static const char FIRST[] = "$responses:{\"origin\":\"o\",\"item\":{\"type\":\"message\",\"id\":\"m1\","
+                                "\"phase\":\"commentary\"}}";
+    static const char SECOND[] = "$responses:{\"origin\":\"o\",\"item\":{\"type\":\"message\",\"id\":\"m2\","
+                                 "\"phase\":\"final_answer\"}}";
+    static const char EXPECTED[] =
+        "\"input\":[{\"type\":\"message\",\"role\":\"assistant\",\"phase\":\"commentary\",\"content\":\"one\"},"
+        "{\"type\":\"message\",\"role\":\"assistant\",\"phase\":\"commentary\",\"content\":\"two\"},"
+        "{\"id\":\"rs\",\"type\":\"reasoning\"";
+    const forebay_ir_block blocks[] = {
+        {.kind = FOREBAY_IR_BLOCK_THINKING, .text = "", .signature = SEALED_NOTE},
+        {.kind = FOREBAY_IR_BLOCK_THINKING, .text = "", .signature = FIRST},
+        {.kind = FOREBAY_IR_BLOCK_TEXT, .text = "one"},
+        {.kind = FOREBAY_IR_BLOCK_TEXT, .text = "two"},
+        {.kind = FOREBAY_IR_BLOCK_THINKING, .text = "", .signature = LATER_NOTE},
+        {.kind = FOREBAY_IR_BLOCK_THINKING, .text = "", .signature = SECOND},
+        {.kind = FOREBAY_IR_BLOCK_TEXT, .text = "three"},
+    };
+    const uint64_t refused[] = {ask_after(1, NULL, 0, "0")};
+    const forebay_ir_message message = {.role = "assistant", .content = blocks, .content_count = 7};
+    forebay_ir_request request = SPISOR_INIT(forebay_ir_request);
+    forebay_responses_encode_request_argument write = SPISOR_INIT(forebay_responses_encode_request_argument);
+    forebay_responses_body_answer body = SPISOR_INIT(forebay_responses_body_answer);
+    request.model = "m";
+    request.messages = &message;
+    request.message_count = 1;
+    write.request = &request;
+    write.origin = "o";
+    write.refused = refused;
+    write.refused_count = 1;
+    if (responses()->encode_request(NULL, &write, &body, NULL) != SPISOR_OK ||
+        strstr((const char *)body.bytes, EXPECTED) == NULL || strstr((const char *)body.bytes, "\"m2\"") == NULL) {
+        support_failf("a message without its thinking", "is sent as %s",
+                      body.bytes == NULL ? "nothing" : (const char *)body.bytes);
+    }
+    responses()->release_body(NULL, &body);
+}
+
 /** A model whose sampling the user knows it takes is asked for it beside any effort. */
 static void sampling_is_written_for_a_model_that_takes_it(void) {
     forebay_ir_request request = SPISOR_INIT(forebay_ir_request);
@@ -267,6 +310,7 @@ int main(void) {
     goes_back_whole_to_the_one_who_sealed_it(200);
     goes_back_whole_to_the_one_who_sealed_it(SEALED_BYTES);
     only_what_was_refused_is_left_out();
+    a_message_goes_without_the_id_of_thinking_that_is_left_out();
     sampling_is_written_for_a_model_that_takes_it();
     return support_summary("responses_thinking_test");
 }

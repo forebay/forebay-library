@@ -13,7 +13,7 @@
 /**
  * What a stream being read remembers between frames: whether the message started and the stream ended, whether a tool
  * was called, the next block's index, the block of each content by its place, the blocks that closed, the tool calls
- * whose arguments came in deltas, and the place of the last text of thinking, to tell one text from the next.
+ * whose arguments came in deltas, the calls themselves by their item, and the place of the last text of thinking, to tell one text from the next.
  */
 typedef struct responses_decode_state {
     uint32_t message_started;
@@ -23,6 +23,7 @@ typedef struct responses_decode_state {
     index_map blocks;
     index_map closed;
     index_map written;
+    index_map calls;
     uint32_t has_thought;
     uint64_t thought_item;
     uint64_t thought_part;
