@@ -100,9 +100,9 @@ static cJSON *reply_json(const forebay_step_answer *answer) {
 static cJSON *step_json(const forebay_step_answer *answer) {
     static const char *const kinds[] = {"(none)", "passThrough", "refreshModels", "callProvider",
                                         "reply",  "endStream",   "done",          "estimateTokens",
-                                        "answerHere", "askSession", "callOwnService", "answerOwnService", "listAccounts"};
+                                        "answerHere", "askSession", "callOwnService", "answerOwnService", "listAccounts", "wait"};
     cJSON *step = cJSON_CreateObject();
-    cJSON_AddStringToObject(step, "kind", answer->kind <= 12 ? kinds[answer->kind] : "(unknown)");
+    cJSON_AddStringToObject(step, "kind", answer->kind <= 13 ? kinds[answer->kind] : "(unknown)");
     if (answer->account != NULL) {
         cJSON_AddStringToObject(step, "account", answer->account);
     }
@@ -250,8 +250,8 @@ static step_result requested_step(const char *map, const char *providers) {
 }
 
 static uint32_t report_kind_named(const char *kind) {
-    static const char *const kinds[] = {"response", "streamed", "streamFailed", "thrown", "failure", "unasked", "accounts"};
-    for (uint32_t index = 0; kind != NULL && index < 7; index++) {
+    static const char *const kinds[] = {"response", "streamed", "streamFailed", "thrown", "failure", "unasked", "accounts", "waited"};
+    for (uint32_t index = 0; kind != NULL && index < 8; index++) {
         if (strcmp(kinds[index], kind) == 0) {
             return FOREBAY_REPORT_RESPONSE + index;
         }
@@ -1404,22 +1404,31 @@ static void a_moments_failure_is_not_told_as_the_limit_of_another_account(void) 
                           "the request: no running plugin provides beta, which routing chose to serve beta-large\"}}", NULL, 0, "a reset connection"));
 }
 
-#define ALPHA_AFTER(milliseconds) \
-    "{\"kind\":\"callProvider\",\"provider\":\"alpha\",\"model\":\"alpha-large\",\"account\":\"a\",\"wait\":" milliseconds "}"
+#define WAIT_FOR(milliseconds) "{\"kind\":\"wait\",\"wait\":" milliseconds "}"
+#define WAITED "{\"kind\":\"waited\"}"
 
 /** Another account has the whole conversation to read anew, which costs more than a moment. */
 static void a_limit_of_a_moment_is_waited_out_once_on_the_same_account(void) {
     const char *label = "a_limit_of_a_moment_is_waited_out_once_on_the_same_account";
-    forebay_walk *walk = followed(walk_calling_alpha(label), BOTH_RUNNING, LIMITED_ON("a", "5"), ALPHA_AFTER("5000"),
+    forebay_walk *walk = followed(walk_calling_alpha(label), BOTH_RUNNING, LIMITED_ON("a", "5"), WAIT_FOR("5000"),
                                   "[{\"level\":\"info\",\"message\":\"alpha limits alpha-large for 5000 ms, which is waited out\"}]",
                                   1, label);
+    walk = followed(walk, BOTH_RUNNING, WAITED, ALPHA_ON("a"), "[]", 1, "the same account");
     walk = followed(walk, BOTH_RUNNING, LIMITED_ON("a", "2"), LIST_ALPHA, "[]", 1, "limited again");
     walk = followed(walk, BOTH_RUNNING, ACCOUNTS(FREE("b")), ALPHA_ON("b"), MOVED("a", "429", "b"), 1, "the next one");
     release_walk(followed(walk, BOTH_RUNNING, LIMITED_ON("b", "3"), BETA_CALLED, NULL, 1, "one wait a request"));
     release_walk(followed(walk_calling_alpha(label), BOTH_RUNNING, LIMITED_ON("a", "6"), LIST_ALPHA, "[]", 1, "a longer one"));
     release_walk(followed(walk_calling_alpha(label), BOTH_RUNNING, "{\"kind\":\"failure\",\"now\":1000,\"status\":429,\"headers\":{\"retry-after\":\"4\"}}",
-                          "{\"kind\":\"callProvider\",\"provider\":\"alpha\",\"model\":\"alpha-large\",\"wait\":4000}", NULL, 1,
-                          "no account named"));
+                          WAIT_FOR("4000"), NULL, 1, "no account named"));
+    walk = followed(walk_calling_alpha(label), ALPHA_ALONE_RUNS, LIMITED_ON("a", "4"), WAIT_FOR("4000"), NULL, 1, "a model that went after");
+    walk = followed(walk, ALPHA_ALONE_RUNS, WAITED, ALPHA_ON("a"), "[]", 1, "a model that went after");
+    walk = followed(walk, ALPHA_ALONE_RUNS, ON_ACCOUNT("a", 410), "{\"kind\":\"refreshModels\"}", "[]", 1, "a model that went after");
+    standing_map = "{\"large\":[" ALPHA_ENTRY("alpha-newer") "]}";
+    step_result healed = reported_step(walk, ALPHA_ALONE_RUNS, NULL);
+    forebay_walk *newer = expect_step(&healed, "{\"kind\":\"callProvider\",\"provider\":\"alpha\",\"model\":\"alpha-newer\"}", NULL, 1, label);
+    release_walk(walk);
+    release_walk(followed(newer, ALPHA_ALONE_RUNS, LIMITED_ON("a", "2"),
+                          "{\"kind\":\"listAccounts\",\"provider\":\"alpha\",\"model\":\"alpha-newer\"}", "[]", 1, "one wait over a refresh"));
 }
 
 /** What the user takes out of the map while it is asked gets nothing any more, on none of its accounts. */
@@ -1435,6 +1444,11 @@ static void a_target_taken_out_is_asked_on_no_other_account(void) {
     walk = walk_calling_alpha(label);
     standing_map = WITHOUT_ALPHA;
     release_walk(followed(walk, BOTH_RUNNING, LIMITED_ON("a", "2"), BETA_CALLED, NULL, 1, "nor waited for"));
+    walk = followed(walk_calling_alpha(label), BOTH_RUNNING, LIMITED_ON("a", "2"), WAIT_FOR("2000"), NULL, 1, label);
+    standing_map = WITHOUT_ALPHA;
+    release_walk(followed(walk, BOTH_RUNNING, WAITED, BETA_CALLED, NULL, 1, "taken out while it was waited for"));
+    walk = followed(walk_calling_alpha(label), BOTH_RUNNING, LIMITED_ON("a", "2"), WAIT_FOR("2000"), NULL, 1, label);
+    release_walk(followed(walk, "[\"beta\"]", WAITED, BETA_CALLED, NULL, 1, "switched off while it was waited for"));
 }
 
 /** What the vendor said on the last account asked is the client's, as it is with one account. */

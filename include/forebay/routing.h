@@ -258,7 +258,9 @@ typedef enum forebay_report_kind {
      */
     FOREBAY_REPORT_UNASKED = 6,
     /** The answer to FOREBAY_STEP_LIST_ACCOUNTS, and to nothing else. */
-    FOREBAY_REPORT_ACCOUNTS = 7
+    FOREBAY_REPORT_ACCOUNTS = 7,
+    /** The host waited as FOREBAY_STEP_WAIT asked, and nothing else. */
+    FOREBAY_REPORT_WAITED = 8
 } forebay_report_kind;
 
 /**
@@ -387,7 +389,8 @@ typedef struct forebay_own_service {
  * lets the walk go on. It lets the walk go on too when it answers 402, 403, 429, 502, 503, 504 or 529 or is reported as thrown, and only while a
  * later entry's provider runs; while it rests it is passed over then too. A provider's failure with one of those statuses, or 410 for a
  * model it no longer offers, lets the walk go on in the same way, with a notice for a refused key, while a later entry can answer; any other one is the client's.
- * Once a request, a limit that ends within five seconds is waited out on the same account, as `wait_milliseconds` says.
+ * Once a request, a limit that ends within five seconds is waited out and the same account asked again, unless the map no
+ * longer holds the target by then.
  * Before that, a 401, 402, 403 or 429 on an account the provider named has the step answer list accounts, once for the entry, and then
  * call the same provider on the next available one in the order they were reported, each once at most, so only the last failure of
  * them all lets the walk go on. When one of them is limited, the entry counts as limited until the first of those ends. A count of its model's tokens is its own, one it
@@ -446,7 +449,12 @@ typedef enum forebay_step_kind {
     /** Hand the client the answer of the application's own service that was held back, as it came. */
     FOREBAY_STEP_ANSWER_OWN_SERVICE = 11,
     /** Ask `provider` for its accounts for `model` and report them as FOREBAY_REPORT_ACCOUNTS. */
-    FOREBAY_STEP_LIST_ACCOUNTS = 12
+    FOREBAY_STEP_LIST_ACCOUNTS = 12,
+    /**
+     * Wait `wait_milliseconds`, and up to half a second more by chance, so that many who wait for one account do not ask it at
+     * once; then report FOREBAY_REPORT_WAITED. Nothing is reported, and nobody asked, once the client went away.
+     */
+    FOREBAY_STEP_WAIT = 13
 } forebay_step_kind;
 
 /** A log line's level. Append-only: a published value keeps its number. */
@@ -551,7 +559,7 @@ typedef struct forebay_step_answer {
     uint32_t is_login_refused;
     uint32_t closes_connection;
     const char *account;
-    /** How long the host waits before call provider, 0 for not at all: the vendor limits the account for that moment alone. */
+    /** What wait asks for, 0 in every other step. */
     double wait_milliseconds;
 } forebay_step_answer;
 

@@ -512,16 +512,19 @@ static double short_wait(const step_walk *walk, const cJSON *report, const cJSON
 }
 
 /**
- * Asks the entry again on the same account once its limit is over.
+ * Has the host wait until the entry's limit is over.
  *
  * @implNote Any other account or model has the whole conversation to read anew, which costs the user more than the moment.
  */
-static cJSON *ask_again_after(step_walk *walk, const char *account, double wait) {
+static cJSON *wait_out(step_walk *walk, const char *account, double wait) {
     walk->has_waited = 1;
+    walk->is_waiting = 1;
     walk->picked_account = walk->accounts == NULL ? account : walk->picked_account;
-    int is_logged = routing_walk_log(walk, "info", "%s limits %s for %.0f ms, which is waited out",
-                                     routing_walk_provider(walk, walk->index), routing_walk_model(walk, walk->index), wait);
-    cJSON *step = is_logged ? routing_call_provider_step(walk) : NULL;
+    const char *provider = routing_walk_provider(walk, walk->index);
+    const char *model = routing_walk_model(walk, walk->index);
+    int is_logged = routing_walk_remember_failure(walk, routing_formatted("%s limited %s", provider, model)) &&
+                    routing_walk_log(walk, "info", "%s limits %s for %.0f ms, which is waited out", provider, model, wait);
+    cJSON *step = is_logged ? routing_kind_step("wait") : NULL;
     if (step != NULL && cJSON_AddNumberToObject(step, "wait", wait) == NULL) {
         cJSON_Delete(step);
         step = NULL;
@@ -529,12 +532,21 @@ static cJSON *ask_again_after(step_walk *walk, const char *account, double wait)
     return routing_answer_of(walk, step, 1);
 }
 
+/** Asks the entry again on the account whose limit was waited out, unless the user took it out or switched it off meanwhile. */
+static spisor_status read_waited(step_walk *walk, const cJSON *providers, const cJSON *report, service_reply *reply) {
+    (void)report;
+    return service_answer(!walk->is_taken_out && is_callable(walk, providers, walk->index)
+                              ? routing_answer_of(walk, routing_call_provider_step(walk), 1)
+                              : next_entry(walk, providers, walk->index + 1),
+                          reply);
+}
+
 static cJSON *provider_failed(step_walk *walk, const cJSON *providers, const cJSON *report, const cJSON *outcome) {
     int status = (int)cJSON_GetObjectItemCaseSensitive(report, "status")->valuedouble;
     const char *asked = walk->accounts == NULL ? routing_reported_account(report) : routing_walk_account(walk);
     double wait = short_wait(walk, report, outcome);
     if (wait > 0) {
-        return ask_again_after(walk, asked, wait);
+        return wait_out(walk, asked, wait);
     }
     if (cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(outcome, "rateLimited"))) {
         remember_entry_limit(walk, cJSON_GetObjectItemCaseSensitive(report, "headers"), outcome);
@@ -578,6 +590,7 @@ static const report_reading report_readings[] = {
     {"failure", read_failure},
     {"unasked", read_unasked},
     {"accounts", read_accounts},
+    {"waited", read_waited},
 };
 
 static report_reader reader_for(const char *kind) {
@@ -674,7 +687,7 @@ static spisor_status follow_map(step_walk *walk, const service_call *call, cJSON
 static int is_left_open(const cJSON *report) {
     const char *kind = cJSON_GetObjectItemCaseSensitive(report, "kind")->valuestring;
     return strcmp(kind, "failure") == 0 || strcmp(kind, "thrown") == 0 || strcmp(kind, "unasked") == 0 ||
-           strcmp(kind, "accounts") == 0 ||
+           strcmp(kind, "accounts") == 0 || strcmp(kind, "waited") == 0 ||
            (strcmp(kind, "streamFailed") == 0 && !cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(report, "afterBytes")));
 }
 

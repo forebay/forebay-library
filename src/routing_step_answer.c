@@ -165,6 +165,7 @@ cJSON *routing_rate_limited_step(const step_walk *walk) {
 static int add_accounts(cJSON *json, const step_walk *walk) {
     return cJSON_AddNumberToObject(json, "accountIndex", walk->account_index) != NULL &&
            cJSON_AddBoolToObject(json, "hasWaited", walk->has_waited) != NULL &&
+           cJSON_AddBoolToObject(json, "isWaiting", walk->is_waiting) != NULL &&
            (walk->entry_limited_headers == NULL ||
             service_add(json, "entryLimited", limited_json(walk->entry_limited_headers, walk->entry_limited_reset_at))) &&
            (walk->picked_account == NULL || cJSON_AddStringToObject(json, "pickedAccount", walk->picked_account) != NULL) &&
