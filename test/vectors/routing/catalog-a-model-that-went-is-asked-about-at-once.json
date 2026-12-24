@@ -195,11 +195,11 @@
         ],
         "map": {
           "large": [
-            "alpha/large-2"
+            "alpha/large-1"
           ],
           "small": [],
           "default": [
-            "alpha/large-2"
+            "alpha/large-1"
           ]
         },
         "entries": [

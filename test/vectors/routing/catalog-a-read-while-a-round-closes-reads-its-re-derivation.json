@@ -135,15 +135,9 @@
           "beta"
         ],
         "map": {
-          "large": [
-            "alpha/large-1"
-          ],
-          "small": [
-            "beta/small-2"
-          ],
-          "default": [
-            "alpha/large-1"
-          ],
+          "large": [],
+          "small": [],
+          "default": [],
           "$routing.unchosen": []
         },
         "entries": [
@@ -162,15 +156,9 @@
           "beta"
         ],
         "map": {
-          "large": [
-            "alpha/large-1"
-          ],
-          "small": [
-            "beta/small-2"
-          ],
-          "default": [
-            "alpha/large-1"
-          ],
+          "large": [],
+          "small": [],
+          "default": [],
           "$routing.unchosen": []
         },
         "entries": [

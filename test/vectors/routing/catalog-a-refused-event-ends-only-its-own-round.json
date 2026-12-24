@@ -173,12 +173,8 @@
         ],
         "map": {
           "large": [],
-          "small": [
-            "beta/small-2"
-          ],
-          "default": [
-            "beta/small-2"
-          ],
+          "small": [],
+          "default": [],
           "$routing.unanswered": [],
           "$routing.unchosen": []
         },

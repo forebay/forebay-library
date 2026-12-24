@@ -1,0 +1,120 @@
+{
+  "source": "spisor S-246: a chosen model its provider no longer offers is asked for nothing, so it shrinks no conversation",
+  "function": "catalog",
+  "argument": {
+    "open": {
+      "now": 0,
+      "profile": {
+        "defaultContext": 200000,
+        "defaultOutput": 64000,
+        "tierSourceProvider": "opencode",
+        "tierOrder": [],
+        "tierFallback": []
+      },
+      "settings": {
+        "routing": {
+          "modelMap": {
+            "big": [
+              {
+                "provider": "alpha",
+                "model": "big"
+              },
+              {
+                "provider": "alpha",
+                "model": "gone"
+              }
+            ]
+          }
+        }
+      }
+    },
+    "events": [
+      {
+        "event": "read",
+        "now": 0,
+        "implementations": [
+          "a"
+        ]
+      },
+      {
+        "event": "answered",
+        "now": 10,
+        "round": 1,
+        "implementation": "a",
+        "models": {
+          "alpha": {
+            "models": {
+              "big": {
+                "context": 1000000,
+                "output": 128000
+              }
+            }
+          }
+        }
+      },
+      {
+        "event": "snapshot"
+      }
+    ]
+  },
+  "result": {
+    "open": [
+      {
+        "set": "period",
+        "round": 0,
+        "due": 3600000
+      }
+    ],
+    "events": [
+      {
+        "ask": {
+          "round": 1,
+          "implementations": [
+            "a"
+          ],
+          "budgetMilliseconds": 2000
+        },
+        "timers": [
+          {
+            "set": "roundClose",
+            "round": 1,
+            "due": 2000
+          }
+        ],
+        "wait": 1
+      },
+      {
+        "timers": [
+          {
+            "clear": "roundClose",
+            "round": 1
+          }
+        ],
+        "released": [
+          1
+        ]
+      },
+      {
+        "implementations": [
+          "a"
+        ],
+        "providers": [
+          "alpha"
+        ],
+        "map": {
+          "big": [
+            "alpha/big",
+            "alpha/gone"
+          ],
+          "default": [
+            "alpha/big",
+            "alpha/gone"
+          ]
+        },
+        "entries": [
+          "big"
+        ]
+      }
+    ]
+  }
+}

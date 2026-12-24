@@ -38,14 +38,14 @@ int routing_session_is_bare(const routing_session *session);
 /** Whether the user mapped a slot to the application's own login, at any place. */
 int routing_session_maps_own_login(const routing_session *session);
 
-/** Whether one of the chain's providers runs. */
-int routing_session_runs_any(const routing_session *session, const cJSON *chain);
-
 /**
- * Whether no answer still awaited could change by whom the walk's chain serves: every provider of it runs, and the user
+ * Whether no answer still awaited could change by whom the walk's chain serves: every provider of it runs and offers its model, and the user
  * chose it or its first model is the one asked for.
  */
 int routing_session_is_settled(const routing_session *session, const step_walk *walk);
+
+/** The reply to a model whose chosen targets are gone though their providers run, naming them and what the user can do. */
+cJSON *routing_not_offered_step(const step_walk *walk, const cJSON *providers);
 
 /** Where the user maps a model, as `in` wants it: the settings file's setting, else the interface; freed, NULL out of memory. */
 char *routing_place_of_map(const cJSON *wording);

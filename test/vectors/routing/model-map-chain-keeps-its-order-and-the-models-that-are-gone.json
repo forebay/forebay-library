@@ -1,5 +1,5 @@
 {
-  "source": "ModelMap.pick: stored entries kept in order while the catalog holds them",
+  "source": "spisor S-246: the user's chain stays as it was chosen, so a step can name what is gone",
   "function": "modelMap",
   "argument": {
     "profile": {
@@ -77,6 +77,12 @@
           "derived": false
         },
         {
+          "provider": "b",
+          "model": "gone",
+          "name": "gone",
+          "derived": false
+        },
+        {
           "provider": "c",
           "model": "m3",
           "name": "Three",
@@ -91,6 +97,12 @@
           "provider": "a",
           "model": "m1",
           "name": "One",
+          "derived": true
+        },
+        {
+          "provider": "b",
+          "model": "gone",
+          "name": "gone",
           "derived": true
         },
         {

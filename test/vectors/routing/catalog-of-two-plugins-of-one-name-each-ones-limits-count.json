@@ -1,0 +1,151 @@
+{
+  "source": "spisor S-246: of two plugins of one provider name the second offers a chosen model, whose limits count",
+  "function": "catalog",
+  "argument": {
+    "open": {
+      "now": 0,
+      "profile": {
+        "defaultContext": 200000,
+        "defaultOutput": 64000,
+        "tierSourceProvider": "opencode",
+        "tierOrder": [],
+        "tierFallback": []
+      },
+      "settings": {
+        "routing": {
+          "modelMap": {
+            "big": [
+              {
+                "provider": "alpha",
+                "model": "big"
+              },
+              {
+                "provider": "alpha",
+                "model": "small"
+              }
+            ]
+          }
+        }
+      }
+    },
+    "events": [
+      {
+        "event": "read",
+        "now": 0,
+        "implementations": [
+          "a",
+          "b"
+        ]
+      },
+      {
+        "event": "answered",
+        "now": 10,
+        "round": 1,
+        "implementation": "a",
+        "models": {
+          "alpha": {
+            "models": {
+              "big": {
+                "context": 1000000,
+                "output": 128000
+              }
+            }
+          }
+        }
+      },
+      {
+        "event": "answered",
+        "now": 20,
+        "round": 1,
+        "implementation": "b",
+        "models": {
+          "alpha": {
+            "models": {
+              "small": {
+                "context": 32000,
+                "output": 8000
+              }
+            }
+          }
+        }
+      },
+      {
+        "event": "snapshot"
+      }
+    ]
+  },
+  "result": {
+    "open": [
+      {
+        "set": "period",
+        "round": 0,
+        "due": 3600000
+      }
+    ],
+    "events": [
+      {
+        "ask": {
+          "round": 1,
+          "implementations": [
+            "a",
+            "b"
+          ],
+          "budgetMilliseconds": 2000
+        },
+        "timers": [
+          {
+            "set": "roundClose",
+            "round": 1,
+            "due": 2000
+          }
+        ],
+        "wait": 1
+      },
+      {},
+      {
+        "timers": [
+          {
+            "clear": "roundClose",
+            "round": 1
+          }
+        ],
+        "released": [
+          1
+        ],
+        "log": [
+          {
+            "level": "warn",
+            "message": "two plugins go by one provider name, so each is asked only for what it alone offers: alpha"
+          }
+        ]
+      },
+      {
+        "implementations": [
+          "a",
+          "b"
+        ],
+        "providers": [
+          "alpha",
+          "alpha"
+        ],
+        "map": {
+          "big": [
+            "alpha/big",
+            "alpha/small"
+          ],
+          "default": [
+            "alpha/big",
+            "alpha/small"
+          ]
+        },
+        "entries": [
+          "big",
+          "small"
+        ],
+        "served": {
+          "big": "32000/8000"
+        }
+      }
+    ]
+  }
+}

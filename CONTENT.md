@@ -75,7 +75,7 @@ model map a slot per tier and the default, each served by `forebay_assignment`s 
 | operation | decides |
 | --- | --- |
 | `tiers` | the tiers: `tier_regex` group 1 over the tier source's ranking, ordered by `tier_order`, unknown last |
-| `model_map` | the map stored in the user's settings, its entries kept, healed within their provider, or derived, and whether it healed; every stored slot stays, one no tier names too, found whatever the case of its letters, and one whose models the catalog dropped heals inside its provider or stays as stored; a stored map of any shape but spisor/library's `include/spisor/model_map.h` (an object of tiers to lists of `{provider, model, name?}`) is refused naming the slot at fault, never reshaped, and so is a slot no id can be matched to: one with no name, with a space at an end, stored twice in two cases, or under a `$routing.` name |
+| `model_map` | the map stored in the user's settings, every entry kept in the user's order, one that is no longer offered too, and which slots nobody set another one's chain serves; every stored slot stays, one no tier names too, found whatever the case of its letters; a stored map of any shape but spisor/library's `include/spisor/model_map.h` (an object of tiers to lists of `{provider, model, name?}`) is refused naming the slot at fault, never reshaped, and so is a slot no id can be matched to: one with no name, with a space at an end, stored twice in two cases, or under a `$routing.` name |
 | `resolve` | the chain and its notices for a requested model: exact id, the slot whose name the id contains (one the user filled before a derived one, then the longest name), an offered model, then the default |
 | `outcome` | whether a response was rate limited (on 429) and its reset: the retry hint in milliseconds when given, else the `retry-after` header in seconds |
 | `step` | the next thing a proxy plugin does for one request, the log lines to write, and the walk to hand back with the report of what happened |
@@ -119,7 +119,8 @@ a 500 stays the client's. A refused key is told in the notice `key_refused`, and
 never the provider's 401: a client that sent a login of its own would take that one for refused and renew it. **A 401 is a refused key
 and a 403 a refused request**, as often a model, a region or a text the account may not have: with nobody behind it that is a 503
 too, which gives the reason in the vendor's own words, and no key is called refused. A 410 with nobody behind it answers refresh
-models once, which the host has the catalog know of first (`MODEL_GONE`), so the user's map heals to what is offered now.
+models once, which the host has the catalog know of first (`MODEL_GONE`), and a model that is then not listed any more is an
+error that names it.
 **A request goes on along the map as it is after each target, and asks no target twice.** The host reads the catalog again once
 one failed and hands every later step the map, so what the user took out meanwhile, their own login above all, gets nothing,
 and what they put in may be asked. The walk names what it asked and goes on over a refresh: after a 504 a vendor may have done
@@ -142,7 +143,7 @@ application may show its user, each its kind, the model the request asked for an
 and `healed` as the first step's resolve lists them, `fallback` when an entry after the first served,
 `provider_changed` when another provider serves a model the user mapped to none than did before, and `rate_limited`
 when the request is refused as rate limited. A step answering refresh models raises no resolve
-notice, since the refresh may find the model offered; `healed` is not raised when the model serving is the one the
+notice, since the refresh may find the model offered; `healed` says that the default stands in for a slot nobody set, and is not raised when the model serving is the one the
 request names.
 **While the user has chosen no model, the application's own login answers, whoever runs, where the host can send there.** A
 message and a count go to it as if every model were set to it, a batch when every model in it is the service's own, and what
@@ -185,25 +186,29 @@ host hands back with later requests for the model, so the login is passed over u
 A provider's model beside the login gets `most_output`, since the application measures its replies for its own model: a
 maximum above it is lowered.
 The default slot takes the login over only when the user put it first in the first filled slot; behind a provider it is that
-model's alone, and a stale model before it does not move it up. A count goes the same way, and a batch when every model in
+model's alone, and a model before it that is gone does not move it up. A count goes the same way, and a batch when every model in
 it is set there.
+**What the user chose is never replaced.** A provider is asked only for a model it lists, whatever plugin has its name, so an entry of
+the map that is gone, mistyped or taken out during the request is passed over like one that does not run, and the next of the
+user's own order answers. With none after it the request is a 503 that names the chosen model, its provider and how to choose
+another. No model is taken because it is of the same provider or its id holds the slot's name: one provider name may stand
+for several vendors, and the prompt would reach one the user never chose. While a provider is still asked for its models, a
+chosen one nobody lists yet waits once for that round.
 **A session follows a changed model map**: a host hands `catalog_event` the settings as they are now with every read, and one
 that differs from the last starts a round and is derived at once. Settings no map can be derived from are passed over with
 one warning, the last map staying. Only the map may change so: the profile is the one the catalog was opened with. A map that
 names a model its provider has not listed, as one added a moment ago, has every request wait once for the round the change
 started (`$routing.ahead`) before the model counts as gone.
-**Two plugins that answer one provider name share it**: their models are listed together, each is asked for what it alone offers,
-and a model that went from one is not replaced by a like one of the other. Which plugin offers what the host tells apart, and it
-asks neither for a model both offer. While one of them has not answered, the other is still asked for its models: an entry of the
-map would have to name the plugin beside the provider (S-232).
+**Two plugins that answer one provider name share it**: their models are listed together and each is asked for what it alone offers. Which plugin offers what the host tells apart, and it
+asks neither for a model both offer. A model neither lists is asked of nobody, also while one of them has not answered.
 **An application that shortens a conversation by the size it is told reads `served_entries`**: each model with the smallest
 window and output limit of every target its chain holds, so none of them is sent more than it takes. They follow a changed
 map. The user's own login counts for none of it, a size nobody states as the profile's default, and a provider that left with
-what it stated last, so switching one off shrinks nothing. An application that is told each target's own size reads `entries`.
+what it stated last, so switching one off shrinks nothing. A model its provider is there without offering counts for nothing, as it is asked for nothing. An application that is told each target's own size reads `entries`.
 **A 503 only the user can end carries `x-should-retry: false`**, since the clients of Anthropic and OpenAI else repeat it
 for over a minute without a word. One whose provider has not answered yet does not, until each such provider is silent.
 **A model whose provider answered waits for no other**: one the user's slot serves, once every provider of its chain runs,
-and one served as itself. A derived slot waits for the open round, since the answer may move it.
+and one served as itself. A slot nobody set waits for the open round, since the answer may bring the model asked for itself.
 **Of two providers that offer a model no slot of the user names, the first in order serves it**, but the other does
 until the first has answered. The host hands a step the provider that last answered the model as `served_by`, and once
 the first answers in its place the step says so, in the log and as the notice `provider_changed`; a slot in the model map keeps it at one.

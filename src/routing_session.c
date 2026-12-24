@@ -64,20 +64,9 @@ int routing_session_maps_own_login(const routing_session *session) {
     return 0;
 }
 
-int routing_session_runs_any(const routing_session *session, const cJSON *chain) {
-    const cJSON *entry = NULL;
-    cJSON_ArrayForEach(entry, chain) {
-        if (!routing_is_own_login(entry) && routing_is_listed(session->providers, text_of(entry, "provider"))) {
-            return 1;
-        }
-    }
-    return 0;
-}
-
 int routing_session_is_settled(const routing_session *session, const step_walk *walk) {
-    const cJSON *entry = NULL;
-    cJSON_ArrayForEach(entry, walk->chain) {
-        if (!routing_is_own_login(entry) && !routing_is_listed(session->providers, text_of(entry, "provider"))) {
+    for (int index = 0; index < cJSON_GetArraySize(walk->chain); index++) {
+        if (!routing_walk_is_own(walk, index) && !routing_walk_is_offered(walk, session->providers, index)) {
             return 0;
         }
     }
@@ -187,6 +176,50 @@ static char *joined(const cJSON *names) {
         text = longer;
     }
     return text;
+}
+
+static int push_once(cJSON *names, const char *name) {
+    return routing_is_listed(names, name) || service_push(names, cJSON_CreateString(name));
+}
+
+/** Collects the targets their running providers do not offer; 0 when memory runs out. */
+static int name_unlisted(const step_walk *walk, const cJSON *providers, cJSON *models, cJSON *names) {
+    for (int index = 0; index < cJSON_GetArraySize(walk->chain); index++) {
+        if (routing_walk_is_unlisted(walk, providers, index) &&
+            (!push_once(models, routing_walk_model(walk, index)) || !push_once(names, routing_walk_provider(walk, index)))) {
+            return 0;
+        }
+    }
+    return 1;
+}
+
+static char *not_offered_message(const step_walk *walk, const cJSON *models, const cJSON *names) {
+    int is_one = cJSON_GetArraySize(models) == 1;
+    char *gone = joined(models);
+    char *providers = joined(names);
+    char *message = gone == NULL || providers == NULL
+                        ? NULL
+                        : routing_formatted("%s %s chosen for %s, but %s %s not offer %s: choose another model in the interface, which "
+                                            "%s opens, then " ROUTING_SEND_AGAIN,
+                                            gone, is_one ? "is" : "are", routing_walk_asked_for(walk), providers,
+                                            cJSON_GetArraySize(names) == 1 ? "does" : "do", is_one ? "it" : "them",
+                                            walk->interface_command);
+    spisor_memory_release(gone);
+    spisor_memory_release(providers);
+    return message;
+}
+
+cJSON *routing_not_offered_step(const step_walk *walk, const cJSON *providers) {
+    cJSON *models = cJSON_CreateArray();
+    cJSON *names = cJSON_CreateArray();
+    char *message = models != NULL && names != NULL && name_unlisted(walk, providers, models, names)
+                        ? not_offered_message(walk, models, names)
+                        : NULL;
+    cJSON *step = message == NULL ? NULL : routing_final_reply_step("apiError", SERVICE_UNAVAILABLE, message);
+    spisor_memory_release(message);
+    cJSON_Delete(models);
+    cJSON_Delete(names);
+    return step;
 }
 
 /** What is wrong with the providers, as a sentence's subject and verb; NULL when memory runs out. */
