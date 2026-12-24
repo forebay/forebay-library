@@ -36,7 +36,7 @@ The rest is for people who work on this repository or build on it.
 ## What this is
 
 The forebay ecosystem's C library, `forebay-library`. `library.json` declares it in the weivel standard's
-format, `forebay-library` 0.3.0, with five services, `routing`, `accounts`, `anthropic`, `openai` and `gemini`, each one function of kind
+format, `forebay-library` 0.4.0, with five services, `routing`, `accounts`, `anthropic`, `openai` and `gemini`, each one function of kind
 `definition` and its `description`, `forebay_<service>_definition_description`: the function's exported symbol
 (`forebay_routing_definition_of`, `forebay_accounts_definition_of`, `forebay_anthropic_definition_of`,
 `forebay_openai_definition_of`, `forebay_gemini_definition_of`)
@@ -85,7 +85,7 @@ model map a slot per tier and the default, each served by `forebay_assignment`s 
 | `step` | the next thing a proxy plugin does for one request, the log lines to write, and the walk to hand back with the report of what happened |
 | `pass_through` | the target (the request path appended to the upstream's origin and path, trailing slashes dropped) and the request headers without the hop-by-hop set, `host` and `content-length`, and without an `authorization` equal to the placeholder, then `host` (with the port only when the upstream names one) and `content-length` set; a relative, non-http(s) or userinfo-carrying upstream, and a path not starting with `/`, are refused |
 | `reply_headers` | the reply headers without the hop-by-hop set, and for a rewritten body also without `content-encoding` and `content-length` |
-| `arrival` | refuse (with a 403 `proxyError` reply) when an `origin` header is present, whatever its value, or `host`, ignoring case, is neither `127.0.0.1:<port>` nor `localhost:<port>`; else health (200, `text/plain`, `ok`) for the path `/health` without its query; else route |
+| `arrival` | refuse (with a 403 `proxyError` reply) when an `origin` header is present, whatever its value, or `host`, ignoring case, is neither `127.0.0.1:<port>` nor `localhost:<port>`; else health (200, `text/plain`, `ok`) for the path `/health` without its query; else, when the host hands a `secret`, refuse the same way unless it is the first part of the path, compared in constant time; else route, with the `path` left without the secret. No answer names the secret or a path that was refused |
 | `limits` | the largest request body, the 413 `proxyError` reply for a larger one (its kind, status and message), the wait for providers' models at a start or a request finding no model (a host reads it from `catalog`'s ask), the least time between that request's asks (`catalog`'s alone, never a host's), and the interval of the periodic refresh |
 | `port` | the port and the loopback address for an integer 1 to 65535; else a refusal that the setting is no port, or, given a listen failure, that the port cannot be listened on |
 | `failure` | the reply: for an unreachable upstream a 502 `proxyError` naming the upstream's origin (scheme, host and port) and the detail, an unusable upstream refused as `pass_through` refuses it; for a failed request a 500 `proxyError` whose message is the detail, with a `warn` line `a request failed: <detail>` |
@@ -112,12 +112,23 @@ request naming no maximum takes, since Anthropic's format requires one), end str
 A reply is `proxyError` 502 once every entry failed, or `apiError` 503 when nothing serves the model after a
 refresh, or when no provider that would serve it runs, naming them and, for one the user switched off, how to switch it on, or an invalid request 400 for a prompt no provider takes, each with a `message` the wire format encodes; provider failure (`status`, and the `headers`
 `reply_headers` answers for a rewritten body, `retry-after` replaced by the wait the report names, in whole
-seconds rounded up, when it names one) when a provider fails without rate limiting, sent with the
+seconds rounded up, when it names one) when a provider fails and no later entry may answer for it, sent with the
 failure's own body; or rate limited (`headers`, its reset) in place of the 502 once any entry was rate
 limited, carrying the headers and the reset of the entry that answers again first. A report is
 `response`, `streamed`, stream failed (`after_bytes`, `message`), `thrown` (`message`) or `failure`
 (`status`, `headers`, `retry_after_milliseconds`, `now`, read as `outcome` reads them); a stream failing
-before its first byte, a thrown call or a rate-limited failure falls to the next entry. An entry whose
+before its first byte, a thrown call or a rate-limited failure falls to the next entry, and so does, while a later entry can
+answer, a provider's 401, 402, 403, 410, 502, 503, 504 or 529: a refused key, a paused endpoint, a model that went. A 400 or
+a 500 stays the client's. A refused key is told in the notice `key_refused`, and with nobody behind it is a 503 that says so,
+never the provider's 401: a client that sent a login of its own would take that one for refused and renew it. **A 401 is a refused key
+and a 403 a refused request**, as often a model, a region or a text the account may not have: with nobody behind it that is a 503
+too, which gives the reason in the vendor's own words, and no key is called refused. A 410 with nobody behind it answers refresh
+models once, which the host has the catalog know of first (`MODEL_GONE`), so the user's map heals to what is offered now.
+**A request goes on along the map as it is after each target, and asks no target twice.** The host reads the catalog again once
+one failed and hands every later step the map, so what the user took out meanwhile, their own login above all, gets nothing,
+and what they put in may be asked. The walk names what it asked and goes on over a refresh: after a 504 a vendor may have done
+the work, so a second call could be paid for twice. A target the host did not ask is reported as `unasked` with the reason,
+which a 503 repeats when nobody is left. An entry whose
 provider is not in `providers` is skipped and logged, never called. A step also answers the `notices` an
 application may show its user, each its kind, the model the request asked for and one plain sentence: `model_switched`
 and `healed` as the first step's resolve lists them, `fallback` when an entry after the first served,
@@ -133,7 +144,8 @@ is awaited makes a 503 another try may end, one that will not come or a session 
 user can, and one enabled for the next session alone keeps no prompt but is named. In any other the upstream
 is a vendor the user may not have chosen for it, so a model no running provider serves is a 503: one sentence that names
 the provider, says why it is not there and what the user can do in that place, which is to close every window and start
-again, and for a model mapped to a provider the session was never to run, to enable that one or map another first.
+again, and for a model mapped to a provider the session was never to run, to map another, which counts from the next prompt, or
+to enable that one.
 Routing's own fallback comes first, the chain's other entries and a default that runs. A provider that has not answered
 which models it serves is told apart from one that does not run, after one refresh, by the answer's words; it has no name
 before its first answer, which is where the contract gives one, so without a slot the answer names none. While the stored
@@ -144,7 +156,9 @@ request came with, from which the step tells whether the application sent a logi
 step then answers call own service, and the bytes go up as they came (`pass_through`), so only a model that
 `native_model_pattern` matches is sent there. 402, 403, 429, 502, 503, 504, 529 and a service that cannot be reached
 let the next entry answer while its provider runs; with nobody left, and at any other status from 400 on, the step answers
-answer own service, and the client gets the held answer as it came. A 401 is handed
+answer own service, and the client gets the held answer as it came. **A window opened without the login cannot use it**, as its
+application sends none or asks by a slot's name: the next target answers and the notice `login_missing` says so; with nobody
+behind it the 503 says to open a new window. A 401 is handed
 to the client first, which can renew its login; once it had that chance (`refused_at`) the next entry answers and the notice `login_refused` tells
 the user. A 429 to a message that names its reset is answered as `rest_until`, which the
 host hands back with later requests for the model, so the login is passed over until then while another entry can answer.
@@ -153,6 +167,19 @@ maximum above it is lowered.
 The default slot takes the login over only when the user put it first in the first filled slot; behind a provider it is that
 model's alone, and a stale model before it does not move it up. A count goes the same way, and a batch when every model in
 it is set there.
+**A session follows a changed model map**: a host hands `catalog_event` the settings as they are now with every read, and one
+that differs from the last starts a round and is derived at once. Settings no map can be derived from are passed over with
+one warning, the last map staying. Only the map may change so: the profile is the one the catalog was opened with. A map that
+names a model its provider has not listed, as one added a moment ago, has every request wait once for the round the change
+started (`$routing.ahead`) before the model counts as gone.
+**Two plugins that answer one provider name share it**: their models are listed together, each is asked for what it alone offers,
+and a model that went from one is not replaced by a like one of the other. Which plugin offers what the host tells apart, and it
+asks neither for a model both offer. While one of them has not answered, the other is still asked for its models: an entry of the
+map would have to name the plugin beside the provider (S-232).
+**An application that shortens a conversation by the size it is told reads `served_entries`**: each model with the smallest
+window and output limit of every target its chain holds, so none of them is sent more than it takes. They follow a changed
+map. The user's own login counts for none of it, a size nobody states as the profile's default, and a provider that left with
+what it stated last, so switching one off shrinks nothing. An application that is told each target's own size reads `entries`.
 **A 503 only the user can end carries `x-should-retry: false`**, since the clients of Anthropic and OpenAI else repeat it
 for over a minute without a word. One whose provider has not answered yet does not, until each such provider is silent.
 **A model whose provider answered waits for no other**: one the user's slot serves, once every provider of its chain runs,
@@ -390,7 +417,7 @@ with its documents in `test/vectors/ir/`; nothing here validates against it.
 
 A `v*` tag runs `intisy/workflows`' `library.yml`, which builds `forebay_library-linux-x64.so` and
 `forebay_library-win32-x64.dll`, and publishes them with `library.json` and `SHA256SUMS` as a GitHub release.
-Publishing is halted, and that workflow cannot release the 0.3.0 declaration yet: it reads a top-level
+Publishing is halted, and that workflow cannot release the 0.4.0 declaration yet: it reads a top-level
 `binary` the weivel standard's format does not have (spisor S-92). The releases below are the JSON builds.
 
 ### Released
