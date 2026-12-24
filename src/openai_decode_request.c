@@ -84,7 +84,7 @@ static void decode_message(body_reading *reading, const cJSON *wire, forebay_ir_
         wire_extensions_put_unconsumed(reader, &extensions, wire, WIRE_KEYS_OF(TOOL_MESSAGE_CONSUMED));
     } else {
         openai_content_shape shape =
-            openai_decode_message_blocks(reading, wire, &message->content, &message->content_count);
+            openai_decode_message_blocks(reading, wire, 0, &message->content, &message->content_count);
         if (shape == OPENAI_CONTENT_PARTS && openai_content_block_count(wire_member(wire, "content")) == 0 &&
             cJSON_IsArray(wire_member(wire, "content"))) {
             wire_extensions_put_flag(reader, &extensions, OPENAI_EXTENSION_CONTENT_IS_PARTS);

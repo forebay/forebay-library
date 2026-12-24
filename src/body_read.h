@@ -36,6 +36,9 @@ spisor_status body_read(const uint8_t *bytes, size_t length, body_reader read, c
 spisor_status body_read_of(const uint8_t *bytes, size_t length, body_reader read, const char *origin,
                            const void **result, void **storage, spisor_refusal *refusal);
 
+/** Whether a text is JSON this library can read; 0 too once memory has run out, which the reading says. */
+int body_text_is_json(body_reading *reading, const char *text);
+
 /**
  * The input of a tool call's arguments text, read as JSON, "" the empty object a tool called with no arguments gets;
  * NULL, the reading refused with `unreadable`, for text that is no JSON this library can read.

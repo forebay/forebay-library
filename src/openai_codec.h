@@ -44,11 +44,11 @@ openai_content_shape openai_decode_content(wire_reader *reader, const cJSON *con
 
 /**
  * The blocks of an assistant message: its `reasoning_content` as a thinking block, then its content, then its
- * `tool_calls` as tool use blocks.
+ * `tool_calls` as tool use blocks, less those that are not whole when `is_cut` says the answer was cut off.
  *
  * @return the content's shape.
  */
-openai_content_shape openai_decode_message_blocks(body_reading *reading, const cJSON *message,
+openai_content_shape openai_decode_message_blocks(body_reading *reading, const cJSON *message, int is_cut,
                                                   const forebay_ir_block **blocks, size_t *count);
 
 /**

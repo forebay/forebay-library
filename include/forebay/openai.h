@@ -191,6 +191,8 @@ typedef struct forebay_openai_definition {
      * `$messageExtraRaw`) and every later choice (`$extraChoicesRaw`) are kept so writing restores them, a list content
      * sets `$contentIsParts`, and an absent one `$contentIsAbsent`, which writing leaves out where a null one is null.
      * A JSON root that is not an object reads as a response with id and model "", stop reason "error" and nothing else.
+     * Of an answer finished for `length` or `content_filter`, a tool call whose arguments are no such JSON is left out,
+     * and the last one also when it has none, since it may have been cut before its first.
      */
     spisor_status (*decode_response)(void *context, const forebay_openai_body_argument *argument,
                                      forebay_openai_response_answer *answer, spisor_refusal *refusal);
