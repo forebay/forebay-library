@@ -15,8 +15,8 @@
  * for the models anew for this request, and `interface_command` what opens the interface. `asked` are the targets asked so
  * far, each at most once for a request, `gone` the report of the one that no longer offered its model, NULL for none,
  * `is_slot_name` whether the model asked for is the name of a slot, as a window is handed it in place of the application's
- * own, and `lacks_login` whether the own login was passed over because the window was opened without it. `unasked` is
- * why the host did not ask the entry this step reads of, NULL for one it asked. The borrowed members point into the call being answered.
+ * own, and `lacks_login` whether the own login was passed over because the window was opened without it. `has_failed` is whether one that was asked
+ * failed, and `unasked` why the host did not ask the entry this step reads of, NULL for one it asked. The borrowed members point into the call being answered.
  */
 typedef struct step_walk {
     const char *requested;
@@ -38,6 +38,7 @@ typedef struct step_walk {
     const cJSON *gone;
     int is_slot_name;
     int lacks_login;
+    int has_failed;
     const char *unasked;
     cJSON *log;
     cJSON *notices;
@@ -57,6 +58,9 @@ int routing_walk_notice(step_walk *walk, const char *kind, const char *format, .
 
 /** Takes message as the walk's failure; answers 0 when it is NULL. */
 int routing_walk_remember_failure(step_walk *walk, char *message);
+
+/** Remembers why an entry was not asked, after what one that was asked failed with, when one did; 0 when memory runs out. */
+int routing_walk_remember_unasked(step_walk *walk, const char *reason);
 
 /** Keeps reset_at and the headers it came with unless another limited entry answers again before; 0 names none. */
 void routing_walk_remember_limit(step_walk *walk, const cJSON *headers, double reset_at);

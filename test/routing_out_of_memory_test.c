@@ -527,13 +527,13 @@ static void every_failure_of_a_change(allocation_failure_mode mode) {
 /** A report read over another map than the walk began with, and the walk gone on with once the models were asked for anew. */
 static void every_failure_after_the_map_changed(const forebay_walk *walk, allocation_failure_mode mode) {
     const forebay_routing_definition *routing = routing_definition();
-    forebay_report gone = report_of(FOREBAY_REPORT_FAILURE, NULL);
+    forebay_report failed = report_of(FOREBAY_REPORT_FAILURE, NULL);
     forebay_step_answer answer = SPISOR_INIT(forebay_step_answer);
-    forebay_step_argument later = later_step(walk, &gone);
-    gone.status = 504;
+    forebay_step_argument later = later_step(walk, &failed);
+    failed.status = 504;
     later.slots = own_only_slots;
     every_failure_of_step(&later, FOREBAY_STEP_REPLY, "later step, the map changed", mode);
-    gone.status = 410;
+    failed.status = 410;
     if (routing->step(NULL, &later, &answer, NULL) != SPISOR_OK || answer.kind != FOREBAY_STEP_REFRESH_MODELS || answer.walk == NULL) {
         support_fail("a model that went", "the step answered no walk to go on with");
         return;

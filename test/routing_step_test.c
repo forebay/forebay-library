@@ -1072,6 +1072,12 @@ static void a_target_the_host_does_not_ask_is_passed_over(void) {
     release_walk(expect_step(&alone, "{\"kind\":\"reply\",\"reply\":{\"kind\":\"apiError\",\"status\":503,\"message\":\"the provider alpha was "
                              "switched off, so nothing serves " REQUESTED ": choose another model in the interface, which "
                              INTERFACE_COMMAND " opens, then send the prompt again\"" NO_RETRY "}}", NULL, 0, label));
+    step_result failed = reported_step(walk, BOTH_RUNNING, ALPHA_ANSWERED(503));
+    forebay_walk *second = expect_step(&failed, CALL_BETA, NULL, 1, label);
+    step_result off = reported_step(second, BOTH_RUNNING, "{\"kind\":\"unasked\",\"message\":\"the provider beta was switched off\"}");
+    release_walk(expect_step(&off, "{\"kind\":\"reply\",\"reply\":{\"kind\":\"proxyError\",\"status\":502,\"message\":\"no chain entry could "
+                             "serve the request: alpha answered 503; the provider beta was switched off\"}}", NULL, 0, "a failure before it comes first"));
+    release_walk(second);
     release_walk(walk);
 }
 

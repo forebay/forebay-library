@@ -55,6 +55,11 @@ int routing_walk_remember_failure(step_walk *walk, char *message) {
     return message != NULL;
 }
 
+int routing_walk_remember_unasked(step_walk *walk, const char *reason) {
+    int follows = walk->has_failed && walk->failure != NULL;
+    return routing_walk_remember_failure(walk, routing_formatted("%s%s%s", follows ? walk->failure : "", follows ? "; " : "", reason));
+}
+
 void routing_walk_remember_limit(step_walk *walk, const cJSON *headers, double reset_at) {
     int is_known = walk->limited_headers != NULL && walk->limited_reset_at > 0;
     if (!is_known || (reset_at > 0 && reset_at < walk->limited_reset_at)) {
@@ -155,6 +160,7 @@ int routing_walk_read(const cJSON *json, step_walk *walk) {
     walk->interface_command = cJSON_GetObjectItemCaseSensitive(json, "interfaceCommand")->valuestring;
     walk->is_slot_name = cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(json, "isSlotName"));
     walk->lacks_login = cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(json, "lacksLogin"));
+    walk->has_failed = cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(json, "hasFailed"));
     walk->gone = cJSON_GetObjectItemCaseSensitive(json, "gone");
     if (!read_asked(json, walk)) {
         return 0;

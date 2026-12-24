@@ -39,10 +39,12 @@ typedef struct scenario {
     uint32_t has_body;
     double refused_at;
     uint32_t is_refused_login;
+    /** The two providers that run, NULL for beta alone. */
+    const char *const *running;
 } scenario;
 
 static scenario asking(const forebay_assignment *chain, size_t count) {
-    return (scenario){chain, count, OWN_MODEL, FOREBAY_OPERATION_MESSAGE, &LOGIN, 1, 0, NULL, 0, 1, 0, 0};
+    return (scenario){chain, count, OWN_MODEL, FOREBAY_OPERATION_MESSAGE, &LOGIN, 1, 0, NULL, 0, 1, 0, 0, NULL};
 }
 
 /** One step's answer as words, its reply's or log's text after a bar. */
@@ -121,6 +123,10 @@ static told step_of(const scenario *asked, int knows_own_service, const forebay_
     profile.native_model_pattern = "^acme-";
     argument.providers = RUNNING;
     argument.provider_count = asked->is_beta_running ? 1 : 0;
+    if (asked->running != NULL) {
+        argument.providers = asked->running;
+        argument.provider_count = 2;
+    }
     argument.profile = &profile;
     argument.slots = &slot;
     argument.slot_count = 1;
@@ -507,6 +513,43 @@ static void a_login_taken_out_of_the_map_gets_nothing_of_a_prompt_that_runs(void
     expect_followed(asking(&BETA, 1), asking(OWN_LAST, 2), 529, "own", "the login put behind a provider");
 }
 
+/** What a target failed with says more than why the login behind it was passed over, and comes first. */
+static void a_failure_is_told_before_what_the_window_lacks(void) {
+    scenario asked = asking(OWN_LAST, 2);
+    asked.login = &PLACEHOLDER;
+    forebay_report thrown = SPISOR_INIT(forebay_report);
+    thrown.kind = FOREBAY_REPORT_THROWN;
+    thrown.message = "it could not be reached";
+    told first = step_of(&asked, 1, NULL, NULL);
+    told next = step_of(&asked, 1, first.walk, &thrown);
+    expect_text(next.step,
+                "reply 502 of 1|no chain entry could serve the request: it could not be reached; your own login was passed over, as "
+                "this window was opened without it",
+                "the provider's failure first");
+    routing()->release_walk(NULL, next.walk);
+    routing()->release_walk(NULL, first.walk);
+}
+
+/** The line names the login the map holds, so it is told only while the map still does. */
+static void a_login_taken_out_of_the_map_is_told_of_no_more(void) {
+    scenario began = asking(OWN_BETWEEN + 1, 2);
+    began.login = &PLACEHOLDER;
+    scenario now = asking(OWN_BETWEEN, 1);
+    now.login = &PLACEHOLDER;
+    static const char *const BOTH[2] = {"alpha", "beta"};
+    now.running = BOTH;
+    forebay_report failed = SPISOR_INIT(forebay_report);
+    failed.kind = FOREBAY_REPORT_FAILURE;
+    failed.status = 503;
+    failed.now = NOW;
+    told first = step_of(&began, 1, NULL, NULL);
+    told next = step_of(&now, 1, first.walk, &failed);
+    expect_text(next.step, "provider alpha alpha-large", "the target put there answers");
+    expect_text(next.notice, "", "with no word of the login");
+    routing()->release_walk(NULL, next.walk);
+    routing()->release_walk(NULL, first.walk);
+}
+
 static void a_window_opened_without_the_login_is_told_who_answers(void) {
     const char *line = "forebay: This window was opened without your Claude login. Open a new one to use it; until then beta-large answers.";
     scenario asked = asking(OWN_FIRST, 2);
@@ -535,6 +578,8 @@ static void a_window_opened_without_the_login_is_told_who_answers(void) {
 int main(void) {
     a_login_taken_out_of_the_map_gets_nothing_of_a_prompt_that_runs();
     a_window_opened_without_the_login_is_told_who_answers();
+    a_failure_is_told_before_what_the_window_lacks();
+    a_login_taken_out_of_the_map_is_told_of_no_more();
     a_providers_model_behind_the_login_leads_no_other_name_to_it();
     a_reply_measured_for_the_applications_own_model_is_lowered();
     the_chain_is_followed_in_the_users_order();

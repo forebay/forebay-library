@@ -170,7 +170,8 @@ names a model its provider has not listed, as one added a moment ago, has every 
 started (`$routing.ahead`) before the model counts as gone.
 **Two plugins that answer one provider name share it**: their models are listed together, each is asked for what it alone offers,
 and a model that went from one is not replaced by a like one of the other. Which plugin offers what the host tells apart, and it
-asks neither for a model both offer.
+asks neither for a model both offer. While one of them has not answered, the other is still asked for its models: an entry of the
+map would have to name the plugin beside the provider (S-232).
 **An application that shortens a conversation by the size it is told reads `served_entries`**: each model with the smallest
 window and output limit of every target its chain holds, so none of them is sent more than it takes. They follow a changed
 map. The user's own login counts for none of it, a size nobody states as the profile's default, and a provider that left with

@@ -25,6 +25,7 @@ import java.lang.invoke.MethodHandle;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -139,8 +140,10 @@ public final class ForebayBinding {
     }
 
     private static void walkFallsToTheNextEntry(BoundDefinition routing, DescribedHandle walk) {
-        Map<?, ?> next = step(routing, Map.of("providers", RUNNING, "walk", walk, "report",
-                Map.of("kind", THROWN, "message", "boom")));
+        Map<String, Object> later = new HashMap<>(firstStep());
+        later.put("walk", walk);
+        later.put("report", Map.of("kind", THROWN, "message", "boom"));
+        Map<?, ?> next = step(routing, later);
         DescribedHandle second = (DescribedHandle) next.get("walk");
         try {
             check(Long.valueOf(CALL_PROVIDER).equals(next.get("kind")) && "beta".equals(next.get("provider"))

@@ -68,7 +68,7 @@ static cJSON *exhausted(step_walk *walk) {
     if (walk->is_count) {
         return estimated(walk);
     }
-    if (walk->unasked != NULL && walk->limited_headers == NULL) {
+    if (walk->unasked != NULL && !walk->has_failed && walk->limited_headers == NULL) {
         return refuse_unasked(walk);
     }
     if (walk->limited_headers != NULL) {
@@ -129,11 +129,13 @@ static const char *own_fault(const step_walk *walk) {
 }
 
 static int skip_own(step_walk *walk) {
-    char *fault = routing_formatted("%s", own_fault(walk));
+    const char *fault = own_fault(walk);
+    char *reason = routing_formatted("your own login was passed over, as %s", fault);
     walk->lacks_login = is_window_without_login(walk);
-    int skipped = fault != NULL && routing_walk_log(walk, "warn", "your own login was passed over for %s: %s",
+    int skipped = reason != NULL && routing_walk_remember_unasked(walk, reason) && routing_walk_log(walk, "warn", "your own login was passed over for %s: %s",
                                                     routing_walk_asked_for(walk), fault);
-    return routing_walk_remember_failure(walk, fault) && skipped;
+    spisor_memory_release(reason);
+    return skipped;
 }
 
 /** Passes over the own login while its service is limited, which it is `until`; 0 when memory runs out. */
@@ -273,7 +275,7 @@ static spisor_status read_thrown(step_walk *walk, const cJSON *providers, const 
 static spisor_status read_unasked(step_walk *walk, const cJSON *providers, const cJSON *report, service_reply *reply) {
     cJSON *answer = NULL;
     walk->unasked = message_of(report);
-    if (routing_walk_remember_failure(walk, routing_formatted("%s", walk->unasked)) &&
+    if (routing_walk_remember_unasked(walk, walk->unasked) &&
         routing_walk_log(walk, "warn", "%s was not asked for %s, %s %s: %s", routing_walk_provider(walk, walk->index),
                          routing_walk_model(walk, walk->index), what_follows(walk), walk->requested, walk->unasked)) {
         answer = next_entry(walk, providers, walk->index + 1);
@@ -552,6 +554,7 @@ static spisor_status follow_map(step_walk *walk, const service_call *call, cJSON
         status = *followed == NULL ? service_out_of_memory(reply) : SPISOR_OK;
         walk->chain = *followed;
         walk->index = 0;
+        walk->lacks_login = 0;
     }
     cJSON_Delete(resolution);
     return status;
@@ -575,6 +578,7 @@ static spisor_status resume(step_walk *walk, const cJSON *providers, service_rep
 static spisor_status go_on(step_walk *walk, const service_call *call, const cJSON *providers, service_reply *reply) {
     const cJSON *report = cJSON_GetObjectItemCaseSensitive(call->argument, "report");
     cJSON *followed = NULL;
+    walk->has_failed |= report != NULL && strcmp(cJSON_GetObjectItemCaseSensitive(report, "kind")->valuestring, "unasked") != 0;
     spisor_status status = report == NULL || is_left_open(report) ? follow_map(walk, call, &followed, reply) : SPISOR_OK;
     if (status == SPISOR_OK) {
         status = report == NULL ? resume(walk, providers, reply)
