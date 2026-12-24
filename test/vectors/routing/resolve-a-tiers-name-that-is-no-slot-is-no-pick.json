@@ -1,0 +1,70 @@
+{
+  "source": "spisor S-246: a tier's name is the application's own also while it is no slot of the map",
+  "function": "resolve",
+  "argument": {
+    "profile": {
+      "defaultContext": 200000,
+      "defaultOutput": 64000,
+      "upstream": "http://127.0.0.1:1",
+      "tierSourceProvider": "ok",
+      "tierOrder": [
+        "opus",
+        "Swift"
+      ],
+      "tierFallback": [
+        "opus"
+      ],
+      "tierRegex": "^claude-([a-z]+)-\\d",
+      "envPrefix": "ANTHROPIC",
+      "nativeModelPattern": "^claude-"
+    },
+    "map": {
+      "opus": [
+        {
+          "provider": "alpha",
+          "model": "y",
+          "name": "y",
+          "derived": false
+        }
+      ],
+      "default": [
+        {
+          "provider": "alpha",
+          "model": "y",
+          "name": "y",
+          "derived": true
+        }
+      ]
+    },
+    "models": {
+      "alpha": {
+        "models": {
+          "y": {
+            "name": "y"
+          }
+        }
+      },
+      "beta": {
+        "models": {
+          "swift": {
+            "name": "Swift"
+          }
+        }
+      }
+    },
+    "requestedModel": "swift"
+  },
+  "result": {
+    "chain": [
+      {
+        "provider": "alpha",
+        "model": "y",
+        "name": "y",
+        "derived": true
+      }
+    ],
+    "notices": [
+      "healed"
+    ]
+  }
+}

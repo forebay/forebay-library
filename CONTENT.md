@@ -197,7 +197,7 @@ it is set there.
 An application may keep a picked model for its new windows too, so a refusal of one says to pick another where it was picked,
 with the words the host hands in `pick_model`; the interface cannot change it.
 
-An id is one the application asks by itself when it is the name of a slot or `native_model_pattern` matches it, also when a
+An id is one the application asks by itself when it is the name of a slot or of a tier in `tier_order` or `tier_fallback`, or `native_model_pattern` matches it, also when a
 provider lists a model of that very id; any other id was picked and is matched whole. A provider is asked only for a model it
 lists, whatever plugin has its name, so a target that is gone, mistyped or taken out during the request is passed over like one
 that does not run. One provider name may stand for several vendors, which is why nothing of the same provider stands in. While a

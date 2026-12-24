@@ -990,7 +990,7 @@ static cJSON *walk_over(step_walk *walk, const cJSON *resolution, const routing_
         cJSON_GetObjectItemCaseSensitive(cJSON_GetObjectItemCaseSensitive(call->argument, "wording"), "interfaceCommand")->valuestring;
     walk->is_own_model = cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(resolution, "isNative"));
     walk->is_picked = cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(resolution, "isPicked"));
-    walk->is_slot_name = cJSON_HasObjectItem(cJSON_GetObjectItemCaseSensitive(call->argument, "map"), walk->requested);
+    walk->is_slot_name = walk->requested[0] != '\0' && !walk->is_picked && !walk->is_own_model;
     if (!log_resolve_notices(walk, notices)) {
         return NULL;
     }

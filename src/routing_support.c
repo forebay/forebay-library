@@ -90,9 +90,17 @@ static int read_unserved_pattern(const cJSON *profile, routing_profile *read, se
     return read_optional_pattern(profile, &unserved_model_pattern, &read->unserved_model_pattern, reply, status);
 }
 
+static void read_tier_names(const cJSON *profile, routing_profile *read) {
+    read->tier_order = cJSON_GetObjectItemCaseSensitive(profile, "tierOrder");
+    read->tier_fallback = cJSON_GetObjectItemCaseSensitive(profile, "tierFallback");
+}
+
 int routing_read_profile(const cJSON *profile, int need, routing_profile *read, service_reply *reply,
                          spisor_status *status) {
     memset(read, 0, sizeof(*read));
+    if (need & NEEDS_TIER_NAMES) {
+        read_tier_names(profile, read);
+    }
     return (!(need & NEEDS_TIERS) || read_tier_members(profile, read, reply, status)) &&
            (!(need & NEEDS_NATIVE_PATTERN) || read_native_pattern(profile, read, reply, status)) &&
            (!(need & NEEDS_UNSERVED_PATTERN) || read_unserved_pattern(profile, read, reply, status));
