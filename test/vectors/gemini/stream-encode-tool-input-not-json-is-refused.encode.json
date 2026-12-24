@@ -16,6 +16,10 @@
     {
       "event": "content_block_stop",
       "index": 0
+    },
+    {
+      "event": "message_delta",
+      "stopReason": "tool_use"
     }
   ],
   "refused": true

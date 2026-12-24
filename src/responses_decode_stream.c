@@ -8,9 +8,6 @@ static const wire_refusal_reason TOO_MANY_PIECES = {
     "the stream has more than 4096 pieces of content in one answer, which no answer has",
     "ask again, or ask another server: this one's streams do not end"};
 
-/** What ends the arguments of a call that was cut off: no JSON, whatever came before it, so nobody takes it for whole. */
-static const char CUT_ARGUMENTS[] = "{";
-
 /** The bits of a place below its item's number, which hold the part within the item. */
 #define PART_BITS 24u
 
@@ -208,7 +205,7 @@ static void end_arguments(responses_decode_feed *feed, uint64_t number, const cJ
         add_arguments(feed, number, arguments);
     }
     if (is_cut) {
-        add_arguments(feed, number, CUT_ARGUMENTS);
+        add_arguments(feed, number, EVENT_FEED_CUT_ARGUMENTS);
     }
 }
 
@@ -217,7 +214,7 @@ static void end_cut_calls(responses_decode_feed *feed) {
     for (size_t at = 0; at < feed->state.calls.count; at++) {
         const index_entry call = feed->state.calls.entries[at];
         if (!is_among(&feed->state.closed, call.index)) {
-            add_arguments(feed, call.key, CUT_ARGUMENTS);
+            add_arguments(feed, call.key, EVENT_FEED_CUT_ARGUMENTS);
         }
     }
 }
@@ -251,6 +248,7 @@ static void end_message(responses_decode_feed *feed, const cJSON *response) {
 
 /** Ends the stream with the vendor's error, its `code` the type, or its `type` when it has no code. */
 static void end_in_error(responses_decode_feed *feed, const cJSON *error) {
+    end_cut_calls(feed);
     forebay_ir_event *event = event_feed_add(&feed->base, FOREBAY_IR_EVENT_ERROR);
     feed->state.ended = 1;
     if (event != NULL) {
@@ -325,6 +323,7 @@ void responses_decode_payload(responses_decode_feed *feed, const char *payload, 
 void responses_decode_end(responses_decode_feed *feed) {
     if (!feed->state.ended) {
         feed->state.ended = 1;
+        end_cut_calls(feed);
         event_feed_add_error(&feed->base, EVENT_FEED_INVALID_STREAM, EVENT_FEED_ENDED_BEFORE_FINISH);
     }
 }

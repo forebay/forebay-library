@@ -16,6 +16,9 @@
 #define EVENT_FEED_CONTENT_AFTER_FINISH "the stream sent content after its finish reason"
 #define EVENT_FEED_ENDED_BEFORE_FINISH "the stream ended before its finish reason"
 
+/** What ends the arguments of a call that was cut off: no JSON, whatever came before it, so nobody takes it for whole. */
+#define EVENT_FEED_CUT_ARGUMENTS "{"
+
 /**
  * One feed of an SSE stream being read into IR events: the events so far, as forebay_ir_event structs in `events`,
  * their texts in the storage chain `reader` fills, and why the feed is refused, NULL while it is not. A service's own
