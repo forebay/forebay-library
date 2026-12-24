@@ -667,14 +667,16 @@ static int is_left_to_own(const service_call *call, const routing_session *sessi
 }
 
 /**
- * Has the resolution lead nowhere but to the own login the walk is at, now that nothing is chosen; 0 when memory runs out.
+ * Has the resolution lead nowhere but to the own login the walk is at, now that nothing is chosen, and the walk know when it
+ * is at a provider instead; 0 when memory runs out.
  *
  * @implNote A request on its way to a provider was meant for it, so it never goes on to the own login because the user took
  * the choice back meanwhile.
  */
-static int keep_what_was_asked(const step_walk *walk, cJSON *resolution) {
+static int keep_what_was_asked(step_walk *walk, cJSON *resolution) {
     cJSON *chain = cJSON_CreateArray();
-    if (chain == NULL || (routing_walk_is_own(walk, walk->index) && !service_push(chain, routing_own_login(0)))) {
+    walk->is_choice_gone = !routing_walk_is_own(walk, walk->index);
+    if (chain == NULL || (!walk->is_choice_gone && !service_push(chain, routing_own_login(0)))) {
         cJSON_Delete(chain);
         return 0;
     }
@@ -1113,6 +1115,26 @@ static spisor_status own_message(const service_call *call, const char *model, st
     return status;
 }
 
+/** Whether the request came with a body, which of what the proxy answers itself only a prompt it cannot read does. */
+static int has_body(const service_call *call) {
+    return cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(cJSON_GetObjectItemCaseSensitive(call->argument, "own"), "hasBody"));
+}
+
+/**
+ * Sends up what the proxy would answer itself, but for a model that is none of the login's, which a provider's window names,
+ * and for a prompt that names none.
+ */
+static spisor_status own_answered_here(const service_call *call, const char *model, step_walk *walk, service_reply *reply) {
+    spisor_status status = SPISOR_OK;
+    cJSON *resolution = model == NULL ? NULL : resolved(call, model, reply, &status);
+    if (status != SPISOR_OK) {
+        return status;
+    }
+    int is_foreign = resolution == NULL ? has_body(call) : !cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(resolution, "isNative"));
+    cJSON_Delete(resolution);
+    return service_answer(routing_answer_of(walk, routing_kind_step(is_foreign ? "answerHere" : "passThrough"), 0), reply);
+}
+
 /** Answers a request while the user has chosen no model, or while that cannot be told. */
 static spisor_status unchosen(const service_call *call, const routing_session *session, step_walk *walk, service_reply *reply) {
     const cJSON *request = cJSON_GetObjectItemCaseSensitive(call->argument, "request");
@@ -1125,10 +1147,12 @@ static spisor_status unchosen(const service_call *call, const routing_session *s
     walk->interface_command = cJSON_GetObjectItemCaseSensitive(wording, "interfaceCommand")->valuestring;
     has_login = routing_own_has_login(walk->own);
     if (is_operation(call, "answeredHere")) {
-        return service_answer(routing_answer_of(walk, routing_kind_step(has_login && doubt == NULL ? "passThrough" : "answerHere"), 0), reply);
+        return has_login && doubt == NULL ? own_answered_here(call, model, walk, reply)
+                                          : service_answer(routing_answer_of(walk, routing_kind_step("answerHere"), 0), reply);
     }
     if (doubt != NULL) {
-        return service_answer(routing_answer_of(walk, routing_unreadable_step(doubt, wording), 0), reply);
+        cJSON *step = session->unreadable != NULL ? routing_unreadable_step(doubt, wording) : routing_doubtful_step(doubt, wording);
+        return service_answer(routing_answer_of(walk, step, 0), reply);
     }
     if (!is_operation(call, "otherPrompt")) {
         return own_message(call, walk->requested, walk, reply);
@@ -1177,7 +1201,7 @@ static spisor_status start_walk(const service_call *call, const cJSON *providers
         status = routed(call, &session, &walk, reply);
     } else if (may_own_take(call, &session) && is_operation(call, "otherPrompt")) {
         status = own_prompt(call, &session, &walk, reply);
-    } else if (may_own_take(call, &session) && is_operation(call, "answeredHere") && model != NULL) {
+    } else if (may_own_take(call, &session) && is_operation(call, "answeredHere") && model != NULL && !has_body(call)) {
         status = looked_up(call, model->valuestring, &walk, reply);
     } else {
         status = service_answer(routing_answer_of(&walk, unrouted_step(call, &session), 0), reply);

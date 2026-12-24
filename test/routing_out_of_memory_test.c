@@ -553,6 +553,7 @@ static void every_failure_of_the_own_login(allocation_failure_mode mode) {
     asked.operation = FOREBAY_OPERATION_OTHER_PROMPT;
     every_failure_of_step(&asked, FOREBAY_STEP_PASS_THROUGH, "first step, a batch for the own login", mode);
     asked.operation = FOREBAY_OPERATION_ANSWERED_HERE;
+    own.has_body = 0;
     every_failure_of_step(&asked, FOREBAY_STEP_PASS_THROUGH, "first step, a lookup for the own login", mode);
     asked.operation = FOREBAY_OPERATION_MESSAGE;
     asked.slots = own_only_slots;

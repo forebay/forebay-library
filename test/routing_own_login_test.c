@@ -55,6 +55,7 @@ typedef struct told {
     double rest_until;
     uint32_t is_login_refused;
     uint32_t closes_connection;
+    int is_final;
     forebay_walk *walk;
 } told;
 
@@ -74,8 +75,20 @@ static void write_step(const forebay_step_answer *answer, char *text, size_t roo
     }
 }
 
+/** Whether the client is told, once and for all, not to repeat the request. */
+static int forbids_repeating(const forebay_step_answer *answer) {
+    int said = 0;
+    int is_repeated = 0;
+    for (size_t index = 0; index < answer->header_count; index++) {
+        int is_it = strcmp(answer->headers[index].name, "x-should-retry") == 0 || strcmp(answer->headers[index].name, "X-Should-Retry") == 0;
+        said += is_it;
+        is_repeated += is_it && strcmp(answer->headers[index].value, "false") != 0;
+    }
+    return said == 1 && is_repeated == 0;
+}
+
 static told step_with(const forebay_step_argument *argument) {
-    told result = {"", "", "", 0, 0, 0, NULL};
+    told result = {"", "", "", 0, 0, 0, 0, NULL};
     forebay_step_answer answer = SPISOR_INIT(forebay_step_answer);
     spisor_refusal refusal = SPISOR_INIT(spisor_refusal);
     if (routing()->step(NULL, argument, &answer, &refusal) != SPISOR_OK) {
@@ -87,6 +100,7 @@ static told step_with(const forebay_step_argument *argument) {
         result.rest_until = answer.has_rest_until ? answer.rest_until : 0;
         result.is_login_refused = answer.is_login_refused;
         result.closes_connection = answer.closes_connection;
+        result.is_final = forbids_repeating(&answer);
         result.walk = answer.walk;
     }
     routing()->release_step_answer(NULL, &answer);
@@ -499,6 +513,7 @@ static void a_batch_goes_there_when_every_model_in_it_does(void) {
 static void a_lookup_goes_where_its_model_goes_first(void) {
     scenario lookup = asking(OWN_FIRST, 2);
     lookup.operation = FOREBAY_OPERATION_ANSWERED_HERE;
+    lookup.has_body = 0;
     expect_first(lookup, "pass", "to the login's service");
     lookup.login = NULL;
     expect_first(lookup, "here", "without a login");
@@ -508,6 +523,9 @@ static void a_lookup_goes_where_its_model_goes_first(void) {
     lookup.login = &LOGIN;
     lookup.model = NULL;
     expect_first(lookup, "here", "a listing");
+    lookup.model = OWN_MODEL;
+    lookup.has_body = 1;
+    expect_first(lookup, "here", "a prompt that cannot be read, though the login answers its model");
 }
 
 /** One step over another chain than the walk began with, as after the user changed the map meanwhile. */
@@ -639,8 +657,13 @@ static void with_nothing_chosen_the_login_answers_whoever_runs(void) {
     expect_in_every_session(asked, "own", "a count");
     asked.operation = FOREBAY_OPERATION_ANSWERED_HERE;
     expect_in_every_session(asked, "pass", "a lookup");
+    asked.model = "beta-large";
+    expect_in_every_session(asked, "here", "a provider's model in what the proxy cannot read");
     asked.model = NULL;
+    expect_in_every_session(asked, "here", "a prompt that cannot be read and names no model");
+    asked.has_body = 0;
     expect_in_every_session(asked, "pass", "a listing");
+    asked.has_body = 1;
     asked.operation = FOREBAY_OPERATION_OTHER_PROMPT;
     asked.models = OWN_ONES;
     asked.model_count = 2;
@@ -699,6 +722,8 @@ static void a_session_without_any_provider_is_as_without_the_proxy(void) {
 static void a_choice_that_cannot_be_read_is_no_missing_one(void) {
     const char *refused = "reply 503 of 2|no request is routed, since /settings.json cannot be read: repair it in /settings.json, then send "
                           "the prompt again";
+    const char *doubted = "reply 503 of 2|nothing was sent: /settings.json cannot be read. The interface, which host-cli ui opens, shows it "
+                          "too; then send the prompt again";
     forebay_session_plan starting = beta_is_starting();
     static const forebay_planned_provider NEXT_BETA = {"beta", 0, 0, 1, 0, "it was enabled since"};
     forebay_session_plan enabled_since = starting;
@@ -707,11 +732,11 @@ static void a_choice_that_cannot_be_read_is_no_missing_one(void) {
     for (size_t index = 0; index < sizeof operations / sizeof operations[0]; index++) {
         scenario asked = asking(NULL, 0);
         asked.operation = operations[index];
-        expect_among(asked, (surroundings){IN_DOUBT, 2, NULL, &BETAS}, refused, "settings in doubt beside a provider that runs");
+        expect_among(asked, (surroundings){IN_DOUBT, 2, NULL, &BETAS}, doubted, "settings in doubt beside a provider that runs");
         expect_among(asked, (surroundings){UNREADABLE, 1, NULL, NULL}, refused, "a damaged map beside a provider that runs");
         asked.is_beta_running = 0;
-        expect_among(asked, (surroundings){IN_DOUBT + 1, 1, &starting, NULL}, refused, "settings in doubt beside one that starts");
-        expect_among(asked, (surroundings){IN_DOUBT + 1, 1, &enabled_since, NULL}, refused, "settings in doubt beside one enabled since");
+        expect_among(asked, (surroundings){IN_DOUBT + 1, 1, &starting, NULL}, doubted, "settings in doubt beside one that starts");
+        expect_among(asked, (surroundings){IN_DOUBT + 1, 1, &enabled_since, NULL}, doubted, "settings in doubt beside one enabled since");
     }
 }
 
@@ -742,10 +767,13 @@ static void a_choice_taken_back_sends_no_running_prompt_to_the_login(void) {
     const surroundings chosen = {CHOSEN, 1, NULL, NULL};
     const surroundings nothing = {NOTHING_BESIDE_OFFERS, 3, NULL, NULL};
     const surroundings doubt = {IN_DOUBT, 2, NULL, NULL};
-    const uint32_t statuses[] = {401, 410, 429, 503, 529};
+    const uint32_t statuses[] = {401, 403, 429, 500, 503, 529};
+    static const forebay_pair REPEAT = {"X-Should-Retry", "true"};
     forebay_report report = SPISOR_INIT(forebay_report);
     report.kind = FOREBAY_REPORT_FAILURE;
     report.now = NOW;
+    report.headers = &REPEAT;
+    report.header_count = 1;
     for (size_t index = 0; index < sizeof statuses / sizeof statuses[0]; index++) {
         report.status = statuses[index];
         const surroundings later[] = {nothing, doubt};
@@ -754,10 +782,22 @@ static void a_choice_taken_back_sends_no_running_prompt_to_the_login(void) {
             if (strncmp(next.step, "own", 3) == 0 || strcmp(next.step, "pass") == 0) {
                 support_failf("a choice taken back", "a prompt %u ended at the provider went on as \"%s\"", report.status, next.step);
             }
+            if (!next.is_final) {
+                support_failf("a choice taken back", "the client may repeat what %u ended at the provider: \"%s\"", report.status, next.step);
+            }
             routing()->release_walk(NULL, next.walk);
         }
     }
+    report.status = 410;
+    told gone = after_a_change(chosen, nothing, &report, "provider beta beta-large", "a chosen provider asked");
+    expect_text(gone.step, "refresh", "a model that is no more");
+    routing()->release_walk(NULL, gone.walk);
     report.status = 529;
+    told unchanged = after_a_change(chosen, chosen, &report, "provider beta beta-large", "a chosen provider asked");
+    if (unchanged.is_final) {
+        support_fail("a choice that stands", "the client may not repeat what the provider failed at");
+    }
+    routing()->release_walk(NULL, unchanged.walk);
     told still = after_a_change(nothing, nothing, &report, "own", "nothing chosen");
     expect_text(still.step, "own's answer", "the login's failure is the client's");
     routing()->release_walk(NULL, still.walk);

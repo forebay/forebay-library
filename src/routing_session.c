@@ -103,6 +103,14 @@ cJSON *routing_unreadable_step(const char *why, const cJSON *wording) {
     return step;
 }
 
+cJSON *routing_doubtful_step(const char *why, const cJSON *wording) {
+    char *message = routing_formatted("nothing was sent: %s. The interface, which %s opens, shows it too; then " ROUTING_SEND_AGAIN, why,
+                                      text_of(wording, "interfaceCommand"));
+    cJSON *step = message == NULL ? NULL : routing_final_reply_step("apiError", SERVICE_UNAVAILABLE, message);
+    spisor_memory_release(message);
+    return step;
+}
+
 cJSON *routing_kept_prompt_step(void) {
     return routing_reply_step("invalidRequest", BAD_REQUEST,
                               "this session's models are served by its providers, which take no batch and no other "

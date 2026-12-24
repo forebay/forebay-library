@@ -152,7 +152,8 @@ that nothing is chosen with the slot `$routing.unchosen`, which holds why where 
 read or hold a map of another shape are never taken for no choice, as the user may just have made one, so every prompt is
 then a 503 but in a session of no provider at all, where it can be meant for nobody else. A choice made before stands as long
 as the settings cannot be read. A request on its way to a provider never goes on to the login because the user takes the
-choice back meanwhile. A host without `own_service` goes on as below.
+choice back meanwhile, and the reply that ends it tells the client not to repeat it, since the repeated one would be a request
+nothing is chosen for. An answer that breaks off after its first event can carry no such word. A host without `own_service` goes on as below.
 
 **Else a prompt goes upstream only from a bare session: the user mapped no model, and no provider runs, was offered without
 answering, or left since the catalog was opened, and the host says that the session was to run none.** A step answers ask
