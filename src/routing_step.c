@@ -88,10 +88,12 @@ static cJSON *exhausted(step_walk *walk) {
 }
 
 static int skip_missing(step_walk *walk, int index) {
-    char *message = routing_formatted("no running plugin provides %s, which routing chose to serve %s",
-                                      routing_walk_provider(walk, index),
-                                      routing_walk_model(walk, index));
-    return routing_walk_remember_failure(walk, message) && routing_walk_log(walk, "warn", "%s", walk->failure);
+    char *reason = routing_formatted("no running plugin provides %s, which routing chose to serve %s",
+                                     routing_walk_provider(walk, index),
+                                     routing_walk_model(walk, index));
+    int skipped = reason != NULL && routing_walk_remember_unasked(walk, reason) && routing_walk_log(walk, "warn", "%s", reason);
+    spisor_memory_release(reason);
+    return skipped;
 }
 
 /** Whether the application's own service can answer the request at all. */
