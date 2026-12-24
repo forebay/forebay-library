@@ -347,8 +347,11 @@ speaks the format itself.
   travels to the application in the `signature` of a thinking block, `$responses:{"origin":...,"item":...}`, and is taken
   out again for a request to the same `origin`, the caller's word for who can read it. Sealed thinking the vendor refused
   all the same is named by the caller as `refused`, with the mark `encode_request` answered for it, and stays out with
-  all before it, so no later turn is refused for it again. A message's `phase`, which the vendor
+  all before it, so no later turn is refused for it again. A message beside it goes without the id it had. A message's `phase`, which the vendor
   asks for back too, travels in an empty thinking block before the message.
+- **A tool call the answer was cut off in can never be taken for a whole one.** A whole answer leaves it out. In a
+  stream, where its beginning is told already, its arguments end in a `{` that makes them no JSON. It is not held back
+  until it is whole, since Claude Code gives a stream up after five minutes without a byte.
 - **A model that may think is not sent `temperature` and `top_p`**, which it refuses, unless the caller knows better.
 - **Content the format has no part for is a text saying so**, since a model shown an empty tool result takes it for one.
 - **Tools are sent with `strict` false.** Left out, the vendor would rewrite a schema until it fits its strict mode.

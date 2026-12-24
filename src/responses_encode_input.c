@@ -50,21 +50,40 @@ static void leave_out(responses_asking *asking, const forebay_ir_block *block) {
 #define NOT_SENT_BEFORE "[Something of type "
 #define NOT_SENT_AFTER " stood here. It was left out, since it cannot be sent to this model.]"
 
+/** The name a tool search found, NULL for a block that is no such result and for a tool the request does not send. */
+static const char *found_tool_of(const responses_asking *asking, const forebay_ir_block *block) {
+    const spisor_value *raw = block->kind == FOREBAY_IR_BLOCK_UNKNOWN ? block->raw : NULL;
+    const spisor_value *type = wire_value_of_kind(wire_extension_of(raw, "type"), SPISOR_VALUE_TEXT);
+    const spisor_value *name = wire_value_of_kind(wire_extension_of(raw, "tool_name"), SPISOR_VALUE_TEXT);
+    for (size_t index = 0; type != NULL && name != NULL && strcmp(type->text, "tool_reference") == 0 &&
+                           index < asking->tool_count; index++) {
+        if (strcmp(asking->tools[index].name, name->text) == 0) {
+            return name->text;
+        }
+    }
+    return NULL;
+}
+
+/** An input text of `before`, `name` and `after`. */
+static cJSON *text_about(responses_asking *asking, const char *before, const char *name, const char *after) {
+    size_t length = strlen(before) + strlen(name) + strlen(after) + 1;
+    char *text = spisor_memory_allocate(length);
+    cJSON *part = typed(asking->writer, "input_text");
+    if (text != NULL) {
+        snprintf(text, length, "%s%s%s", before, name, after);
+    }
+    wire_set(asking->writer, part, "text", text == NULL ? NULL : cJSON_CreateString(text));
+    spisor_memory_release(text);
+    return part;
+}
+
 /** A text that tells the model of a block it is not sent, so it does not take what is there for the whole. */
 static cJSON *told_of(responses_asking *asking, const forebay_ir_block *block) {
     const spisor_value *type = block->kind == FOREBAY_IR_BLOCK_IMAGE
                                    ? NULL
                                    : wire_value_of_kind(wire_extension_of(block->raw, "type"), SPISOR_VALUE_TEXT);
     const char *name = type != NULL ? type->text : block->kind == FOREBAY_IR_BLOCK_IMAGE ? "image" : "unknown";
-    size_t length = sizeof NOT_SENT_BEFORE + strlen(name) + sizeof NOT_SENT_AFTER;
-    char *text = spisor_memory_allocate(length);
-    cJSON *part = typed(asking->writer, "input_text");
-    if (text != NULL) {
-        snprintf(text, length, "%s%s%s", NOT_SENT_BEFORE, name, NOT_SENT_AFTER);
-    }
-    wire_set(asking->writer, part, "text", text == NULL ? NULL : cJSON_CreateString(text));
-    spisor_memory_release(text);
-    return part;
+    return text_about(asking, NOT_SENT_BEFORE, name, NOT_SENT_AFTER);
 }
 
 /** Appends a block as an input part, or names it as left out, a text telling the model of it in its place. */
@@ -73,6 +92,9 @@ static void append_part(responses_asking *asking, cJSON *parts, const forebay_ir
         wire_append(asking->writer, parts, input_text(asking->writer, block->text));
     } else if (block->kind == FOREBAY_IR_BLOCK_IMAGE && (block->data != NULL || block->url != NULL)) {
         wire_append(asking->writer, parts, input_image(asking->writer, block));
+    } else if (found_tool_of(asking, block) != NULL) {
+        wire_append(asking->writer, parts,
+                    text_about(asking, "The tool \"", found_tool_of(asking, block), "\" is available."));
     } else {
         leave_out(asking, block);
         if (block->kind != FOREBAY_IR_BLOCK_THINKING) {

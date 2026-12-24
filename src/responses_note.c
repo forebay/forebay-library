@@ -87,8 +87,9 @@ static cJSON *known_members_of(const cJSON *item, const char *const *names, size
     return known;
 }
 
+/** @implNote `signature` is OpenRouter's, whose page asks for it back unchanged; the others are OpenAI's. */
 static cJSON *known_item(const cJSON *item, responses_note_kind kind) {
-    static const char *const REASONING[] = {"id", "type", "summary", "content", "encrypted_content", "status"};
+    static const char *const REASONING[] = {"id", "type", "summary", "content", "encrypted_content", "signature", "status"};
     static const char *const MESSAGE[] = {"type", "id", "phase"};
     return kind == RESPONSES_NOTE_REASONING
                ? known_members_of(item, REASONING, sizeof REASONING / sizeof REASONING[0], "summary content")

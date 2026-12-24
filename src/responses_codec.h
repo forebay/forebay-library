@@ -18,6 +18,9 @@ typedef struct responses_asking {
     const uint64_t *refused;
     size_t refused_count;
     int takes_sampling;
+    /** The request's tools, by which a tool a search found is known. */
+    const forebay_ir_tool *tools;
+    size_t tool_count;
     left_out left;
     uint64_t last_sealed;
 } responses_asking;
@@ -28,7 +31,10 @@ cJSON *responses_encode_request_object(responses_asking *asking, const forebay_i
 /** The `input` of a request: its system blocks and its messages as items. NULL once the writer has failed. */
 cJSON *responses_encode_input(responses_asking *asking, const forebay_ir_request *request);
 
-/** Takes the sealed thinking of `input` out up to the last item that was refused, and notes the last that stays. */
+/**
+ * Takes the sealed thinking of `input` out up to the last item that was refused, with the ids the messages after it had
+ * beside it, and notes the last that stays.
+ */
 void responses_leave_refused_out(responses_asking *asking, cJSON *input);
 
 /** A wire response as an IR response in the reader's storage; NULL once memory has run out. */

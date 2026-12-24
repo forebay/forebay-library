@@ -114,7 +114,8 @@ typedef struct forebay_responses_events_answer {
  * The responses service. Every operation answers MALFORMED, before it allocates, for an argument or an answer absent
  * or short of its first shape, an answer that is not empty and `bytes` NULL beside a nonzero `length`; MALFORMED, with
  * the refusal saying what to repair, for a body that is not JSON this library can read, for a tool call whose
- * `arguments` are neither "" nor such JSON, except in a whole answer that was cut off, where such a call is left out,
+ * `arguments` are neither "" nor such JSON, except in a whole answer that was cut off, where a call that is not whole is
+ * left out,
  * for a usage whose cached and written tokens are more than its input tokens, and for an IR that breaks the rule its
  * header states, and for the 4097th piece of content of one stream; and OUT_OF_MEMORY, with the answer empty. First
  * shape ends at `release_refusal`.

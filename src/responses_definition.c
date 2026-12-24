@@ -58,6 +58,8 @@ static spisor_status encode_request(void *context, const forebay_responses_encod
                                argument->refused,
                                argument->refused_count,
                                argument->takes_sampling != 0,
+                               argument->request->tools,
+                               argument->request->tool_count,
                                {{NULL, 0, 0}, 0},
                                0};
     cJSON *wire = responses_encode_request_object(&asking, argument->request);
