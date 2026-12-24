@@ -909,6 +909,20 @@ static int is_choice_gone(const step_walk *walk, const routing_session *session,
            !routing_plan_awaits(session->plan, routing_session_saw_any(session));
 }
 
+/**
+ * Refuses a model whose chosen targets are gone, or whose provider the user switched off.
+ *
+ * @implNote Another plugin of the name may run while the one that offers the model is off.
+ */
+static cJSON *refuse_choice(step_walk *walk, const routing_session *session, const cJSON *wording) {
+    cJSON *names = routing_unlisted_providers(walk, session->providers);
+    cJSON *answer = names == NULL                                      ? NULL
+                    : routing_plan_switched_off(session->plan, names) ? refuse_unserved(walk, session, names, wording)
+                                                                       : refuse_gone(walk, session->providers);
+    cJSON_Delete(names);
+    return answer;
+}
+
 /** Answers a model no running provider serves, once a refresh is not due or was no help. */
 static cJSON *unserved(step_walk *walk, const routing_session *session, const cJSON *notices, const cJSON *wording) {
     if (session->plan == NULL) {
@@ -921,7 +935,7 @@ static cJSON *unserved(step_walk *walk, const routing_session *session, const cJ
     }
     cJSON *answer = NULL;
     if (absent != NULL && is_choice_gone(walk, session, absent)) {
-        answer = refuse_gone(walk, session->providers);
+        answer = refuse_choice(walk, session, wording);
     } else if (absent != NULL && (absent->child != NULL || session->is_unanswered ||
                            routing_plan_awaits(session->plan, routing_session_saw_any(session)) ||
                            cJSON_GetArraySize(session->providers) == 0)) {

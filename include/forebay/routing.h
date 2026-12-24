@@ -144,9 +144,10 @@ typedef struct forebay_model_map_answer {
 } forebay_model_map_answer;
 
 /**
- * The chain that serves `requested_model`: one that serves the exact id, else the slot whose name the id contains
- * whatever the case, one the user filled before a derived one and the longest name first, else the model's own offer,
- * else `default`. First shape ends at `requested_model`.
+ * The chain that serves `requested_model`: one that serves the exact id, else the filled slot whose name the id contains
+ * whatever the case, the longest name first, else the model's own offer, else `default`. An id that `native_model_pattern`
+ * matches and that names a slot nobody filled skips the offer: the application asks by it without the user having picked it.
+ * First shape ends at `requested_model`.
  */
 typedef struct forebay_resolve_argument {
     uint32_t size;
