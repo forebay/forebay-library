@@ -474,12 +474,12 @@ static cJSON *fall_from_provider(step_walk *walk, const cJSON *providers, const 
 /** Tells of a refused key that the limit of another account would hide; 0 when memory runs out. */
 static int tell_of_last_account(step_walk *walk, const cJSON *providers, const cJSON *report) {
     int status = (int)cJSON_GetObjectItemCaseSensitive(report, "status")->valuedouble;
-    if (!is_key_refused(status) || is_unnamed(walk, report)) {
+    if (!is_key_refused(status)) {
         return 1;
     }
     return routing_walk_log(walk, "warn", "%s's account %s answered %d for %s", routing_walk_provider(walk, walk->index),
                             routing_failed_account(walk), status, routing_walk_model(walk, walk->index)) &&
-           (!does_any_follow(walk, providers) || announce_refused_key(walk, routing_failed_account(walk)));
+           (is_unnamed(walk, report) || !does_any_follow(walk, providers) || announce_refused_key(walk, routing_failed_account(walk)));
 }
 
 /**

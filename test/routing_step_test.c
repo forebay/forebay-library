@@ -1569,6 +1569,13 @@ static void an_account_that_was_waited_for_is_known_without_being_named(void) {
                                                            "entry serves " REQUESTED "\"}]", "[]", is_alone ? 0 : 1, label));
         release_walk(walk);
     }
+    const char *behind = "a removed account behind a limited one";
+    forebay_walk *walk = followed(walk_calling_alpha(behind), BOTH_RUNNING, LIMITED_ON("a", "5"), WAIT_FOR("5000"), NULL, 1, behind);
+    walk = followed(walk, BOTH_RUNNING, WAITED, ALPHA_ON("a"), "[]", 1, behind);
+    walk = followed(walk, BOTH_RUNNING, UNNAMED[1], LIST_ALPHA, "[]", 1, behind);
+    release_walk(followed(walk, BOTH_RUNNING, ACCOUNTS(LIMITED_UNTIL("b", "61000")), BETA_CALLED,
+                          "[{\"level\":\"warn\",\"message\":\"alpha's account a answered 401 for alpha-large\"},"
+                          "{\"level\":\"warn\",\"message\":\"alpha-large is rate limited, so the next chain entry serves " REQUESTED "\"}]", 1, behind));
     release_walk(followed(walk_calling_alpha("an account never named"), BOTH_RUNNING, ALPHA_ANSWERED(401), BETA_CALLED, NULL, 1, "an account never named"));
 }
 
