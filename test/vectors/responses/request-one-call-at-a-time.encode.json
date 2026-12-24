@@ -14,8 +14,22 @@
         ]
       }
     ],
-    "temperature": 0.2,
-    "topP": 0.9
+    "tools": [
+      {
+        "name": "f",
+        "inputSchema": {
+          "type": "object"
+        }
+      }
+    ],
+    "toolChoice": {
+      "type": "auto",
+      "extensions": {
+        "$anthropic.extra": {
+          "disable_parallel_tool_use": true
+        }
+      }
+    }
   },
   "output": {
     "body": {
@@ -34,8 +48,18 @@
       ],
       "store": false,
       "stream": true,
-      "temperature": 0.2,
-      "top_p": 0.9
+      "tools": [
+        {
+          "type": "function",
+          "name": "f",
+          "parameters": {
+            "type": "object"
+          },
+          "strict": false
+        }
+      ],
+      "tool_choice": "auto",
+      "parallel_tool_calls": false
     }
   }
 }

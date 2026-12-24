@@ -101,6 +101,7 @@ add_library(forebay_objects OBJECT
     src/responses_encode_input.c
     src/responses_encode_request.c
     src/responses_note.c
+    src/responses_sealed.c
     src/responses_stream_decoder.c
     src/responses_tables.c
     src/routing_answers.c

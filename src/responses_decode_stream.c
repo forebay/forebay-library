@@ -4,6 +4,10 @@
 #include "responses_stream.h"
 #include "wire_read.h"
 
+static const wire_refusal_reason TOO_MANY_PIECES = {
+    "the stream has more than 4096 pieces of content in one answer, which no answer has",
+    "ask again, or ask another server: this one's streams do not end"};
+
 /** The bits of a place below its item's number, which hold the part within the item. */
 #define PART_BITS 24u
 
@@ -20,7 +24,9 @@ static uint64_t count_member(const cJSON *frame, const char *key) {
 
 static void remember(responses_decode_feed *feed, index_map *map, const index_map *held, uint64_t key,
                      uint64_t index) {
-    if (!index_map_put(map, held, key, index)) {
+    if (map->count >= INDEX_MAP_MOST_OF_A_STREAM) {
+        feed->base.refused = &TOO_MANY_PIECES;
+    } else if (!index_map_put(map, held, key, index)) {
         feed->base.reader.out_of_memory = 1;
     }
 }
@@ -260,6 +266,9 @@ static void decode_frame(responses_decode_feed *feed, const cJSON *frame) {
     }
     if (responses_is_type(frame, "response.failed")) {
         end_in_error(feed, wire_member(response, "error"));
+        return;
+    }
+    if (response == NULL && item == NULL && wire_string(wire_member(frame, "delta")) == NULL) {
         return;
     }
     start_message(feed, response);

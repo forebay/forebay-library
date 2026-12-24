@@ -39,6 +39,6 @@
         "effort": "low"
       }
     },
-    "leftOut": "temperature beside an effort, top_p beside an effort"
+    "leftOut": "temperature for a model that may think, top_p for a model that may think"
   }
 }

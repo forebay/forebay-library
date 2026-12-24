@@ -1,0 +1,47 @@
+{
+  "direction": "decodeResponse",
+  "input": {
+    "id": "resp_1",
+    "object": "response",
+    "model": "m",
+    "status": "incomplete",
+    "output": [
+      {
+        "id": "msg_1",
+        "type": "message",
+        "status": "completed",
+        "role": "assistant",
+        "content": [
+          {
+            "type": "output_text",
+            "text": "I look.",
+            "annotations": [],
+            "logprobs": []
+          }
+        ]
+      },
+      {
+        "id": "fc_c",
+        "call_id": "c",
+        "type": "function_call",
+        "name": "f",
+        "arguments": "{\"path\": \"a",
+        "status": "completed"
+      }
+    ],
+    "incomplete_details": {
+      "reason": "max_output_tokens"
+    }
+  },
+  "output": {
+    "id": "resp_1",
+    "model": "m",
+    "stopReason": "max_tokens",
+    "content": [
+      {
+        "kind": "text",
+        "text": "I look."
+      }
+    ]
+  }
+}

@@ -91,6 +91,9 @@ static void set_tools(responses_asking *asking, cJSON *wire, const forebay_ir_re
         wire_set(asking->writer, wire, "tool_choice", encode_tool_choice(asking->writer, request->tool_choice));
     }
     wire_set(asking->writer, wire, "tools", tools);
+    if (ir_wants_one_call_at_a_time(request)) {
+        wire_set_flag(asking->writer, wire, "parallel_tool_calls", 0);
+    }
 }
 
 static void set_reasoning(wire_writer *writer, cJSON *wire, const forebay_ir_request *request) {
@@ -123,13 +126,13 @@ static void set_answer_schema(wire_writer *writer, cJSON *wire, const forebay_ir
     wire_set(writer, wire, "text", text);
 }
 
-/** Sets a sampling number unless it is 1, which counts without it, or an effort stands beside it, which refuses it. */
+/** Sets a sampling number unless it is 1, which counts without it, or the model may think, which refuses it. */
 static void set_sampling(responses_asking *asking, cJSON *wire, const char *key, double number, const char *effort) {
     if (number >= 1.0 && number <= 1.0) {
         return;
     }
-    if (effort != NULL && strcmp(effort, "none") != 0) {
-        left_out_add(&asking->left, key, " beside an effort");
+    if (!asking->takes_sampling && (effort == NULL || strcmp(effort, "none") != 0)) {
+        left_out_add(&asking->left, key, " for a model that may think");
     } else {
         wire_set_number(asking->writer, wire, key, number);
     }
@@ -156,6 +159,6 @@ cJSON *responses_encode_request_object(responses_asking *asking, const forebay_i
     wire_set_flag(writer, wire, "store", 0);
     wire_set_flag(writer, wire, "stream", request->stream);
     wire_set_extensions(writer, wire, request->extensions, NULL);
-    left_out_add_members(&asking->left, request, LEFT_OUT_KEEPS_OUTPUT_SCHEMA, OWN_NOTE_PREFIX);
+    left_out_add_members(&asking->left, request, LEFT_OUT_KEEPS_OUTPUT_SCHEMA | LEFT_OUT_KEEPS_ONE_CALL, OWN_NOTE_PREFIX);
     return wire;
 }

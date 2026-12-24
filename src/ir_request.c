@@ -2,7 +2,9 @@
 
 #include <string.h>
 
+#include "anthropic_keys.h"
 #include "spisor/definition.h"
+#include "wire_writer.h"
 
 #define REACHES(request, member) \
     spisor_has_shape((request)->size, SPISOR_SHAPE_THROUGH(forebay_ir_request, member))
@@ -34,4 +36,10 @@ int ir_is_unsendable(const forebay_ir_message *message) {
         noted += ir_is_noted_thinking(&message->content[index]) ? 1u : 0u;
     }
     return ir_is_empty_system_turn(message) || (noted > 0 && noted == message->content_count);
+}
+
+int ir_wants_one_call_at_a_time(const forebay_ir_request *request) {
+    const spisor_value *extensions = request->tool_choice == NULL ? NULL : request->tool_choice->extensions;
+    const spisor_value *extra = wire_extension_of(extensions, ANTHROPIC_EXTENSION_EXTRA);
+    return wire_extension_flag_is_set(extra, ANTHROPIC_ONE_CALL);
 }
