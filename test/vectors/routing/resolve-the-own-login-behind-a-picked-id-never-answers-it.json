@@ -1,0 +1,74 @@
+{
+  "source": "spisor S-246: the own login never answers a picked model, so it is none of those behind it",
+  "function": "resolve",
+  "argument": {
+    "profile": {
+      "defaultContext": 200000,
+      "defaultOutput": 64000,
+      "upstream": "http://127.0.0.1:1",
+      "tierSourceProvider": "ok",
+      "tierOrder": [
+        "opus"
+      ],
+      "tierFallback": [
+        "opus"
+      ],
+      "tierRegex": "^claude-([a-z]+)-\\d",
+      "envPrefix": "ANTHROPIC",
+      "nativeModelPattern": "^claude-"
+    },
+    "map": {
+      "opus": [
+        {
+          "provider": "beta",
+          "model": "x",
+          "name": "x",
+          "derived": false
+        },
+        {
+          "ownLogin": true,
+          "derived": false
+        }
+      ],
+      "default": [
+        {
+          "provider": "beta",
+          "model": "x",
+          "name": "x",
+          "derived": false
+        }
+      ]
+    },
+    "models": {
+      "alpha": {
+        "models": {
+          "y": {
+            "name": "y"
+          }
+        }
+      },
+      "beta": {
+        "models": {
+          "x": {
+            "name": "x"
+          },
+          "z": {
+            "name": "z"
+          }
+        }
+      }
+    },
+    "requestedModel": "x"
+  },
+  "result": {
+    "chain": [
+      {
+        "provider": "beta",
+        "model": "x",
+        "name": "x",
+        "derived": false
+      }
+    ],
+    "notices": []
+  }
+}

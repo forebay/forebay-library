@@ -191,16 +191,23 @@ static int push_once(cJSON *names, const char *name) {
     return routing_is_listed(names, name) || service_push(names, cJSON_CreateString(name));
 }
 
-/** Collects the targets their running providers do not offer, but one the user took out meanwhile; 0 when memory runs out. */
-static int name_unlisted(const step_walk *walk, const cJSON *providers, cJSON *models, cJSON *names) {
-    int size = cJSON_GetArraySize(walk->chain);
-    for (int index = walk->is_taken_out && size > 1 ? 1 : 0; index < size; index++) {
+static int name_unlisted_from(const step_walk *walk, const cJSON *providers, int from, cJSON *models, cJSON *names) {
+    for (int index = from; index < cJSON_GetArraySize(walk->chain); index++) {
         if (routing_walk_is_unlisted(walk, providers, index) &&
             (!push_once(models, routing_walk_model(walk, index)) || !push_once(names, routing_walk_provider(walk, index)))) {
             return 0;
         }
     }
     return 1;
+}
+
+/**
+ * Collects the targets their running providers do not offer, but one the user took out meanwhile, unless there is no other; 0
+ * when memory runs out.
+ */
+static int name_unlisted(const step_walk *walk, const cJSON *providers, cJSON *models, cJSON *names) {
+    return name_unlisted_from(walk, providers, walk->is_taken_out ? 1 : 0, models, names) &&
+           (models->child != NULL || name_unlisted_from(walk, providers, 0, models, names));
 }
 
 cJSON *routing_unlisted_providers(const step_walk *walk, const cJSON *providers) {
