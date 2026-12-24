@@ -779,14 +779,11 @@ static spisor_status continue_walk(const service_call *call, const cJSON *provid
 
 static cJSON *no_model_step(const step_walk *walk, const routing_session *session, const cJSON *wording) {
     const char *command = cJSON_GetObjectItemCaseSensitive(wording, "interfaceCommand")->valuestring;
-    const char *settings = cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(wording, "settingsFile"));
     char *next = routing_plan_of_next(session->plan);
     char *message = next == NULL ? NULL
-                                 : routing_formatted("no running provider offers a model for %s; sign in to a provider or map "
-                                                     "the model in the interface, which %s opens%s%s%s",
-                                                     walk->requested, command,
-                                                     settings == NULL ? "" : ", or set routing.modelMap in ",
-                                                     settings == NULL ? "" : settings, next);
+                                 : routing_formatted("no running provider offers %s: choose another model, or sign in to a provider "
+                                                     "that offers it in the interface, which %s opens, then " ROUTING_SEND_AGAIN "%s",
+                                                     routing_walk_asked_for(walk), command, next);
     cJSON *step = message == NULL ? NULL : routing_final_reply_step("apiError", SERVICE_UNAVAILABLE, message);
     spisor_memory_release(next);
     spisor_memory_release(message);
@@ -797,26 +794,11 @@ static int is_serving_what_was_asked(const step_walk *walk) {
     return strcmp(routing_walk_model(walk, 0), walk->requested) == 0;
 }
 
-/**
- * The resolution's notice `kind` as a sentence, worded over the chain it resolved.
- *
- * @implNote A chain holds the own login once and answers a switch only past it, since a model it switched is none of its own.
- */
+/** Tells that what the user chose for another name answers one they chose nothing for. */
 static int raise_resolve_notice(step_walk *walk, const char *kind) {
-    if (strcmp(kind, "healed") == 0 && is_serving_what_was_asked(walk)) {
-        return 1;
-    }
-    if (strcmp(kind, "healed") == 0) {
-        return routing_walk_notice(walk, kind,
-                                   "Routing picked %s to serve %s, since the model map holds no choice for it.",
-                                   routing_walk_model(walk, 0), routing_walk_asked_for(walk));
-    }
-    if (cJSON_GetArraySize(walk->chain) == 0) {
-        return routing_walk_notice(walk, kind, "No provider offers %s, and no default model is set to serve it.",
-                                   walk->requested);
-    }
-    return routing_walk_notice(walk, kind, "No provider offers %s, so the default model %s serves it in its place.",
-                               walk->requested, routing_walk_model(walk, routing_walk_is_own(walk, 0) ? 1 : 0));
+    return is_serving_what_was_asked(walk) ||
+           routing_walk_notice(walk, kind, "Routing picked %s to serve %s, since the model map holds no choice for it.",
+                               routing_walk_model(walk, 0), routing_walk_asked_for(walk));
 }
 
 static int log_resolve_notices(step_walk *walk, const cJSON *notices) {
@@ -904,7 +886,7 @@ static cJSON *refuse_own(step_walk *walk, const cJSON *wording) {
 }
 
 /** Whether the model is unserved because every chosen target is gone, which no provider still to come or to answer may mend. */
-static int is_choice_gone(const step_walk *walk, const routing_session *session, const cJSON *absent) {
+static int are_targets_gone(const step_walk *walk, const routing_session *session, const cJSON *absent) {
     return absent->child == NULL && is_any_unlisted(walk, session->providers) && (!session->is_unanswered || session->is_silent) &&
            !routing_plan_awaits(session->plan, routing_session_saw_any(session));
 }
@@ -934,7 +916,7 @@ static cJSON *unserved(step_walk *walk, const routing_session *session, const cJ
         return refuse_own(walk, wording);
     }
     cJSON *answer = NULL;
-    if (absent != NULL && is_choice_gone(walk, session, absent)) {
+    if (absent != NULL && are_targets_gone(walk, session, absent)) {
         answer = refuse_choice(walk, session, wording);
     } else if (absent != NULL && (absent->child != NULL || session->is_unanswered ||
                            routing_plan_awaits(session->plan, routing_session_saw_any(session)) ||

@@ -48,16 +48,7 @@
     "requestedModel": "gpt-auto"
   },
   "result": {
-    "chain": [
-      {
-        "provider": "ok",
-        "model": "m-ok",
-        "name": "m-ok",
-        "derived": false
-      }
-    ],
-    "notices": [
-      "model_switched"
-    ]
+    "chain": [],
+    "notices": []
   }
 }

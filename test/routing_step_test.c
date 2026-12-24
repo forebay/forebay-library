@@ -40,7 +40,9 @@ static const char *settings_file = SETTINGS_FILE;
 #define NO_RETRY ",\"headers\":{\"x-should-retry\":\"false\"}"
 #define ALPHA_ALONE                                                                                              \
     "\"large\":[{\"provider\":\"alpha\",\"model\":\"alpha-large\",\"name\":\"Alpha Large\",\"derived\":false}]"
-#define SWITCHED(model) "{\"level\":\"info\",\"message\":\"routing " model ": model_switched\"}"
+#define NOBODY_OFFERS(model)                                                                                     \
+    "no running provider offers " model ": choose another model, or sign in to a provider that offers it in the " \
+    "interface, which " INTERFACE_COMMAND " opens, then send the prompt again"
 /** What a refusal ends with: how a provider of the session comes back, and what a model mapped to none of it needs. */
 #define START_AGAIN ": close every window and start again"
 #define MAP_AGAIN(which)                                                                                         \
@@ -160,6 +162,9 @@ static step_result step_with(const forebay_step_argument *argument) {
 static const forebay_routing_profile *profile_of(const cJSON *json) {
     forebay_routing_profile *profile = routing_blocks_take(sizeof *profile);
     *profile = *routing_profile_of(json);
+    if (cJSON_GetObjectItemCaseSensitive(json, "nativeModelPattern") == NULL) {
+        profile->native_model_pattern = "^acme-";
+    }
     if (cJSON_GetObjectItemCaseSensitive(json, "defaultOutput") == NULL) {
         profile->size = (uint32_t)SPISOR_SHAPE_THROUGH(forebay_routing_profile, unserved_model_pattern);
     }
@@ -531,11 +536,11 @@ static void a_provider_that_may_still_come_keeps_every_prompt_and_is_waited_for(
     const char *yet = "the provider far is not there yet, as the c layer is starting, so nothing serves " REQUESTED
                       ": try again shortly";
     step_result message = first_step("{}", "{}", "[]", PLANNED("{" STARTING "," GIVEN_UP "}"), 0);
-    expect_unserved_yet(&message, SWITCHED(REQUESTED), yet, label);
+    expect_unserved_yet(&message, "", yet, label);
     step_result counted = first_step("{}", "{}", "[]", "{\"model\":\"" REQUESTED "\",\"operation\":\"countTokens\",\"session\":{" STARTING "}}", 0);
-    expect_unserved_yet(&counted, SWITCHED(REQUESTED), yet, label);
+    expect_unserved_yet(&counted, "", yet, label);
     step_result two = first_step("{}", "{}", "[]", PLANNED("{" STARTING ",\"other\":{\"serving\":true,\"reason\":\"it serves\"}}"), 0);
-    expect_unserved_yet(&two, SWITCHED(REQUESTED), "the providers far, other are not there yet, so nothing serves "
+    expect_unserved_yet(&two, "", "the providers far, other are not there yet, so nothing serves "
                         REQUESTED ": try again shortly", label);
     step_result batch = first_step("{}", "{}", "[]", "{\"operation\":\"otherPrompt\",\"session\":{" STARTING "}}", 0);
     release_walk(expect_step(&batch, "{\"kind\":\"reply\",\"reply\":{\"kind\":\"invalidRequest\",\"status\":400,\"message\":"
@@ -548,9 +553,9 @@ static void a_provider_that_may_still_come_keeps_every_prompt_and_is_waited_for(
 static void a_provider_that_will_not_come_keeps_every_prompt_and_says_why(void) {
     const char *label = "a_provider_that_will_not_come_keeps_every_prompt_and_says_why";
     step_result alone = first_step("{}", "{}", "[]", PLANNED("{" GIVEN_UP "}"), 0);
-    expect_unserved(&alone, SWITCHED(REQUESTED), "the provider near is not running, as the c layer ended 4 times, so nothing serves " REQUESTED START_AGAIN, label);
+    expect_unserved(&alone, "", "the provider near is not running, as the c layer ended 4 times, so nothing serves " REQUESTED START_AGAIN, label);
     step_result beside = first_step("{}", "{}", "[]", PLANNED("{" GIVEN_UP "," FROM_NEXT_ON "}"), 0);
-    expect_unserved(&beside, SWITCHED(REQUESTED), "the provider near is not running, as the c layer ended 4 times, so nothing serves " REQUESTED START_AGAIN, label);
+    expect_unserved(&beside, "", "the provider near is not running, as the c layer ended 4 times, so nothing serves " REQUESTED START_AGAIN, label);
 }
 
 #define SWITCHED_OFF(id) "\"" id "\":{\"off\":true,\"reason\":\"it is switched off\"}"
@@ -560,12 +565,12 @@ static void a_provider_that_will_not_come_keeps_every_prompt_and_says_why(void) 
 static void a_provider_that_is_switched_off_keeps_every_prompt_and_says_how_to_go_on(void) {
     const char *label = "a_provider_that_is_switched_off_keeps_every_prompt_and_says_how_to_go_on";
     step_result alone = first_step("{}", "{}", "[]", PLANNED("{" SWITCHED_OFF("alpha") "," GIVEN_UP "}"), 1);
-    expect_unserved(&alone, SWITCHED(REQUESTED), "the provider alpha is switched off, so nothing serves " REQUESTED SWITCH_ON("it"), label);
+    expect_unserved(&alone, "", "the provider alpha is switched off, so nothing serves " REQUESTED SWITCH_ON("it"), label);
     step_result two = first_step("{}", "{}", "[]", PLANNED("{" SWITCHED_OFF("alpha") "," SWITCHED_OFF("beta") "}"), 1);
-    expect_unserved(&two, SWITCHED(REQUESTED),
+    expect_unserved(&two, "",
                     "the providers alpha, beta are switched off, so nothing serves " REQUESTED SWITCH_ON("one of them"), label);
     step_result twins = first_step("{}", "{}", "[]", PLANNED("{" SWITCHED_OFF("alpha") "," SWITCHED_OFF("alpha") "}"), 1);
-    expect_unserved(&twins, SWITCHED(REQUESTED), "the provider alpha is switched off, so nothing serves " REQUESTED SWITCH_ON("it"), label);
+    expect_unserved(&twins, "", "the provider alpha is switched off, so nothing serves " REQUESTED SWITCH_ON("it"), label);
     step_result mapped = first_step("{}", "{" ALPHA_ALONE "}", "[\"beta\"]",
                                     PLANNED("{" SWITCHED_OFF("alpha") ",\"beta\":{\"serving\":true,\"reason\":\"it serves\"}}"), 1);
     expect_unserved(&mapped, "", "the provider alpha is switched off, so nothing serves " REQUESTED SWITCH_ON("it"), label);
@@ -588,12 +593,8 @@ static void without_a_settings_file_the_interface_alone_is_named(void) {
                     label);
     step_result none = first_step("{}", "{}", "[\"beta\"]", "{\"model\":\"" REQUESTED "\"}", 1);
     release_walk(expect_noticed_step(&none,
-                             "{\"kind\":\"reply\",\"reply\":{\"kind\":\"apiError\",\"status\":503,\"message\":\"no running provider "
-                             "offers a model for " REQUESTED "; sign in to a provider or map the model in the interface, which "
-                             INTERFACE_COMMAND " opens\"" NO_RETRY "}}",
-                             "[" SWITCHED(REQUESTED) "]",
-                             "[{\"kind\":\"model_switched\",\"model\":\"" REQUESTED "\",\"text\":\"No provider offers " REQUESTED
-                             ", and no default model is set to serve it.\"}]",
+                             "{\"kind\":\"reply\",\"reply\":{\"kind\":\"apiError\",\"status\":503,\"message\":\"" NOBODY_OFFERS(REQUESTED) "\"" NO_RETRY "}}",
+                             "[]", "[]",
                              0, label));
     settings_file = SETTINGS_FILE;
 }
@@ -601,7 +602,7 @@ static void without_a_settings_file_the_interface_alone_is_named(void) {
 static void a_session_that_cannot_be_told_keeps_every_prompt(void) {
     const char *label = "a_session_that_cannot_be_told_keeps_every_prompt";
     step_result answer = first_step("{}", "{}", "[]", PLANNED("\"the record cannot be read\""), 0);
-    expect_unserved(&answer, SWITCHED(REQUESTED), "it cannot be told which providers this session has, as the record cannot be read, so nothing serves "
+    expect_unserved(&answer, "", "it cannot be told which providers this session has, as the record cannot be read, so nothing serves "
                     REQUESTED START_AGAIN, label);
 }
 
@@ -614,7 +615,7 @@ static void a_model_nothing_serves_is_refused_as_its_provider_stands(void) {
     step_result unplanned = first_step("{}", "{" ALPHA_ALONE "}", "[]", PLANNED("{" GIVEN_UP "}"), 0);
     expect_unserved(&unplanned, "", "the provider alpha is not running, so nothing serves " REQUESTED MAP_AGAIN("it"), label);
     step_result awaited = first_step("{}", "{}", "[\"beta\"]", PLANNED("{" STARTING ",\"beta\":{\"serving\":true,\"reason\":\"it serves\"}}"), 1);
-    expect_unserved_yet(&awaited, SWITCHED(REQUESTED), "the provider far is not there yet, as the c layer is starting, so nothing serves "
+    expect_unserved_yet(&awaited, "", "the provider far is not there yet, as the c layer is starting, so nothing serves "
                         REQUESTED ": try again shortly", label);
 }
 
@@ -624,11 +625,11 @@ static void what_the_session_saw_of_a_provider_counts_before_its_layer(void) {
     const char *label = "what_the_session_saw_of_a_provider_counts_before_its_layer";
     step_result left = first_step("{}", "{" GAMMA_LEFT(REQUESTED) "}", "[]",
                                   PLANNED("{\"gamma\":{\"serving\":true,\"reason\":\"it serves\"}}"), 1);
-    expect_unserved(&left, SWITCHED(REQUESTED),
+    expect_unserved(&left, "",
                     "the provider gamma is not running, so nothing serves " REQUESTED START_AGAIN, label);
     step_result asking = first_step("{}", "{" UNANSWERED "}", "[]",
                                     PLANNED("{" GIVEN_UP ",\"gamma\":{\"serving\":true,\"reason\":\"it serves\"}}"), 1);
-    expect_unserved_yet(&asking, SWITCHED(REQUESTED),
+    expect_unserved_yet(&asking, "",
                         "a provider has not answered yet which models it serves, so nothing serves " REQUESTED
                         ": try again shortly",
                         label);
@@ -644,14 +645,14 @@ static void a_mapped_model_whose_provider_is_gone_is_refused_naming_it(void) {
     expect_unserved(&by_id, "",
                     "the provider alpha is not running, so nothing serves alpha-large" MAP_AGAIN("it"), label);
     step_result by_default = first_step("{}", DEFAULT_ENTRY, "[]", "{\"model\":\"unknown\"}", 0);
-    expect_unserved(&by_default, SWITCHED("unknown"),
+    expect_unserved(&by_default, "",
                     "the provider alpha is not running, so nothing serves unknown" MAP_AGAIN("it"), label);
 }
 
 static void a_model_of_no_slot_is_refused_while_another_is_mapped(void) {
     const char *label = "a_model_of_no_slot_is_refused_while_another_is_mapped";
     step_result other = first_step("{}", "{" ALPHA_ALONE "}", "[]", "{\"model\":\"acme-small-1\"}", 0);
-    expect_unserved(&other, SWITCHED("acme-small-1"),
+    expect_unserved(&other, "",
                     "the provider alpha is not running, so nothing serves acme-small-1" MAP_AGAIN("it"), label);
     step_result unnamed = first_step("{}", "{" ALPHA_ALONE "}", "[]", "{}", 0);
     expect_unserved(&unnamed, "",
@@ -663,13 +664,13 @@ static void a_provider_that_left_keeps_every_model_from_the_upstream(void) {
     static const char NOT_RUNNING[] =
         "the provider gamma is not running, so nothing serves " REQUESTED START_AGAIN;
     step_result listed = requested_step("{" GAMMA_LEFT(REQUESTED) "}", "[]");
-    expect_unserved(&listed, SWITCHED(REQUESTED), NOT_RUNNING, label);
+    expect_unserved(&listed, "", NOT_RUNNING, label);
     step_result unlisted = requested_step("{" GAMMA_LEFT("other-1") "}", "[]");
-    expect_unserved(&unlisted, SWITCHED(REQUESTED), NOT_RUNNING, label);
+    expect_unserved(&unlisted, "", NOT_RUNNING, label);
     step_result of_none = requested_step("{" GAMMA_LEFT("") "}", "[]");
-    expect_unserved(&of_none, SWITCHED(REQUESTED), NOT_RUNNING, label);
+    expect_unserved(&of_none, "", NOT_RUNNING, label);
     step_result nameless = requested_step("{\"$routing.gone\":[]}", "[]");
-    expect_unserved(&nameless, SWITCHED(REQUESTED),
+    expect_unserved(&nameless, "",
                     "the provider this session had is not running, so nothing serves " REQUESTED START_AGAIN,
                     label);
 }
@@ -677,10 +678,10 @@ static void a_provider_that_left_keeps_every_model_from_the_upstream(void) {
 static void a_provider_that_left_is_named_beside_one_that_runs(void) {
     const char *label = "a_provider_that_left_is_named_beside_one_that_runs";
     step_result unrefreshed = requested_step("{" GAMMA_LEFT(REQUESTED) "}", BOTH_RUNNING);
-    release_walk(expect_step(&unrefreshed, "{\"kind\":\"refreshModels\"}", "[" SWITCHED(REQUESTED) "]", 0, label));
+    release_walk(expect_step(&unrefreshed, "{\"kind\":\"refreshModels\"}", "[]", 0, label));
     step_result refreshed =
         first_step("{}", "{" GAMMA_LEFT("other-1") "}", BOTH_RUNNING, "{\"model\":\"" REQUESTED "\"}", 1);
-    expect_unserved(&refreshed, SWITCHED(REQUESTED),
+    expect_unserved(&refreshed, "",
                     "the provider gamma is not running, so nothing serves " REQUESTED START_AGAIN,
                     label);
 }
@@ -689,9 +690,9 @@ static void a_provider_that_has_not_answered_is_waited_for_once_then_named_so(vo
     const char *label = "a_provider_that_has_not_answered_is_waited_for_once_then_named_so";
     const char *request = "{\"model\":\"" REQUESTED "\"}";
     step_result first = requested_step("{" UNANSWERED "}", "[]");
-    release_walk(expect_step(&first, "{\"kind\":\"refreshModels\"}", "[" SWITCHED(REQUESTED) "]", 0, label));
+    release_walk(expect_step(&first, "{\"kind\":\"refreshModels\"}", "[]", 0, label));
     step_result nameless = first_step("{}", "{" UNANSWERED "}", "[]", request, 1);
-    expect_unserved_yet(&nameless, SWITCHED(REQUESTED),
+    expect_unserved_yet(&nameless, "",
                     "a provider has not answered yet which models it serves, so nothing serves " REQUESTED
                     ": try again shortly",
                     label);
@@ -710,7 +711,7 @@ static void a_provider_silent_past_its_wait_is_the_users_to_end(void) {
     const char *label = "a_provider_silent_past_its_wait_is_the_users_to_end";
     const char *request = "{\"model\":\"" REQUESTED "\"}";
     step_result nameless = first_step("{}", "{" UNANSWERED_YET("silent") "}", "[]", request, 1);
-    expect_unserved(&nameless, SWITCHED(REQUESTED),
+    expect_unserved(&nameless, "",
                     "a provider has not answered which models it serves, so nothing serves " REQUESTED
                     ": see why in the log, then close every window and start again",
                     label);
@@ -886,7 +887,7 @@ static void another_prompt_is_refused_in_every_session_but_a_bare_one(void) {
     }
 }
 
-/** Routing's own fallback comes first: with a default that runs, a model whose provider left is switched to it. */
+/** Routing's own fallback comes first: with a default that runs, a name of the application's own whose provider left goes to it. */
 static void a_model_whose_provider_left_falls_to_a_default_that_runs(void) {
     step_result answer = requested_step(
         "{" GAMMA_LEFT(REQUESTED) ",\"default\":[{\"provider\":\"alpha\",\"model\":\"alpha-large\",\"name\":"
@@ -894,9 +895,7 @@ static void a_model_whose_provider_left_falls_to_a_default_that_runs(void) {
         BOTH_RUNNING);
     release_walk(expect_noticed_step(
         &answer, "{\"kind\":\"callProvider\",\"provider\":\"alpha\",\"model\":\"alpha-large\"}",
-        "[" SWITCHED(REQUESTED) "]",
-        "[{\"kind\":\"model_switched\",\"model\":\"" REQUESTED "\",\"text\":\"No provider offers " REQUESTED
-        ", so the default model alpha-large serves it in its place.\"}]",
+        "[]", "[]",
         1, "a_model_whose_provider_left_falls_to_a_default_that_runs"));
 }
 
@@ -1066,6 +1065,7 @@ static void a_model_that_went_is_asked_for_once_more(void) {
 }
 
 #define ONLY_ANOTHER "{\"alpha\":{\"models\":{\"my-large\":{}}},\"beta\":{\"models\":{\"beta-large\":{}}}}"
+#define TWO_LEFT "{\"alpha\":{\"models\":{\"alpha-large\":{}}},\"beta\":{\"models\":{\"beta-large\":{}}}}"
 #define NOT_OFFERED(models, end)                                                                                 \
     "{\"kind\":\"reply\",\"reply\":{\"kind\":\"apiError\",\"status\":503,\"message\":\"" models " chosen for " REQUESTED \
     ", but " end ": choose another model in the interface, which " INTERFACE_COMMAND " opens, then send the prompt again\"" NO_RETRY "}}"
@@ -1606,41 +1606,65 @@ static void a_chain_of_missing_providers_never_calls_one(void) {
                     "a_chain_of_missing_providers_never_calls_one");
 }
 
-static void an_empty_chain_asks_for_a_refresh_once_noticing_the_switch_only_after_it(void) {
-    const char *label = "an_empty_chain_asks_for_a_refresh_once_noticing_the_switch_only_after_it";
-    const char *switched = "[{\"level\":\"info\",\"message\":\"routing " REQUESTED ": model_switched\"}]";
-    const char *noticed = "[{\"kind\":\"model_switched\",\"model\":\"" REQUESTED "\",\"text\":\"No provider "
-                          "offers " REQUESTED ", and no default model is set to serve it.\"}]";
+static void an_empty_chain_asks_for_a_refresh_once(void) {
+    const char *label = "an_empty_chain_asks_for_a_refresh_once";
     step_result first = requested_step("{}", BOTH_RUNNING);
-    release_walk(expect_noticed_step(&first, "{\"kind\":\"refreshModels\"}", switched, "[]", 0, label));
+    release_walk(expect_step(&first, REFRESH, "[]", 0, label));
     step_result refreshed = first_step("{}", "{}", BOTH_RUNNING, "{\"model\":\"" REQUESTED "\"}", 1);
-    release_walk(expect_noticed_step(&refreshed,
-                                     "{\"kind\":\"reply\",\"reply\":{\"kind\":\"apiError\",\"status\":503,"
-                                     "\"message\":\"no running provider offers a model for " REQUESTED "; sign in to "
-                                     "a provider or map the model in the interface, which host-cli ui opens, or set "
-                                     "routing.modelMap in /home/settings.json\"" NO_RETRY "}}",
-                                     switched, noticed, 0, label));
+    release_walk(expect_step(&refreshed,
+                             "{\"kind\":\"reply\",\"reply\":{\"kind\":\"apiError\",\"status\":503,\"message\":\""
+                             NOBODY_OFFERS(REQUESTED) "\"" NO_RETRY "}}", "[]", 0, label));
 }
 
-static void a_refresh_finding_a_default_notices_the_switch_only_on_the_refreshed_step(void) {
-    const char *label = "a_refresh_finding_a_default_notices_the_switch_only_on_the_refreshed_step";
-    const char *switched = "[{\"level\":\"info\",\"message\":\"routing " REQUESTED ": model_switched\"}]";
+/** A model the user picked where the models are listed is a choice like one in the map. */
+static void a_picked_model_is_replaced_by_nothing_but_what_stands_behind_it(void) {
+    static const char OFFERED[] = "{\"alpha\":{\"models\":{\"alpha-large\":{},\"my-large\":{}}},\"beta\":{\"models\":{\"beta-large\":{}}}}";
+    static const char CHOSEN[] = "{\"large\":[" ALPHA_ENTRY("alpha-large") "," BETA_ENTRY "],\"default\":[" BETA_ENTRY "]}";
+    const char *picked = "{\"model\":\"my-large\"}";
+    step_result begun = step_among(CHOSEN, OFFERED, picked, 0);
+    forebay_walk *walk = expect_step(&begun, "{\"kind\":\"callProvider\",\"provider\":\"alpha\",\"model\":\"my-large\"}", "[]", 1, "a picked model");
+    step_result failed = reported_step(walk, BOTH_RUNNING, ALPHA_ANSWERED(503));
+    release_walk(expect_step(&failed, "{\"kind\":\"reply\",\"reply\":{\"kind\":\"providerFailure\",\"status\":503,\"headers\":{}}}", "[]", 0,
+                             "one that fails"));
+    step_result went = reported_step(walk, BOTH_RUNNING, ALPHA_ANSWERED(410));
+    forebay_walk *looking = expect_step(&went, REFRESH, "[]", 1, "one that went");
+    standing_catalog = TWO_LEFT;
+    step_result gone = reported_step(looking, BOTH_RUNNING, NULL);
+    release_walk(expect_step(&gone, "{\"kind\":\"reply\",\"reply\":{\"kind\":\"apiError\",\"status\":503,\"message\":\"my-large is chosen, but alpha "
+                             "does not offer it: choose another model in the interface, which " INTERFACE_COMMAND " opens, then send the prompt "
+                             "again\"" NO_RETRY "}}", NULL, 0, "one that went"));
+    release_walk(looking);
+    release_walk(walk);
+    for (int is_refreshed = 0; is_refreshed < 2; is_refreshed++) {
+        step_result absent = step_among(CHOSEN, TWO_LEFT, picked, is_refreshed);
+        release_walk(expect_step(&absent, is_refreshed ? "{\"kind\":\"reply\",\"reply\":{\"kind\":\"apiError\",\"status\":503,\"message\":\""
+                                                         NOBODY_OFFERS("my-large") "\"" NO_RETRY "}}" : REFRESH, "[]", 0, "one that is gone"));
+    }
+    step_result second = step_among(CHOSEN, OFFERED, "{\"model\":\"beta-large\"}", 0);
+    release_walk(expect_step(&second, CALL_BETA, "[]", 1, "one that stands behind another"));
+}
+
+/** The one the user took out of the map meanwhile is not theirs any more. */
+static void a_refusal_names_no_model_the_user_took_out(void) {
+    const char *label = "a_refusal_names_no_model_the_user_took_out";
+    step_result begun = step_among("{" ALPHA_ALONE "}", "{\"alpha\":{\"models\":{\"alpha-large\":{}}}}", "{\"model\":\"" REQUESTED "\"}", 0);
+    forebay_walk *walk = expect_step(&begun, CALL_ALPHA, "[]", 1, label);
+    step_result went = reported_step(walk, "[\"alpha\"]", ALPHA_ANSWERED(410));
+    forebay_walk *looking = expect_step(&went, REFRESH, "[]", 1, label);
+    standing_map = "{\"large\":[" ALPHA_ENTRY("alpha-newer") "]}";
+    standing_catalog = "{\"alpha\":{\"models\":{\"my-large\":{}}}}";
+    step_result gone = reported_step(looking, "[\"alpha\"]", NULL);
+    release_walk(expect_step(&gone, NOT_OFFERED("alpha-newer is", "alpha does not offer it"), NULL, 0, label));
+    release_walk(looking);
+    release_walk(walk);
+}
+
+static void a_refresh_finding_a_default_goes_to_it(void) {
+    const char *label = "a_refresh_finding_a_default_goes_to_it";
     step_result first = requested_step("{}", BOTH_RUNNING);
-    release_walk(expect_noticed_step(&first, "{\"kind\":\"refreshModels\"}", switched, "[]", 0, label));
+    release_walk(expect_step(&first, REFRESH, "[]", 0, label));
     step_result refreshed = first_step("{}", DEFAULT_ENTRY, BOTH_RUNNING, "{\"model\":\"" REQUESTED "\"}", 1);
-    release_walk(expect_noticed_step(
-        &refreshed, "{\"kind\":\"callProvider\",\"provider\":\"alpha\",\"model\":\"alpha-large\"}", switched,
-        "[{\"kind\":\"model_switched\",\"model\":\"" REQUESTED "\",\"text\":\"No provider offers " REQUESTED
-        ", so the default model alpha-large serves it in its place.\"}]",
-        1, label));
-}
-
-static void a_derived_primary_the_request_names_is_not_noticed_as_healed(void) {
-    step_result answer = first_step("{}", DERIVED_DEFAULT, BOTH_RUNNING, "{\"model\":\"alpha-small\"}", 0);
-    release_walk(expect_noticed_step(
-        &answer, "{\"kind\":\"callProvider\",\"provider\":\"alpha\",\"model\":\"alpha-small\"}",
-        "[{\"level\":\"info\",\"message\":\"routing alpha-small: healed\"}]", "[]", 1,
-        "a_derived_primary_the_request_names_is_not_noticed_as_healed"));
+    release_walk(expect_step(&refreshed, CALL_ALPHA, "[]", 1, label));
 }
 
 /** Has `map`'s first entry throw on a request for `model`, then its second serve, checking the served step. */
@@ -1684,23 +1708,15 @@ static void resolve_notices_are_info_lines(void) {
     step_result answer = requested_step(DERIVED_DEFAULT, BOTH_RUNNING);
     release_walk(expect_noticed_step(
         &answer, "{\"kind\":\"callProvider\",\"provider\":\"alpha\",\"model\":\"alpha-small\"}",
-        "[{\"level\":\"info\",\"message\":\"routing " REQUESTED ": model_switched\"},"
-        "{\"level\":\"info\",\"message\":\"routing " REQUESTED ": healed\"}]",
-        "[{\"kind\":\"model_switched\",\"model\":\"" REQUESTED "\",\"text\":\"No provider offers " REQUESTED
-        ", so the default model alpha-small serves it in its place.\"},"
-        "{\"kind\":\"healed\",\"model\":\"" REQUESTED "\",\"text\":\"Routing picked alpha-small to serve " REQUESTED
+        "[{\"level\":\"info\",\"message\":\"routing " REQUESTED ": healed\"}]",
+        "[{\"kind\":\"healed\",\"model\":\"" REQUESTED "\",\"text\":\"Routing picked alpha-small to serve " REQUESTED
         ", since the model map holds no choice for it.\"}]",
         1, "resolve_notices_are_info_lines"));
 }
 
-static void a_switch_onto_a_chosen_default_is_noticed_alone(void) {
+static void a_default_the_user_chose_is_no_news(void) {
     step_result answer = requested_step(DEFAULT_ENTRY, BOTH_RUNNING);
-    release_walk(expect_noticed_step(
-        &answer, "{\"kind\":\"callProvider\",\"provider\":\"alpha\",\"model\":\"alpha-large\"}",
-        "[{\"level\":\"info\",\"message\":\"routing " REQUESTED ": model_switched\"}]",
-        "[{\"kind\":\"model_switched\",\"model\":\"" REQUESTED "\",\"text\":\"No provider offers " REQUESTED
-        ", so the default model alpha-large serves it in its place.\"}]",
-        1, "a_switch_onto_a_chosen_default_is_noticed_alone"));
+    release_walk(expect_step(&answer, CALL_ALPHA, "[]", 1, "a_default_the_user_chose_is_no_news"));
 }
 
 static void a_healed_default_for_a_request_naming_no_model_names_the_request(void) {
@@ -1879,10 +1895,10 @@ static void a_release_clears_the_output_limit(void) {
     cJSON_Delete(catalog_json);
 }
 
-/** A first step switching REQUESTED onto DEFAULT_ENTRY, which raises a notice, into `answer` as its size reaches. */
+/** A first step sending REQUESTED to DERIVED_DEFAULT, which raises a notice, into `answer` as its size reaches. */
 static spisor_status switched_step_into(forebay_step_answer *answer, spisor_refusal *refusal) {
     cJSON *profile_json = parsed("{}");
-    cJSON *map_json = parsed(DEFAULT_ENTRY);
+    cJSON *map_json = parsed(DERIVED_DEFAULT);
     cJSON *providers_json = parsed(BOTH_RUNNING);
     cJSON *catalog_json = offered_as_mapped(NO_CATALOG, map_json, providers_json);
     forebay_step_argument argument = SPISOR_INIT(forebay_step_argument);
@@ -1943,8 +1959,8 @@ static void a_release_clears_the_notices(void) {
     forebay_step_answer answer = SPISOR_INIT(forebay_step_answer);
     spisor_refusal refusal = SPISOR_INIT(spisor_refusal);
     if (switched_step_into(&answer, &refusal) != SPISOR_OK || answer.notice_count != 1 ||
-        answer.notices[0].kind != FOREBAY_NOTICE_MODEL_SWITCHED || strcmp(answer.notices[0].model, REQUESTED) != 0) {
-        support_fail(label, "the switching step answered no model_switched notice for " REQUESTED);
+        answer.notices[0].kind != FOREBAY_NOTICE_HEALED || strcmp(answer.notices[0].model, REQUESTED) != 0) {
+        support_fail(label, "the step answered no healed notice for " REQUESTED);
     }
     release_walk(answer.walk);
     routing()->release_step_answer(NULL, &answer);
@@ -2025,13 +2041,14 @@ int main(void) {
     accounts_are_reported_only_when_they_were_asked_for();
     a_missing_provider_is_skipped_without_a_call();
     a_chain_of_missing_providers_never_calls_one();
-    an_empty_chain_asks_for_a_refresh_once_noticing_the_switch_only_after_it();
-    a_refresh_finding_a_default_notices_the_switch_only_on_the_refreshed_step();
-    a_derived_primary_the_request_names_is_not_noticed_as_healed();
+    an_empty_chain_asks_for_a_refresh_once();
+    a_picked_model_is_replaced_by_nothing_but_what_stands_behind_it();
+    a_refusal_names_no_model_the_user_took_out();
+    a_refresh_finding_a_default_goes_to_it();
     a_fallback_to_the_same_model_at_another_provider_names_both_providers();
     a_fallback_from_the_model_the_request_names_says_the_request();
     resolve_notices_are_info_lines();
-    a_switch_onto_a_chosen_default_is_noticed_alone();
+    a_default_the_user_chose_is_no_news();
     a_healed_default_for_a_request_naming_no_model_names_the_request();
     a_refused_resolve_is_refused();
     the_same_walk_serves_two_reports();

@@ -144,9 +144,10 @@ typedef struct forebay_model_map_answer {
 } forebay_model_map_answer;
 
 /**
- * The chain that serves `requested_model`: one that serves the exact id, else the filled slot whose name the id contains
- * whatever the case, the longest name first, else the model's own offer, else `default`. An id that `native_model_pattern`
- * matches and that names a slot nobody filled skips the offer: the application asks by it without the user having picked it.
+ * The chain that serves `requested_model`. An id that `native_model_pattern` matches or that is a slot's name is one the
+ * application asks by itself: the filled slot whose name it contains whatever the case serves it, the longest name first, else
+ * `default`. Any other was picked by the user: that model itself, with the targets behind it in the first slot of theirs that
+ * holds it, and an empty chain once nobody offers it and no slot holds it.
  * First shape ends at `requested_model`.
  */
 typedef struct forebay_resolve_argument {
@@ -161,12 +162,14 @@ typedef struct forebay_resolve_argument {
 
 /** What a resolve noticed. Append-only: a published value keeps its number. */
 typedef enum forebay_resolve_notice {
+    /** No longer raised: a model nobody offers is switched to no other. */
     FOREBAY_MODEL_SWITCHED = 1,
+    /** What the user chose for another name answers one they chose nothing for. */
     FOREBAY_HEALED = 2
 } forebay_resolve_notice;
 
 /**
- * The chain, best first, and the notices it raised, each FOREBAY_MODEL_SWITCHED or FOREBAY_HEALED. First shape ends
+ * The chain, best first, and the notices it raised, FOREBAY_HEALED alone. First shape ends
  * at `storage`.
  */
 typedef struct forebay_resolve_answer {
@@ -527,9 +530,9 @@ typedef struct forebay_notice {
  * `storage`. In an answer whose size reaches `output`, call provider also fills the model's output limit, present when
  * `has_output` is 1: its catalog entry's, else the profile's `default_output` when the first step's profile reaches it.
  * A request naming no maximum takes it, since a format such as Anthropic's requires one. In an answer whose size
- * reaches `notice_count`, `notices` are what this step has its user told, in the order raised: a switch to the default
- * model and a healed choice, the default standing in for a slot nobody set, raised by a first step acting on what it resolved and never by one answering refresh
- * models, a healed choice only when the model serving is not the one asked for; a fallback when an entry after the
+ * reaches `notice_count`, `notices` are what this step has its user told, in the order raised: that the default serves a name
+ * nobody set a model for, raised by a first step acting on what it resolved and never by one answering refresh models, and
+ * only when the model serving is not the one asked for; a fallback when an entry after the
  * first served; and a rate limit when the request is refused as rate limited. In an answer whose size reaches `closes_connection`,
  * `rest_until` is, when `has_rest_until` is 1, the time until which the application's own service is limited for the model asked
  * for, epoch milliseconds, which the host hands back in `own_service` with every later request for it. `is_login_refused` is 1
