@@ -6,7 +6,7 @@
  * forebay-library's `openai` service: the OpenAI chat completions wire format to and from the IR of forebay/ir.h, the
  * bodies and the SSE stream and nothing of HTTP, URLs or keys. It keeps no state but a stream's, held by the handle the
  * caller opens and releases. A size-prefixed struct is read only up to its `size`; an array element has no size, and
- * changes only with the declaration's version. Bytes the caller hands in are borrowed for the call; what an answer or a
+ * never changes. Bytes the caller hands in are borrowed for the call; what an answer or a
  * refusal points at is the library's until the release for its kind. An answer the caller never filled, zeroed, is a
  * release that does nothing.
  *

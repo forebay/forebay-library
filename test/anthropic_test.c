@@ -939,8 +939,20 @@ static void expect_error_malformed(const char *label, uint32_t reply_kind, const
     anthropic_definition()->release_refusal(NULL, &refusal);
 }
 
+static void a_reply_of_a_newer_kind_is_an_api_error(void) {
+    forebay_anthropic_error_argument error = SPISOR_INIT(forebay_anthropic_error_argument);
+    error.reply_kind = FOREBAY_REPLY_INVALID_REQUEST + 1;
+    error.message = "m";
+    forebay_anthropic_body_answer answer = SPISOR_INIT(forebay_anthropic_body_answer);
+    spisor_refusal refusal = SPISOR_INIT(spisor_refusal);
+    if (anthropic_definition()->error_envelope(NULL, &error, &answer, &refusal) != SPISOR_OK ||
+        strstr((const char *)answer.bytes, "\"api_error\"") == NULL) {
+        support_fail("a reply of a newer kind", "was not answered as an API error");
+    }
+    anthropic_definition()->release_body(NULL, &answer);
+}
+
 static void an_error_call_that_breaks_its_header_is_malformed(void) {
-    expect_error_malformed("no reply kind", 0, "m");
     expect_error_malformed("no reply kind", 0, "m");
     expect_error_malformed("a NULL message", FOREBAY_REPLY_API_ERROR, NULL);
     forebay_anthropic_error_argument error = SPISOR_INIT(forebay_anthropic_error_argument);
@@ -1359,6 +1371,7 @@ int main(void) {
     run_shape_cases();
     the_shapes_have_the_bytes_the_proxy_writes();
     an_error_call_that_breaks_its_header_is_malformed();
+    a_reply_of_a_newer_kind_is_an_api_error();
     a_listing_that_breaks_its_header_is_malformed();
     a_lookup_answers_found_or_not_found_with_the_proxys_bodies();
     a_lookup_that_breaks_its_header_is_malformed();

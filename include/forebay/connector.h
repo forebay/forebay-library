@@ -31,7 +31,10 @@ extern "C" {
 typedef struct forebay_connector_stream forebay_connector_stream;
 
 /**
- * A request to serve and the client's headers to forward. `account` is the provider's account to serve it on and no
+ * A request to serve and, of the client's headers, those the connector's `models` answer asks for, as the client sent them. A
+ * consumer hands on no other, since a header may tell who the user is or which conversation this is. A header that carries a login
+ * (`authorization`, `proxy-authorization`, `cookie`, and `x-api-key`, `x-goog-api-key` or any other a wire format names for a
+ * key) and one that belongs to the connection, such as `host`, is never handed on, asked for or not. `account` is the provider's account to serve it on and no
  * other, one `accounts` listed; NULL leaves the pick to the connector. First shape ends at `account`.
  */
 typedef struct forebay_connector_handle_argument {
@@ -111,8 +114,8 @@ typedef struct forebay_connector_next_answer {
  * What the connector offers: `provider`, the name its models go by in the model map, that of the provider or, for a connector
  * that reaches several, its own; its models in catalog order, its ranking of their ids,
  * best first, when `has_ranking` is 1, and the id it names its default, NULL for none. `asked_headers` are the names, in
- * lower case, of the client's headers a request to it depends on. A consumer hands `handle` such a header as the client sent it,
- * and may keep back any other that tells who the user is or which conversation this is. First shape ends at `storage`.
+ * lower case, of the client's headers a request to it depends on, as of this answer: one the connector comes to need later is
+ * handed on once the consumer asked again. First shape ends at `storage`.
  */
 typedef struct forebay_connector_models_answer {
     uint32_t size;

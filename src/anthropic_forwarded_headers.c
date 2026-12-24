@@ -7,6 +7,9 @@
 
 static const char *const NOT_FORWARDED[] = {"authorization",
                                             "x-api-key",
+                                            "api-key",
+                                            "x-goog-api-key",
+                                            "cookie",
                                             "host",
                                             "content-length",
                                             "accept-encoding",

@@ -47,7 +47,7 @@ and answers, and every refusal; this file says what they decide. No JSON crosses
 `forebay.connector`, whose description is `forebay_connector_definition_description`, generated from
 `include/forebay/connector.h`. A connector, the plugin that reaches a provider, implements it: `models` answers the
 provider's catalog entry (its models with their limits and what a request to each may hold, its ranking and its default model, and the client's headers it
-depends on), `handle` serves an IR request as a whole response, an upstream
+depends on, the only ones a proxy hands it), `handle` serves an IR request as a whole response, an upstream
 failure, a stream or the message of a call that got no upstream response (which a proxy reports to `step` as thrown), and
 `next` reads that stream event by event to its end or to the message of its failure. `cancel`, from any thread, ends the
 call a `handle` argument's `token` named: its upstream request and the stream it answered, so a waiting `next` soon
@@ -70,7 +70,7 @@ caller's empty answer, or the consumer's empty handle for an operation opening o
 caller's `spisor_refusal`, and answers a `spisor_status`, both from `spisor/library`'s
 `spisor/status.h`. A size-prefixed struct is read only up to its `size` and only grows at its end; an array
 element has no size and never changes, so more about one arrives as a further array beside it. Text handed in is NUL-terminated UTF-8 borrowed for the call, and what an
-answer points at is the provider's until the release for its kind. Data whose shape belongs to someone else (a
+answer points at is the library's until the release for its kind. Data whose shape belongs to someone else (a
 user's settings record, an account, a quota reading) crosses as a `spisor_value`. The operations read nothing of
 the process they run in: time, randomness and every path arrive as arguments. Names are the operations' own,
 in snake case.
