@@ -496,13 +496,19 @@ static cJSON *entry_failed(step_walk *walk, const cJSON *providers, const cJSON 
     return routing_answer_of(walk, routing_provider_failure_step(report), 0);
 }
 
-/** Calls the account the walk moved to, logging what the one before answered. */
-static cJSON *call_next_account(step_walk *walk, const char *failed_one, int status) {
+/**
+ * Calls the account the walk moved to, logging what `failed`, the report of the one before, says.
+ *
+ * @implNote A key is told as refused only where the provider names its account, since one that was removed is refused unnamed.
+ */
+static cJSON *call_next_account(step_walk *walk, const char *failed_one, const cJSON *failed) {
+    int status = (int)cJSON_GetObjectItemCaseSensitive(failed, "status")->valuedouble;
+    int is_told = is_key_refused(status) && routing_reported_account(failed) != NULL;
     walk->failed = NULL;
     return routing_walk_log(walk, "warn", "%s's account %s answered %d for %s, so its account %s is asked",
                             routing_walk_provider(walk, walk->index), failed_one, status,
                             routing_walk_model(walk, walk->index), routing_walk_account(walk)) &&
-                   (!is_key_refused(status) || announce_refused_key(walk, failed_one))
+                   (!is_told || announce_refused_key(walk, failed_one))
                ? routing_answer_of(walk, routing_call_provider_step(walk), 1)
                : NULL;
 }
@@ -546,9 +552,20 @@ static spisor_status read_waited(step_walk *walk, const cJSON *providers, const 
                           reply);
 }
 
+/**
+ * The account the failure happened on, NULL for one nobody can tell.
+ *
+ * @implNote A provider that refuses an account from its own notes, or no longer has it, may not name it, though the walk asked
+ * for it by name after a wait.
+ */
+static const char *account_at_fault(const step_walk *walk, const cJSON *report) {
+    const char *reported = walk->accounts == NULL ? routing_reported_account(report) : NULL;
+    return reported == NULL ? routing_failed_account(walk) : reported;
+}
+
 static cJSON *provider_failed(step_walk *walk, const cJSON *providers, const cJSON *report, const cJSON *outcome) {
     int status = (int)cJSON_GetObjectItemCaseSensitive(report, "status")->valuedouble;
-    const char *asked = walk->accounts == NULL ? routing_reported_account(report) : routing_walk_account(walk);
+    const char *asked = account_at_fault(walk, report);
     double wait = short_wait(walk, report, outcome);
     if (wait > 0) {
         return wait_out(walk, asked, wait);
@@ -564,14 +581,13 @@ static cJSON *provider_failed(step_walk *walk, const cJSON *providers, const cJS
         walk->failed = report;
         return routing_answer_of(walk, routing_list_accounts_step(walk), 1);
     }
-    return routing_walk_next_account(walk) ? call_next_account(walk, asked, status) : entry_failed(walk, providers, report);
+    return routing_walk_next_account(walk) ? call_next_account(walk, asked, report) : entry_failed(walk, providers, report);
 }
 
 static spisor_status read_accounts(step_walk *walk, const cJSON *providers, const cJSON *report, service_reply *reply) {
     const cJSON *failed = walk->failed;
-    int status = (int)cJSON_GetObjectItemCaseSensitive(failed, "status")->valuedouble;
     routing_walk_take_accounts(walk, cJSON_GetObjectItemCaseSensitive(report, "accounts"));
-    return service_answer(!walk->is_taken_out && routing_walk_next_account(walk) ? call_next_account(walk, walk->picked_account, status)
+    return service_answer(!walk->is_taken_out && routing_walk_next_account(walk) ? call_next_account(walk, walk->picked_account, failed)
                                                           : entry_failed(walk, providers, failed),
                           reply);
 }
