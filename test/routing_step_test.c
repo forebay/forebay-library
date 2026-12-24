@@ -1405,7 +1405,7 @@ static void a_moments_failure_is_not_told_as_the_limit_of_another_account(void) 
     walk = followed(walk, ALPHA_ALONE_RUNS, ACCOUNTS(FREE("b")), ALPHA_ON("b"), NULL, 1, "a reset connection");
     release_walk(followed(walk, ALPHA_ALONE_RUNS, "{\"kind\":\"thrown\",\"message\":\"reset\",\"account\":\"b\"}",
                           "{\"kind\":\"reply\",\"reply\":{\"kind\":\"proxyError\",\"status\":502,\"message\":\"no chain entry could serve "
-                          "the request: no running plugin provides beta, which routing chose to serve beta-large\"}}", NULL, 0, "a reset connection"));
+                          "the request: reset; no running plugin provides beta, which routing chose to serve beta-large\"}}", NULL, 0, "a reset connection"));
 }
 
 #define WAIT_FOR(milliseconds) "{\"kind\":\"wait\",\"wait\":" milliseconds "}"
