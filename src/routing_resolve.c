@@ -128,8 +128,20 @@ static const cJSON *chain_for_exact_id(const cJSON *map, const char *requested, 
 }
 
 /**
+ * Whether a model of the id that a provider offers is served as itself, `slot` being the slot the id leads to.
+ *
+ * @implNote The application asks by its own names without the user having picked one, so such a name that leads to a slot nobody
+ * filled goes on to the default. Any other id was picked where the models are listed, whatever slot's name it holds.
+ */
+static int is_served_as_itself(const cJSON *map, const char *slot, const char *requested, const routing_pattern *native) {
+    int is_filled = cJSON_GetArraySize(cJSON_GetObjectItemCaseSensitive(map, slot)) > 0;
+    return requested[0] != '\0' &&
+           (strcmp(slot, ROUTING_DEFAULT_SLOT) == 0 || (!is_filled && !matches_native(native, requested)));
+}
+
+/**
  * The four steps in order: a chain already serving the exact model id; the closest slot whose name
- * the id contains; a model a provider offers, served as itself; the default chain.
+ * the id contains, when it is filled; a model a provider offers, served as itself; the default chain.
  *
  * @implNote Reaching the default slot for a model nobody offers is announced as a switch unless
  * the profile says the id is the application's own.
@@ -142,17 +154,13 @@ static int resolve_chain(const cJSON *map, const cJSON *catalog, const char *req
     resolved->healed = 0;
     if (resolved->chain == NULL) {
         const char *slot = slot_for_model(map, requested);
-        if (strcmp(slot, ROUTING_DEFAULT_SLOT) == 0 && requested[0] != '\0') {
-            const cJSON *offered = catalog_entry_for(catalog, requested);
-            if (offered != NULL) {
-                resolved->owned_chain = single_chain(offered);
-                resolved->chain = resolved->owned_chain;
-                return resolved->owned_chain != NULL;
-            }
-            if (!matches_native(native, requested)) {
-                resolved->switched = 1;
-            }
+        const cJSON *offered = is_served_as_itself(map, slot, requested, native) ? catalog_entry_for(catalog, requested) : NULL;
+        if (offered != NULL) {
+            resolved->owned_chain = single_chain(offered);
+            resolved->chain = resolved->owned_chain;
+            return resolved->owned_chain != NULL;
         }
+        resolved->switched = strcmp(slot, ROUTING_DEFAULT_SLOT) == 0 && requested[0] != '\0' && !matches_native(native, requested);
         resolved->chain = slot_chain_or_default(map, slot);
     }
     resolved->healed = primary_is_derived(resolved->chain);

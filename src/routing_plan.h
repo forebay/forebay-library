@@ -24,6 +24,9 @@ int routing_plan_awaits(const cJSON *plan, int saw_any);
 /** What a changed model map needs, which a session reads again at every request. */
 #define ROUTING_SEND_AGAIN "send the prompt again"
 
+/** Whether the user switched off one of the providers named, an array of texts. */
+int routing_plan_switched_off(const cJSON *plan, const cJSON *names);
+
 /** Whether one of the providers named, an array of texts, is in the plan. */
 int routing_plan_holds(const cJSON *plan, const cJSON *names);
 

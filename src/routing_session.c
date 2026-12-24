@@ -193,6 +193,18 @@ static int name_unlisted(const step_walk *walk, const cJSON *providers, cJSON *m
     return 1;
 }
 
+cJSON *routing_unlisted_providers(const step_walk *walk, const cJSON *providers) {
+    cJSON *models = cJSON_CreateArray();
+    cJSON *names = cJSON_CreateArray();
+    int is_whole = models != NULL && names != NULL && name_unlisted(walk, providers, models, names);
+    cJSON_Delete(models);
+    if (!is_whole) {
+        cJSON_Delete(names);
+        return NULL;
+    }
+    return names;
+}
+
 static char *not_offered_message(const step_walk *walk, const cJSON *models, const cJSON *names) {
     int is_one = cJSON_GetArraySize(models) == 1;
     char *gone = joined(models);

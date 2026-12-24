@@ -163,6 +163,16 @@ static int blame_the_unknown(const cJSON *plan, routing_plan_verdict *verdict) {
     return verdict->wrong != NULL;
 }
 
+int routing_plan_switched_off(const cJSON *plan, const cJSON *names) {
+    const cJSON *provider = NULL;
+    cJSON_ArrayForEach(provider, planned_of(plan)) {
+        if (is_switched_off(provider, 0) && routing_is_listed(names, text_of(provider, "id"))) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
 int routing_plan_holds(const cJSON *plan, const cJSON *names) {
     return holds_any(plan, names);
 }

@@ -44,6 +44,9 @@ int routing_session_maps_own_login(const routing_session *session);
  */
 int routing_session_is_settled(const routing_session *session, const step_walk *walk);
 
+/** The names of the running providers that do not offer the chain's target of theirs, each once; NULL when memory runs out. */
+cJSON *routing_unlisted_providers(const step_walk *walk, const cJSON *providers);
+
 /** The reply to a model whose chosen targets are gone though their providers run, naming them and what the user can do. */
 cJSON *routing_not_offered_step(const step_walk *walk, const cJSON *providers);
 

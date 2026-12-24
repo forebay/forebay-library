@@ -1084,6 +1084,9 @@ static void a_chosen_model_that_is_gone_is_an_error_that_names_it(void) {
         step_result gone = step_among("{" ALPHA_ALONE "}", ONLY_ANOTHER, REQUESTS[index], 1);
         release_walk(expect_step(&gone, ALPHA_IS_GONE, NULL, 0, "a model that is gone"));
     }
+    step_result off = step_among("{" ALPHA_ALONE "}", ONLY_ANOTHER, PLANNED("{" SWITCHED_OFF("alpha") "}"), 1);
+    release_walk(expect_step(&off, "{\"kind\":\"reply\",\"reply\":{\"kind\":\"apiError\",\"status\":503,\"message\":\"the provider alpha is "
+                             "switched off, so nothing serves " REQUESTED SWITCH_ON("it") "\"" NO_RETRY "}}", NULL, 0, "one of two plugins of a name switched off"));
     const char *two = "{\"large\":[" ALPHA_ENTRY("alpha-large") "," ALPHA_ENTRY("alpha-small") "]}";
     step_result both = step_among(two, ONLY_ANOTHER, REQUESTS[0], 1);
     release_walk(expect_step(&both, NOT_OFFERED("alpha-large, alpha-small are", "alpha does not offer them"), NULL, 0, "two that are gone"));
