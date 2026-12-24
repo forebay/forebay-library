@@ -1538,6 +1538,25 @@ static void a_limit_of_a_moment_is_waited_out_once_on_the_same_account(void) {
                           "{\"kind\":\"listAccounts\",\"provider\":\"alpha\",\"model\":\"alpha-newer\"}", "[]", 1, "one wait over a refresh"));
 }
 
+/**
+ * A provider refuses an account from its own notes without naming it, once another request met the limit, or when the account
+ * was removed: the walk knows which it asked for.
+ */
+static void an_account_that_was_waited_for_is_known_without_being_named(void) {
+    static const char *const UNNAMED[] = {"{\"kind\":\"failure\",\"now\":1000,\"status\":429,\"headers\":{\"retry-after\":\"20\"}}", ALPHA_ANSWERED(401)};
+    static const char *const MOVES[] = {MOVED("a", "429", "b"), MOVED("a", "401", "b")};
+    for (size_t index = 0; index < 2; index++) {
+        const char *label = UNNAMED[index];
+        forebay_walk *walk = followed(walk_calling_alpha(label), BOTH_RUNNING, LIMITED_ON("a", "5"), WAIT_FOR("5000"), NULL, 1, label);
+        walk = followed(walk, BOTH_RUNNING, WAITED, ALPHA_ON("a"), "[]", 1, label);
+        walk = followed(walk, BOTH_RUNNING, UNNAMED[index], LIST_ALPHA, "[]", 1, label);
+        step_result next = reported_step(walk, BOTH_RUNNING, ACCOUNTS(FREE("b")));
+        release_walk(expect_noticed_step(&next, ALPHA_ON("b"), MOVES[index], "[]", 1, label));
+        release_walk(walk);
+    }
+    release_walk(followed(walk_calling_alpha("an account never named"), BOTH_RUNNING, ALPHA_ANSWERED(401), BETA_CALLED, NULL, 1, "an account never named"));
+}
+
 /** What the user takes out of the map while it is asked gets nothing any more, on none of its accounts. */
 static void a_target_taken_out_is_asked_on_no_other_account(void) {
     const char *label = "a_target_taken_out_is_asked_on_no_other_account";
@@ -2058,6 +2077,7 @@ int main(void) {
     a_refused_key_is_told_naming_its_account();
     a_moments_failure_is_not_told_as_the_limit_of_another_account();
     a_limit_of_a_moment_is_waited_out_once_on_the_same_account();
+    an_account_that_was_waited_for_is_known_without_being_named();
     a_target_taken_out_is_asked_on_no_other_account();
     a_failure_of_the_last_account_is_the_clients();
     a_request_at_fault_is_the_clients_behind_a_limit_too();
