@@ -1,0 +1,32 @@
+{
+  "direction": "decodeStream",
+  "input": [
+    "event: response.created\ndata: {\"type\":\"response.created\",\"response\":{\"id\":\"resp_1\",\"object\":\"response\",\"model\":\"m\",\"status\":\"in_progress\",\"output\":[]},\"sequence_number\":0}\n\n",
+    "event: response.output_item.added\ndata: {\"type\":\"response.output_item.added\",\"output_index\":0,\"item\":{\"id\":\"fc_c\",\"call_id\":\"c\",\"type\":\"function_call\",\"name\":\"read\",\"arguments\":\"\",\"status\":\"completed\"},\"sequence_number\":1}\n\n"
+  ],
+  "output": [
+    {
+      "event": "message_start",
+      "id": "resp_1",
+      "model": "m",
+      "role": "assistant"
+    },
+    {
+      "event": "content_block_start",
+      "index": 0,
+      "blockKind": "tool_use",
+      "toolUseId": "c",
+      "toolName": "read"
+    },
+    {
+      "event": "tool_input_delta",
+      "index": 0,
+      "partialJson": "{"
+    },
+    {
+      "event": "error",
+      "errorType": "invalid_stream",
+      "message": "the stream ended before its finish reason"
+    }
+  ]
+}

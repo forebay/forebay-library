@@ -65,6 +65,9 @@ cJSON *openai_encode_usage(wire_writer *writer, const forebay_ir_usage *usage);
 /** The IR stop reason of a wire finish reason, static text. */
 const char *openai_stop_reason_to_ir(const char *finish_reason);
 
+/** Whether an answer that finished for that reason may end in the middle of what the model wrote. */
+int openai_is_cut_for(const char *finish_reason);
+
 /** The wire finish reason of an IR stop reason, static text. */
 const char *openai_stop_reason_to_wire(const char *stop_reason);
 

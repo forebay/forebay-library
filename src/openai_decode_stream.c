@@ -85,6 +85,32 @@ static void add_fragment(openai_decode_feed *feed, uint32_t block_kind, uint32_t
     }
 }
 
+static void add_arguments(openai_decode_feed *feed, uint64_t block_index, const char *arguments) {
+    forebay_ir_event *delta = event_feed_add(&feed->base, FOREBAY_IR_EVENT_TOOL_INPUT_DELTA);
+    if (delta != NULL) {
+        delta->index = block_index;
+        delta->partial_json = wire_copy_text(&feed->base.reader, arguments);
+    }
+}
+
+static int is_last_call(const openai_decode_feed *feed, uint64_t block_index) {
+    const index_map *calls = &feed->state.tool_blocks;
+    return calls->count > 0 && calls->entries[calls->count - 1].index == block_index;
+}
+
+/**
+ * Ends the arguments of the last call of an answer that was cut off, when it has none, as no JSON.
+ *
+ * @implNote It may have been cut before its first, and would else be read as a call that takes none.
+ */
+static void end_cut_call(openai_decode_feed *feed) {
+    const index_map *calls = &feed->state.tool_blocks;
+    if (!feed->state.finished && feed->state.last_call_is_empty && calls->count > 0) {
+        feed->state.last_call_is_empty = 0;
+        add_arguments(feed, calls->entries[calls->count - 1].index, EVENT_FEED_CUT_ARGUMENTS);
+    }
+}
+
 /** The block of a tool call's `index`, 0 when absent, opened with the call's id and name on its first fragment. */
 static void add_tool_call(openai_decode_feed *feed, const cJSON *call) {
     uint64_t call_index = 0;
@@ -94,6 +120,7 @@ static void add_tool_call(openai_decode_feed *feed, const cJSON *call) {
     if (!index_map_find(&feed->state.tool_blocks, call_index, &block_index)) {
         forebay_ir_event *start = open_block(feed, FOREBAY_IR_BLOCK_TOOL_USE, &block_index);
         remember(feed, &feed->state.tool_blocks, &feed->held->tool_blocks, call_index, block_index);
+        feed->state.last_call_is_empty = 1;
         if (start != NULL) {
             start->tool_use_id = wire_copy_text(&feed->base.reader, wire_string(wire_member(call, "id")));
             start->tool_name = wire_copy_text(&feed->base.reader, wire_string(wire_member(function, "name")));
@@ -101,11 +128,10 @@ static void add_tool_call(openai_decode_feed *feed, const cJSON *call) {
     }
     const char *arguments = wire_string(wire_member(function, "arguments"));
     if (arguments != NULL) {
-        forebay_ir_event *delta = event_feed_add(&feed->base, FOREBAY_IR_EVENT_TOOL_INPUT_DELTA);
-        if (delta != NULL) {
-            delta->index = block_index;
-            delta->partial_json = wire_copy_text(&feed->base.reader, arguments);
-        }
+        add_arguments(feed, block_index, arguments);
+    }
+    if (arguments != NULL && arguments[0] != '\0' && is_last_call(feed, block_index)) {
+        feed->state.last_call_is_empty = 0;
     }
 }
 
@@ -189,6 +215,7 @@ static int has_other_choice(const cJSON *choices) {
 static void decode_frame(openai_decode_feed *feed, const cJSON *frame) {
     const cJSON *error = wire_map(wire_member(frame, "error"));
     if (error != NULL) {
+        end_cut_call(feed);
         add_error(feed, error);
         return;
     }
@@ -208,6 +235,9 @@ static void decode_frame(openai_decode_feed *feed, const cJSON *frame) {
     }
     const char *finish_reason = wire_string(wire_member(choice, "finish_reason"));
     if (finish_reason != NULL) {
+        if (openai_is_cut_for(finish_reason)) {
+            end_cut_call(feed);
+        }
         close_open_blocks(feed);
         feed->state.finished = 1;
         feed->state.pending_stop_reason = openai_stop_reason_to_ir(finish_reason);
@@ -284,6 +314,7 @@ void openai_decode_end(openai_decode_feed *feed) {
     if (feed->state.finished) {
         finish_message(feed);
     } else {
+        end_cut_call(feed);
         event_feed_add_error(&feed->base, EVENT_FEED_INVALID_STREAM, EVENT_FEED_ENDED_BEFORE_FINISH);
     }
 }

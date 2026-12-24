@@ -69,7 +69,7 @@ typedef struct gemini_open_tool {
 /**
  * What a stream being written remembers between events: the message start's `id` and `model`, which each chunk
  * carries, its usage counts, which the final usage carries where the message delta has none, and every open tool use,
- * so calls whose blocks are open at once each arrive whole.
+ * so calls whose blocks are open at once each arrive whole, and whether one was left out since its arguments are no JSON.
  */
 typedef struct gemini_encode_state {
     char *id;
@@ -77,6 +77,7 @@ typedef struct gemini_encode_state {
     forebay_ir_usage start_usage;
     gemini_open_tool *tools;
     size_t tool_count;
+    uint32_t has_unreadable_call;
 } gemini_encode_state;
 
 struct forebay_gemini_stream_encoder {

@@ -243,7 +243,8 @@ typedef struct forebay_gemini_definition {
      * finish reason and the usage, each count it lacks taken from the message start's usage; and an error's frame is
      * `{"error":...}` of its `message`, `status` and extensions. A message start and stop, a text or thinking block
      * start and stop write nothing. MALFORMED when `encoder` is NULL, for an event the header does not name, and for a
-     * tool's joined input that is not JSON.
+     * tool's joined input that is not JSON, at the message delta of an answer that ended well; in one that was cut off
+     * such a call is left out.
      */
     spisor_status (*stream_encode)(void *context, const forebay_gemini_stream_encode_argument *argument,
                                    forebay_gemini_body_answer *answer, spisor_refusal *refusal);

@@ -23,11 +23,6 @@ static void put_leftovers(wire_reader *reader, wire_extension_list *extensions, 
     }
 }
 
-/** Whether an answer that finished for `reason` may end in the middle of what the model wrote. */
-static int is_cut_for(const char *reason) {
-    return reason != NULL && (strcmp(reason, "length") == 0 || strcmp(reason, "content_filter") == 0);
-}
-
 static void decode_message(body_reading *reading, const cJSON *message, int is_cut, forebay_ir_response *response,
                            wire_extension_list *extensions) {
     wire_reader *reader = &reading->reader;
@@ -53,7 +48,7 @@ static void decode_choice(body_reading *reading, const cJSON *choice, forebay_ir
                              finish_text == NULL ? NULL : finish_reason);
     const cJSON *message = wire_map(wire_member(choice, "message"));
     if (message != NULL) {
-        decode_message(reading, message, is_cut_for(finish_text), response, extensions);
+        decode_message(reading, message, openai_is_cut_for(finish_text), response, extensions);
     }
     put_leftovers(reader, extensions, OPENAI_EXTENSION_CHOICE_EXTRA_RAW, choice, WIRE_KEYS_OF(CHOICE_CONSUMED));
 }

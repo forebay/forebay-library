@@ -18,7 +18,7 @@
  * What a stream being read remembers between frames: whether the message started, a finish reason came, its delta was
  * written and the stream ended, the stop reason the message delta will carry and the JSON text of the usage it will,
  * read again in the feed that writes it, the next block index, the open text and thinking blocks, the block of each
- * tool call index, and the open blocks in the order they opened.
+ * tool call index and whether the last of them has no arguments yet, and the open blocks in the order they opened.
  *
  * @implNote The usage is kept as text, not as IR, because an IR usage's extensions live in the storage of the feed that
  * read it, which its answer's release frees before a later feed writes the message delta.
@@ -36,6 +36,7 @@ typedef struct openai_decode_state {
     uint32_t has_thinking_block;
     uint64_t thinking_block_index;
     index_map tool_blocks;
+    uint32_t last_call_is_empty;
     index_map open_blocks;
 } openai_decode_state;
 
