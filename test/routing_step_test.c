@@ -1078,6 +1078,10 @@ static void a_target_the_host_does_not_ask_is_passed_over(void) {
     release_walk(expect_step(&off, "{\"kind\":\"reply\",\"reply\":{\"kind\":\"proxyError\",\"status\":502,\"message\":\"no chain entry could "
                              "serve the request: alpha answered 503; the provider beta was switched off\"}}", NULL, 0, "a failure before it comes first"));
     release_walk(second);
+    step_result absent = reported_step(walk, "[\"alpha\"]", "{\"kind\":\"thrown\",\"message\":\"it could not be reached\"}");
+    release_walk(expect_step(&absent, "{\"kind\":\"reply\",\"reply\":{\"kind\":\"proxyError\",\"status\":502,\"message\":\"no chain entry could "
+                             "serve the request: it could not be reached; no running plugin provides beta, which routing chose to serve beta-large\"}}",
+                             NULL, 0, "a failure before one that does not run comes first"));
     release_walk(walk);
 }
 
