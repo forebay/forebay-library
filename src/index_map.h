@@ -4,6 +4,9 @@
 #include <stddef.h>
 #include <stdint.h>
 
+/** The most entries a stream may fill a table with, far past what one answer holds: each is searched for every new one. */
+#define INDEX_MAP_MOST_OF_A_STREAM 4096u
+
 /** One key and the index it maps to. */
 typedef struct index_entry {
     uint64_t key;

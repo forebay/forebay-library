@@ -222,7 +222,7 @@ typedef struct forebay_openai_definition {
      * holding an `error` object is an error event of its `type` and `message`, its other members kept in `extensions`.
      * `[DONE]` closes what is open, writes the message delta once and the message stop, or is an `invalid_stream` error
      * when no message started; nothing after it yields anything. MALFORMED when `decoder` is NULL, and, the
-     * decoder left as it was, for a usage refused as a body's is.
+     * decoder left as it was, for a usage refused as a body's is and for the 4097th piece of content of one answer.
      */
     spisor_status (*stream_decode)(void *context, const forebay_openai_stream_decode_argument *argument,
                                    forebay_openai_events_answer *answer, spisor_refusal *refusal);

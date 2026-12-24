@@ -16,13 +16,21 @@ int index_map_find(const index_map *map, uint64_t key, uint64_t *index) {
     return 0;
 }
 
+/** The capacity one more entry needs: what there is while it has room, else twice that. */
+static size_t capacity_for_one_more(const index_map *map) {
+    if (map->count < map->capacity) {
+        return map->capacity;
+    }
+    return map->capacity < FIRST_CAPACITY ? FIRST_CAPACITY : map->capacity * 2;
+}
+
 /** Room for one more entry in the copy, entries of its own taken when it still shares the held map's. */
 static int make_room(index_map *copy, const index_map *held) {
     int shares = copy->entries != NULL && copy->entries == held->entries;
-    if (!shares && copy->count < copy->capacity) {
+    size_t capacity = capacity_for_one_more(copy);
+    if (!shares && capacity == copy->capacity) {
         return 1;
     }
-    size_t capacity = copy->capacity < FIRST_CAPACITY ? FIRST_CAPACITY : copy->capacity * 2;
     if (capacity > SIZE_MAX / sizeof(index_entry)) {
         return 0;
     }

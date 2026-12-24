@@ -141,11 +141,48 @@ static void misused_arguments_are_refused(void) {
     openai_definition()->release_stream_decoder(NULL, decoder);
 }
 
+/** Tool calls of ever new numbers, each in a feed of its own; how many were read before the stream was refused. */
+static size_t calls_read_of(size_t calls) {
+    forebay_openai_stream_decoder *decoder = NULL;
+    size_t read = 0;
+    spisor_status status = openai_definition()->stream_decoder_open(NULL, &decoder, NULL);
+    while (status == SPISOR_OK && read < calls) {
+        char frame[160];
+        forebay_openai_stream_decode_argument argument = SPISOR_INIT(forebay_openai_stream_decode_argument);
+        forebay_openai_events_answer events = SPISOR_INIT(forebay_openai_events_answer);
+        spisor_refusal refusal = SPISOR_INIT(spisor_refusal);
+        int length = snprintf(frame, sizeof frame, "data: {\"choices\":[{\"delta\":{\"tool_calls\":[{\"index\":%u,"
+                              "\"id\":\"c\",\"function\":{\"name\":\"f\"}}]}}]}\n\n", (unsigned)read);
+        argument.decoder = decoder;
+        argument.bytes = (const uint8_t *)frame;
+        argument.length = (size_t)length;
+        status = openai_definition()->stream_decode(NULL, &argument, &events, &refusal);
+        read += status == SPISOR_OK ? 1u : 0u;
+        if (status != SPISOR_OK && (status != SPISOR_MALFORMED || refusal.detail == NULL)) {
+            support_failf("a stream of many calls", "call %u answered %d", (unsigned)read, (int)status);
+        }
+        openai_definition()->release_events(NULL, &events);
+        openai_definition()->release_refusal(NULL, &refusal);
+    }
+    openai_definition()->release_stream_decoder(NULL, decoder);
+    return read;
+}
+
+static void a_stream_is_read_up_to_a_sane_number_of_calls(void) {
+    if (calls_read_of(300) != 300) {
+        support_fail("300 calls in one answer", "were not all read");
+    }
+    if (calls_read_of(20000) > 4096) {
+        support_fail("20000 calls in one answer", "were read past 4096");
+    }
+}
+
 int main(void) {
     spisor_json_use_library_allocator();
     run_vectors();
     bodies_that_cannot_be_read_are_refused();
     an_ir_breaking_its_header_is_refused();
     misused_arguments_are_refused();
+    a_stream_is_read_up_to_a_sane_number_of_calls();
     return support_summary("openai_test");
 }

@@ -25,6 +25,13 @@ target_link_libraries(routing_pattern_test PRIVATE spisor_library spisor_allocat
 spisor_strict_warnings(routing_pattern_test)
 add_test(NAME routing_pattern_test COMMAND routing_pattern_test)
 
+add_executable(index_map_test index_map_test.c ${PROJECT_SOURCE_DIR}/src/index_map.c)
+target_include_directories(index_map_test PRIVATE ${PROJECT_SOURCE_DIR}/src ${forebay_spisor_test_directory})
+target_link_libraries(index_map_test PRIVATE spisor_library spisor_allocator)
+target_compile_definitions(index_map_test PRIVATE LIBRARY_SCRATCH_PATH="${CMAKE_CURRENT_BINARY_DIR}")
+spisor_strict_warnings(index_map_test)
+add_test(NAME index_map_test COMMAND index_map_test)
+
 forebay_vector_list(routing)
 set(forebay_routing_vectors ROUTING_VECTOR_LIST="${CMAKE_CURRENT_BINARY_DIR}/routing_vectors.txt")
 forebay_definition_test(routing_test spisor_allocator ${forebay_routing_vectors})
