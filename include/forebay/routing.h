@@ -3,7 +3,7 @@
 
 /**
  * @file
- * forebay-library's `routing` service: the proxy's decisions, from whether a request is admitted, through which
+ * forebay-library's service `forebay.flow.0`: the proxy's decisions, from whether a request is admitted, through which
  * provider and model serve it, to what to do when one fails. Every decision reads only its argument, apart from a
  * catalog and a notice ledger, the state routing keeps, which the host opens and hands back. A size-prefixed struct is
  * read only up to its `size`; an array element has no size, and changes only with the declaration's version. Text the
@@ -16,6 +16,7 @@
 #include <stdint.h>
 
 #include "forebay/definition.h"
+#include "forebay/listing.h"
 #include "forebay/pair.h"
 #include "forebay/reply.h"
 #include "spisor/status.h"
@@ -43,24 +44,6 @@ typedef struct forebay_slot {
     const forebay_assignment *chain;
     size_t count;
 } forebay_slot;
-
-/**
- * One model a provider serves; `name` NULL when the catalog names none, and `context` and `output` its token limits
- * when `has_context` and `has_output` are 1. `takes` names what a request to it may hold when `has_takes` is 1, else it
- * is not known: `image`, `tools`, `thinking`, and `effort.` with each effort it knows, such as `effort.high`. A reader
- * passes over a name it does not know, so a new one needs no change of the contract.
- */
-typedef struct forebay_catalog_model {
-    const char *id;
-    const char *name;
-    uint32_t has_context;
-    uint64_t context;
-    uint32_t has_output;
-    uint64_t output;
-    uint32_t has_takes;
-    const char *const *takes;
-    size_t take_count;
-} forebay_catalog_model;
 
 /**
  * One provider's models in catalog order, and its ranking of model ids, best first, when `has_ranking` is 1; without
@@ -240,20 +223,6 @@ typedef struct forebay_outcome_answer {
  * than once and from any thread. Freed by `release_walk` only after every step it was handed to has returned.
  */
 typedef struct forebay_walk forebay_walk;
-
-/**
- * One of a provider's accounts, as its `accounts` operation lists them for a model. `id` is named in logs, so it says nothing of the
- * person; `kind` is what it is an account of, such as `acme.api-key`, NULL when the provider does not say. `available` is 1
- * when a request may be served on it now, else `available_at` is, when `knows_available_at` is 1, the epoch milliseconds its
- * limit ends; one that waits for the user, as its key is refused, names none.
- */
-typedef struct forebay_provider_account {
-    const char *id;
-    const char *kind;
-    uint32_t available;
-    uint32_t knows_available_at;
-    double available_at;
-} forebay_provider_account;
 
 /** What a host tells of the entry a walk last called. Append-only: a published value keeps its number. */
 typedef enum forebay_report_kind {
@@ -607,7 +576,7 @@ typedef struct forebay_limits_answer {
 } forebay_limits_answer;
 
 /**
- * The catalog a host keeps of its providers' models, the provider's from catalog_open until release_catalog: its
+ * The catalog a host keeps of its providers' models, the library's from catalog_open until release_catalog: its
  * rounds of asks, each implementation's last answer, the model map derived over them and the entries listed from
  * them. It is used by one thread at a time. An event that answers anything but OK leaves it as it was, so the same
  * event may be reported again.
@@ -762,7 +731,7 @@ typedef struct forebay_catalog_read_answer {
 } forebay_catalog_read_answer;
 
 /**
- * A ledger of the notices a host showed its user, the provider's from notices_open until release_notices, so a notice
+ * A ledger of the notices a host showed its user, the library's from notices_open until release_notices, so a notice
  * of one kind for one model is shown at most once a minute. It may be asked from any thread at once.
  */
 typedef struct forebay_notices forebay_notices;

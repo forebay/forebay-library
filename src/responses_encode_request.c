@@ -97,8 +97,8 @@ static void set_tools(responses_asking *asking, cJSON *wire, const forebay_ir_re
 }
 
 static void set_reasoning(wire_writer *writer, cJSON *wire, const forebay_ir_request *request) {
-    const char *effort = ir_effort_of(request);
-    int is_shown = ir_shows_thinking(request) && (request->thinking == NULL || request->thinking->enabled);
+    const char *effort = request->effort;
+    int is_shown = request->shows_thinking && (request->thinking == NULL || request->thinking->enabled);
     if (effort == NULL && !is_shown) {
         return;
     }
@@ -151,10 +151,10 @@ cJSON *responses_encode_request_object(responses_asking *asking, const forebay_i
     set_reasoning(writer, wire, request);
     set_answer_schema(writer, wire, request);
     if (request->has_temperature) {
-        set_sampling(asking, wire, "temperature", request->temperature, ir_effort_of(request));
+        set_sampling(asking, wire, "temperature", request->temperature, request->effort);
     }
     if (request->has_top_p) {
-        set_sampling(asking, wire, "top_p", request->top_p, ir_effort_of(request));
+        set_sampling(asking, wire, "top_p", request->top_p, request->effort);
     }
     wire_set_flag(writer, wire, "store", 0);
     wire_set_flag(writer, wire, "stream", request->stream);

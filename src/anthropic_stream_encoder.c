@@ -4,6 +4,7 @@
 #include "anthropic_encode.h"
 #include "anthropic_marks.h"
 #include "anthropic_operations.h"
+#include "ir_check.h"
 #include "definition_support.h"
 #include "spisor/allocation.h"
 #include "spisor/json_write.h"
@@ -57,6 +58,9 @@ static spisor_status write_frames(const forebay_anthropic_stream_encode_argument
                                   byte_buffer *text, ir_problem *problem) {
     int is_shared = spisor_has_shape(argument->size, SHARES_SHAPE) && argument->shares_conversation;
     for (size_t index = 0; index < argument->event_count; index++) {
+        if (!ir_is_known_event(&argument->events[index])) {
+            continue;
+        }
         wire_writer writer = {SPISOR_OK, NULL};
         cJSON *data = anthropic_encode_stream_event(&writer, &argument->events[index]);
         int appended = writer.status == SPISOR_OK && (!is_shared || anthropic_mark_frame(data)) && append_frame(text, data);

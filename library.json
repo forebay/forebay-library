@@ -1,6 +1,6 @@
 {
   "importName": "forebay-library",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "services": [
     {
       "id": "forebay.flow.0",

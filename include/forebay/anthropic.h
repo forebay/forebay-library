@@ -5,8 +5,8 @@
  * @file
  * forebay-library's `anthropic` service: the Anthropic Messages wire format to and from the IR of forebay/ir.h. It
  * keeps no state but a stream's, held by the handle the caller opens and releases. A size-prefixed struct is read only
- * up to its `size`; an array element has no size, and changes only with the declaration's version. Bytes the caller
- * hands in are borrowed for the call; what an answer or a refusal points at is the provider's until the release for its
+ * up to its `size`; an array element has no size and never changes. Bytes the caller
+ * hands in are borrowed for the call; what an answer or a refusal points at is the library's until the release for its
  * kind. An answer the caller never filled, zeroed, is a release that does nothing.
  *
  * Reading is lenient as the wire format is: a member of the wrong type reads as absent, a number past what a count can
@@ -25,7 +25,7 @@
 #include "forebay/ir.h"
 #include "forebay/pair.h"
 #include "forebay/reply.h"
-#include "forebay/routing.h"
+#include "forebay/listing.h"
 #include "spisor/status.h"
 
 #ifdef __cplusplus
@@ -49,7 +49,7 @@ typedef struct forebay_anthropic_body_argument {
 } forebay_anthropic_body_argument;
 
 /**
- * The request a body held, the provider's until release_request, and the client's `forwarded_headers`, each name lower
+ * The request a body held, the library's until release_request, and the client's `forwarded_headers`, each name lower
  * cased and once. A body that is no JSON object, or no JSON this library can read, holds no `request`: `reply_kind` is
  * FOREBAY_REPLY_INVALID_REQUEST, and `status` and `message` are the reply to answer with, static text. First shape ends
  * at `storage`.
@@ -72,7 +72,7 @@ typedef struct forebay_anthropic_encode_request_argument {
     const forebay_ir_request *request;
 } forebay_anthropic_encode_request_argument;
 
-/** The response a body held, the provider's until release_response. First shape ends at `storage`. */
+/** The response a body held, the library's until release_response. First shape ends at `storage`. */
 typedef struct forebay_anthropic_response_answer {
     uint32_t size;
     const forebay_ir_response *response;
@@ -111,14 +111,14 @@ typedef struct forebay_anthropic_body_answer {
 } forebay_anthropic_body_answer;
 
 /**
- * A stream being read, SSE text to IR events, the provider's from stream_decoder_open until release_stream_decoder. It
+ * A stream being read, SSE text to IR events, the library's from stream_decoder_open until release_stream_decoder. It
  * is used by one thread at a time. A feed that answers anything but OK leaves it as it was before that feed, so the
  * same piece may be fed again; stream_decode_finish leaves it empty, ready for a new stream.
  */
 typedef struct forebay_anthropic_stream_decoder forebay_anthropic_stream_decoder;
 
 /**
- * A stream being written, IR events to SSE text, the provider's from stream_encoder_open until release_stream_encoder.
+ * A stream being written, IR events to SSE text, the library's from stream_encoder_open until release_stream_encoder.
  * It is used by one thread at a time, and a feed that answers anything but OK leaves it as it was.
  */
 typedef struct forebay_anthropic_stream_encoder forebay_anthropic_stream_encoder;
@@ -134,7 +134,7 @@ typedef struct forebay_anthropic_stream_decode_argument {
     size_t length;
 } forebay_anthropic_stream_decode_argument;
 
-/** The events a feed completed, in order, the provider's until release_events. First shape ends at `storage`. */
+/** The events a feed completed, in order, the library's until release_events. First shape ends at `storage`. */
 typedef struct forebay_anthropic_events_answer {
     uint32_t size;
     const forebay_ir_event *events;
@@ -188,7 +188,7 @@ typedef struct forebay_anthropic_model_lookup_argument {
 } forebay_anthropic_model_lookup_argument;
 
 /**
- * The body of a lookup, the provider's until release_model_lookup: the listed model when `found` is 1, or the
+ * The body of a lookup, the library's until release_model_lookup: the listed model when `found` is 1, or the
  * `not_found_error` body when it is 0, and the reply it goes out in as forebay_anthropic_body_answer has it: `status`
  * 200 or 404, `content_type` and `headers`. First shape ends at `storage`.
  */
@@ -239,7 +239,10 @@ typedef struct forebay_anthropic_reply_answer {
     void *storage;
 } forebay_anthropic_reply_answer;
 
-/** What a request is to the proxy. Append-only: a published value keeps its number. */
+/**
+ * What a request is to the proxy. Append-only: a published value keeps its number. A proxy that does not know one treats
+ * the request as OTHER_PROMPT, so no prompt leaves this computer by a way nobody chose.
+ */
 typedef enum forebay_anthropic_route_kind {
     FOREBAY_ANTHROPIC_ROUTE_MESSAGES = 1,
     FOREBAY_ANTHROPIC_ROUTE_MODEL_LIST = 2,
@@ -263,7 +266,7 @@ typedef struct forebay_anthropic_route_argument {
 } forebay_anthropic_route_argument;
 
 /**
- * What the request is; for a lookup `model_id` is the text after `/v1/models/`, not URL-decoded, the provider's until
+ * What the request is; for a lookup `model_id` is the text after `/v1/models/`, not URL-decoded, the library's until
  * release_route. For every kind, `key_headers` names the headers Anthropic's API carries a key in, `x-api-key`, for
  * routing's pass_through to drop when they carry the placeholder, since routing may pass any request through. An answer
  * whose `size` ends before `key_header_count` is answered without them. The names are static and outlive the answer.
@@ -302,7 +305,7 @@ typedef struct forebay_anthropic_reset_answer {
 } forebay_anthropic_reset_answer;
 
 /**
- * A request's body as the application's own service takes it: `bytes` of `length`, a NUL after them, the provider's until
+ * A request's body as the application's own service takes it: `bytes` of `length`, a NUL after them, the library's until
  * release_own_service_body, when `is_cut` is 1, and none when it is 0, the body then to be sent as it came. First shape
  * ends at `storage`.
  */

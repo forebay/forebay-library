@@ -6,20 +6,9 @@
 #include "spisor/definition.h"
 #include "wire_writer.h"
 
-#define REACHES(request, member) \
-    spisor_has_shape((request)->size, SPISOR_SHAPE_THROUGH(forebay_ir_request, member))
-
-const char *ir_effort_of(const forebay_ir_request *request) {
-    return REACHES(request, effort) ? request->effort : NULL;
-}
-
 const spisor_value *ir_output_schema_of(const forebay_ir_request *request) {
-    const spisor_value *schema = REACHES(request, output_schema) ? request->output_schema : NULL;
+    const spisor_value *schema = request->output_schema;
     return schema != NULL && schema->kind == SPISOR_VALUE_RECORD ? schema : NULL;
-}
-
-int ir_shows_thinking(const forebay_ir_request *request) {
-    return REACHES(request, shows_thinking) && request->shows_thinking != 0;
 }
 
 int ir_is_noted_thinking(const forebay_ir_block *block) {

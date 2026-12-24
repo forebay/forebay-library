@@ -103,7 +103,6 @@ static void an_ir_breaking_its_header_is_refused(void) {
     }
     openai_definition()->release_refusal(NULL, &refusal);
     forebay_ir_event event = {0};
-    event.kind = 99;
     forebay_openai_stream_encoder *encoder = NULL;
     forebay_openai_stream_encode_argument encode = SPISOR_INIT(forebay_openai_stream_encode_argument);
     if (openai_definition()->stream_encoder_open(NULL, &encoder, &refusal) != SPISOR_OK) {

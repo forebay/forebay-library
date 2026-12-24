@@ -276,7 +276,7 @@ static void set_effort(wire_writer *writer, cJSON *thinking, const char *effort)
  */
 static cJSON *encode_thinking(wire_writer *writer, const forebay_ir_request *request) {
     cJSON *thinking = wire_new_object(writer);
-    const char *effort = ir_effort_of(request);
+    const char *effort = request->effort;
     int enabled = request->thinking != NULL && request->thinking->enabled != 0;
     const spisor_value *include = recorded(request->extensions, GEMINI_EXTENSION_INCLUDE_THOUGHTS);
     if (include != NULL) {
@@ -323,7 +323,7 @@ static void set_generation_config(wire_writer *writer, cJSON *wire, const foreba
     if (request->has_stop_sequences) {
         set_stop_sequences(writer, config, request);
     }
-    if (request->thinking != NULL || ir_effort_of(request) != NULL) {
+    if (request->thinking != NULL || request->effort != NULL) {
         wire_set(writer, config, "thinkingConfig", encode_thinking(writer, request));
     }
     wire_set_record(writer, config, recorded(request->extensions, GEMINI_EXTENSION_GENERATION_CONFIG_EXTRA),

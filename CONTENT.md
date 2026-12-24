@@ -32,8 +32,8 @@ The rest is for people who work on this repository or build on it.
 ## What this is
 
 The forebay ecosystem's C library, `forebay-library`. `library.json` declares it in the weivel standard's
-format, `forebay-library` 0.5.0, with six services, `routing`, `accounts`, `anthropic`, `openai`, `responses` and `gemini`, each one function of kind
-`definition` and its `description`, `forebay_<service>_definition_description`: the function's exported symbol
+format, `forebay-library` 0.6.0, with six services, `forebay.flow.0`, `forebay.accounts`, `anthropic`, `openai`, `responses` and `gemini`, each one function of kind
+`definition` and its `description`, `forebay_<name>_definition_description`: the function's exported symbol
 (`forebay_routing_definition_of`, `forebay_accounts_definition_of`, `forebay_anthropic_definition_of`,
 `forebay_openai_definition_of`, `forebay_responses_definition_of`, `forebay_gemini_definition_of`)
 answers a static C struct that begins with its `size`, then the provider's `context`, then one function pointer
@@ -46,13 +46,24 @@ and answers, and every refusal; this file says what they decide. No JSON crosses
 `library.json` also declares one contract, a definition this library describes and does not implement:
 `forebay.connector`, whose description is `forebay_connector_definition_description`, generated from
 `include/forebay/connector.h`. A connector, the plugin that reaches a provider, implements it: `models` answers the
-provider's catalog entry (its models with their limits and what a request to each may hold, its ranking and its default model), `handle` serves an IR request as a whole response, an upstream
+provider's catalog entry (its models with their limits and what a request to each may hold, its ranking and its default model, and the client's headers it
+depends on), `handle` serves an IR request as a whole response, an upstream
 failure, a stream or the message of a call that got no upstream response (which a proxy reports to `step` as thrown), and
 `next` reads that stream event by event to its end or to the message of its failure. `cancel`, from any thread, ends the
 call a `handle` argument's `token` named: its upstream request and the stream it answered, so a waiting `next` soon
 returns a failure. The token is valid until that stream is released, or until `handle` returns when it answers none; after
-that, and for an unknown token, a cancel does nothing. `models`, `handle` and `next` may block. Every header that includes `definition.h` declares a definition: with a
+that, and for an unknown token, a cancel does nothing. `cancel_next` does the same under a name of its own, since a call that
+runs is ended by one operation that names it: when a consumer's process dies, the wire engine runs `cancel` for a waiting
+`handle` and `cancel_next` for a waiting `next`, so nobody works on an answer nobody reads. `models`, `handle` and `next` may block. Every header that includes `definition.h` declares a definition: with a
 `forebay_<id>_definition_of` getter it is a service, and without one it is the contract `forebay.<id>`.
+
+Every enum of a header says what a reader does with a value added after it, so a new one is a revision and no break. What holds
+content is never passed over: a block of an unknown kind is refused by name, and who writes one hands it as `unknown` with its
+`raw` to a reader that may not know it. A stream event of an unknown kind is passed over, since a newer kind may carry no content.
+An answer or a stream step of an unknown kind counts as failed.
+
+What a connector lists, a model and an account, stands in `include/forebay/listing.h`, frozen with the contract; `forebay.flow.0`
+may change and only reads it.
 
 An operation takes the `context` and, when it reads anything, a size-prefixed argument struct; it fills the
 caller's empty answer, or the consumer's empty handle for an operation opening one, or, when it refuses, the
@@ -491,7 +502,7 @@ with its documents in `test/vectors/ir/`; nothing here validates against it.
 
 A `v*` tag runs `intisy/workflows`' `library.yml`, which builds `forebay_library-linux-x64.so` and
 `forebay_library-win32-x64.dll`, and publishes them with `library.json` and `SHA256SUMS` as a GitHub release.
-Publishing is halted, and that workflow cannot release the 0.5.0 declaration yet: it reads a top-level
+Publishing is halted, and that workflow cannot release the 0.6.0 declaration yet: it reads a top-level
 `binary` the weivel standard's format does not have (spisor S-92). The releases below are the JSON builds.
 
 ### Released

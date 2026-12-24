@@ -3,7 +3,7 @@
 #include "ir_request.h"
 #include "spisor/definition.h"
 
-#define REQUEST_SHAPE SPISOR_SHAPE_THROUGH(forebay_ir_request, extensions)
+#define REQUEST_SHAPE SPISOR_SHAPE_THROUGH(forebay_ir_request, shows_thinking)
 #define RESPONSE_SHAPE SPISOR_SHAPE_THROUGH(forebay_ir_response, extensions)
 #define USAGE_SHAPE SPISOR_SHAPE_THROUGH(forebay_ir_usage, extensions)
 #define TOOL_CHOICE_SHAPE SPISOR_SHAPE_THROUGH(forebay_ir_tool_choice, extensions)
@@ -77,7 +77,7 @@ static spisor_status check_block_values(const forebay_ir_block *block, ir_proble
 
 static spisor_status check_block(const forebay_ir_block *block, ir_problem *problem) {
     if (block->kind < FOREBAY_IR_BLOCK_TEXT || block->kind > FOREBAY_IR_BLOCK_UNKNOWN) {
-        return refuse(problem, "a block's kind", "a forebay_ir_block_kind");
+        return refuse(problem, "a block's kind", "one this version knows; hand it a newer one as unknown, with its raw");
     }
     spisor_status status = check_block_texts(block, problem);
     if (status == SPISOR_OK) {
@@ -232,9 +232,16 @@ static spisor_status check_started_block(const forebay_ir_event *event, ir_probl
     return check_block(event->block, problem);
 }
 
+int ir_is_known_event(const forebay_ir_event *event) {
+    return event->kind >= FOREBAY_IR_EVENT_MESSAGE_START && event->kind <= FOREBAY_IR_EVENT_ERROR;
+}
+
 static spisor_status check_event(const forebay_ir_event *event, ir_problem *problem) {
-    if (event->kind < FOREBAY_IR_EVENT_MESSAGE_START || event->kind > FOREBAY_IR_EVENT_ERROR) {
-        return refuse(problem, "an event's kind", "a forebay_ir_event_kind");
+    if (event->kind < FOREBAY_IR_EVENT_MESSAGE_START) {
+        return refuse(problem, "an event's kind", "set");
+    }
+    if (!ir_is_known_event(event)) {
+        return SPISOR_OK;
     }
     spisor_status status =
         event->kind == FOREBAY_IR_EVENT_CONTENT_BLOCK_START ? check_started_block(event, problem) : SPISOR_OK;

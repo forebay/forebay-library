@@ -16,8 +16,8 @@
 
 #include "forebay/definition.h"
 #include "forebay/ir.h"
+#include "forebay/listing.h"
 #include "forebay/pair.h"
-#include "forebay/routing.h"
 #include "spisor/status.h"
 
 #ifdef __cplusplus
@@ -50,9 +50,15 @@ typedef struct forebay_connector_cancel_argument {
     uint64_t token;
 } forebay_connector_cancel_argument;
 
+/** The `token` the stream's handle argument carried, by which `cancel_next` ends the read. First shape ends at `token`. */
+typedef struct forebay_connector_next_argument {
+    uint32_t size;
+    uint64_t token;
+} forebay_connector_next_argument;
+
 /**
- * How a request was served. THROWN is a call that got no upstream response at all, which a proxy reports to
- * routing's `step` as FOREBAY_REPORT_THROWN with its message. Append-only: a published value keeps its number.
+ * How a request was served. THROWN is a call that got no upstream response at all. Append-only: a published value keeps
+ * its number. A consumer that does not know a kind takes the call for THROWN, so nothing it was answered is lost unsaid.
  */
 typedef enum forebay_connector_handle_kind {
     FOREBAY_CONNECTOR_HANDLE_RESPONSE = 1,
@@ -79,7 +85,10 @@ typedef struct forebay_connector_handle_answer {
     const char *account;
 } forebay_connector_handle_answer;
 
-/** What a stream gave next. Append-only: a published value keeps its number. */
+/**
+ * What a stream gave next. Append-only: a published value keeps its number. A consumer that does not know a kind takes the
+ * stream for broken, as after FAILURE, so nothing it was answered is lost unsaid.
+ */
 typedef enum forebay_connector_next_kind {
     FOREBAY_CONNECTOR_NEXT_EVENT = 1,
     FOREBAY_CONNECTOR_NEXT_END = 2,
@@ -99,8 +108,11 @@ typedef struct forebay_connector_next_answer {
 } forebay_connector_next_answer;
 
 /**
- * The provider's catalog entry: the name the user knows it by, its models in catalog order, its ranking of their ids,
- * best first, when `has_ranking` is 1, and the id it names its default, NULL for none. First shape ends at `storage`.
+ * What the connector offers: `provider`, the name its models go by in the model map, that of the provider or, for a connector
+ * that reaches several, its own; its models in catalog order, its ranking of their ids,
+ * best first, when `has_ranking` is 1, and the id it names its default, NULL for none. `asked_headers` are the names, in
+ * lower case, of the client's headers a request to it depends on. A consumer hands `handle` such a header as the client sent it,
+ * and may keep back any other that tells who the user is or which conversation this is. First shape ends at `storage`.
  */
 typedef struct forebay_connector_models_answer {
     uint32_t size;
@@ -111,6 +123,8 @@ typedef struct forebay_connector_models_answer {
     const char *const *ranking;
     size_t ranking_count;
     const char *default_model;
+    const char *const *asked_headers;
+    size_t asked_header_count;
     void *storage;
 } forebay_connector_models_answer;
 
@@ -132,7 +146,8 @@ typedef struct forebay_connector_accounts_answer {
  * The connector contract. Every operation answers OK with its answer filled, MALFORMED for an argument or an answer
  * absent or short of its first shape, REFUSED with the refusal saying what to repair, or OUT_OF_MEMORY with the
  * answer empty; `next` takes no refusal, since a stream that broke is an answer of its own, so it answers only OK,
- * MALFORMED or OUT_OF_MEMORY, never REFUSED; `cancel` takes a refusal it never fills and answers only OK or MALFORMED.
+ * MALFORMED or OUT_OF_MEMORY, never REFUSED; `cancel` and `cancel_next` take a refusal they never fill and answer only OK
+ * or MALFORMED.
  * First shape ends at `release_accounts_answer`.
  *
  * @revision 1
@@ -145,8 +160,12 @@ typedef struct forebay_connector_definition {
     /** One request served; REFUSED only for a call the caller must repair. @blocking it waits for its upstream. */
     spisor_status (*handle)(void *context, const forebay_connector_handle_argument *argument,
                             forebay_connector_handle_answer *answer, spisor_refusal *refusal);
-    /** The next of a stream a handle answered. @blocking it waits for its upstream, until `cancel` ends the call. */
-    spisor_status (*next)(void *context, forebay_connector_stream *stream, forebay_connector_next_answer *answer);
+    /**
+     * The next of a stream a handle answered; the argument is required. @blocking it waits for its upstream, until `cancel` or
+     * `cancel_next` ends the call.
+     */
+    spisor_status (*next)(void *context, forebay_connector_stream *stream, const forebay_connector_next_argument *argument,
+                          forebay_connector_next_answer *answer);
     /** Frees a stream no `next` runs on, NULL doing nothing, ending it upstream when it has not ended. */
     void (*release_stream)(void *context, forebay_connector_stream *stream);
     void (*release_models_answer)(void *context, forebay_connector_models_answer *answer);
@@ -167,6 +186,13 @@ typedef struct forebay_connector_definition {
      * @cancels handle so a consumer that dies during a call leaves nobody working on its answer.
      */
     spisor_status (*cancel)(void *context, const forebay_connector_cancel_argument *argument, spisor_refusal *refusal);
+    /**
+     * What `cancel` does, for the same token and by the same rules; a connector may answer both with one function. It is an
+     * operation of its own since a running call is ended by one that names it, and a dropped connection must end a read too.
+     *
+     * @cancels next so a consumer that dies while a model is silent leaves nobody working on its answer.
+     */
+    spisor_status (*cancel_next)(void *context, const forebay_connector_cancel_argument *argument, spisor_refusal *refusal);
     /** The accounts a request for a model may be served on, asked once one of them failed. It asks no upstream. */
     spisor_status (*accounts)(void *context, const forebay_connector_accounts_argument *argument,
                               forebay_connector_accounts_answer *answer, spisor_refusal *refusal);

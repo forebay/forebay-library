@@ -1003,6 +1003,9 @@ static void print_provider_layouts(void) {
     FIELD(forebay_connector_handle_answer, message);
     FIELD(forebay_connector_handle_answer, account);
     SIZE(forebay_connector_handle_answer);
+    FIELD(forebay_connector_next_argument, size);
+    FIELD(forebay_connector_next_argument, token);
+    SIZE(forebay_connector_next_argument);
     FIELD(forebay_connector_next_answer, size);
     FIELD(forebay_connector_next_answer, kind);
     FIELD(forebay_connector_next_answer, event);
@@ -1016,6 +1019,8 @@ static void print_provider_layouts(void) {
     FIELD(forebay_connector_models_answer, ranking);
     FIELD(forebay_connector_models_answer, ranking_count);
     FIELD(forebay_connector_models_answer, default_model);
+    FIELD(forebay_connector_models_answer, asked_headers);
+    FIELD(forebay_connector_models_answer, asked_header_count);
     FIELD(forebay_connector_models_answer, storage);
     SIZE(forebay_connector_models_answer);
     FIELD(forebay_connector_definition, size);
@@ -1028,6 +1033,7 @@ static void print_provider_layouts(void) {
     FIELD(forebay_connector_definition, release_handle_answer);
     FIELD(forebay_connector_definition, release_refusal);
     FIELD(forebay_connector_definition, cancel);
+    FIELD(forebay_connector_definition, cancel_next);
     FIELD(forebay_connector_definition, accounts);
     FIELD(forebay_connector_definition, release_accounts_answer);
     SIZE(forebay_connector_definition);

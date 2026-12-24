@@ -33,4 +33,7 @@ spisor_status ir_check_response(const forebay_ir_response *response, ir_problem 
  */
 spisor_status ir_check_events(const forebay_ir_event *events, size_t count, ir_problem *problem);
 
+/** Whether an event is of a kind this version writes; any other is passed over, as forebay/ir.h says of a newer one. */
+int ir_is_known_event(const forebay_ir_event *event);
+
 #endif

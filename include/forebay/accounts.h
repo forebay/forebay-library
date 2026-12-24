@@ -3,10 +3,10 @@
 
 /**
  * @file
- * forebay-library's `accounts` service: the pool of accounts a connector rotates through, kept in one JSON
+ * forebay-library's service `forebay.accounts`: the pool of accounts a connector rotates through, kept in one JSON
  * store file per provider and changed under that file's lock, so two processes sharing a store never lose a write.
  * A size-prefixed struct is read only up to its `size`. Text the caller hands in is NUL-terminated UTF-8 borrowed for
- * the call; what an answer or a refusal points at is the provider's until the release for its kind.
+ * the call; what an answer or a refusal points at is the library's until the release for its kind.
  *
  * An account and a quota reading are the connector's own records, so they cross as spisor_value records: the
  * store keeps every member it is given, and reads only `id`, `enabled`, `coolingDownUntil`, `cooldownReason`,
@@ -56,7 +56,7 @@ typedef struct forebay_accounts_upsert_argument {
     const spisor_value *account;
 } forebay_accounts_upsert_argument;
 
-/** What an upsert did. Append-only: a published value keeps its number. */
+/** What an upsert did. Append-only: a published value keeps its number, and one a reader does not know is an account stored. */
 typedef enum forebay_accounts_upsert_outcome {
     FOREBAY_ACCOUNTS_ADDED = 1,
     FOREBAY_ACCOUNTS_UNCHANGED = 2,
@@ -103,7 +103,7 @@ typedef struct forebay_accounts_acquire_argument {
     const char *id;
 } forebay_accounts_acquire_argument;
 
-/** What acquire found. Append-only: a published value keeps its number. */
+/** What acquire found. Append-only: a published value keeps its number, and one a reader does not know is no claim. */
 typedef enum forebay_accounts_acquire_kind {
     FOREBAY_ACCOUNTS_CLAIMED = 1,
     FOREBAY_ACCOUNTS_NONE = 2
@@ -126,7 +126,10 @@ typedef struct forebay_accounts_acquire_answer {
     void *storage;
 } forebay_accounts_acquire_answer;
 
-/** How a request on an account went. Append-only: a published value keeps its number. */
+/**
+ * How a request on an account went. Append-only: a published value keeps its number. `report` answers MALFORMED for one it
+ * does not know and changes nothing, so a caller of a newer one reports ERROR to a pool of an earlier revision.
+ */
 typedef enum forebay_accounts_report_outcome {
     FOREBAY_ACCOUNTS_SUCCESS = 1,
     FOREBAY_ACCOUNTS_RATE_LIMITED = 2,
