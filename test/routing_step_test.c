@@ -208,6 +208,29 @@ static const char *standing_profile = "{}";
 static const char *standing_map = "{}";
 static const char *standing_catalog = NO_CATALOG;
 
+/** What the map holds of each running provider, as `catalog` when a scenario names none: what is chosen is offered then. */
+static cJSON *offered_as_mapped(const char *catalog, const cJSON *map, const cJSON *providers) {
+    cJSON *offered = parsed(catalog);
+    const cJSON *name = NULL;
+    const cJSON *chain = NULL;
+    if (strcmp(catalog, NO_CATALOG) != 0) {
+        return offered;
+    }
+    cJSON_ArrayForEach(name, providers) {
+        cJSON *models = cJSON_AddObjectToObject(cJSON_AddObjectToObject(offered, name->valuestring), "models");
+        cJSON_ArrayForEach(chain, map) {
+            const cJSON *entry = NULL;
+            cJSON_ArrayForEach(entry, chain) {
+                const char *model = routing_text_of(entry, "model");
+                if (strcmp(routing_text_of(entry, "provider"), name->valuestring) == 0 && !cJSON_HasObjectItem(models, model)) {
+                    cJSON_AddObjectToObject(models, model);
+                }
+            }
+        }
+    }
+    return offered;
+}
+
 static step_result first_step_over(const char *profile, const char *map, const char *catalog, const char *providers,
                                    const char *request, int refreshed) {
     standing_profile = profile;
@@ -215,8 +238,8 @@ static step_result first_step_over(const char *profile, const char *map, const c
     standing_catalog = catalog;
     cJSON *profile_json = parsed(profile);
     cJSON *map_json = parsed(map);
-    cJSON *catalog_json = parsed(catalog);
     cJSON *providers_json = parsed(providers);
+    cJSON *catalog_json = offered_as_mapped(catalog, map_json, providers_json);
     cJSON *request_json = parsed(request);
     forebay_step_argument argument = SPISOR_INIT(forebay_step_argument);
     argument.providers = routing_texts_of(providers_json, &argument.provider_count);
@@ -297,7 +320,7 @@ static step_result reported_step(const forebay_walk *walk, const char *providers
     cJSON *providers_json = parsed(providers);
     cJSON *profile_json = parsed(standing_profile);
     cJSON *map_json = parsed(standing_map);
-    cJSON *catalog_json = parsed(standing_catalog);
+    cJSON *catalog_json = offered_as_mapped(standing_catalog, map_json, providers_json);
     cJSON *report_json = report == NULL ? NULL : parsed(report);
     forebay_report read = SPISOR_INIT(forebay_report);
     forebay_step_argument argument = SPISOR_INIT(forebay_step_argument);
@@ -1042,6 +1065,74 @@ static void a_model_that_went_is_asked_for_once_more(void) {
     release_walk(walk);
 }
 
+#define ONLY_ANOTHER "{\"alpha\":{\"models\":{\"my-large\":{}}},\"beta\":{\"models\":{\"beta-large\":{}}}}"
+#define NOT_OFFERED(models, end)                                                                                 \
+    "{\"kind\":\"reply\",\"reply\":{\"kind\":\"apiError\",\"status\":503,\"message\":\"" models " chosen for " REQUESTED \
+    ", but " end ": choose another model in the interface, which " INTERFACE_COMMAND " opens, then send the prompt again\"" NO_RETRY "}}"
+#define ALPHA_IS_GONE NOT_OFFERED("alpha-large is", "alpha does not offer it")
+
+static step_result step_among(const char *map, const char *catalog, const char *request, int refreshed) {
+    return first_step_over("{}", map, catalog, BOTH_RUNNING, request, refreshed);
+}
+
+/** @implNote The other model of the same provider may be another vendor's, whom the user never chose. */
+static void a_chosen_model_that_is_gone_is_an_error_that_names_it(void) {
+    static const char *const REQUESTS[] = {"{\"model\":\"" REQUESTED "\"}", "{\"model\":\"" REQUESTED "\",\"operation\":\"countTokens\"}"};
+    for (size_t index = 0; index < 2; index++) {
+        step_result looks = step_among("{" ALPHA_ALONE "}", ONLY_ANOTHER, REQUESTS[index], 0);
+        release_walk(expect_step(&looks, REFRESH, "[]", 0, "a model that is gone is looked for once"));
+        step_result gone = step_among("{" ALPHA_ALONE "}", ONLY_ANOTHER, REQUESTS[index], 1);
+        release_walk(expect_step(&gone, ALPHA_IS_GONE, NULL, 0, "a model that is gone"));
+    }
+    const char *two = "{\"large\":[" ALPHA_ENTRY("alpha-large") "," ALPHA_ENTRY("alpha-small") "]}";
+    step_result both = step_among(two, ONLY_ANOTHER, REQUESTS[0], 1);
+    release_walk(expect_step(&both, NOT_OFFERED("alpha-large, alpha-small are", "alpha does not offer them"), NULL, 0, "two that are gone"));
+}
+
+static void the_next_of_the_users_order_answers_for_one_that_is_gone(void) {
+    const char *label = "the_next_of_the_users_order_answers_for_one_that_is_gone";
+    step_result next = step_among(TWO_ENTRIES, ONLY_ANOTHER, "{\"model\":\"" REQUESTED "\"}", 0);
+    forebay_walk *walk = expect_step(&next, CALL_BETA,
+                                     "[{\"level\":\"warn\",\"message\":\"alpha does not offer alpha-large, which is chosen for "
+                                     REQUESTED "\"}]", 1, label);
+    step_result served = reported_step(walk, BOTH_RUNNING, "{\"kind\":\"response\"}");
+    release_walk(expect_noticed_step(&served, "{\"kind\":\"done\"}", NULL, FALLBACK_NOTICE, 0, label));
+    release_walk(walk);
+}
+
+/** The one still asked may go by the same name, so what is chosen waits for it, and is never asked of the other. */
+static void a_chosen_model_nobody_lists_yet_waits_for_who_is_still_asked(void) {
+    const char *request = "{\"model\":\"" REQUESTED "\"}";
+    const char *asking = "{" ALPHA_ALONE "," UNANSWERED_YET("asking") "}";
+    step_result waits = step_among(asking, ONLY_ANOTHER, request, 0);
+    release_walk(expect_step(&waits, REFRESH, "[]", 0, "while one is asked"));
+    step_result later = step_among(asking, ONLY_ANOTHER, request, 1);
+    release_walk(expect_step(&later, "{\"kind\":\"reply\",\"reply\":{\"kind\":\"apiError\",\"status\":503,\"message\":\"a provider has not "
+                             "answered yet which models it serves, so nothing serves " REQUESTED ": try again shortly\"}}", NULL, 0, "still no answer"));
+    step_result came = step_among(asking, "{\"alpha\":{\"models\":{\"my-large\":{},\"alpha-large\":{}}}}", request, 1);
+    release_walk(expect_step(&came, CALL_ALPHA, "[]", 1, "once it answered"));
+    step_result silent = step_among("{" ALPHA_ALONE "," UNANSWERED_YET("silent") "}", ONLY_ANOTHER, request, 1);
+    release_walk(expect_step(&silent, ALPHA_IS_GONE, NULL, 0, "one that never answers"));
+    const char *behind = "{\"large\":[" ALPHA_ENTRY("alpha-large") "," BETA_ENTRY "]," UNANSWERED_YET("asking") "}";
+    step_result first = step_among(behind, ONLY_ANOTHER, request, 0);
+    release_walk(expect_step(&first, REFRESH, "[]", 0, "the first of an order waits before the next answers"));
+}
+
+/** A provider may answer 410 for a model it took out while the request ran. */
+static void a_model_that_goes_during_a_request_leads_to_no_other_of_its_provider(void) {
+    const char *label = "a_model_that_goes_during_a_request_leads_to_no_other_of_its_provider";
+    step_result begun = step_among("{" ALPHA_ALONE "}", "{\"alpha\":{\"models\":{\"alpha-large\":{},\"my-large\":{}}}}",
+                                   "{\"model\":\"" REQUESTED "\"}", 0);
+    forebay_walk *walk = expect_step(&begun, CALL_ALPHA, "[]", 1, label);
+    step_result went = reported_step(walk, "[\"alpha\"]", ALPHA_ANSWERED(410));
+    forebay_walk *looking = expect_step(&went, REFRESH, "[]", 1, label);
+    standing_catalog = ONLY_ANOTHER;
+    step_result gone = reported_step(looking, "[\"alpha\"]", NULL);
+    release_walk(expect_step(&gone, ALPHA_IS_GONE, NULL, 0, label));
+    release_walk(looking);
+    release_walk(walk);
+}
+
 /** A vendor may have done the work of a call that ended in a 504, which a second one would pay for twice. */
 static void no_target_is_asked_twice_for_one_request(void) {
     const char *label = "no_target_is_asked_twice_for_one_request";
@@ -1595,7 +1686,7 @@ static void resolve_notices_are_info_lines(void) {
         "[{\"kind\":\"model_switched\",\"model\":\"" REQUESTED "\",\"text\":\"No provider offers " REQUESTED
         ", so the default model alpha-small serves it in its place.\"},"
         "{\"kind\":\"healed\",\"model\":\"" REQUESTED "\",\"text\":\"Routing picked alpha-small to serve " REQUESTED
-        ", since the model map holds no choice for it that is still offered.\"}]",
+        ", since the model map holds no choice for it.\"}]",
         1, "resolve_notices_are_info_lines"));
 }
 
@@ -1615,7 +1706,7 @@ static void a_healed_default_for_a_request_naming_no_model_names_the_request(voi
         &answer, "{\"kind\":\"callProvider\",\"provider\":\"alpha\",\"model\":\"alpha-small\"}",
         "[{\"level\":\"info\",\"message\":\"routing : healed\"}]",
         "[{\"kind\":\"healed\",\"model\":\"\",\"text\":\"Routing picked alpha-small to serve the request, since the "
-        "model map holds no choice for it that is still offered.\"}]",
+        "model map holds no choice for it.\"}]",
         1, "a_healed_default_for_a_request_naming_no_model_names_the_request"));
 }
 
@@ -1758,10 +1849,12 @@ static void a_release_clears_the_output_limit(void) {
     cJSON *profile_json = parsed("{\"defaultOutput\":64000}");
     cJSON *map_json = parsed(TWO_ENTRIES);
     cJSON *providers_json = parsed(BOTH_RUNNING);
+    cJSON *catalog_json = offered_as_mapped(NO_CATALOG, map_json, providers_json);
     forebay_step_argument argument = SPISOR_INIT(forebay_step_argument);
     argument.providers = routing_texts_of(providers_json, &argument.provider_count);
     argument.profile = profile_of(profile_json);
     argument.slots = routing_slots_of(map_json, &argument.slot_count);
+    argument.catalog = routing_catalog_of(catalog_json, &argument.catalog_count);
     argument.model = REQUESTED;
     argument.interface_command = INTERFACE_COMMAND;
     argument.settings_file = SETTINGS_FILE;
@@ -1780,6 +1873,7 @@ static void a_release_clears_the_output_limit(void) {
     cJSON_Delete(profile_json);
     cJSON_Delete(map_json);
     cJSON_Delete(providers_json);
+    cJSON_Delete(catalog_json);
 }
 
 /** A first step switching REQUESTED onto DEFAULT_ENTRY, which raises a notice, into `answer` as its size reaches. */
@@ -1787,10 +1881,12 @@ static spisor_status switched_step_into(forebay_step_answer *answer, spisor_refu
     cJSON *profile_json = parsed("{}");
     cJSON *map_json = parsed(DEFAULT_ENTRY);
     cJSON *providers_json = parsed(BOTH_RUNNING);
+    cJSON *catalog_json = offered_as_mapped(NO_CATALOG, map_json, providers_json);
     forebay_step_argument argument = SPISOR_INIT(forebay_step_argument);
     argument.providers = routing_texts_of(providers_json, &argument.provider_count);
     argument.profile = profile_of(profile_json);
     argument.slots = routing_slots_of(map_json, &argument.slot_count);
+    argument.catalog = routing_catalog_of(catalog_json, &argument.catalog_count);
     argument.model = REQUESTED;
     argument.interface_command = INTERFACE_COMMAND;
     argument.settings_file = SETTINGS_FILE;
@@ -1799,6 +1895,7 @@ static spisor_status switched_step_into(forebay_step_answer *answer, spisor_refu
     cJSON_Delete(profile_json);
     cJSON_Delete(map_json);
     cJSON_Delete(providers_json);
+    cJSON_Delete(catalog_json);
     return status;
 }
 
@@ -1897,6 +1994,10 @@ int main(void) {
     a_provider_that_cannot_serve_gives_way_to_the_next_entry();
     a_failure_nobody_can_stand_in_for_is_the_clients();
     a_model_that_went_is_asked_for_once_more();
+    a_chosen_model_that_is_gone_is_an_error_that_names_it();
+    the_next_of_the_users_order_answers_for_one_that_is_gone();
+    a_chosen_model_nobody_lists_yet_waits_for_who_is_still_asked();
+    a_model_that_goes_during_a_request_leads_to_no_other_of_its_provider();
     no_target_is_asked_twice_for_one_request();
     a_request_that_runs_follows_the_map();
     a_target_the_host_does_not_ask_is_passed_over();

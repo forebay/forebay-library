@@ -248,7 +248,11 @@ static const forebay_slot silent_slots[] = {{"large", chain, 2}, {"$routing.unan
 static const forebay_slot unreadable_slots[] = {{"$routing.unreadable", gone, 1}};
 static const char *const running[] = {"alpha", "beta"};
 static const forebay_catalog_model alpha_models[] = {{"alpha-large", "Alpha Large", 0, 0, 1, 8192}};
-static const forebay_catalog_provider catalog[] = {{"alpha", alpha_models, 1, 0, NULL, 0, NULL}};
+static const forebay_catalog_model beta_models[] = {{"beta-large", "Beta Large", 0, 0, 0, 0}};
+static const forebay_catalog_provider catalog[] = {{"alpha", alpha_models, 1, 0, NULL, 0, NULL},
+                                                   {"beta", beta_models, 1, 0, NULL, 0, NULL}};
+static const forebay_catalog_provider others[] = {{"alpha", beta_models, 1, 0, NULL, 0, NULL},
+                                                  {"beta", alpha_models, 1, 0, NULL, 0, NULL}};
 static const forebay_routing_profile profile = {sizeof(forebay_routing_profile), NULL, NULL, 0, NULL, 0, NULL, NULL,
                                                 NULL, 0, 0};
 
@@ -270,7 +274,7 @@ static forebay_step_argument first_step(void) {
     argument.slots = slots;
     argument.slot_count = 1;
     argument.catalog = catalog;
-    argument.catalog_count = 1;
+    argument.catalog_count = 2;
     argument.model = "acme-large-1";
     argument.interface_command = "host-cli ui";
     argument.settings_file = "/home/settings.json";
@@ -487,6 +491,10 @@ static void every_failure_of_the_unrouted_steps(allocation_failure_mode mode) {
     batch.operation = FOREBAY_OPERATION_OTHER_PROMPT;
     forebay_step_argument listed = first_step();
     listed.operation = FOREBAY_OPERATION_ANSWERED_HERE;
+    forebay_step_argument vanished = first_step();
+    vanished.catalog = others;
+    vanished.refreshed = 1;
+    every_failure_of_step(&vanished, FOREBAY_STEP_REPLY, "first step, chosen models that are gone", mode);
     every_failure_of_step(&unanswered, FOREBAY_STEP_REPLY, "first step, providers that have not answered", mode);
     every_failure_of_step(&silent, FOREBAY_STEP_REPLY, "first step, a provider past its wait", mode);
     every_failure_of_step(&listed, FOREBAY_STEP_ANSWER_HERE, "first step, what the proxy answers itself", mode);
@@ -600,6 +608,9 @@ static void every_failure_after_the_map_changed(const forebay_walk *walk, alloca
     every_failure_of_step(&resumed, FOREBAY_STEP_CALL_PROVIDER, "a walk gone on with, another target", mode);
     resumed.slots = own_only_slots;
     every_failure_of_step(&resumed, FOREBAY_STEP_REPLY, "a walk gone on with, nobody left", mode);
+    resumed.slots = slots;
+    resumed.catalog = others;
+    every_failure_of_step(&resumed, FOREBAY_STEP_REPLY, "a walk gone on with, every target gone", mode);
     routing->release_walk(NULL, answer.walk);
     routing->release_step_answer(NULL, &answer);
 }

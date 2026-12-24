@@ -1,5 +1,5 @@
 {
-  "source": "the profile's own unservedModelPattern decides which provider models are left out",
+  "source": "spisor S-246: a provider that offers several endpoints lists another vendor's model whose id holds the slot's name",
   "function": "modelMap",
   "argument": {
     "profile": {
@@ -21,22 +21,28 @@
       ],
       "tierRegex": "^claude-([a-z]+)-\\d",
       "envPrefix": "ANTHROPIC",
-      "nativeModelPattern": null,
-      "unservedModelPattern": "^zz-"
+      "nativeModelPattern": null
     },
-    "settings": {"routing": {}},
+    "settings": {
+      "routing": {
+        "modelMap": {
+          "opus": [
+            {
+              "provider": "endpoints",
+              "model": "work/opus"
+            }
+          ]
+        }
+      }
+    },
     "models": {
-      "antigravity": {
-        "ranking": [
-          "zz-opus-hidden",
-          "m-plain-opus"
-        ],
+      "endpoints": {
         "models": {
-          "zz-opus-hidden": {
-            "name": "Hidden"
+          "home/my-opus": {
+            "name": "My Opus"
           },
-          "m-plain-opus": {
-            "name": "Plain"
+          "home/my-haiku": {
+            "name": "My Haiku"
           }
         }
       }
@@ -46,10 +52,10 @@
     "map": {
       "opus": [
         {
-          "provider": "antigravity",
-          "model": "m-plain-opus",
-          "name": "Plain",
-          "derived": true
+          "provider": "endpoints",
+          "model": "work/opus",
+          "name": "work/opus",
+          "derived": false
         }
       ],
       "sonnet": [],
@@ -57,15 +63,14 @@
       "fable": [],
       "default": [
         {
-          "provider": "antigravity",
-          "model": "m-plain-opus",
-          "name": "Plain",
+          "provider": "endpoints",
+          "model": "work/opus",
+          "name": "work/opus",
           "derived": true
         }
       ]
     },
     "healed": [
-      "opus",
       "default"
     ]
   }

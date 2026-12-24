@@ -104,6 +104,23 @@ const char *routing_walk_model(const step_walk *walk, int index) {
     return routing_walk_is_own(walk, index) ? walk->requested : member_of_entry(walk, index, "model");
 }
 
+static int does_run(const step_walk *walk, const cJSON *providers, int index) {
+    return !routing_walk_is_own(walk, index) && routing_is_listed(providers, routing_walk_provider(walk, index));
+}
+
+static int does_list(const step_walk *walk, int index) {
+    const cJSON *offered = cJSON_GetObjectItemCaseSensitive(walk->models, routing_walk_provider(walk, index));
+    return cJSON_GetObjectItemCaseSensitive(cJSON_GetObjectItemCaseSensitive(offered, "models"), routing_walk_model(walk, index)) != NULL;
+}
+
+int routing_walk_is_offered(const step_walk *walk, const cJSON *providers, int index) {
+    return does_run(walk, providers, index) && does_list(walk, index);
+}
+
+int routing_walk_is_unlisted(const step_walk *walk, const cJSON *providers, int index) {
+    return does_run(walk, providers, index) && !does_list(walk, index);
+}
+
 char *routing_walk_target(const step_walk *walk, int index) {
     return routing_walk_is_own(walk, index)
                ? routing_formatted("%s", OWN_LOGIN)

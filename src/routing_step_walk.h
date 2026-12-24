@@ -8,10 +8,10 @@
  * failure that let the walk go on, and, once an entry was rate limited, the reset of the one
  * that answers again first (0 for none named) with its headers, with the provider that served the model before, NULL
  * for none and for a model the user mapped, and the log lines and the notices this step adds. `own` is what the host tells
- * of the application's own service (routing_own_service.h), NULL for nothing, `is_own_model` whether the model asked for
+ * of the application's own service (routing_own_service.h), NULL for nothing, `models` what each provider offers now, `is_own_model` whether the model asked for
  * is one that service answers, `is_count` whether only the tokens are asked for, `rest_until`, unless 0, until when
  * this step learned that service is limited, `is_login_refused` whether it learned that the service refuses the login, and
- * `is_standing_in` whether an entry before the one called has no running provider, and `is_refreshed` whether the host asked
+ * `is_standing_in` whether an entry before the one called has no running provider or is not offered any more, and `is_refreshed` whether the host asked
  * for the models anew for this request, and `interface_command` what opens the interface. `asked` are the targets asked so
  * far, each at most once for a request, `gone` the report of the one that no longer offered its model, NULL for none,
  * `is_slot_name` whether the model asked for is the name of a slot, as a window is handed it in place of the application's
@@ -32,6 +32,7 @@ typedef struct step_walk {
     double limited_reset_at;
     const char *served_before;
     const cJSON *own;
+    const cJSON *models;
     int is_own_model;
     int is_count;
     double rest_until;
@@ -94,6 +95,12 @@ int routing_walk_is_own(const step_walk *walk, int index);
 /** The entry's provider and its model as a sentence names them: the own login, and the model asked for, which it answers. */
 const char *routing_walk_provider(const step_walk *walk, int index);
 const char *routing_walk_model(const step_walk *walk, int index);
+
+/** Whether the entry's provider is one of `providers`, those that run, and offers its model; never the own login. */
+int routing_walk_is_offered(const step_walk *walk, const cJSON *providers, int index);
+
+/** Whether the entry's provider runs but does not offer its model; never the own login. */
+int routing_walk_is_unlisted(const step_walk *walk, const cJSON *providers, int index);
 
 /** The entry as a sentence names it, `alpha's alpha-large` or the own login; NULL when memory runs out. */
 char *routing_walk_target(const step_walk *walk, int index);

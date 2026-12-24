@@ -1,5 +1,5 @@
 {
-  "source": "ModelMap.pick: derivation from the tier-source provider, then the whole catalog",
+  "source": "spisor S-246: a slot nobody set takes no model because its id holds the slot's name",
   "function": "modelMap",
   "argument": {
     "profile": {
@@ -23,7 +23,9 @@
       "envPrefix": "ANTHROPIC",
       "nativeModelPattern": null
     },
-    "settings": {"routing": {}},
+    "settings": {
+      "routing": {}
+    },
     "models": {
       "antigravity": {
         "models": {
@@ -43,37 +45,12 @@
   },
   "result": {
     "map": {
-      "opus": [
-        {
-          "provider": "antigravity",
-          "model": "m-opus",
-          "name": "Opus",
-          "derived": true
-        }
-      ],
-      "sonnet": [
-        {
-          "provider": "zed",
-          "model": "zed-sonnet-1",
-          "name": "Zed Sonnet",
-          "derived": true
-        }
-      ],
+      "opus": [],
+      "sonnet": [],
       "haiku": [],
       "fable": [],
-      "default": [
-        {
-          "provider": "antigravity",
-          "model": "m-opus",
-          "name": "Opus",
-          "derived": true
-        }
-      ]
+      "default": []
     },
-    "healed": [
-      "opus",
-      "sonnet",
-      "default"
-    ]
+    "healed": []
   }
 }

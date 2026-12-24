@@ -52,6 +52,10 @@ const firstStep = {
       ],
     },
   ],
+  catalog: [
+    { provider: "alpha", models: [{ id: "alpha-large" }] },
+    { provider: "beta", models: [{ id: "beta-large" }] },
+  ],
   model: requested,
   interface_command: "host-cli ui",
   settings_file: "/home/settings.json",

@@ -138,6 +138,11 @@ typedef struct surroundings {
     const forebay_catalog_provider *catalog;
 } surroundings;
 
+static const forebay_catalog_model ALPHA_LARGE = {"alpha-large", "Alpha Large", 0, 0, 0, 0};
+static const forebay_catalog_model BETA_LARGE = {"beta-large", "Beta Large", 0, 0, 0, 0};
+/** What the providers offer where a scenario says nothing of it. */
+static const forebay_catalog_provider BOTH_OFFER[2] = {{"alpha", &ALPHA_LARGE, 1, 0, NULL, 0, NULL}, {"beta", &BETA_LARGE, 1, 0, NULL, 0, NULL}};
+
 static told step_among(const scenario *asked, const surroundings *around, int knows_own_service, const forebay_walk *walk,
                        const forebay_report *report) {
     forebay_own_service own = own_service_of(asked);
@@ -153,8 +158,8 @@ static told step_among(const scenario *asked, const surroundings *around, int kn
     argument.profile = &profile;
     argument.slots = around->slots;
     argument.slot_count = around->slot_count;
-    argument.catalog = around->catalog;
-    argument.catalog_count = around->catalog == NULL ? 0 : 1;
+    argument.catalog = around->catalog == NULL ? BOTH_OFFER : around->catalog;
+    argument.catalog_count = around->catalog == NULL ? 2 : 1;
     argument.model = asked->model;
     argument.operation = asked->operation;
     argument.interface_command = "host-cli ui";

@@ -100,9 +100,9 @@
       "opus": [
         {
           "provider": "antigravity",
-          "model": "claude-opus-4-6-thinking-x",
-          "name": "Antigravity Opus",
-          "derived": true
+          "model": "claude-opus-OLD-STALE",
+          "name": "claude-opus-OLD-STALE",
+          "derived": false
         }
       ],
       "sonnet": [
@@ -113,35 +113,25 @@
           "derived": false
         }
       ],
-      "haiku": [
-        {
-          "provider": "claude-code",
-          "model": "claude-haiku-4-6",
-          "name": "Haiku 4.6",
-          "derived": true
-        }
-      ],
+      "haiku": [],
       "fable": [
         {
           "provider": "claude-code",
-          "model": "claude-fable-5",
-          "name": "Fable 5",
-          "derived": true
+          "model": "claude-fable-5-auto",
+          "name": "claude-fable-5-auto",
+          "derived": false
         }
       ],
       "default": [
         {
           "provider": "antigravity",
-          "model": "claude-opus-4-6-thinking-x",
-          "name": "Antigravity Opus",
+          "model": "claude-opus-OLD-STALE",
+          "name": "claude-opus-OLD-STALE",
           "derived": true
         }
       ]
     },
     "healed": [
-      "opus",
-      "haiku",
-      "fable",
       "default"
     ]
   }

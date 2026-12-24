@@ -51,8 +51,6 @@ typedef struct routing_profile {
     const char *tier_regex;
     const char *native_model_pattern;
     const char *unserved_model_pattern;
-    /** The provider names more than one plugin goes by, NULL for none; the catalog's, not the application's. */
-    const cJSON *contested;
 } routing_profile;
 
 typedef enum routing_profile_need {
