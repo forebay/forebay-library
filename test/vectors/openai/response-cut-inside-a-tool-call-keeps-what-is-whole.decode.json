@@ -1,0 +1,57 @@
+{
+  "direction": "decodeResponse",
+  "input": {
+    "id": "x",
+    "model": "m",
+    "choices": [
+      {
+        "index": 0,
+        "message": {
+          "role": "assistant",
+          "content": "I look.",
+          "tool_calls": [
+            {
+              "id": "a",
+              "type": "function",
+              "function": {
+                "name": "f",
+                "arguments": "{}"
+              }
+            },
+            {
+              "id": "b",
+              "type": "function",
+              "function": {
+                "name": "f",
+                "arguments": "{\"path\": \"a"
+              }
+            }
+          ]
+        },
+        "finish_reason": "length"
+      }
+    ]
+  },
+  "output": {
+    "id": "x",
+    "model": "m",
+    "stopReason": "max_tokens",
+    "content": [
+      {
+        "kind": "text",
+        "text": "I look."
+      },
+      {
+        "kind": "tool_use",
+        "id": "a",
+        "name": "f",
+        "input": {}
+      }
+    ],
+    "extensions": {
+      "$openai.choiceIndexRaw": 0,
+      "$openai.finishReasonRaw": "length",
+      "$openai.messageRoleRaw": "assistant"
+    }
+  }
+}

@@ -128,7 +128,8 @@ static void decode_tool_call(body_reading *reading, const cJSON *call, forebay_i
     block->kind = FOREBAY_IR_BLOCK_TOOL_USE;
     block->id = wire_copy_text(reader, wire_string_or_empty(wire_member(call, "id")));
     block->name = wire_copy_text(reader, wire_string_or_empty(wire_member(function, "name")));
-    block->input = arguments == NULL ? wire_null_value() : body_read_arguments(reading, arguments, openai_unreadable_arguments());
+    block->input = arguments == NULL ? wire_null_value()
+                                     : body_read_arguments(reading, arguments, openai_unreadable_arguments());
     wire_extension_list extensions;
     wire_extensions_begin(reader, &extensions, TOOL_CALL_TRANSLATOR_KEYS, (size_t)cJSON_GetArraySize(call));
     if (arguments != NULL && block->input != NULL && arguments_differ(reader, arguments, block->input)) {
@@ -144,7 +145,33 @@ static void decode_tool_call(body_reading *reading, const cJSON *call, forebay_i
     block->extensions = wire_extensions_finish(reader, &extensions);
 }
 
-openai_content_shape openai_decode_message_blocks(body_reading *reading, const cJSON *message,
+/**
+ * Whether a call of an answer that was cut off may lack the end of its arguments: they do not end, or are none of the
+ * last call, which may have been cut before its first.
+ */
+static int is_cut_call(body_reading *reading, const cJSON *call) {
+    const char *arguments = wire_string_or_empty(wire_member(wire_map(wire_member(call, "function")), "arguments"));
+    return arguments[0] == '\0' ? call->next == NULL : !body_text_is_json(reading, arguments);
+}
+
+/** The next call after `call`, from the first for NULL, past those cut off in an answer that was; NULL for none. */
+static const cJSON *next_call(body_reading *reading, const cJSON *calls, const cJSON *call, int is_cut) {
+    do {
+        call = wire_next_map(calls, call);
+    } while (call != NULL && is_cut && is_cut_call(reading, call));
+    return call;
+}
+
+static size_t call_count(body_reading *reading, const cJSON *calls, int is_cut) {
+    size_t count = 0;
+    for (const cJSON *call = next_call(reading, calls, NULL, is_cut); call != NULL;
+         call = next_call(reading, calls, call, is_cut)) {
+        count++;
+    }
+    return count;
+}
+
+openai_content_shape openai_decode_message_blocks(body_reading *reading, const cJSON *message, int is_cut,
                                                   const forebay_ir_block **blocks, size_t *count) {
     wire_reader *reader = &reading->reader;
     const char *reasoning = wire_string(wire_member(message, "reasoning_content"));
@@ -152,7 +179,7 @@ openai_content_shape openai_decode_message_blocks(body_reading *reading, const c
     const cJSON *tool_calls = wire_list(wire_member(message, "tool_calls"));
     size_t thinking_count = reasoning == NULL ? 0 : 1;
     size_t content_count = openai_content_block_count(content);
-    size_t total = thinking_count + content_count + wire_map_count(tool_calls);
+    size_t total = thinking_count + content_count + call_count(reading, tool_calls, is_cut);
     forebay_ir_block *taken = wire_take(reader, total, sizeof *taken);
     *blocks = taken;
     *count = taken == NULL ? 0 : total;
@@ -166,8 +193,10 @@ openai_content_shape openai_decode_message_blocks(body_reading *reading, const c
     openai_content_shape shape = openai_decode_content(reader, content, taken + thinking_count);
     const cJSON *call = NULL;
     for (size_t index = thinking_count + content_count; index < total; index++) {
-        call = wire_next_map(tool_calls, call);
-        decode_tool_call(reading, call, &taken[index]);
+        call = next_call(reading, tool_calls, call, is_cut);
+        if (call != NULL) {
+            decode_tool_call(reading, call, &taken[index]);
+        }
     }
     return shape;
 }

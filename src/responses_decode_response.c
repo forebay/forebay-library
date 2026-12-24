@@ -1,6 +1,5 @@
 #include <string.h>
 
-#include "naula/json.h"
 #include "responses_codec.h"
 #include "stop_reason_map.h"
 #include "wire_read.h"
@@ -51,16 +50,6 @@ static void read_message(wire_reader *reader, const cJSON *item, const char *ori
     }
 }
 
-static int is_json(body_reading *reading, const char *text) {
-    cJSON *parsed = NULL;
-    const char *reason = NULL;
-    reading->reader.out_of_memory |= naula_json_parse_keeping_last_value((const uint8_t *)text, strlen(text), &parsed,
-                                                                         &reason) == NAULA_OUT_OF_MEMORY;
-    int is_whole = parsed != NULL;
-    cJSON_Delete(parsed);
-    return is_whole;
-}
-
 /**
  * Whether a call of an answer that was cut off is not whole: by its own status, or because its arguments do not end, "" of
  * a call without a status among them, which may be one cut before its first.
@@ -71,7 +60,7 @@ static int is_cut_call(body_reading *reading, const cJSON *item) {
     if (status != NULL && strcmp(status, "completed") != 0) {
         return 1;
     }
-    return arguments[0] == '\0' ? status == NULL : !is_json(reading, arguments);
+    return arguments[0] == '\0' ? status == NULL : !body_text_is_json(reading, arguments);
 }
 
 /** @implNote A call that is not whole is left out: nobody can run it, and the answer's end says it was cut. */

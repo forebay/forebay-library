@@ -52,6 +52,16 @@ spisor_status body_read_of(const uint8_t *bytes, size_t length, body_reader read
     return read_into(bytes, length, read, &reading, result, storage, refusal);
 }
 
+int body_text_is_json(body_reading *reading, const char *text) {
+    cJSON *parsed = NULL;
+    const char *reason = NULL;
+    reading->reader.out_of_memory |= naula_json_parse_keeping_last_value((const uint8_t *)text, strlen(text), &parsed,
+                                                                         &reason) == NAULA_OUT_OF_MEMORY;
+    int is_json = parsed != NULL;
+    cJSON_Delete(parsed);
+    return is_json;
+}
+
 const spisor_value *body_read_arguments(body_reading *reading, const char *arguments,
                                         const wire_refusal_reason *unreadable) {
     if (arguments[0] == '\0') {
