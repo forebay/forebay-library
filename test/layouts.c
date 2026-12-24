@@ -868,13 +868,16 @@ static void print_responses_layouts(void) {
     FIELD(forebay_responses_encode_request_argument, size);
     FIELD(forebay_responses_encode_request_argument, request);
     FIELD(forebay_responses_encode_request_argument, origin);
+    FIELD(forebay_responses_encode_request_argument, refused);
+    FIELD(forebay_responses_encode_request_argument, refused_count);
+    FIELD(forebay_responses_encode_request_argument, takes_sampling);
     SIZE(forebay_responses_encode_request_argument);
     FIELD(forebay_responses_body_answer, size);
     FIELD(forebay_responses_body_answer, bytes);
     FIELD(forebay_responses_body_answer, length);
     FIELD(forebay_responses_body_answer, storage);
     FIELD(forebay_responses_body_answer, left_out);
-    FIELD(forebay_responses_body_answer, gives_back_thinking);
+    FIELD(forebay_responses_body_answer, last_sealed);
     SIZE(forebay_responses_body_answer);
     FIELD(forebay_responses_body_argument, size);
     FIELD(forebay_responses_body_argument, bytes);

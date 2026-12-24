@@ -68,6 +68,33 @@ static responses_note_kind kind_of(const cJSON *item) {
     return responses_is_type(item, "message") ? RESPONSES_NOTE_MESSAGE : RESPONSES_NOTE_FOREIGN;
 }
 
+/** A copy of an item with the members it has of `names`, each of the kind it must be; NULL once memory has run out. */
+static cJSON *known_members_of(const cJSON *item, const char *const *names, size_t count, const char *lists) {
+    cJSON *known = cJSON_CreateObject();
+    for (size_t index = 0; known != NULL && index < count; index++) {
+        const cJSON *member = wire_member(item, names[index]);
+        int is_list = strstr(lists, names[index]) != NULL;
+        cJSON *copy = (is_list ? cJSON_IsArray(member) : cJSON_IsString(member)) ? cJSON_Duplicate(member, 1) : NULL;
+        if (copy != NULL && !cJSON_AddItemToObject(known, names[index], copy)) {
+            cJSON_Delete(copy);
+            copy = NULL;
+        }
+        if (copy == NULL && (is_list ? cJSON_IsArray(member) : cJSON_IsString(member))) {
+            cJSON_Delete(known);
+            return NULL;
+        }
+    }
+    return known;
+}
+
+static cJSON *known_item(const cJSON *item, responses_note_kind kind) {
+    static const char *const REASONING[] = {"id", "type", "summary", "content", "encrypted_content", "status"};
+    static const char *const MESSAGE[] = {"type", "id", "phase"};
+    return kind == RESPONSES_NOTE_REASONING
+               ? known_members_of(item, REASONING, sizeof REASONING / sizeof REASONING[0], "summary content")
+               : known_members_of(item, MESSAGE, sizeof MESSAGE / sizeof MESSAGE[0], "");
+}
+
 responses_note_kind responses_read_note(const char *signature, const char *origin, cJSON **item) {
     *item = NULL;
     if (signature == NULL || origin == NULL || strncmp(signature, NOTE_PREFIX, PREFIX_LENGTH) != 0) {
@@ -84,7 +111,8 @@ responses_note_kind responses_read_note(const char *signature, const char *origi
     responses_note_kind kind =
         from != NULL && strcmp(from, origin) == 0 ? kind_of(wire_member(note, "item")) : RESPONSES_NOTE_FOREIGN;
     if (kind != RESPONSES_NOTE_FOREIGN) {
-        *item = cJSON_DetachItemFromObjectCaseSensitive(note, "item");
+        *item = known_item(wire_member(note, "item"), kind);
+        kind = *item == NULL ? RESPONSES_NOTE_OUT_OF_MEMORY : kind;
     }
     cJSON_Delete(note);
     return kind;

@@ -48,14 +48,17 @@ static int ends_with(const spisor_entry *entry, const char *suffix) {
     return entry->key_length >= length && memcmp(entry->key + entry->key_length - length, suffix, length) == 0;
 }
 
-static void add_keys(left_out *list, const spisor_value *record, const char *before) {
+/** Adds the record's keys, `kept` left out of them, NULL for none. */
+static void add_keys(left_out *list, const spisor_value *record, const char *before, const char *kept) {
     for (size_t index = 0; record->kind == SPISOR_VALUE_RECORD && index < record->count; index++) {
-        left_out_add(list, before, record->entries[index].key);
+        if (kept == NULL || strcmp(record->entries[index].key, kept) != 0) {
+            left_out_add(list, before, record->entries[index].key);
+        }
     }
 }
 
 /** Adds the members other services kept of the wire they read, whose extensions these are. */
-static void add_foreign(left_out *list, const spisor_value *extensions, const char *own_prefix) {
+static void add_foreign(left_out *list, const spisor_value *extensions, const char *own_prefix, const char *kept) {
     for (size_t index = 0; extensions != NULL && extensions->kind == SPISOR_VALUE_RECORD && index < extensions->count;
          index++) {
         const spisor_entry *entry = &extensions->entries[index];
@@ -63,9 +66,9 @@ static void add_foreign(left_out *list, const spisor_value *extensions, const ch
             continue;
         }
         if (ends_with(entry, EXTRA_NOTE)) {
-            add_keys(list, &entry->value, "");
+            add_keys(list, &entry->value, "", kept);
         } else if (ends_with(entry, OUTPUT_CONFIG_NOTE)) {
-            add_keys(list, &entry->value, "output_config.");
+            add_keys(list, &entry->value, "output_config.", kept);
         }
     }
 }
@@ -123,9 +126,10 @@ void left_out_add_members(left_out *list, const forebay_ir_request *request, uin
     if (holds_foreign_note(request, own_prefix)) {
         left_out_add(list, "", LEFT_OUT_THINKING);
     }
-    add_foreign(list, request->extensions, own_prefix);
+    add_foreign(list, request->extensions, own_prefix, NULL);
     if (request->tool_choice != NULL) {
-        add_foreign(list, request->tool_choice->extensions, own_prefix);
+        add_foreign(list, request->tool_choice->extensions, own_prefix,
+                    (kept & LEFT_OUT_KEEPS_ONE_CALL) != 0 ? ANTHROPIC_ONE_CALL : NULL);
     }
 }
 

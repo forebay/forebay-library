@@ -30,6 +30,10 @@
             {
               "type": "input_text",
               "text": "hi"
+            },
+            {
+              "type": "input_text",
+              "text": "[Something of type image stood here. It was left out, since it cannot be sent to this model.]"
             }
           ]
         }

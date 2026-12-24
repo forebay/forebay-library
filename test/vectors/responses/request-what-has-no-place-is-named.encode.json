@@ -100,6 +100,14 @@
             {
               "type": "input_text",
               "text": "hi"
+            },
+            {
+              "type": "input_text",
+              "text": "[Something of type document stood here. It was left out, since it cannot be sent to this model.]"
+            },
+            {
+              "type": "input_text",
+              "text": "[Something of type document stood here. It was left out, since it cannot be sent to this model.]"
             }
           ]
         },
@@ -112,13 +120,18 @@
         {
           "type": "function_call_output",
           "call_id": "c",
-          "output": ""
+          "output": [
+            {
+              "type": "input_text",
+              "text": "[Something of type tool_reference stood here. It was left out, since it cannot be sent to this model.]"
+            }
+          ]
         }
       ],
       "store": false,
       "stream": true,
       "service_tier": "flex"
     },
-    "leftOut": "content of type document, content of type tool_reference, thinking budget, top_k, stop sequences, metadata, the error mark of a tool result, context_management, speed, output_config.task_budget, disable_parallel_tool_use"
+    "leftOut": "content of type document, content of type tool_reference, thinking budget, top_k, stop sequences, metadata, the error mark of a tool result, context_management, speed, output_config.task_budget"
   }
 }

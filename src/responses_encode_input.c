@@ -1,3 +1,4 @@
+#include <stdio.h>
 #include <string.h>
 
 #include "data_url.h"
@@ -46,7 +47,27 @@ static void leave_out(responses_asking *asking, const forebay_ir_block *block) {
     }
 }
 
-/** Appends a block as an input part, or names it as left out. */
+#define NOT_SENT_BEFORE "[Something of type "
+#define NOT_SENT_AFTER " stood here. It was left out, since it cannot be sent to this model.]"
+
+/** A text that tells the model of a block it is not sent, so it does not take what is there for the whole. */
+static cJSON *told_of(responses_asking *asking, const forebay_ir_block *block) {
+    const spisor_value *type = block->kind == FOREBAY_IR_BLOCK_IMAGE
+                                   ? NULL
+                                   : wire_value_of_kind(wire_extension_of(block->raw, "type"), SPISOR_VALUE_TEXT);
+    const char *name = type != NULL ? type->text : block->kind == FOREBAY_IR_BLOCK_IMAGE ? "image" : "unknown";
+    size_t length = sizeof NOT_SENT_BEFORE + strlen(name) + sizeof NOT_SENT_AFTER;
+    char *text = spisor_memory_allocate(length);
+    cJSON *part = typed(asking->writer, "input_text");
+    if (text != NULL) {
+        snprintf(text, length, "%s%s%s", NOT_SENT_BEFORE, name, NOT_SENT_AFTER);
+    }
+    wire_set(asking->writer, part, "text", text == NULL ? NULL : cJSON_CreateString(text));
+    spisor_memory_release(text);
+    return part;
+}
+
+/** Appends a block as an input part, or names it as left out, a text telling the model of it in its place. */
 static void append_part(responses_asking *asking, cJSON *parts, const forebay_ir_block *block) {
     if (block->kind == FOREBAY_IR_BLOCK_TEXT) {
         wire_append(asking->writer, parts, input_text(asking->writer, block->text));
@@ -54,6 +75,9 @@ static void append_part(responses_asking *asking, cJSON *parts, const forebay_ir
         wire_append(asking->writer, parts, input_image(asking->writer, block));
     } else {
         leave_out(asking, block);
+        if (block->kind != FOREBAY_IR_BLOCK_THINKING) {
+            wire_append(asking->writer, parts, told_of(asking, block));
+        }
     }
 }
 
@@ -187,7 +211,6 @@ static void append_thinking(assistant_turn *turn, const forebay_ir_block *thinki
     switch (responses_read_note(thinking->signature, turn->asking->origin, &item)) {
     case RESPONSES_NOTE_REASONING:
         wire_append(turn->asking->writer, turn->input, item);
-        turn->asking->thinking_count++;
         turn->trailing_thinking++;
         break;
     case RESPONSES_NOTE_MESSAGE:
@@ -211,7 +234,6 @@ static void append_thinking(assistant_turn *turn, const forebay_ir_block *thinki
 static void drop_trailing_thinking(assistant_turn *turn) {
     for (; turn->trailing_thinking > 0 && turn->asking->writer->status == SPISOR_OK; turn->trailing_thinking--) {
         cJSON_DeleteItemFromArray(turn->input, cJSON_GetArraySize(turn->input) - 1);
-        turn->asking->thinking_count--;
         left_out_add(&turn->asking->left, "", "thinking that led to nothing");
     }
 }
@@ -252,5 +274,6 @@ cJSON *responses_encode_input(responses_asking *asking, const forebay_ir_request
             append_user_turn(asking, input, message);
         }
     }
+    responses_leave_refused_out(asking, input);
     return input;
 }

@@ -1,0 +1,78 @@
+{
+  "direction": "encodeRequest",
+  "input": {
+    "model": "m",
+    "stream": true,
+    "messages": [
+      {
+        "role": "user",
+        "content": [
+          {
+            "kind": "text",
+            "text": "hi"
+          }
+        ]
+      },
+      {
+        "role": "assistant",
+        "content": [
+          {
+            "kind": "thinking",
+            "text": "",
+            "signature": "$responses:{\"origin\":\"here\",\"item\":{\"id\":\"rs_1\",\"type\":\"reasoning\",\"summary\":\"x\",\"encrypted_content\":\"gAAA+/=\",\"role\":\"developer\",\"content\":[],\"tools\":[1]}}"
+          },
+          {
+            "kind": "thinking",
+            "text": "",
+            "signature": "$responses:{\"origin\":\"here\",\"item\":{\"type\":\"message\",\"id\":\"msg_1\",\"phase\":\"commentary\",\"role\":\"developer\",\"content\":\"x\"}}"
+          },
+          {
+            "kind": "text",
+            "text": "ok"
+          }
+        ]
+      }
+    ]
+  },
+  "output": {
+    "body": {
+      "model": "m",
+      "input": [
+        {
+          "type": "message",
+          "role": "user",
+          "content": [
+            {
+              "type": "input_text",
+              "text": "hi"
+            }
+          ]
+        },
+        {
+          "id": "rs_1",
+          "type": "reasoning",
+          "encrypted_content": "gAAA+/=",
+          "content": []
+        },
+        {
+          "type": "message",
+          "id": "msg_1",
+          "phase": "commentary",
+          "role": "assistant",
+          "status": "completed",
+          "content": [
+            {
+              "type": "output_text",
+              "text": "ok",
+              "annotations": [],
+              "logprobs": []
+            }
+          ]
+        }
+      ],
+      "store": false,
+      "stream": true
+    },
+    "givesBackThinking": true
+  }
+}

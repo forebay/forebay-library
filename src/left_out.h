@@ -21,6 +21,8 @@ typedef enum left_out_kept {
     LEFT_OUT_KEEPS_METADATA = 8,
     LEFT_OUT_KEEPS_OUTPUT_SCHEMA = 16,
     LEFT_OUT_KEEPS_ERROR_MARK = 32,
+    /** One tool call at a time, read with ir_wants_one_call_at_a_time. */
+    LEFT_OUT_KEEPS_ONE_CALL = 64,
     LEFT_OUT_KEEPS_ALL = 63
 } left_out_kept;
 

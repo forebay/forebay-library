@@ -131,10 +131,14 @@ static cJSON *encode_tool_call(wire_writer *writer, const forebay_ir_block *tool
     return call;
 }
 
-/** The first thinking block, whose text is the message's `reasoning_content`; NULL for none. */
+static int is_empty_note(const forebay_ir_block *block) {
+    return ir_is_noted_thinking(block) && block->text[0] == '\0';
+}
+
+/** The first thinking block that says anything or is no other service's note, the message's `reasoning_content`; NULL for none. */
 static const forebay_ir_block *reasoning_of(const forebay_ir_block *blocks, size_t count) {
     for (size_t index = 0; index < count; index++) {
-        if (blocks[index].kind == FOREBAY_IR_BLOCK_THINKING) {
+        if (blocks[index].kind == FOREBAY_IR_BLOCK_THINKING && !is_empty_note(&blocks[index])) {
             return &blocks[index];
         }
     }
@@ -247,7 +251,7 @@ openai_empty_content openai_empty_content_of(const spisor_value *extensions, ope
 void openai_set_assistant_members(wire_writer *writer, cJSON *message, const forebay_ir_block *blocks, size_t count,
                                   openai_string_rule rule, openai_empty_content empty) {
     const forebay_ir_block *reasoning = reasoning_of(blocks, count);
-    if (reasoning != NULL && (reasoning->text[0] != '\0' || !ir_is_noted_thinking(reasoning))) {
+    if (reasoning != NULL) {
         wire_set_text(writer, message, "reasoning_content", reasoning->text);
     }
     set_content_without(writer, message, blocks, count, reasoning, rule, empty);

@@ -144,7 +144,7 @@ static void expect_asked(const char *conversation, const char *origin, const cha
     cJSON *written = json_of(body.bytes, body.length);
     const char *found = sealed_in(written);
     if ((found == NULL) != (sealed == NULL) || (found != NULL && strcmp(found, sealed) != 0) ||
-        body.gives_back_thinking != (sealed == NULL ? 0u : 1u)) {
+        (body.last_sealed != 0) != (sealed != NULL)) {
         support_fail(label, "the thinking it is asked with is not the one expected");
     }
     cJSON_Delete(written);
@@ -181,9 +181,92 @@ static void goes_back_whole_to_the_one_who_sealed_it(size_t length) {
     spisor_memory_release(sealed);
 }
 
+/** A conversation of `count` turns, each a question and an answer under sealed thinking named by its number. */
+static uint64_t ask_after(size_t count, const uint64_t *refused, size_t refused_count, const char *expected) {
+    char signatures[4][128];
+    forebay_ir_block blocks[4][2] = {{{0}}};
+    forebay_ir_block question = {0};
+    forebay_ir_message messages[8] = {{0}};
+    char found[8] = "";
+    question.kind = FOREBAY_IR_BLOCK_TEXT;
+    question.text = "go on";
+    for (size_t turn = 0; turn < count; turn++) {
+        snprintf(signatures[turn], sizeof signatures[turn], "$responses:{\"origin\":\"o\",\"item\":{\"type\":\"reasoning\","
+                 "\"id\":\"rs\",\"summary\":[],\"encrypted_content\":\"S%d\"}}", (int)turn);
+        blocks[turn][0].kind = FOREBAY_IR_BLOCK_THINKING;
+        blocks[turn][0].text = "";
+        blocks[turn][0].signature = signatures[turn];
+        blocks[turn][1] = question;
+        messages[turn * 2] = (forebay_ir_message){.role = "user", .content = &question, .content_count = 1};
+        messages[turn * 2 + 1] = (forebay_ir_message){.role = "assistant", .content = blocks[turn], .content_count = 2};
+    }
+    forebay_ir_request request = SPISOR_INIT(forebay_ir_request);
+    forebay_responses_encode_request_argument write = SPISOR_INIT(forebay_responses_encode_request_argument);
+    forebay_responses_body_answer body = SPISOR_INIT(forebay_responses_body_answer);
+    request.model = "m";
+    request.messages = messages;
+    request.message_count = count * 2;
+    write.request = &request;
+    write.origin = "o";
+    write.refused = refused;
+    write.refused_count = refused_count;
+    if (responses()->encode_request(NULL, &write, &body, NULL) != SPISOR_OK) {
+        support_fail(expected, "the request was not written");
+        return 0;
+    }
+    for (size_t turn = 0; turn < count; turn++) {
+        char sealed[] = "\"S0\"";
+        sealed[2] = (char)('0' + turn);
+        if (strstr((const char *)body.bytes, sealed) != NULL) {
+            found[strlen(found)] = sealed[2];
+        }
+    }
+    int is_told = body.left_out != NULL && strstr(body.left_out, "refused to read") != NULL;
+    if (strcmp(found, expected) != 0 || is_told != (strlen(expected) < count)) {
+        support_failf("refused thinking", "gives back %s, not %s, and says %s", found, expected,
+                      body.left_out == NULL ? "nothing" : body.left_out);
+    }
+    uint64_t mark = body.last_sealed;
+    responses()->release_body(NULL, &body);
+    return mark;
+}
+
+/** What was refused stays out of every later turn, and what the model thought since stays in. */
+static void only_what_was_refused_is_left_out(void) {
+    uint64_t refused[2] = {ask_after(1, NULL, 0, "0"), 0};
+    ask_after(1, refused, 1, "");
+    ask_after(3, refused, 1, "12");
+    refused[1] = ask_after(2, NULL, 0, "01");
+    if (refused[0] == 0 || refused[1] == 0 || refused[0] == refused[1]) {
+        support_fail("the marks", "do not tell two items apart");
+    }
+    ask_after(4, refused, 2, "23");
+    ask_after(3, refused + 1, 1, "2");
+}
+
+/** A model whose sampling the user knows it takes is asked for it beside any effort. */
+static void sampling_is_written_for_a_model_that_takes_it(void) {
+    forebay_ir_request request = SPISOR_INIT(forebay_ir_request);
+    forebay_responses_encode_request_argument write = SPISOR_INIT(forebay_responses_encode_request_argument);
+    forebay_responses_body_answer body = SPISOR_INIT(forebay_responses_body_answer);
+    request.model = "m";
+    request.effort = "high";
+    request.has_temperature = 1;
+    request.temperature = 0.5;
+    write.request = &request;
+    write.takes_sampling = 1;
+    if (responses()->encode_request(NULL, &write, &body, NULL) != SPISOR_OK || body.left_out != NULL ||
+        strstr((const char *)body.bytes, "\"temperature\":0.5") == NULL) {
+        support_fail("a model that takes sampling", "is not asked for it");
+    }
+    responses()->release_body(NULL, &body);
+}
+
 int main(void) {
     spisor_json_use_library_allocator();
     goes_back_whole_to_the_one_who_sealed_it(200);
     goes_back_whole_to_the_one_who_sealed_it(SEALED_BYTES);
+    only_what_was_refused_is_left_out();
+    sampling_is_written_for_a_model_that_takes_it();
     return support_summary("responses_thinking_test");
 }

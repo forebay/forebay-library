@@ -345,8 +345,12 @@ speaks the format itself.
   change there costs the cache and the thinking after it.
 - **Nothing is stored by the vendor** (`store` false), so its encrypted `reasoning` items have to come back unchanged. Each
   travels to the application in the `signature` of a thinking block, `$responses:{"origin":...,"item":...}`, and is taken
-  out again for a request to the same `origin`, the caller's word for who can read it. A message's `phase`, which the vendor
+  out again for a request to the same `origin`, the caller's word for who can read it. Sealed thinking the vendor refused
+  all the same is named by the caller as `refused`, with the mark `encode_request` answered for it, and stays out with
+  all before it, so no later turn is refused for it again. A message's `phase`, which the vendor
   asks for back too, travels in an empty thinking block before the message.
+- **A model that may think is not sent `temperature` and `top_p`**, which it refuses, unless the caller knows better.
+- **Content the format has no part for is a text saying so**, since a model shown an empty tool result takes it for one.
 - **Tools are sent with `strict` false.** Left out, the vendor would rewrite a schema until it fits its strict mode.
 
 `test/vectors/responses/` is written from OpenAI's reference as of 2026-12-24; `responses_test` and

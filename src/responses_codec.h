@@ -11,12 +11,15 @@
 #include "wire_refusal.h"
 #include "wire_writer.h"
 
-/** A request being written: who is asked, what found no place, and how many items of thinking were given back. */
+/** A request being written, as its argument asks for it: what found no place, and the last item of sealed thinking. */
 typedef struct responses_asking {
     wire_writer *writer;
     const char *origin;
+    const uint64_t *refused;
+    size_t refused_count;
+    int takes_sampling;
     left_out left;
-    size_t thinking_count;
+    uint64_t last_sealed;
 } responses_asking;
 
 /** The wire object of an IR request that ir_check_request accepted; NULL once the writer has failed. */
@@ -24,6 +27,9 @@ cJSON *responses_encode_request_object(responses_asking *asking, const forebay_i
 
 /** The `input` of a request: its system blocks and its messages as items. NULL once the writer has failed. */
 cJSON *responses_encode_input(responses_asking *asking, const forebay_ir_request *request);
+
+/** Takes the sealed thinking of `input` out up to the last item that was refused, and notes the last that stays. */
+void responses_leave_refused_out(responses_asking *asking, cJSON *input);
 
 /** A wire response as an IR response in the reader's storage; NULL once memory has run out. */
 const forebay_ir_response *responses_decode_response(body_reading *reading, const cJSON *root);
@@ -68,7 +74,10 @@ typedef enum responses_note_kind {
     RESPONSES_NOTE_OUT_OF_MEMORY
 } responses_note_kind;
 
-/** Reads a signature; `*item` is what it gives back, the caller's to delete, NULL for a foreign one. */
+/**
+ * Reads a signature; `*item` is what it gives back, the caller's to delete, NULL for a foreign one. An item holds the
+ * members the format gives it alone, since another vendor's answer could have brought a signature that looks like one.
+ */
 responses_note_kind responses_read_note(const char *signature, const char *origin, cJSON **item);
 
 #endif

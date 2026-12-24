@@ -1,3 +1,6 @@
+#include <string.h>
+
+#include "naula/json.h"
 #include "responses_codec.h"
 #include "stop_reason_map.h"
 #include "wire_read.h"
@@ -7,6 +10,8 @@ typedef struct block_list {
     forebay_ir_block *blocks;
     size_t count;
     int calls_a_tool;
+    /** Whether the answer was cut off, so that its last call may lack the end of its arguments. */
+    int is_cut;
 } block_list;
 
 /** The next block, zeroed but its kind; NULL while blocks are only counted. */
@@ -46,8 +51,25 @@ static void read_message(wire_reader *reader, const cJSON *item, const char *ori
     }
 }
 
+/** Whether a call's arguments end before their JSON does, as those of an answer cut at its maximum. */
+static int is_cut_call(body_reading *reading, const cJSON *item) {
+    const char *arguments = wire_string_or_empty(wire_member(item, "arguments"));
+    cJSON *parsed = NULL;
+    const char *reason = NULL;
+    int is_out_of_memory = naula_json_parse_keeping_last_value((const uint8_t *)arguments, strlen(arguments), &parsed,
+                                                               &reason) == NAULA_OUT_OF_MEMORY;
+    int is_cut = parsed == NULL && !is_out_of_memory && arguments[0] != '\0';
+    reading->reader.out_of_memory |= is_out_of_memory;
+    cJSON_Delete(parsed);
+    return is_cut;
+}
+
+/** @implNote A call cut inside its arguments is left out: nobody can run it, and the answer's end says it was cut. */
 static void read_call(body_reading *reading, const cJSON *item, block_list *list) {
     wire_reader *reader = &reading->reader;
+    if (list->is_cut && is_cut_call(reading, item)) {
+        return;
+    }
     forebay_ir_block *block = next_block(list, FOREBAY_IR_BLOCK_TOOL_USE);
     list->calls_a_tool = 1;
     if (block != NULL) {
@@ -78,7 +100,8 @@ const forebay_ir_response *responses_decode_response(body_reading *reading, cons
         return NULL;
     }
     const cJSON *output = wire_list(wire_member(root, "output"));
-    block_list list = {NULL, 0, 0};
+    const char *status = wire_string(wire_member(root, "status"));
+    block_list list = {NULL, 0, 0, status != NULL && strcmp(status, "incomplete") == 0};
     read_items(reading, output, &list);
     list.blocks = wire_take(reader, list.count, sizeof *list.blocks);
     response->size = (uint32_t)sizeof *response;

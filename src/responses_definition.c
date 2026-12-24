@@ -1,4 +1,5 @@
 #include "body_read.h"
+#include "definition_support.h"
 #include "ir_check.h"
 #include "responses_codec.h"
 #include "responses_operations.h"
@@ -7,8 +8,8 @@
 
 #define BODY_SHAPE SPISOR_SHAPE_THROUGH(forebay_responses_body_argument, origin)
 #define RESPONSE_ANSWER_SHAPE SPISOR_SHAPE_THROUGH(forebay_responses_response_answer, storage)
-#define ENCODE_REQUEST_SHAPE SPISOR_SHAPE_THROUGH(forebay_responses_encode_request_argument, origin)
-#define BODY_ANSWER_SHAPE SPISOR_SHAPE_THROUGH(forebay_responses_body_answer, gives_back_thinking)
+#define ENCODE_REQUEST_SHAPE SPISOR_SHAPE_THROUGH(forebay_responses_encode_request_argument, takes_sampling)
+#define BODY_ANSWER_SHAPE SPISOR_SHAPE_THROUGH(forebay_responses_body_answer, last_sealed)
 
 static const void *read_response(body_reading *reading, const cJSON *root) {
     return responses_decode_response(reading, root);
@@ -32,7 +33,7 @@ static spisor_status finish_body(responses_asking *asking, cJSON *wire, forebay_
     answer->length = text.length;
     answer->storage = text.storage;
     answer->left_out = left;
-    answer->gives_back_thinking = asking->thinking_count > 0 ? 1u : 0u;
+    answer->last_sealed = asking->last_sealed;
     return SPISOR_OK;
 }
 
@@ -43,13 +44,22 @@ static spisor_status encode_request(void *context, const forebay_responses_encod
         !SPISOR_IS_EMPTY_COUNTED_ANSWER(answer, BODY_ANSWER_SHAPE, answer->length)) {
         return spisor_refuse_shape(refusal, "responses' encode_request");
     }
+    if (argument->refused == NULL && argument->refused_count > 0) {
+        return forebay_refuse_member(refusal, "refused", "the marks refused_count counts");
+    }
     ir_problem problem;
     spisor_status checked = ir_check_request(argument->request, &problem);
     if (checked != SPISOR_OK) {
         return checked == SPISOR_MALFORMED ? ir_refuse_problem(refusal, &problem) : checked;
     }
     wire_writer writer = {SPISOR_OK, NULL};
-    responses_asking asking = {&writer, argument->origin, {{NULL, 0, 0}, 0}, 0};
+    responses_asking asking = {&writer,
+                               argument->origin,
+                               argument->refused,
+                               argument->refused_count,
+                               argument->takes_sampling != 0,
+                               {{NULL, 0, 0}, 0},
+                               0};
     cJSON *wire = responses_encode_request_object(&asking, argument->request);
     return finish_body(&asking, wire, answer, refusal);
 }

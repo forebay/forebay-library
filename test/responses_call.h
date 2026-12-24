@@ -14,7 +14,7 @@
  * vectors turned into the structs and bytes it takes and compared after the schema form `ir_codec_test` applies. Every
  * call is one of the origin TEST_ORIGIN. A decode vector's `input` is the wire body, printed to bytes, and its `output`
  * the IR; an encode vector's `input` is the IR and its `output` the wire `body`, compared as parsed JSON, what was
- * `leftOut`, absent for nothing, and whether it `givesBackThinking`, absent for no. A stream decode vector's `input` is
+ * `leftOut`, absent for nothing, and whether it `givesBackThinking` that is sealed, absent for no. A stream decode vector's `input` is
  * the text chunks, fed one per feed and then finished, and its `output` every event in order. A vector the service refuses has
  * `refused` true in place of an `output`: its call answers MALFORMED, a refusal saying why, and an answer left empty.
  */
@@ -161,10 +161,10 @@ static inline int responses_body_matches(const responses_answer *answer, const c
     uint32_t wanted = cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(expected, "givesBackThinking")) ? 1u : 0u;
     int same = left_out == NULL ? answer->body.left_out == NULL
                                 : answer->body.left_out != NULL && strcmp(answer->body.left_out, left_out) == 0;
-    if (!same || answer->body.gives_back_thinking != wanted) {
-        fprintf(stderr, "  left out %s, not %s, and gives_back_thinking is %u, not %u\n",
+    if (!same || (answer->body.last_sealed != 0) != (wanted != 0)) {
+        fprintf(stderr, "  left out %s, not %s, and gives back sealed thinking %d, not %d\n",
                 answer->body.left_out == NULL ? "nothing" : answer->body.left_out,
-                left_out == NULL ? "nothing" : left_out, answer->body.gives_back_thinking, wanted);
+                left_out == NULL ? "nothing" : left_out, answer->body.last_sealed != 0, wanted != 0);
         return 0;
     }
     return responses_body_equals(&answer->body, cJSON_GetObjectItemCaseSensitive(expected, "body"));

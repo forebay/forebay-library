@@ -21,4 +21,10 @@ int ir_is_empty_system_turn(const forebay_ir_message *message);
 /** Whether nothing of a message can go to a vendor: an empty system turn, or thinking that is a note and no more. */
 int ir_is_unsendable(const forebay_ir_message *message);
 
+/** The member of Anthropic's `tool_choice` that asks for one tool call at a time. */
+#define ANTHROPIC_ONE_CALL "disable_parallel_tool_use"
+
+/** Whether an Anthropic request asked for one tool call at a time, which other formats have a member of their own for. */
+int ir_wants_one_call_at_a_time(const forebay_ir_request *request);
+
 #endif

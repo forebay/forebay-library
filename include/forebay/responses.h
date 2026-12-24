@@ -35,19 +35,26 @@ extern "C" {
 
 /**
  * A request to write as a body, borrowed for the call, and `origin`, who is asked: a text that differs for each account,
- * model and address whose thinking the others cannot read, NULL to send none of it. First shape ends at `origin`.
+ * model and address whose thinking the others cannot read, NULL to send none of it. `refused` are marks a body answered
+ * as its `last_sealed` and the vendor then refused: sealed thinking up to the item of such a mark is left out, since what
+ * came before it was refused with it. `takes_sampling` is 1 for a model known to take `temperature` and `top_p`, which are
+ * else written beside an effort of `none` alone, as a model that thinks refuses them. First shape ends at
+ * `takes_sampling`.
  */
 typedef struct forebay_responses_encode_request_argument {
     uint32_t size;
     const forebay_ir_request *request;
     const char *origin;
+    const uint64_t *refused;
+    size_t refused_count;
+    uint32_t takes_sampling;
 } forebay_responses_encode_request_argument;
 
 /**
  * A request body of UTF-8 JSON, `bytes` of `length` with a NUL after them, the provider's until release_body;
  * `left_out`, what the request held that the format has no place for, named for a user and joined by commas, NULL for
- * nothing; and `gives_back_thinking`, 1 when the body holds thinking of an earlier answer. First shape ends at
- * `gives_back_thinking`.
+ * nothing; and `last_sealed`, the mark of the last item of sealed thinking the body gives back, 0 for none. First shape
+ * ends at `last_sealed`.
  */
 typedef struct forebay_responses_body_answer {
     uint32_t size;
@@ -55,7 +62,7 @@ typedef struct forebay_responses_body_answer {
     size_t length;
     void *storage;
     const char *left_out;
-    uint32_t gives_back_thinking;
+    uint64_t last_sealed;
 } forebay_responses_body_answer;
 
 /**
@@ -104,12 +111,13 @@ typedef struct forebay_responses_events_answer {
 } forebay_responses_events_answer;
 
 /**
- * The responses service. Every operation answers MALFORMED, before it allocates, for an argument or an answer absent or
- * short of its first shape, an answer that is not empty and `bytes` NULL beside a nonzero `length`; MALFORMED, with the
- * refusal saying what to repair, for a body that is not JSON this library can read, for a tool call whose `arguments`
- * are neither "" nor such JSON, for a usage whose cached and written tokens are more than its input tokens, and for an
- * IR that breaks the rule its header states; and OUT_OF_MEMORY, with the answer empty. First shape ends at
- * `release_refusal`.
+ * The responses service. Every operation answers MALFORMED, before it allocates, for an argument or an answer absent
+ * or short of its first shape, an answer that is not empty and `bytes` NULL beside a nonzero `length`; MALFORMED, with
+ * the refusal saying what to repair, for a body that is not JSON this library can read, for a tool call whose
+ * `arguments` are neither "" nor such JSON, except in a whole answer that was cut off, where such a call is left out,
+ * for a usage whose cached and written tokens are more than its input tokens, and for an IR that breaks the rule its
+ * header states, and for the 4097th piece of content of one stream; and OUT_OF_MEMORY, with the answer empty. First
+ * shape ends at `release_refusal`.
  */
 typedef struct forebay_responses_definition {
     uint32_t size;
@@ -124,12 +132,14 @@ typedef struct forebay_responses_definition {
      * `required`, the maximum as `max_output_tokens` and no less than 16, the least the format takes, the effort as
      * `reasoning.effort`, and the answer's schema as a `text.format` that is not strict. `reasoning.summary` is asked
      * for only when `shows_thinking` is 1. A `temperature` and a `top_p` of 1 are not written, being what counts without
-     * them, and none is beside an effort but `none`, with which the vendor refuses them.
+     * them, and any other only beside an effort of `none` or for a model that `takes_sampling`. Anthropic's
+     * `disable_parallel_tool_use` is `parallel_tool_calls` false. In place of content that cannot be sent stands a text
+     * that tells the model so.
      *
      * `left_out` names what has no place: the thinking budget, `top_k`, stop sequences, the metadata, a tool result's
-     * error mark, thinking of another origin or with nothing after it, a tool only its own vendor can run, a content of
-     * a kind this service does not know, and the request's members only another vendor has. Cache marks are left out
-     * without a word: the vendor caches by itself.
+     * error mark, thinking of another origin, with nothing after it or refused, a tool only its own vendor can run, a
+     * content of a kind this service does not know, and the request's members only another vendor has. Cache marks are
+     * left out without a word: the vendor caches by itself.
      */
     spisor_status (*encode_request)(void *context, const forebay_responses_encode_request_argument *argument,
                                     forebay_responses_body_answer *answer, spisor_refusal *refusal);

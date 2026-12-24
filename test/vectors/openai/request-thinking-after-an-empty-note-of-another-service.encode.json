@@ -1,0 +1,78 @@
+{
+  "direction": "encodeRequest",
+  "input": {
+    "model": "m",
+    "stream": false,
+    "messages": [
+      {
+        "role": "user",
+        "content": [
+          {
+            "kind": "text",
+            "text": "hi"
+          }
+        ]
+      },
+      {
+        "role": "assistant",
+        "content": [
+          {
+            "kind": "thinking",
+            "text": "",
+            "signature": "$responses:{}"
+          },
+          {
+            "kind": "text",
+            "text": "ok"
+          },
+          {
+            "kind": "thinking",
+            "text": "because",
+            "signature": "$responses:{}"
+          },
+          {
+            "kind": "tool_use",
+            "id": "c",
+            "name": "f",
+            "input": {}
+          }
+        ]
+      }
+    ]
+  },
+  "output": {
+    "model": "m",
+    "stream": false,
+    "messages": [
+      {
+        "role": "user",
+        "content": [
+          {
+            "type": "text",
+            "text": "hi"
+          }
+        ]
+      },
+      {
+        "role": "assistant",
+        "reasoning_content": "because",
+        "content": [
+          {
+            "type": "text",
+            "text": "ok"
+          }
+        ],
+        "tool_calls": [
+          {
+            "id": "c",
+            "type": "function",
+            "function": {
+              "name": "f",
+              "arguments": "{}"
+            }
+          }
+        ]
+      }
+    ]
+  }
+}
