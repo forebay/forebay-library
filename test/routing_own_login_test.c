@@ -687,8 +687,8 @@ static void with_nothing_chosen_a_provider_gets_nothing_a_window_asks_it_by_name
     scenario asked = asking(NULL, 0);
     asked.model = "beta-large";
     expect_in_every_session(asked,
-                            "reply 503 of 2|no model is chosen, so your Claude login answers, and beta-large is none of its models: open a new "
-                            "window, or choose a model in routing.modelMap of /settings.json, then send the prompt again",
+                            "reply 503 of 2|no model is chosen, so your Claude login answers, and beta-large is none of its models: pick one of "
+                            "them in the application's own list, then send the prompt again",
                             "a provider's model");
 }
 

@@ -1133,12 +1133,22 @@ static cJSON *unrouted_step(const service_call *call, const routing_session *ses
     return routing_kept_prompt_step();
 }
 
+/** @implNote A window that is opened anew asks for the picked model again, so only another pick helps. */
+static char *pick_of_login(const step_walk *walk, const char *login) {
+    return routing_formatted("no model is chosen, so your %s answers, and %s is none of its models: pick one of them %s%s, then "
+                             ROUTING_SEND_AGAIN,
+                             login, walk->requested, walk->pick_model == NULL ? "in the application's own list" : "with ",
+                             walk->pick_model == NULL ? "" : walk->pick_model);
+}
+
 /** Refuses a prompt the own login cannot answer while no model is chosen. */
 static cJSON *refuse_unchosen(step_walk *walk, const cJSON *wording) {
     char *place = routing_place_of_map(wording);
     const char *login = routing_own_login_name(walk->own);
     char *message = NULL;
-    if (place != NULL && routing_own_has_login(walk->own)) {
+    if (place != NULL && routing_own_has_login(walk->own) && walk->is_picked) {
+        message = pick_of_login(walk, login);
+    } else if (place != NULL && routing_own_has_login(walk->own)) {
         message = routing_formatted("no model is chosen, so your %s answers, and %s is none of its models: open a new window, or choose a "
                                     "model in %s, then " ROUTING_SEND_AGAIN,
                                     login, routing_walk_asked_for(walk), place);
@@ -1171,6 +1181,7 @@ static spisor_status own_message(const service_call *call, const char *model, st
         walk->chain = chain;
         walk->is_count = is_operation(call, "countTokens");
         walk->is_own_model = cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(resolution, "isNative"));
+        walk->is_picked = cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(resolution, "isPicked"));
         status = service_answer(does_own_serve(walk) ? next_entry(walk, NULL, 0) : refuse_unchosen(walk, wording), reply);
     }
     cJSON_Delete(chain);
