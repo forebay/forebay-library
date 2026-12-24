@@ -144,7 +144,17 @@ and `healed` as the first step's resolve lists them, `fallback` when an entry af
 when the request is refused as rate limited. A step answering refresh models raises no resolve
 notice, since the refresh may find the model offered; `healed` is not raised when the model serving is the one the
 request names.
-**A prompt goes upstream only from a bare session: the user mapped no model, and no provider runs, was offered without
+**While the user has chosen no model, the application's own login answers, whoever runs, where the host can send there.** A
+message and a count go to it as if every model were set to it, a batch when every model in it is the service's own, and what
+the proxy else answers itself goes up too. No provider is called, waited for or named. A window that sends no login, or asks
+for a model by a provider's name, is refused with a 503 that says no model is chosen and how to choose one. A catalog says
+that nothing is chosen with the slot `$routing.unchosen`, which holds why where that cannot be told: settings that cannot be
+read or hold a map of another shape are never taken for no choice, as the user may just have made one, so every prompt is
+then a 503 but in a session of no provider at all, where it can be meant for nobody else. A choice made before stands as long
+as the settings cannot be read. A request on its way to a provider never goes on to the login because the user takes the
+choice back meanwhile. A host without `own_service` goes on as below.
+
+**Else a prompt goes upstream only from a bare session: the user mapped no model, and no provider runs, was offered without
 answering, or left since the catalog was opened, and the host says that the session was to run none.** A step answers ask
 session before it sends one there and before it refuses a model nothing serves; the host then hands the same step the
 providers the session was to run, each serving, awaited, or neither, with one line why (`forebay_session_plan`). One that
@@ -157,7 +167,7 @@ to enable that one.
 Routing's own fallback comes first, the chain's other entries and a default that runs. A provider that has not answered
 which models it serves is told apart from one that does not run, after one refresh, by the answer's words; it has no name
 before its first answer, which is where the contract gives one, so without a slot the answer names none. While the stored
-map cannot be read every prompt is a 503 saying why.
+map cannot be read every prompt is a 503 saying why, but for the session of no provider above.
 **A model the user set to their own login goes to the application's own service**, whatever else the session holds: a target
 `{"ownLogin": true}` in the map, an assignment without provider and model here. The host tells in `own_service` what the
 request came with, from which the step tells whether the application sent a login; no answer, walk or log holds it. The

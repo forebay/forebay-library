@@ -191,7 +191,8 @@
           "small": [],
           "default": [
             "alpha/large-1"
-          ]
+          ],
+          "$routing.unchosen": []
         },
         "entries": [
           "large-1"

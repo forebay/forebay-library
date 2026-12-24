@@ -168,7 +168,8 @@
           "default": [
             "alpha/large-1"
           ],
-          "$routing.gone": []
+          "$routing.gone": [],
+          "$routing.unchosen": []
         },
         "entries": [
           "large-1"

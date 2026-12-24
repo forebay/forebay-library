@@ -126,7 +126,8 @@
           "default": [],
           "$routing.unanswered": [
             "/asking"
-          ]
+          ],
+          "$routing.unchosen": []
         },
         "entries": []
       },
@@ -155,7 +156,8 @@
           "small": [],
           "default": [
             "alpha/large-1"
-          ]
+          ],
+          "$routing.unchosen": []
         },
         "entries": [
           "large-1"

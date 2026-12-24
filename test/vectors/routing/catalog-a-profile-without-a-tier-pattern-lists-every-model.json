@@ -109,7 +109,8 @@
           "anthropic"
         ],
         "map": {
-          "default": []
+          "default": [],
+          "$routing.unchosen": []
         },
         "entries": [
           "big-pickle",

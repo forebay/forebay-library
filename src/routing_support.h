@@ -27,6 +27,12 @@
 /** The slot held, empty, while a changed map names a model no provider listed yet and the round it started is open. */
 #define ROUTING_AHEAD_SLOT ROUTING_RESERVED_SLOTS "ahead"
 
+/**
+ * The slot held while the user has chosen no model: empty, or, while that cannot be told for sure, with one assignment whose
+ * model says why. Only a host that sends to the application's own service goes by it.
+ */
+#define ROUTING_UNCHOSEN_SLOT ROUTING_RESERVED_SLOTS "unchosen"
+
 /** The slot held while no model map could be derived, its one assignment's model saying why. */
 #define ROUTING_UNREADABLE_SLOT ROUTING_RESERVED_SLOTS "unreadable"
 

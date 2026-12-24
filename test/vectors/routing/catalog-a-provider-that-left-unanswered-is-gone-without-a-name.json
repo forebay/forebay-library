@@ -65,7 +65,8 @@
         "implementations": [],
         "providers": [],
         "map": {
-          "$routing.unanswered": []
+          "$routing.unanswered": [],
+          "$routing.unchosen": []
         },
         "entries": []
       },
@@ -110,7 +111,8 @@
           "large": [],
           "small": [],
           "default": [],
-          "$routing.unanswered": []
+          "$routing.unanswered": [],
+          "$routing.unchosen": []
         },
         "entries": []
       },
@@ -137,7 +139,8 @@
           "large": [],
           "small": [],
           "default": [],
-          "$routing.gone": []
+          "$routing.gone": [],
+          "$routing.unchosen": []
         },
         "entries": []
       }

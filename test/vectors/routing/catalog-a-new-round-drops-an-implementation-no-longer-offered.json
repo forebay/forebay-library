@@ -202,7 +202,8 @@
           ],
           "$routing.gone": [
             "beta/small-2"
-          ]
+          ],
+          "$routing.unchosen": []
         },
         "entries": [
           "large-1"

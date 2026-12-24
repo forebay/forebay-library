@@ -179,7 +179,8 @@
           "default": [
             "beta/small-2"
           ],
-          "$routing.unanswered": []
+          "$routing.unanswered": [],
+          "$routing.unchosen": []
         },
         "entries": [
           "small-2"

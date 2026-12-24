@@ -223,9 +223,12 @@ static int passes_over(const forebay_catalog *catalog, const catalog_prepared *p
 
 /** Puts the prepared settings aside with a warning; OUT_OF_MEMORY when that runs out. */
 static spisor_status pass_over(const service_reply *reply, catalog_prepared *prepared, cJSON *log) {
+    const char *detail = reply->refusal->detail == NULL ? "" : reply->refusal->detail;
     prepared->declined = prepared->settings;
     prepared->settings = NULL;
-    return routing_catalog_warn(log, PASSED_OVER_WARNING, reply->refusal->detail == NULL ? "" : reply->refusal->detail)
+    cJSON_Delete(prepared->doubt);
+    prepared->doubt = cJSON_CreateString(detail);
+    return prepared->doubt != NULL && routing_catalog_warn(log, PASSED_OVER_WARNING, detail)
                ? SPISOR_OK
                : SPISOR_OUT_OF_MEMORY;
 }

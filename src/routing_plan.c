@@ -52,6 +52,10 @@ int routing_plan_is_empty(const cJSON *plan) {
     return 1;
 }
 
+int routing_plan_names_nobody(const cJSON *plan) {
+    return plan != NULL && text_of(plan, "unknown") == NULL && cJSON_GetArraySize(planned_of(plan)) == 0;
+}
+
 int routing_plan_awaits(const cJSON *plan, int saw_any) {
     const cJSON *provider = NULL;
     cJSON_ArrayForEach(provider, planned_of(plan)) {
