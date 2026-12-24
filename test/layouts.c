@@ -5,7 +5,7 @@
 #include "forebay/gemini.h"
 #include "forebay/ir.h"
 #include "forebay/openai.h"
-#include "forebay/provider.h"
+#include "forebay/connector.h"
 #include "forebay/responses.h"
 #include "forebay/routing.h"
 
@@ -147,6 +147,9 @@ static void print_routing_layouts(void) {
     FIELD(forebay_catalog_model, context);
     FIELD(forebay_catalog_model, has_output);
     FIELD(forebay_catalog_model, output);
+    FIELD(forebay_catalog_model, has_takes);
+    FIELD(forebay_catalog_model, takes);
+    FIELD(forebay_catalog_model, take_count);
     SIZE(forebay_catalog_model);
     FIELD(forebay_catalog_provider, provider);
     FIELD(forebay_catalog_provider, models);
@@ -687,6 +690,7 @@ static void print_anthropic_layouts(void) {
 }
 
 static void print_ir_layouts(void) {
+    FIELD(forebay_ir_usage, size);
     FIELD(forebay_ir_usage, has_cache_creation_input_tokens);
     FIELD(forebay_ir_usage, cache_creation_input_tokens);
     FIELD(forebay_ir_usage, has_cache_read_input_tokens);
@@ -706,10 +710,12 @@ static void print_ir_layouts(void) {
     FIELD(forebay_ir_tool, input_schema);
     FIELD(forebay_ir_tool, extensions);
     SIZE(forebay_ir_tool);
+    FIELD(forebay_ir_tool_choice, size);
     FIELD(forebay_ir_tool_choice, type);
     FIELD(forebay_ir_tool_choice, name);
     FIELD(forebay_ir_tool_choice, extensions);
     SIZE(forebay_ir_tool_choice);
+    FIELD(forebay_ir_thinking, size);
     FIELD(forebay_ir_thinking, enabled);
     FIELD(forebay_ir_thinking, has_budget_tokens);
     FIELD(forebay_ir_thinking, budget_tokens);
@@ -979,54 +985,60 @@ static void print_gemini_layouts(void) {
 }
 
 static void print_provider_layouts(void) {
-    FIELD(forebay_provider_handle_argument, size);
-    FIELD(forebay_provider_handle_argument, request);
-    FIELD(forebay_provider_handle_argument, headers);
-    FIELD(forebay_provider_handle_argument, header_count);
-    FIELD(forebay_provider_handle_argument, token);
-    FIELD(forebay_provider_handle_argument, account);
-    SIZE(forebay_provider_handle_argument);
-    FIELD(forebay_provider_cancel_argument, size);
-    FIELD(forebay_provider_cancel_argument, token);
-    SIZE(forebay_provider_cancel_argument);
-    FIELD(forebay_provider_handle_answer, size);
-    FIELD(forebay_provider_handle_answer, kind);
-    FIELD(forebay_provider_handle_answer, response);
-    FIELD(forebay_provider_handle_answer, failure);
-    FIELD(forebay_provider_handle_answer, stream);
-    FIELD(forebay_provider_handle_answer, message);
-    FIELD(forebay_provider_handle_answer, account);
-    SIZE(forebay_provider_handle_answer);
-    FIELD(forebay_provider_next_answer, size);
-    FIELD(forebay_provider_next_answer, kind);
-    FIELD(forebay_provider_next_answer, event);
-    FIELD(forebay_provider_next_answer, failure);
-    SIZE(forebay_provider_next_answer);
-    FIELD(forebay_provider_models_answer, size);
-    FIELD(forebay_provider_models_answer, provider);
-    FIELD(forebay_provider_models_answer, storage);
-    SIZE(forebay_provider_models_answer);
-    FIELD(forebay_provider_definition, size);
-    FIELD(forebay_provider_definition, context);
-    FIELD(forebay_provider_definition, models);
-    FIELD(forebay_provider_definition, handle);
-    FIELD(forebay_provider_definition, next);
-    FIELD(forebay_provider_definition, release_stream);
-    FIELD(forebay_provider_definition, release_models_answer);
-    FIELD(forebay_provider_definition, release_handle_answer);
-    FIELD(forebay_provider_definition, release_refusal);
-    FIELD(forebay_provider_definition, cancel);
-    FIELD(forebay_provider_definition, accounts);
-    FIELD(forebay_provider_definition, release_accounts_answer);
-    SIZE(forebay_provider_definition);
-    FIELD(forebay_provider_accounts_argument, size);
-    FIELD(forebay_provider_accounts_argument, model);
-    SIZE(forebay_provider_accounts_argument);
-    FIELD(forebay_provider_accounts_answer, size);
-    FIELD(forebay_provider_accounts_answer, accounts);
-    FIELD(forebay_provider_accounts_answer, count);
-    FIELD(forebay_provider_accounts_answer, storage);
-    SIZE(forebay_provider_accounts_answer);
+    FIELD(forebay_connector_handle_argument, size);
+    FIELD(forebay_connector_handle_argument, request);
+    FIELD(forebay_connector_handle_argument, headers);
+    FIELD(forebay_connector_handle_argument, header_count);
+    FIELD(forebay_connector_handle_argument, token);
+    FIELD(forebay_connector_handle_argument, account);
+    SIZE(forebay_connector_handle_argument);
+    FIELD(forebay_connector_cancel_argument, size);
+    FIELD(forebay_connector_cancel_argument, token);
+    SIZE(forebay_connector_cancel_argument);
+    FIELD(forebay_connector_handle_answer, size);
+    FIELD(forebay_connector_handle_answer, kind);
+    FIELD(forebay_connector_handle_answer, response);
+    FIELD(forebay_connector_handle_answer, failure);
+    FIELD(forebay_connector_handle_answer, stream);
+    FIELD(forebay_connector_handle_answer, message);
+    FIELD(forebay_connector_handle_answer, account);
+    SIZE(forebay_connector_handle_answer);
+    FIELD(forebay_connector_next_answer, size);
+    FIELD(forebay_connector_next_answer, kind);
+    FIELD(forebay_connector_next_answer, event);
+    FIELD(forebay_connector_next_answer, failure);
+    SIZE(forebay_connector_next_answer);
+    FIELD(forebay_connector_models_answer, size);
+    FIELD(forebay_connector_models_answer, provider);
+    FIELD(forebay_connector_models_answer, models);
+    FIELD(forebay_connector_models_answer, model_count);
+    FIELD(forebay_connector_models_answer, has_ranking);
+    FIELD(forebay_connector_models_answer, ranking);
+    FIELD(forebay_connector_models_answer, ranking_count);
+    FIELD(forebay_connector_models_answer, default_model);
+    FIELD(forebay_connector_models_answer, storage);
+    SIZE(forebay_connector_models_answer);
+    FIELD(forebay_connector_definition, size);
+    FIELD(forebay_connector_definition, context);
+    FIELD(forebay_connector_definition, models);
+    FIELD(forebay_connector_definition, handle);
+    FIELD(forebay_connector_definition, next);
+    FIELD(forebay_connector_definition, release_stream);
+    FIELD(forebay_connector_definition, release_models_answer);
+    FIELD(forebay_connector_definition, release_handle_answer);
+    FIELD(forebay_connector_definition, release_refusal);
+    FIELD(forebay_connector_definition, cancel);
+    FIELD(forebay_connector_definition, accounts);
+    FIELD(forebay_connector_definition, release_accounts_answer);
+    SIZE(forebay_connector_definition);
+    FIELD(forebay_connector_accounts_argument, size);
+    FIELD(forebay_connector_accounts_argument, model);
+    SIZE(forebay_connector_accounts_argument);
+    FIELD(forebay_connector_accounts_answer, size);
+    FIELD(forebay_connector_accounts_answer, accounts);
+    FIELD(forebay_connector_accounts_answer, count);
+    FIELD(forebay_connector_accounts_answer, storage);
+    SIZE(forebay_connector_accounts_answer);
     FIELD(forebay_provider_account, id);
     FIELD(forebay_provider_account, kind);
     FIELD(forebay_provider_account, available);

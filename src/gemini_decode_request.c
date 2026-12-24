@@ -247,6 +247,7 @@ static const forebay_ir_tool_choice *decode_tool_choice(wire_reader *reader, con
     if (choice == NULL) {
         return NULL;
     }
+    choice->size = sizeof *choice;
     wire_extension_list extensions;
     wire_extensions_begin(reader, &extensions, CHOICE_TRANSLATOR_KEYS, 0);
     const cJSON *mode = wire_member(config, "mode");
@@ -322,6 +323,7 @@ static void decode_thinking(wire_reader *reader, const cJSON *config, forebay_ir
     if (thinking == NULL) {
         return;
     }
+    thinking->size = sizeof *thinking;
     thinking->has_budget_tokens =
         (uint32_t)wire_integer(wire_member(config, "thinkingBudget"), &thinking->budget_tokens);
     thinking->enabled = thinking->has_budget_tokens && thinking->budget_tokens == 0 ? 0u : 1u;

@@ -74,6 +74,7 @@ static const forebay_ir_tool_choice *decode_tool_choice(wire_reader *reader, con
     if (choice == NULL) {
         return NULL;
     }
+    choice->size = sizeof *choice;
     wire_extension_list extensions;
     wire_extensions_begin(reader, &extensions, 0, (size_t)cJSON_GetArraySize(wire));
     choice->type = wire_copy_text(reader, wire_string_or_empty(wire_member(wire, "type")));
@@ -97,6 +98,7 @@ static void decode_thinking(wire_reader *reader, const cJSON *wire, forebay_ir_r
     if (thinking == NULL) {
         return;
     }
+    thinking->size = sizeof *thinking;
     const cJSON *type = wire_member(map, "type");
     const char *type_text = wire_string(type);
     thinking->enabled = type_text == NULL || strcmp(type_text, "disabled") != 0 ? 1u : 0u;

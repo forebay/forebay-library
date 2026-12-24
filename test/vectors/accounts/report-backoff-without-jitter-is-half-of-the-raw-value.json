@@ -1,7 +1,7 @@
 {
   "source": "SelectionTest.calculateBackoffMsWithoutJitterIsExactMinFormula (raw 8000; the jitter-free overload is never reached by a report, so the random 0 floor is the nearest)",
   "before": {
-    "version": 1,
+    "format": 1,
     "accounts": [
       {
         "id": "acc1",
@@ -27,7 +27,7 @@
     "changed": true
   },
   "after": {
-    "version": 1,
+    "format": 1,
     "accounts": [
       {
         "id": "acc1",

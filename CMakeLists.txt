@@ -119,6 +119,7 @@ add_library(forebay_objects OBJECT
     src/routing_model_entries.c
     src/routing_served_entries.c
     src/routing_model_map.c
+    src/routing_model_takes.c
     src/routing_notices.c
     src/routing_outcome.c
     src/routing_pattern.c
@@ -184,7 +185,7 @@ weivel_describe(forebay_library
         ANSWERED_BY forebay_responses_definition_of
     SERVICE forebay_gemini_definition SYMBOL forebay_gemini_definition_description
         ANSWERED_BY forebay_gemini_definition_of
-    SERVICE forebay_provider_definition SYMBOL forebay_provider_definition_description)
+    SERVICE forebay_connector_definition SYMBOL forebay_connector_definition_description)
 target_link_libraries(forebay_library PRIVATE weivel_standard)
 
 if(CMAKE_SOURCE_DIR STREQUAL PROJECT_SOURCE_DIR)

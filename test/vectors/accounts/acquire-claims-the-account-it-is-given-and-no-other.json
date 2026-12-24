@@ -1,7 +1,7 @@
 {
   "source": "the account a caller names",
   "before": {
-    "version": 1,
+    "format": 1,
     "accounts": [
       {
         "id": "a"
@@ -51,7 +51,7 @@
         "none": true
       },
       "after": {
-        "version": 1,
+        "format": 1,
         "accounts": [
           {
             "id": "a"

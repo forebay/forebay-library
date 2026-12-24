@@ -615,7 +615,7 @@ static void expect_malformed_in_a_block_a_tool_and_a_tool_choice(const char *lab
     request.tool_count = 1;
     snprintf(where, sizeof where, "%s, on a tool", label);
     expect_malformed(where, &request);
-    const forebay_ir_tool_choice choice = {"auto", NULL, extensions};
+    const forebay_ir_tool_choice choice = {sizeof choice, "auto", NULL, extensions};
     request = valid_request();
     request.tool_choice = &choice;
     snprintf(where, sizeof where, "%s, on a tool choice", label);
@@ -634,7 +634,7 @@ static void an_extension_tree_that_is_not_well_formed_is_malformed(void) {
     static const spisor_entry short_key[] = {
         {"abc", 1, {SPISOR_VALUE_NULL, 0, 0, NULL, 0, NULL, NULL, 0}}};
     static const spisor_value short_key_record = {SPISOR_VALUE_RECORD, 0, 0, NULL, 0, NULL, short_key, 1};
-    static const forebay_ir_thinking thinking = {1, 0, 0};
+    static const forebay_ir_thinking thinking = {sizeof thinking, 1, 0, 0};
     static const forebay_ir_block raw_block = {.kind = FOREBAY_IR_BLOCK_UNKNOWN, .raw = &no_entries};
     static const forebay_ir_message raw_message = {"user", &raw_block, 1, NULL};
     static const spisor_value *const bad[] = {&empty_text, &no_entries, &unkeyed_record, &thinking_record,

@@ -1,7 +1,7 @@
 {
   "source": "a lane-less rate limit sets a cooldown, and a later lane-less error must not replace it with a shorter backoff",
   "before": {
-    "version": 1,
+    "format": 1,
     "accounts": [
       {
         "id": "acc1",
@@ -23,7 +23,7 @@
     "changed": true
   },
   "after": {
-    "version": 1,
+    "format": 1,
     "accounts": [
       {
         "id": "acc1",
@@ -51,7 +51,7 @@
         "changed": false
       },
       "after": {
-        "version": 1,
+        "format": 1,
         "accounts": [
           {
             "id": "acc1",

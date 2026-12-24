@@ -134,6 +134,8 @@ typedef struct forebay_gemini_stream_encode_argument {
  * among it), for a usage whose cached tokens are more than its prompt tokens, for a stream's tool input that is not
  * JSON once its deltas are joined, and for an IR that breaks the rule its header states; and OUT_OF_MEMORY, with the
  * answer empty. A number that is not finite (`1e400`) reads as null. First shape ends at `release_refusal`.
+ *
+ * @revision 1
  */
 typedef struct forebay_gemini_definition {
     uint32_t size;

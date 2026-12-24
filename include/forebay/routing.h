@@ -46,7 +46,9 @@ typedef struct forebay_slot {
 
 /**
  * One model a provider serves; `name` NULL when the catalog names none, and `context` and `output` its token limits
- * when `has_context` and `has_output` are 1.
+ * when `has_context` and `has_output` are 1. `takes` names what a request to it may hold when `has_takes` is 1, else it
+ * is not known: `image`, `tools`, `thinking`, and `effort.` with each effort it knows, such as `effort.high`. A reader
+ * passes over a name it does not know, so a new one needs no change of the contract.
  */
 typedef struct forebay_catalog_model {
     const char *id;
@@ -55,6 +57,9 @@ typedef struct forebay_catalog_model {
     uint64_t context;
     uint32_t has_output;
     uint64_t output;
+    uint32_t has_takes;
+    const char *const *takes;
+    size_t take_count;
 } forebay_catalog_model;
 
 /**
@@ -938,6 +943,8 @@ typedef struct forebay_failure_answer {
  * or short of its first shape, an answer that is not empty, a required text that is NULL, an array NULL beside a
  * nonzero count, or an enum value the header does not name; REFUSED, with the refusal saying what to repair; and
  * OUT_OF_MEMORY, with the answer empty. First shape ends at `release_refusal`.
+ *
+ * @revision 1
  */
 typedef struct forebay_routing_definition {
     uint32_t size;

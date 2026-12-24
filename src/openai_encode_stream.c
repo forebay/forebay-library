@@ -138,7 +138,7 @@ static spisor_status encode_message_start(openai_encode_feed *feed, const foreba
         return SPISOR_OUT_OF_MEMORY;
     }
     if (event->usage != NULL) {
-        feed->state.start_usage = *event->usage;
+        usage_copy(&feed->state.start_usage, event->usage);
         feed->state.start_usage.extensions = NULL;
     }
     cJSON *delta = text_delta(writer, "role", event->role == NULL ? "assistant" : event->role);

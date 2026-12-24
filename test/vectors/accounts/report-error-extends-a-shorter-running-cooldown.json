@@ -1,7 +1,7 @@
 {
   "source": "an error whose backoff ends later than the running cooldown replaces it",
   "before": {
-    "version": 1,
+    "format": 1,
     "accounts": [
       {
         "id": "acc1",
@@ -29,7 +29,7 @@
     "changed": true
   },
   "after": {
-    "version": 1,
+    "format": 1,
     "accounts": [
       {
         "id": "acc1",

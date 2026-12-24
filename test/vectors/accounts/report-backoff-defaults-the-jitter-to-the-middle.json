@@ -1,7 +1,7 @@
 {
   "source": "a report without random uses 0.5, the mean of the jitter",
   "before": {
-    "version": 1,
+    "format": 1,
     "accounts": [
       {
         "id": "acc1",
@@ -26,7 +26,7 @@
     "changed": true
   },
   "after": {
-    "version": 1,
+    "format": 1,
     "accounts": [
       {
         "id": "acc1",

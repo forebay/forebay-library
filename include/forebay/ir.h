@@ -39,9 +39,10 @@ extern "C" {
 
 /**
  * Token counts, each present when its `has_` flag is 1, and `extensions`, the counts a wire format reports that no
- * member here names, NULL for none.
+ * member here names, NULL for none. First shape ends at `extensions`.
  */
 typedef struct forebay_ir_usage {
+    uint32_t size;
     uint32_t has_cache_creation_input_tokens;
     uint64_t cache_creation_input_tokens;
     uint32_t has_cache_read_input_tokens;
@@ -66,15 +67,17 @@ typedef struct forebay_ir_tool {
     const spisor_value *extensions;
 } forebay_ir_tool;
 
-/** How the model may choose a tool: `type` required, as the front door spells it, and `name` NULL for none. */
+/** How the model may choose a tool: `type` required, as the front door spells it, and `name` NULL for none. First shape ends at `extensions`. */
 typedef struct forebay_ir_tool_choice {
+    uint32_t size;
     const char *type;
     const char *name;
     const spisor_value *extensions;
 } forebay_ir_tool_choice;
 
-/** Whether the model thinks, and its budget when `has_budget_tokens` is 1. */
+/** Whether the model thinks, and its budget when `has_budget_tokens` is 1. First shape ends at `budget_tokens`. */
 typedef struct forebay_ir_thinking {
+    uint32_t size;
     uint32_t enabled;
     uint32_t has_budget_tokens;
     uint64_t budget_tokens;

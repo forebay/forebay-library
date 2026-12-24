@@ -66,6 +66,9 @@ spisor_status accounts_list(void *context, const forebay_accounts_list_argument 
     if (opened == ACCOUNTS_STORE_OUT_OF_MEMORY) {
         return SPISOR_OUT_OF_MEMORY;
     }
+    if (opened == ACCOUNTS_STORE_OTHER_FORMAT) {
+        return accounts_refuse_store(opened, refusal);
+    }
     if (opened != ACCOUNTS_STORE_READY) {
         return SPISOR_OK;
     }

@@ -119,6 +119,8 @@ typedef struct forebay_responses_events_answer {
  * for a usage whose cached and written tokens are more than its input tokens, and for an IR that breaks the rule its
  * header states, and for the 4097th piece of content of one stream; and OUT_OF_MEMORY, with the answer empty. First
  * shape ends at `release_refusal`.
+ *
+ * @revision 1
  */
 typedef struct forebay_responses_definition {
     uint32_t size;

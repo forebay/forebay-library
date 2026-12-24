@@ -5,6 +5,9 @@
 
 #define REQUEST_SHAPE SPISOR_SHAPE_THROUGH(forebay_ir_request, extensions)
 #define RESPONSE_SHAPE SPISOR_SHAPE_THROUGH(forebay_ir_response, extensions)
+#define USAGE_SHAPE SPISOR_SHAPE_THROUGH(forebay_ir_usage, extensions)
+#define TOOL_CHOICE_SHAPE SPISOR_SHAPE_THROUGH(forebay_ir_tool_choice, extensions)
+#define THINKING_SHAPE SPISOR_SHAPE_THROUGH(forebay_ir_thinking, budget_tokens)
 
 static spisor_status refuse(ir_problem *problem, const char *member, const char *rule) {
     problem->member = member;
@@ -140,9 +143,17 @@ static spisor_status check_tool_choice(const forebay_ir_request *request, ir_pro
     if (request->tool_choice == NULL) {
         return SPISOR_OK;
     }
+    if (!spisor_has_shape(request->tool_choice->size, TOOL_CHOICE_SHAPE)) {
+        return refuse(problem, "tool_choice", "a forebay_ir_tool_choice that reaches its first shape");
+    }
     spisor_status status = require(request->tool_choice->type != NULL, problem, "tool_choice's type", "set");
     return status == SPISOR_OK ? check_value(request->tool_choice->extensions, "tool_choice's extensions", problem)
                                : status;
+}
+
+static spisor_status check_thinking(const forebay_ir_request *request, ir_problem *problem) {
+    return require(request->thinking == NULL || spisor_has_shape(request->thinking->size, THINKING_SHAPE), problem,
+                   "thinking", "a forebay_ir_thinking that reaches its first shape");
 }
 
 spisor_status ir_check_request(const forebay_ir_request *request, ir_problem *problem) {
@@ -160,6 +171,9 @@ spisor_status ir_check_request(const forebay_ir_request *request, ir_problem *pr
         status = check_tool_choice(request, problem);
     }
     if (status == SPISOR_OK) {
+        status = check_thinking(request, problem);
+    }
+    if (status == SPISOR_OK) {
         status = check_messages(request, problem);
     }
     if (status == SPISOR_OK) {
@@ -172,7 +186,13 @@ spisor_status ir_check_request(const forebay_ir_request *request, ir_problem *pr
 }
 
 static spisor_status check_usage(const forebay_ir_usage *usage, ir_problem *problem) {
-    return usage == NULL ? SPISOR_OK : check_value(usage->extensions, "a usage's extensions", problem);
+    if (usage == NULL) {
+        return SPISOR_OK;
+    }
+    if (!spisor_has_shape(usage->size, USAGE_SHAPE)) {
+        return refuse(problem, "a usage", "a forebay_ir_usage that reaches its first shape");
+    }
+    return check_value(usage->extensions, "a usage's extensions", problem);
 }
 
 spisor_status ir_check_response(const forebay_ir_response *response, ir_problem *problem) {

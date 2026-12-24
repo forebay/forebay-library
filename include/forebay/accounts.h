@@ -13,6 +13,9 @@
  * `disabledReason`, `lastUsed`, `rateLimitResetTimes` and `quota` itself. No member at any depth may be named
  * `access`, `refresh`, `accessToken`, `refreshToken`, `idToken` or `apiKey`: tokens live in the plugin's secrets.
  * Every number is finite; a time is milliseconds since the Unix epoch.
+ *
+ * The file states its `format`, 1 today. One that states another was written by a newer version: every operation refuses
+ * it and leaves it as it is, so its accounts are never taken for none.
  */
 
 #include <stddef.h>
@@ -25,6 +28,12 @@
 #ifdef __cplusplus
 extern "C" {
 #endif
+
+/**
+ * The `cooldownReason` of an account a rate limit without a lane cools. Any other reason is the text the plugin reported,
+ * for the user to read; a reader that does not know one takes it for a passing error.
+ */
+#define FOREBAY_ACCOUNTS_REASON_RATE_LIMITED "rate limited"
 
 /** The store to read: the path of its file, not empty. First shape ends at `store`. */
 typedef struct forebay_accounts_list_argument {
@@ -200,11 +209,13 @@ typedef struct forebay_accounts_capacity_answer {
  * OUT_OF_MEMORY, with the store left as it was and the answer empty. First shape ends at `release_refusal`.
  *
  * @implNote `remove` and not `delete`, so the header stays includable from C++, where `delete` is a keyword.
+ *
+ * @revision 1
  */
 typedef struct forebay_accounts_definition {
     uint32_t size;
     void *context;
-    /** The pool without locking it; a store that is absent or not a JSON object lists as empty. */
+    /** The pool without locking it; a store that is absent or not a JSON object lists as empty, one of another format is refused. */
     spisor_status (*list)(void *context, const forebay_accounts_list_argument *argument,
                           forebay_accounts_list_answer *answer, spisor_refusal *refusal);
     /**

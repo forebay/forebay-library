@@ -1,7 +1,7 @@
 {
   "source": "AccountManagerTest.acquire_returnsEnabledAccountAndRefreshesExpiredTokenViaFakeHttpClient (the persisted half: lastUsed is set by the claim)",
   "before": {
-    "version": 1,
+    "format": 1,
     "accounts": [
       {
         "id": "acc1",
@@ -23,7 +23,7 @@
     "available": true
   },
   "after": {
-    "version": 1,
+    "format": 1,
     "accounts": [
       {
         "id": "acc1",

@@ -331,6 +331,8 @@ typedef struct forebay_anthropic_prompt_models_answer {
  * `raw`); and OUT_OF_MEMORY, with the answer empty. JSON this library cannot read, a string holding a NUL (`\u0000`),
  * is refused by `decode_response` as a body that is not JSON, and a number that is not finite (`1e400`) reads as null,
  * as JSON.stringify writes it. First shape ends at `release_refusal`.
+ *
+ * @revision 1
  */
 typedef struct forebay_anthropic_definition {
     uint32_t size;

@@ -44,9 +44,9 @@ and answers, and every refusal; this file says what they decide. No JSON crosses
 `routing` and `anthropic` answer with are `include/forebay/reply.h`'s.
 
 `library.json` also declares one contract, a definition this library describes and does not implement:
-`forebay.provider`, whose description is `forebay_provider_definition_description`, generated from
-`include/forebay/provider.h`. A provider plugin implements it: `models` answers its catalog entry (its models with
-their limits, its ranking and its default model), `handle` serves an IR request as a whole response, an upstream
+`forebay.connector`, whose description is `forebay_connector_definition_description`, generated from
+`include/forebay/connector.h`. A connector, the plugin that reaches a provider, implements it: `models` answers the
+provider's catalog entry (its models with their limits and what a request to each may hold, its ranking and its default model), `handle` serves an IR request as a whole response, an upstream
 failure, a stream or the message of a call that got no upstream response (which a proxy reports to `step` as thrown), and
 `next` reads that stream event by event to its end or to the message of its failure. `cancel`, from any thread, ends the
 call a `handle` argument's `token` named: its upstream request and the stream it answered, so a waiting `next` soon
@@ -58,7 +58,7 @@ An operation takes the `context` and, when it reads anything, a size-prefixed ar
 caller's empty answer, or the consumer's empty handle for an operation opening one, or, when it refuses, the
 caller's `spisor_refusal`, and answers a `spisor_status`, both from `spisor/library`'s
 `spisor/status.h`. A size-prefixed struct is read only up to its `size` and only grows at its end; an array
-element has no size, and changes only with the declaration's version. Text handed in is NUL-terminated UTF-8 borrowed for the call, and what an
+element has no size and never changes, so more about one arrives as a further array beside it. Text handed in is NUL-terminated UTF-8 borrowed for the call, and what an
 answer points at is the provider's until the release for its kind. Data whose shape belongs to someone else (a
 user's settings record, an account, a quota reading) crosses as a `spisor_value`. The operations read nothing of
 the process they run in: time, randomness and every path arrive as arguments. Names are the operations' own,
@@ -243,8 +243,9 @@ binary links; a vector naming `"status": 1` is a call the definition refuses as 
 `accounts` holds the account selection, health reporting, backoff and store of basekit's `AccountManager` as
 operations a provider plugin calls once per attempt; the attempt loop, the network and every
 token stay in the provider. Every store function takes `store`, the path of the provider's `accounts.json`
-(its `ctx.paths.state`). The file is `{ version: 1, accounts, activeIndex, activeIndexByLane }`, one pool per
-provider. Time and randomness are arguments (`now`, `random` in [0, 1)).
+(its `ctx.paths.state`). The file is `{ format: 1, accounts, activeIndex, activeIndexByLane }`, one pool per
+provider. Time and randomness are arguments (`now`, `random` in [0, 1)). A file that states another `format` was written by
+a newer version: every operation, `list` among them, refuses it and leaves it as it is.
 
 | operation | answer |
 | --- | --- |

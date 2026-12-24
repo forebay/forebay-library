@@ -137,6 +137,8 @@ typedef struct forebay_openai_stream_encode_argument {
  * NULL beside a nonzero count, a block or event kind the header does not name, a value tree spisor_value_check
  * refuses); and OUT_OF_MEMORY, with the answer empty. A number that is not finite (`1e400`) reads as null. First shape
  * ends at `release_refusal`.
+ *
+ * @revision 1
  */
 typedef struct forebay_openai_definition {
     uint32_t size;
