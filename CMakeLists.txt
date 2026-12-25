@@ -194,6 +194,7 @@ if(CMAKE_SOURCE_DIR STREQUAL PROJECT_SOURCE_DIR)
     spisor_refuse_unbounded_tests("${CMAKE_CURRENT_SOURCE_DIR}")
     spisor_add_weivel()
     add_subdirectory(test)
+    add_subdirectory(test/contract_text)
 endif()
 
 spisor_refuse_test_only_links("${CMAKE_CURRENT_SOURCE_DIR}")
