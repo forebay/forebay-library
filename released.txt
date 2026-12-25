@@ -1,0 +1,8 @@
+# What the last release holds of this repo: each program with its number, the commit it was built from, and where the
+# number stands. CI refuses a program that changed since and kept its number. The release writes the numbers and commits.
+program forebay-library 0.6.0 dca35e7e6174a9cab22f76faa67b02b967637ec4 library.json "version":
+
+# No program is built from these.
+without * .github
+without * CONTENT.md
+without * test
