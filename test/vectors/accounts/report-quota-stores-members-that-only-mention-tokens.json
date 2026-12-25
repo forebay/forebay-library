@@ -1,7 +1,7 @@
 {
   "source": "a quota reading counts tokens; only credential names are refused",
   "before": {
-    "version": 1,
+    "format": 1,
     "accounts": [
       {
         "id": "acc1",
@@ -29,7 +29,7 @@
     "changed": true
   },
   "after": {
-    "version": 1,
+    "format": 1,
     "accounts": [
       {
         "id": "acc1",

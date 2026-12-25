@@ -1,7 +1,7 @@
 {
   "source": "AccountManager.reportError: the reason defaults to transient error",
   "before": {
-    "version": 1,
+    "format": 1,
     "accounts": [
       {
         "id": "acc1",
@@ -25,7 +25,7 @@
     "changed": true
   },
   "after": {
-    "version": 1,
+    "format": 1,
     "accounts": [
       {
         "id": "acc1",

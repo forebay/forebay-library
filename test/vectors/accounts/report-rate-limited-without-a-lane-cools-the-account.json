@@ -1,7 +1,7 @@
 {
   "source": "AccountManager.reportRateLimit: selection only reads a lane reset for a named lane, so a lane-less limit becomes a cooldown",
   "before": {
-    "version": 1,
+    "format": 1,
     "accounts": [
       {
         "id": "acc1",
@@ -23,7 +23,7 @@
     "changed": true
   },
   "after": {
-    "version": 1,
+    "format": 1,
     "accounts": [
       {
         "id": "acc1",

@@ -1,7 +1,7 @@
 {
   "source": "a disabled report with no reason still records one",
   "before": {
-    "version": 1,
+    "format": 1,
     "accounts": [
       {
         "id": "acc1",
@@ -22,7 +22,7 @@
     "changed": true
   },
   "after": {
-    "version": 1,
+    "format": 1,
     "accounts": [
       {
         "id": "acc1",

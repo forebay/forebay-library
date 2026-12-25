@@ -5,6 +5,7 @@
 #include "answer_storage.h"
 #include "definition_support.h"
 #include "routing_arguments.h"
+#include "routing_model_takes.h"
 #include "spisor/definition.h"
 
 #define MODEL_ENTRIES_SHAPE SPISOR_SHAPE_THROUGH(forebay_model_entries_argument, catalog_count)
@@ -58,7 +59,8 @@ static int fill_entry(void **storage, forebay_catalog_model *entry, const foreba
     entry->has_output = output.present;
     entry->output = output.value;
     return forebay_storage_text(storage, model->id, &entry->id) &&
-           forebay_storage_text(storage, forebay_is_text(model->name) ? model->name : model->id, &entry->name);
+           forebay_storage_text(storage, forebay_is_text(model->name) ? model->name : model->id, &entry->name) &&
+           routing_copy_takes(storage, model, entry);
 }
 
 int routing_fill_model_entries(void **storage, const forebay_routing_profile *profile,

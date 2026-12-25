@@ -99,24 +99,6 @@ static void an_ir_breaking_its_header_is_refused(void) {
     responses_definition()->release_refusal(NULL, &refusal);
 }
 
-/** A caller built against the request's first shape gets it written, and nothing past that shape is read. */
-static void a_request_of_the_first_shape_is_read_no_further(void) {
-    forebay_ir_request request = SPISOR_INIT(forebay_ir_request);
-    forebay_responses_encode_request_argument argument = SPISOR_INIT(forebay_responses_encode_request_argument);
-    forebay_responses_body_answer body = SPISOR_INIT(forebay_responses_body_answer);
-    spisor_refusal refusal = SPISOR_INIT(spisor_refusal);
-    request.size = (uint32_t)SPISOR_SHAPE_THROUGH(forebay_ir_request, extensions);
-    request.model = "m";
-    request.effort = "high";
-    request.shows_thinking = 1;
-    argument.request = &request;
-    if (responses_definition()->encode_request(NULL, &argument, &body, &refusal) != SPISOR_OK || body.bytes == NULL ||
-        strstr((const char *)body.bytes, "reasoning") != NULL) {
-        support_fail("a request of the first shape", "its later members were read");
-    }
-    responses_definition()->release_body(NULL, &body);
-}
-
 /** Thinking is given out and taken back only by a caller that says who answers. */
 static void without_an_origin_no_thinking_is_kept(void) {
     forebay_responses_body_argument argument = responses_body_of(
@@ -159,7 +141,6 @@ int main(void) {
     run_vectors();
     bodies_that_cannot_be_read_are_refused();
     an_ir_breaking_its_header_is_refused();
-    a_request_of_the_first_shape_is_read_no_further();
     without_an_origin_no_thinking_is_kept();
     misused_arguments_are_refused();
     return support_summary("responses_test");

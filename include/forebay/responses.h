@@ -7,7 +7,7 @@
  * whole and the streamed answer back into it, nothing of HTTP, URLs or keys. It asks such an API and does not serve one:
  * no operation reads a request of an application that speaks the format. It keeps no state but a stream's, held by the
  * handle the caller opens and releases. A size-prefixed struct is read only up to its `size`. Bytes the caller hands in
- * are borrowed for the call; what an answer or a refusal points at is the provider's until the release for its kind. An
+ * are borrowed for the call; what an answer or a refusal points at is the library's until the release for its kind. An
  * answer the caller never filled, zeroed, is a release that does nothing.
  *
  * Nothing is stored by the vendor: every request says `store` false, so what the model thought must come back with the
@@ -51,7 +51,7 @@ typedef struct forebay_responses_encode_request_argument {
 } forebay_responses_encode_request_argument;
 
 /**
- * A request body of UTF-8 JSON, `bytes` of `length` with a NUL after them, the provider's until release_body;
+ * A request body of UTF-8 JSON, `bytes` of `length` with a NUL after them, the library's until release_body;
  * `left_out`, what the request held that the format has no place for, named for a user and joined by commas, NULL for
  * nothing; and `last_sealed`, the mark of the last item of sealed thinking the body gives back, 0 for none. First shape
  * ends at `last_sealed`.
@@ -76,7 +76,7 @@ typedef struct forebay_responses_body_argument {
     const char *origin;
 } forebay_responses_body_argument;
 
-/** The response a body held, the provider's until release_response. First shape ends at `storage`. */
+/** The response a body held, the library's until release_response. First shape ends at `storage`. */
 typedef struct forebay_responses_response_answer {
     uint32_t size;
     const forebay_ir_response *response;
@@ -84,7 +84,7 @@ typedef struct forebay_responses_response_answer {
 } forebay_responses_response_answer;
 
 /**
- * A stream being read, SSE text to IR events, the provider's from stream_decoder_open until release_stream_decoder. It
+ * A stream being read, SSE text to IR events, the library's from stream_decoder_open until release_stream_decoder. It
  * is used by one thread at a time. A feed that answers anything but OK leaves it as it was before that feed, so the
  * same piece may be fed again.
  */
@@ -102,7 +102,7 @@ typedef struct forebay_responses_stream_decode_argument {
     const char *origin;
 } forebay_responses_stream_decode_argument;
 
-/** The events a feed completed, in order, the provider's until release_events. First shape ends at `storage`. */
+/** The events a feed completed, in order, the library's until release_events. First shape ends at `storage`. */
 typedef struct forebay_responses_events_answer {
     uint32_t size;
     const forebay_ir_event *events;
@@ -119,6 +119,8 @@ typedef struct forebay_responses_events_answer {
  * for a usage whose cached and written tokens are more than its input tokens, and for an IR that breaks the rule its
  * header states, and for the 4097th piece of content of one stream; and OUT_OF_MEMORY, with the answer empty. First
  * shape ends at `release_refusal`.
+ *
+ * @revision 1
  */
 typedef struct forebay_responses_definition {
     uint32_t size;

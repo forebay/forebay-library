@@ -14,7 +14,7 @@
  * `is_standing_in` whether an entry before the one called has no running provider or is not offered any more, and `is_refreshed` whether the host asked
  * for the models anew for this request, and `interface_command` what opens the interface. `asked` are the targets asked so
  * far, each at most once for a request, `gone` the report of the one that no longer offered its model, NULL for none,
- * `is_slot_name` whether the model asked for is the name of a slot, as a window is handed it in place of the application's
+ * `is_slot_name` whether the model asked for is the name of a slot or a tier, as a window is handed it in place of the application's
  * own, and `lacks_login` whether the own login was passed over because the window was opened without it. `has_failed` is whether one that was asked
  * failed, and `unasked` why the host did not ask the entry this step reads of, NULL for one it asked. Of the entry last called,
  * `picked_account` is the account its provider chose and failed on, NULL for none, `accounts` those it listed since, NULL before

@@ -152,6 +152,7 @@ const forebay_ir_usage *ir_read_usage(ir_reader *reader, const cJSON *object, co
     if (usage == NULL) {
         return NULL;
     }
+    usage->size = sizeof *usage;
     ir_read_count(reader, json, "cacheCreationInputTokens", IR_OPTIONAL, &usage->has_cache_creation_input_tokens,
                   &usage->cache_creation_input_tokens);
     ir_read_count(reader, json, "cacheReadInputTokens", IR_OPTIONAL, &usage->has_cache_read_input_tokens,

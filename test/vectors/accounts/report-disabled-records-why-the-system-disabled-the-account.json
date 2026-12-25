@@ -1,7 +1,7 @@
 {
   "source": "AccountManagerTest.ensureAccess_disablesAccountWhenRefreshTokenRevoked (the persisted half; the refresh call moves to the provider)",
   "before": {
-    "version": 1,
+    "format": 1,
     "accounts": [
       {
         "id": "acc1",
@@ -23,7 +23,7 @@
     "changed": true
   },
   "after": {
-    "version": 1,
+    "format": 1,
     "accounts": [
       {
         "id": "acc1",

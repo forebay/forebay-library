@@ -13,6 +13,7 @@
 
 #include "check.h"
 #include "declaration_file.h"
+#include "service_names.h"
 
 /**
  * @file
@@ -126,7 +127,7 @@ static void every_declared_description_is_exported_and_checks(void) {
     if (read_library(&library)) {
         CHECK(library.service_count > 0);
         for (size_t index = 0; index < library.service_count; index++) {
-            check_description(forebay, library.descriptions[index], library.services[index].id,
+            check_description(forebay, library.descriptions[index], service_word(library.services[index].id),
                               library.services[index].id);
         }
         CHECK(library.contract_count > 0);
@@ -166,6 +167,20 @@ static const weivel_standard_described_member *member_named(const weivel_standar
     return NULL;
 }
 
+/** A call whose consumer is gone is ended by its token, which the description copies from the call itself. */
+static void expect_cancelled_by(const weivel_standard_description *description, const char *cancelled, const char *operation) {
+    for (size_t index = 0; index < description->cancel_count; index++) {
+        const weivel_standard_described_cancel *cancel = &description->cancels[index];
+        if (strcmp(cancel->cancelled, cancelled) == 0) {
+            CHECK(strcmp(cancel->operation, operation) == 0 && cancel->copy_count == 1);
+            CHECK(strcmp(cancel->copies[0].from, "argument.token") == 0 && strcmp(cancel->copies[0].to, "argument.token") == 0);
+            return;
+        }
+    }
+    fprintf(stderr, "nothing cancels %s\n", cancelled);
+    check_failures++;
+}
+
 static void the_provider_description_carries_the_token_and_the_cancel_operation(void) {
     library_handle forebay = load_forebay();
     describe_function describer;
@@ -176,11 +191,13 @@ static void the_provider_description_carries_the_token_and_the_cancel_operation(
     if (forebay == NULL) {
         return;
     }
-    describer = describer_of(forebay, "forebay_provider_definition_description");
+    describer = describer_of(forebay, "forebay_connector_definition_description");
     CHECK(describer != NULL);
     description = describer == NULL ? NULL : describer();
     CHECK(description != NULL);
     if (description != NULL) {
+        expect_cancelled_by(description, "handle", "cancel");
+        expect_cancelled_by(description, "next", "cancel_next");
         cancel = operation_named(description, "cancel");
         CHECK(cancel != NULL);
         if (cancel != NULL) {
@@ -189,15 +206,15 @@ static void the_provider_description_carries_the_token_and_the_cancel_operation(
             CHECK(cancel->parameters[1].kind == WEIVEL_STANDARD_DESCRIBED_POINTER);
             CHECK(cancel->parameters[1].role == WEIVEL_STANDARD_DESCRIBED_INPUT);
             CHECK(cancel->parameters[1].type != NULL &&
-                  strcmp(cancel->parameters[1].type, "forebay_provider_cancel_argument") == 0);
+                  strcmp(cancel->parameters[1].type, "forebay_connector_cancel_argument") == 0);
         }
-        token = member_named(description, "forebay_provider_handle_argument", "token");
+        token = member_named(description, "forebay_connector_handle_argument", "token");
         CHECK(token != NULL);
         if (token != NULL) {
             CHECK(token->kind == WEIVEL_STANDARD_DESCRIBED_U64);
             CHECK(token->size == 8);
         }
-        token = member_named(description, "forebay_provider_cancel_argument", "token");
+        token = member_named(description, "forebay_connector_cancel_argument", "token");
         CHECK(token != NULL);
         if (token != NULL) {
             CHECK(token->kind == WEIVEL_STANDARD_DESCRIBED_U64);

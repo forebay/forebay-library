@@ -1,7 +1,7 @@
 {
   "source": "ClaudeHandleOrchestrator: a 429 with no reset header rotates with the backoff",
   "before": {
-    "version": 1,
+    "format": 1,
     "accounts": [
       {
         "id": "acc1",
@@ -27,7 +27,7 @@
     "changed": true
   },
   "after": {
-    "version": 1,
+    "format": 1,
     "accounts": [
       {
         "id": "acc1",

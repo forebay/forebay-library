@@ -393,6 +393,15 @@ static int is_key_refused(int status) {
     return status == ROUTING_LOGIN_REFUSED;
 }
 
+/**
+ * Whether the provider refused an account the walk asked for without naming it.
+ *
+ * @implNote It then went by its own notes, as for an account that was removed, so its key may well be right.
+ */
+static int is_unnamed(const step_walk *walk, const cJSON *report) {
+    return routing_failed_account(walk) != NULL && routing_reported_account(report) == NULL;
+}
+
 /** Tells the user, whom nothing else tells once another model answers, that a key they gave is refused. */
 static int announce_refused_key(step_walk *walk, const char *account) {
     const char *model = routing_walk_model(walk, walk->index);
@@ -415,13 +424,18 @@ static cJSON *refuse_unanswered(step_walk *walk, int status, char *message) {
     return routing_answer_of(walk, step, 0);
 }
 
-static cJSON *refuse_for_key(step_walk *walk) {
+static cJSON *refuse_for_key(step_walk *walk, const cJSON *report) {
     const char *provider = routing_walk_provider(walk, walk->index);
     const char *model = routing_walk_model(walk, walk->index);
-    return refuse_unanswered(walk, ROUTING_LOGIN_REFUSED,
-                             routing_formatted("%s answered %d for %s, so its key is refused and nothing serves %s: set a new key in "
-                                               "the interface, which %s opens, then " ROUTING_SEND_AGAIN,
-                                               provider, ROUTING_LOGIN_REFUSED, model, walk->requested, walk->interface_command));
+    char *message = is_unnamed(walk, report)
+                        ? routing_formatted("%s answered %d for %s, as its account %s cannot be used, and nothing serves %s: check its "
+                                            "accounts in the interface, which %s opens, then " ROUTING_SEND_AGAIN,
+                                            provider, ROUTING_LOGIN_REFUSED, model, routing_failed_account(walk), walk->requested,
+                                            walk->interface_command)
+                        : routing_formatted("%s answered %d for %s, so its key is refused and nothing serves %s: set a new key in "
+                                            "the interface, which %s opens, then " ROUTING_SEND_AGAIN,
+                                            provider, ROUTING_LOGIN_REFUSED, model, walk->requested, walk->interface_command);
+    return refuse_unanswered(walk, ROUTING_LOGIN_REFUSED, message);
 }
 
 /** Ends the request that a provider refused itself and nobody else serves, in the vendor's words when it gave any. */
@@ -445,25 +459,27 @@ static int gives_way(int status) {
     return routing_own_gives_way(status) || status == GONE;
 }
 
-static cJSON *fall_from_provider(step_walk *walk, const cJSON *providers, int status) {
+static cJSON *fall_from_provider(step_walk *walk, const cJSON *providers, const cJSON *report) {
+    int status = (int)cJSON_GetObjectItemCaseSensitive(report, "status")->valuedouble;
     char *failure = routing_formatted("%s answered %d", routing_walk_provider(walk, walk->index), status);
     if (!routing_walk_remember_failure(walk, failure) ||
         !routing_walk_log(walk, "warn", "%s for %s, so the next chain entry serves %s", walk->failure,
                           routing_walk_model(walk, walk->index), walk->requested) ||
-        (is_key_refused(status) && !announce_refused_key(walk, routing_failed_account(walk)))) {
+        (is_key_refused(status) && !is_unnamed(walk, report) && !announce_refused_key(walk, routing_failed_account(walk)))) {
         return NULL;
     }
     return next_entry(walk, providers, walk->index + 1);
 }
 
 /** Tells of a refused key that the limit of another account would hide; 0 when memory runs out. */
-static int tell_of_last_account(step_walk *walk, const cJSON *providers, int status) {
+static int tell_of_last_account(step_walk *walk, const cJSON *providers, const cJSON *report) {
+    int status = (int)cJSON_GetObjectItemCaseSensitive(report, "status")->valuedouble;
     if (!is_key_refused(status)) {
         return 1;
     }
     return routing_walk_log(walk, "warn", "%s's account %s answered %d for %s", routing_walk_provider(walk, walk->index),
                             routing_failed_account(walk), status, routing_walk_model(walk, walk->index)) &&
-           (!does_any_follow(walk, providers) || announce_refused_key(walk, routing_failed_account(walk)));
+           (is_unnamed(walk, report) || !does_any_follow(walk, providers) || announce_refused_key(walk, routing_failed_account(walk)));
 }
 
 /**
@@ -478,13 +494,13 @@ static cJSON *entry_failed(step_walk *walk, const cJSON *providers, const cJSON 
     int status = (int)cJSON_GetObjectItemCaseSensitive(report, "status")->valuedouble;
     walk->failed = NULL;
     if (walk->entry_limited_headers != NULL && routing_is_account_fault(status)) {
-        return tell_of_last_account(walk, providers, status) ? fall_from_limited(walk, providers) : NULL;
+        return tell_of_last_account(walk, providers, report) ? fall_from_limited(walk, providers) : NULL;
     }
     if (gives_way(status) && does_any_follow(walk, providers)) {
-        return fall_from_provider(walk, providers, status);
+        return fall_from_provider(walk, providers, report);
     }
     if (is_key_refused(status)) {
-        return refuse_for_key(walk);
+        return refuse_for_key(walk, report);
     }
     if (status == FORBIDDEN) {
         return refuse_for_request(walk, report);

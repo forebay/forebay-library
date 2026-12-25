@@ -1,7 +1,7 @@
 {
   "source": "AccountManagerTest.reportSuccess_clearsCooldownAndBumpsLastUsed, its cooldown over by then",
   "before": {
-    "version": 1,
+    "format": 1,
     "accounts": [
       {
         "id": "acc1",
@@ -24,7 +24,7 @@
     "changed": true
   },
   "after": {
-    "version": 1,
+    "format": 1,
     "accounts": [
       {
         "id": "acc1",

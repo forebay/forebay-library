@@ -4,11 +4,13 @@
 #include "routing_arguments.h"
 #include "routing_catalog_state.h"
 #include "routing_model_map.h"
+#include "routing_model_takes.h"
 #include "spisor/allocation.h"
 
 static int copy_model(void **storage, const forebay_catalog_model *from, forebay_catalog_model *to) {
     *to = *from;
-    return forebay_storage_text(storage, from->id, &to->id) && forebay_storage_text(storage, from->name, &to->name);
+    return forebay_storage_text(storage, from->id, &to->id) && forebay_storage_text(storage, from->name, &to->name) &&
+           routing_copy_takes(storage, from, to);
 }
 
 int routing_catalog_copy_provider(void **storage, const forebay_catalog_provider *from, forebay_catalog_provider *to) {

@@ -5,6 +5,7 @@
 #include "answer_storage.h"
 #include "routing_arguments.h"
 #include "routing_catalog_state.h"
+#include "routing_model_takes.h"
 #include "routing_resolve.h"
 
 static const forebay_catalog_model *model_among(const forebay_catalog_provider *provider, const char *id) {
@@ -67,10 +68,11 @@ static void set_limit(uint32_t *is_present, uint64_t *limit, uint64_t smallest) 
  * @implNote The application's own login is passed over: an application that reads these limits cannot use it. So is a model its
  * provider no longer offers, which is asked for nothing.
  */
-static void take_chain_limits(const forebay_catalog *catalog, const forebay_catalog_read_answer *answer,
-                              const cJSON *chain, forebay_catalog_model *entry) {
+static int take_chain_limits(const forebay_catalog *catalog, const forebay_catalog_read_answer *answer,
+                             const cJSON *chain, void **storage, forebay_catalog_model *entry) {
     uint64_t context = 0;
     uint64_t output = 0;
+    int is_first = 1;
     const cJSON *target = NULL;
     cJSON_ArrayForEach(target, chain) {
         if (routing_is_own_login(target)) {
@@ -84,20 +86,33 @@ static void take_chain_limits(const forebay_catalog *catalog, const forebay_cata
         take_smaller(&context, stated != NULL && stated->has_context ? stated->context : 0,
                      catalog->defaults.default_context);
         take_smaller(&output, stated != NULL && stated->has_output ? stated->output : 0, catalog->defaults.default_output);
+        if (!is_first) {
+            routing_narrow_takes(entry, stated);
+        } else if (stated != NULL && !routing_copy_takes(storage, stated, entry)) {
+            return 0;
+        } else if (stated == NULL) {
+            entry->has_takes = 0;
+        }
+        is_first = 0;
     }
     set_limit(&entry->has_context, &entry->context, context);
     set_limit(&entry->has_output, &entry->output, output);
+    return 1;
 }
 
-static int take_served_limits(const forebay_catalog *catalog, const forebay_catalog_read_answer *answer,
+static int take_served_limits(const forebay_catalog *catalog, forebay_catalog_read_answer *answer,
                               const routing_resolver *resolver, forebay_catalog_model *entries) {
     for (size_t index = 0; index < answer->entry_count; index++) {
         cJSON *resolution = routing_resolved_by(resolver, entries[index].id);
         if (resolution == NULL) {
             return 0;
         }
-        take_chain_limits(catalog, answer, cJSON_GetObjectItemCaseSensitive(resolution, "chain"), &entries[index]);
+        int is_taken = take_chain_limits(catalog, answer, cJSON_GetObjectItemCaseSensitive(resolution, "chain"),
+                                         &answer->storage, &entries[index]);
         cJSON_Delete(resolution);
+        if (!is_taken) {
+            return 0;
+        }
     }
     return 1;
 }

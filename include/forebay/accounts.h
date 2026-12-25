@@ -3,16 +3,19 @@
 
 /**
  * @file
- * forebay-library's `accounts` service: the pool of accounts a provider plugin rotates through, kept in one JSON
+ * forebay-library's service `forebay.accounts`: the pool of accounts a connector rotates through, kept in one JSON
  * store file per provider and changed under that file's lock, so two processes sharing a store never lose a write.
  * A size-prefixed struct is read only up to its `size`. Text the caller hands in is NUL-terminated UTF-8 borrowed for
- * the call; what an answer or a refusal points at is the provider's until the release for its kind.
+ * the call; what an answer or a refusal points at is the library's until the release for its kind.
  *
- * An account and a quota reading are the provider plugin's own records, so they cross as spisor_value records: the
+ * An account and a quota reading are the connector's own records, so they cross as spisor_value records: the
  * store keeps every member it is given, and reads only `id`, `enabled`, `coolingDownUntil`, `cooldownReason`,
  * `disabledReason`, `lastUsed`, `rateLimitResetTimes` and `quota` itself. No member at any depth may be named
  * `access`, `refresh`, `accessToken`, `refreshToken`, `idToken` or `apiKey`: tokens live in the plugin's secrets.
  * Every number is finite; a time is milliseconds since the Unix epoch.
+ *
+ * The file states its `format`, 1 today. One that states another was written by a newer version: every operation refuses
+ * it and leaves it as it is, so its accounts are never taken for none.
  */
 
 #include <stddef.h>
@@ -25,6 +28,12 @@
 #ifdef __cplusplus
 extern "C" {
 #endif
+
+/**
+ * The `cooldownReason` of an account a rate limit without a lane cools. Any other reason is the text the plugin reported,
+ * for the user to read; a reader that does not know one takes it for a passing error.
+ */
+#define FOREBAY_ACCOUNTS_REASON_RATE_LIMITED "rate limited"
 
 /** The store to read: the path of its file, not empty. First shape ends at `store`. */
 typedef struct forebay_accounts_list_argument {
@@ -47,7 +56,7 @@ typedef struct forebay_accounts_upsert_argument {
     const spisor_value *account;
 } forebay_accounts_upsert_argument;
 
-/** What an upsert did. Append-only: a published value keeps its number. */
+/** What an upsert did. Append-only: a published value keeps its number, and one a reader does not know is an account stored. */
 typedef enum forebay_accounts_upsert_outcome {
     FOREBAY_ACCOUNTS_ADDED = 1,
     FOREBAY_ACCOUNTS_UNCHANGED = 2,
@@ -94,7 +103,7 @@ typedef struct forebay_accounts_acquire_argument {
     const char *id;
 } forebay_accounts_acquire_argument;
 
-/** What acquire found. Append-only: a published value keeps its number. */
+/** What acquire found. Append-only: a published value keeps its number, and one a reader does not know is no claim. */
 typedef enum forebay_accounts_acquire_kind {
     FOREBAY_ACCOUNTS_CLAIMED = 1,
     FOREBAY_ACCOUNTS_NONE = 2
@@ -117,7 +126,10 @@ typedef struct forebay_accounts_acquire_answer {
     void *storage;
 } forebay_accounts_acquire_answer;
 
-/** How a request on an account went. Append-only: a published value keeps its number. */
+/**
+ * How a request on an account went. Append-only: a published value keeps its number. `report` answers MALFORMED for one it
+ * does not know and changes nothing, so a caller of a newer one reports ERROR to a pool of an earlier revision.
+ */
 typedef enum forebay_accounts_report_outcome {
     FOREBAY_ACCOUNTS_SUCCESS = 1,
     FOREBAY_ACCOUNTS_RATE_LIMITED = 2,
@@ -200,11 +212,13 @@ typedef struct forebay_accounts_capacity_answer {
  * OUT_OF_MEMORY, with the store left as it was and the answer empty. First shape ends at `release_refusal`.
  *
  * @implNote `remove` and not `delete`, so the header stays includable from C++, where `delete` is a keyword.
+ *
+ * @revision 1
  */
 typedef struct forebay_accounts_definition {
     uint32_t size;
     void *context;
-    /** The pool without locking it; a store that is absent or not a JSON object lists as empty. */
+    /** The pool without locking it; a store that is absent or not a JSON object lists as empty, one of another format is refused. */
     spisor_status (*list)(void *context, const forebay_accounts_list_argument *argument,
                           forebay_accounts_list_answer *answer, spisor_refusal *refusal);
     /**

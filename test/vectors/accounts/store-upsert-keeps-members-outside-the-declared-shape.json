@@ -1,7 +1,7 @@
 {
   "source": "AccountStoreTest.upsert_keepsFieldsOutsideTheDeclaredAccountShape (the incoming member is expires; access and refresh are refused now)",
   "before": {
-    "version": 1,
+    "format": 1,
     "accounts": [
       {
         "id": "acc1",
@@ -22,7 +22,7 @@
     "outcome": "updated"
   },
   "after": {
-    "version": 1,
+    "format": 1,
     "accounts": [
       {
         "id": "acc1",

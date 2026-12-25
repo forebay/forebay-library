@@ -1,7 +1,7 @@
 {
   "source": "Strategy.java: a null strategy is HYBRID; the wire value bogus reads as hybrid, which claims the soonest-free account",
   "before": {
-    "version": 1,
+    "format": 1,
     "accounts": [
       {
         "id": "a0",
@@ -29,7 +29,7 @@
     "availableAt": 1005000
   },
   "after": {
-    "version": 1,
+    "format": 1,
     "accounts": [
       {
         "id": "a0",

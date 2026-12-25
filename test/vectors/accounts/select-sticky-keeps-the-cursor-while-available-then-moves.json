@@ -1,7 +1,7 @@
 {
   "source": "SelectionTest.stickyKeepsCursorWhileAvailableThenMovesWhenNot (a0 becomes unavailable through a rate-limited report)",
   "before": {
-    "version": 1,
+    "format": 1,
     "accounts": [
       {
         "id": "a0",
@@ -30,7 +30,7 @@
     "available": true
   },
   "after": {
-    "version": 1,
+    "format": 1,
     "accounts": [
       {
         "id": "a0",
@@ -63,7 +63,7 @@
         "changed": true
       },
       "after": {
-        "version": 1,
+        "format": 1,
         "accounts": [
           {
             "id": "a0",
@@ -98,7 +98,7 @@
         "available": true
       },
       "after": {
-        "version": 1,
+        "format": 1,
         "accounts": [
           {
             "id": "a0",

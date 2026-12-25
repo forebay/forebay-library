@@ -59,7 +59,8 @@ static int is_catalog_provider(const forebay_catalog_provider *provider) {
         return 0;
     }
     for (size_t index = 0; index < provider->model_count; index++) {
-        if (provider->models[index].id == NULL) {
+        if (provider->models[index].id == NULL ||
+            !routing_are_texts(provider->models[index].takes, provider->models[index].take_count)) {
             return 0;
         }
     }

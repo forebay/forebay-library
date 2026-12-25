@@ -1,7 +1,7 @@
 {
   "source": "AccountQuota (types.ts): the reading the provider parsed replaces the stored one",
   "before": {
-    "version": 1,
+    "format": 1,
     "accounts": [
       {
         "id": "acc1",
@@ -31,7 +31,7 @@
     "changed": true
   },
   "after": {
-    "version": 1,
+    "format": 1,
     "accounts": [
       {
         "id": "acc1",

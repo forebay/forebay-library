@@ -37,7 +37,7 @@ import java.util.Map;
  * argument {@code cost}, the cost of routing.arrival printed beside the core's echo.
  */
 public final class ForebayBinding {
-    private static final String ROUTING = "routing";
+    private static final String ROUTING = "forebay.flow.0";
     private static final String REQUESTED = "acme-large-1";
     private static final long CALL_PROVIDER = 3;
     private static final long THROWN = 4;

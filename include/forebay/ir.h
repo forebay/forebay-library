@@ -4,10 +4,10 @@
 /**
  * @file
  * The intermediate representation every translator and provider speaks: a request, a response, their blocks and the
- * events of a stream, member for member as `contracts/ir.schema.json` defines them. An IR value an operation answers is
- * the provider's, held by that operation's answer until the release for its kind; an IR value the caller builds and
+ * events of a stream, member for member as `contracts/ir.schema.json` defines them. An IR value an operation answers
+ * belongs to who answered it, held by that operation's answer until the release for its kind; an IR value the caller builds and
  * hands in is borrowed for the call. A size-prefixed struct is read only up to its `size`; every other struct here is
- * an element or a member of one, carries no size, and changes only with the declaration's version. Text is
+ * an element or a member of one, carries no size and never changes. Text is
  * NUL-terminated UTF-8; text the caller builds that is not valid UTF-8 is written as it is, so the body it reaches is
  * not valid JSON. An array is `count` elements at its pointer, which may be NULL only when `count` is 0.
  *
@@ -39,9 +39,10 @@ extern "C" {
 
 /**
  * Token counts, each present when its `has_` flag is 1, and `extensions`, the counts a wire format reports that no
- * member here names, NULL for none.
+ * member here names, NULL for none. First shape ends at `extensions`.
  */
 typedef struct forebay_ir_usage {
+    uint32_t size;
     uint32_t has_cache_creation_input_tokens;
     uint64_t cache_creation_input_tokens;
     uint32_t has_cache_read_input_tokens;
@@ -66,21 +67,27 @@ typedef struct forebay_ir_tool {
     const spisor_value *extensions;
 } forebay_ir_tool;
 
-/** How the model may choose a tool: `type` required, as the front door spells it, and `name` NULL for none. */
+/** How the model may choose a tool: `type` required, as the front door spells it, and `name` NULL for none. First shape ends at `extensions`. */
 typedef struct forebay_ir_tool_choice {
+    uint32_t size;
     const char *type;
     const char *name;
     const spisor_value *extensions;
 } forebay_ir_tool_choice;
 
-/** Whether the model thinks, and its budget when `has_budget_tokens` is 1. */
+/** Whether the model thinks, and its budget when `has_budget_tokens` is 1. First shape ends at `budget_tokens`. */
 typedef struct forebay_ir_thinking {
+    uint32_t size;
     uint32_t enabled;
     uint32_t has_budget_tokens;
     uint64_t budget_tokens;
 } forebay_ir_thinking;
 
-/** What a block is. Append-only: a published value keeps its number. */
+/**
+ * What a block is. Append-only: a published value keeps its number. A block holds content, so a reader never passes over
+ * one of a kind it does not know: it refuses the request, or ends the answer as failed, saying so. Who writes a newer kind
+ * therefore hands it only to a reader known to take it, and to every other as UNKNOWN with its `raw`.
+ */
 typedef enum forebay_ir_block_kind {
     FOREBAY_IR_BLOCK_TEXT = 1,
     FOREBAY_IR_BLOCK_IMAGE = 2,
@@ -129,7 +136,7 @@ typedef struct forebay_ir_message {
 /**
  * A request: `model` required, its messages, and `stream` 1 to stream the response. `system`, `tools` and
  * `stop_sequences` are present when their `has_` flag is 1, so an empty list stays apart from none; `tool_choice` and
- * `thinking` are NULL for none, and each number is present when its `has_` flag is 1. First shape ends at `extensions`.
+ * `thinking` are NULL for none, and each number is present when its `has_` flag is 1. First shape ends at `shows_thinking`.
  */
 typedef struct forebay_ir_request {
     uint32_t size;
@@ -181,7 +188,11 @@ typedef struct forebay_ir_response {
     const spisor_value *extensions;
 } forebay_ir_response;
 
-/** What a stream event is. Append-only: a published value keeps its number. */
+/**
+ * What a stream event is. Append-only: a published value keeps its number. A reader passes over an event of a kind it does
+ * not know, so a newer kind never carries content of the answer, which arrives in blocks and their deltas, and never ends
+ * it or says that it failed.
+ */
 typedef enum forebay_ir_event_kind {
     FOREBAY_IR_EVENT_MESSAGE_START = 1,
     FOREBAY_IR_EVENT_CONTENT_BLOCK_START = 2,

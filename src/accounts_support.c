@@ -14,6 +14,9 @@ spisor_status accounts_refuse_store(accounts_store_status status, spisor_refusal
     case ACCOUNTS_STORE_UNREADABLE:
         return spisor_refuse_as(refusal, SPISOR_REFUSED, "the account store is not valid JSON",
                                 "repair or delete the account store file, then retry");
+    case ACCOUNTS_STORE_OTHER_FORMAT:
+        return spisor_refuse_as(refusal, SPISOR_REFUSED, "the account store was written by a newer version",
+                                "update, then retry: the file was left as it is");
     case ACCOUNTS_STORE_UNWRITABLE:
         return spisor_refuse_as(refusal, SPISOR_REFUSED, "the account store could not be written",
                                 "check that the store's folder is writable and has room");

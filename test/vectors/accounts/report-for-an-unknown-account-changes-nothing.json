@@ -1,7 +1,7 @@
 {
   "source": "AccountManager.mutate: a no-op when no account matches",
   "before": {
-    "version": 1,
+    "format": 1,
     "accounts": [
       {
         "id": "acc1",
@@ -22,7 +22,7 @@
     "changed": false
   },
   "after": {
-    "version": 1,
+    "format": 1,
     "accounts": [
       {
         "id": "acc1",

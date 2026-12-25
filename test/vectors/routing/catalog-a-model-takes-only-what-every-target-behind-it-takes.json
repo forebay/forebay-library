@@ -1,0 +1,212 @@
+{
+  "source": "spisor S-213: a model asked for by an application is said to take only what every target behind it takes, and nothing is said when one of them does not say",
+  "function": "catalog",
+  "argument": {
+    "open": {
+      "now": 0,
+      "profile": {
+        "defaultContext": 200000,
+        "defaultOutput": 64000,
+        "tierSourceProvider": "opencode",
+        "tierOrder": [],
+        "tierFallback": []
+      },
+      "settings": {
+        "routing": {
+          "modelMap": {
+            "big": [
+              {
+                "provider": "alpha",
+                "model": "big"
+              },
+              {
+                "ownLogin": true
+              },
+              {
+                "provider": "beta",
+                "model": "small"
+              }
+            ],
+            "plain": [
+              {
+                "provider": "alpha",
+                "model": "plain"
+              },
+              {
+                "provider": "beta",
+                "model": "silent"
+              }
+            ]
+          }
+        }
+      }
+    },
+    "events": [
+      {
+        "event": "read",
+        "now": 0,
+        "implementations": [
+          "a",
+          "b"
+        ]
+      },
+      {
+        "event": "answered",
+        "now": 10,
+        "round": 1,
+        "implementation": "a",
+        "models": {
+          "alpha": {
+            "models": {
+              "big": {
+                "takes": [
+                  "image",
+                  "tools",
+                  "effort.high",
+                  "later"
+                ]
+              },
+              "plain": {
+                "takes": [
+                  "image"
+                ]
+              }
+            }
+          }
+        }
+      },
+      {
+        "event": "snapshot"
+      },
+      {
+        "event": "answered",
+        "now": 20,
+        "round": 1,
+        "implementation": "b",
+        "models": {
+          "beta": {
+            "models": {
+              "small": {
+                "takes": [
+                  "later",
+                  "tools",
+                  "image"
+                ]
+              },
+              "silent": {}
+            }
+          }
+        }
+      },
+      {
+        "event": "snapshot"
+      }
+    ]
+  },
+  "result": {
+    "open": [
+      {
+        "set": "period",
+        "round": 0,
+        "due": 3600000
+      }
+    ],
+    "events": [
+      {
+        "ask": {
+          "round": 1,
+          "implementations": [
+            "a",
+            "b"
+          ],
+          "budgetMilliseconds": 2000
+        },
+        "timers": [
+          {
+            "set": "roundClose",
+            "round": 1,
+            "due": 2000
+          }
+        ],
+        "wait": 1
+      },
+      {},
+      {
+        "implementations": [
+          "a"
+        ],
+        "providers": [
+          "alpha"
+        ],
+        "map": {
+          "big": [
+            "alpha/big",
+            "(null)/(null)",
+            "beta/small"
+          ],
+          "plain": [
+            "alpha/plain",
+            "beta/silent"
+          ],
+          "default": [
+            "alpha/big",
+            "beta/small"
+          ],
+          "$routing.unanswered": [
+            "/asking"
+          ]
+        },
+        "entries": [
+          "big",
+          "plain"
+        ]
+      },
+      {
+        "timers": [
+          {
+            "clear": "roundClose",
+            "round": 1
+          }
+        ],
+        "released": [
+          1
+        ]
+      },
+      {
+        "implementations": [
+          "a",
+          "b"
+        ],
+        "providers": [
+          "alpha",
+          "beta"
+        ],
+        "map": {
+          "big": [
+            "alpha/big",
+            "(null)/(null)",
+            "beta/small"
+          ],
+          "plain": [
+            "alpha/plain",
+            "beta/silent"
+          ],
+          "default": [
+            "alpha/big",
+            "beta/small"
+          ]
+        },
+        "entries": [
+          "big",
+          "plain",
+          "small",
+          "silent"
+        ],
+        "takes": {
+          "big": "image tools later",
+          "small": "later tools image"
+        }
+      }
+    ]
+  }
+}

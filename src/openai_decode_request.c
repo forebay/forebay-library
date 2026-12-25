@@ -288,6 +288,7 @@ static const forebay_ir_tool_choice *decode_tool_choice(wire_reader *reader, con
     if (choice == NULL) {
         return NULL;
     }
+    choice->size = sizeof *choice;
     if (cJSON_IsString(wire)) {
         choice->type = wire_copy_text(reader, choice_type_of(wire->valuestring));
         return choice;

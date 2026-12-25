@@ -396,6 +396,36 @@ static void whole_numbers_keep_their_text(void) {
     spisor_memory_release(directory);
 }
 
+static void expect_left_as_it_is(const char *store, const char *text, const char *label) {
+    char *kept = support_read_text(store);
+    if (kept == NULL || strcmp(kept, text) != 0) {
+        support_fail(label, kept == NULL ? "the store is missing" : kept);
+    }
+    free(kept);
+}
+
+static void a_store_of_another_format_is_refused_and_kept_as_it_is(void) {
+    static const char *const formats[] = {"2", "\"1\"", "null"};
+    char *directory = support_scratch();
+    char *store = support_join(directory, "accounts.json");
+    for (size_t index = 0; index < sizeof formats / sizeof formats[0]; index++) {
+        char text[128];
+        snprintf(text, sizeof text, "{\"format\": %s, \"accounts\": [{\"id\": \"acc1\"}], \"later\": true}", formats[index]);
+        support_write(store, text);
+        spisor_refusal refusal = SPISOR_INIT(spisor_refusal);
+        forebay_accounts_list_argument argument = {sizeof argument, store};
+        forebay_accounts_list_answer answer = SPISOR_INIT(forebay_accounts_list_answer);
+        expect_status(accounts_definition()->list(NULL, &argument, &answer, &refusal), SPISOR_REFUSED, &refusal,
+                      "list a store of another format");
+        spisor_entry entries[1] = {id_entry("acc2")};
+        expect_status(upsert_record(store, entries, 1, &refusal), SPISOR_REFUSED, &refusal,
+                      "upsert into a store of another format");
+        expect_left_as_it_is(store, text, "a store of another format");
+    }
+    spisor_memory_release(store);
+    spisor_memory_release(directory);
+}
+
 int main(void) {
     spisor_json_use_library_allocator();
     int vectors = run_every_vector();
@@ -407,6 +437,7 @@ int main(void) {
     token_members_are_refused();
     no_operation_writes_a_secret_looking_member();
     whole_numbers_keep_their_text();
+    a_store_of_another_format_is_refused_and_kept_as_it_is();
     printf("accounts_test: %d vectors\n", vectors);
     return support_summary("accounts_test");
 }

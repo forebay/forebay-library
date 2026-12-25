@@ -1,7 +1,7 @@
 {
   "source": "AccountManagerTest.reportError_missingLane_treatsItAsNoSameLaneResetKnownAndCoolsDownNormally",
   "before": {
-    "version": 1,
+    "format": 1,
     "accounts": [
       {
         "id": "acc1",
@@ -30,7 +30,7 @@
     "changed": true
   },
   "after": {
-    "version": 1,
+    "format": 1,
     "accounts": [
       {
         "id": "acc1",

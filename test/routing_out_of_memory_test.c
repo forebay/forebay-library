@@ -248,8 +248,8 @@ static const forebay_assignment past_wait[] = {{"", "silent", NULL, 0}};
 static const forebay_slot silent_slots[] = {{"large", chain, 2}, {"$routing.unanswered", past_wait, 1}};
 static const forebay_slot unreadable_slots[] = {{"$routing.unreadable", gone, 1}};
 static const char *const running[] = {"alpha", "beta"};
-static const forebay_catalog_model alpha_models[] = {{"alpha-large", "Alpha Large", 0, 0, 1, 8192}};
-static const forebay_catalog_model beta_models[] = {{"beta-large", "Beta Large", 0, 0, 0, 0}};
+static const forebay_catalog_model alpha_models[] = {{"alpha-large", "Alpha Large", 0, 0, 1, 8192, 0, NULL, 0}};
+static const forebay_catalog_model beta_models[] = {{"beta-large", "Beta Large", 0, 0, 0, 0, 0, NULL, 0}};
 static const forebay_catalog_provider catalog[] = {{"alpha", alpha_models, 1, 0, NULL, 0, NULL},
                                                    {"beta", beta_models, 1, 0, NULL, 0, NULL}};
 static const forebay_catalog_provider others[] = {{"alpha", beta_models, 1, 0, NULL, 0, NULL},

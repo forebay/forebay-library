@@ -9,7 +9,7 @@ extern "C" {
 
 /**
  * The reply the proxy answers a client with, whichever service decided it. Append-only: a published value keeps its
- * number.
+ * number. A proxy hands the kind on as it got it, and `anthropic` answers one it does not know as an API error.
  */
 typedef enum forebay_reply_kind {
     FOREBAY_REPLY_PROXY_ERROR = 1,

@@ -1,7 +1,7 @@
 {
   "source": "SelectionTest.selectIndexClampedCorruptNegativeCursor (the other side of the clamp)",
   "before": {
-    "version": 1,
+    "format": 1,
     "accounts": [
       {
         "id": "a0",
@@ -27,7 +27,7 @@
     "available": true
   },
   "after": {
-    "version": 1,
+    "format": 1,
     "accounts": [
       {
         "id": "a0",
