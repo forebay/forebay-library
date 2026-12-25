@@ -1,0 +1,92 @@
+{
+  "source": "spisor S-246: the user chose the model at one provider, so another that offers it is not asked in its place",
+  "function": "resolve",
+  "argument": {
+    "profile": {
+      "defaultContext": 200000,
+      "defaultOutput": 64000,
+      "upstream": "http://127.0.0.1:1",
+      "tierSourceProvider": "ok",
+      "tierOrder": [
+        "large"
+      ],
+      "tierFallback": [
+        "large"
+      ],
+      "tierRegex": "^acme-([a-z]+)-\\d",
+      "envPrefix": "ACME",
+      "nativeModelPattern": "^acme-"
+    },
+    "map": {
+      "large": [
+        {
+          "provider": "alpha",
+          "model": "y",
+          "name": "y",
+          "derived": false
+        },
+        {
+          "provider": "beta",
+          "model": "x",
+          "name": "x",
+          "derived": false
+        },
+        {
+          "provider": "beta",
+          "model": "z",
+          "name": "z",
+          "derived": false
+        }
+      ],
+      "default": [
+        {
+          "provider": "alpha",
+          "model": "y",
+          "name": "y",
+          "derived": false
+        }
+      ]
+    },
+    "models": {
+      "alpha": {
+        "models": {
+          "y": {
+            "name": "y"
+          }
+        }
+      },
+      "beta": {
+        "models": {
+          "z": {
+            "name": "z"
+          }
+        }
+      },
+      "gamma": {
+        "models": {
+          "x": {
+            "name": "x"
+          }
+        }
+      }
+    },
+    "requestedModel": "x"
+  },
+  "result": {
+    "chain": [
+      {
+        "provider": "beta",
+        "model": "x",
+        "name": "x",
+        "derived": false
+      },
+      {
+        "provider": "beta",
+        "model": "z",
+        "name": "z",
+        "derived": false
+      }
+    ],
+    "notices": []
+  }
+}

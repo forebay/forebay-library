@@ -1,7 +1,7 @@
 {
   "source": "selection.test.ts: advances past the cursor on every call, wrapping around the pool",
   "before": {
-    "version": 1,
+    "format": 1,
     "accounts": [
       {
         "id": "a0",
@@ -65,7 +65,7 @@
         "available": true
       },
       "after": {
-        "version": 1,
+        "format": 1,
         "accounts": [
           {
             "id": "a0",

@@ -3,7 +3,7 @@ import { coreLibraryPath, given, standardLibraryPath, weivelModule } from "./wei
 
 export const forebayLibraryPath = given("SPISOR_BINDINGS_LIBRARY");
 const declarationPath = given("SPISOR_BINDINGS_DECLARATION");
-export const routingServiceId = "routing";
+export const routingServiceId = "forebay.flow.0";
 
 const { Host } = await weivelModule("host");
 const { EdgeSource } = await weivelModule("core");

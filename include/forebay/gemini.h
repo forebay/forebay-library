@@ -6,8 +6,8 @@
  * forebay-library's `gemini` service: the Gemini `generateContent` wire format to and from the IR of forebay/ir.h, the
  * bodies and the `streamGenerateContent` SSE stream and nothing of HTTP, URLs, keys or a provider's envelope around a
  * body. It keeps no state but a stream's, held by the handle the caller opens and releases. A size-prefixed struct is
- * read only up to its `size`; an array element has no size, and changes only with the declaration's version. Bytes the
- * caller hands in are borrowed for the call; what an answer or a refusal points at is the provider's until the release
+ * read only up to its `size`; an array element has no size, and never changes. Bytes the
+ * caller hands in are borrowed for the call; what an answer or a refusal points at is the library's until the release
  * for its kind. An answer the caller never filled, zeroed, is a release that does nothing.
  *
  * Reading is lenient as the wire format is: a member of the wrong type reads as absent, a number that is no count from
@@ -47,7 +47,7 @@ typedef struct forebay_gemini_body_argument {
     size_t length;
 } forebay_gemini_body_argument;
 
-/** The request a body held, the provider's until release_request. First shape ends at `storage`. */
+/** The request a body held, the library's until release_request. First shape ends at `storage`. */
 typedef struct forebay_gemini_request_answer {
     uint32_t size;
     const forebay_ir_request *request;
@@ -60,7 +60,7 @@ typedef struct forebay_gemini_encode_request_argument {
     const forebay_ir_request *request;
 } forebay_gemini_encode_request_argument;
 
-/** The response a body held, the provider's until release_response. First shape ends at `storage`. */
+/** The response a body held, the library's until release_response. First shape ends at `storage`. */
 typedef struct forebay_gemini_response_answer {
     uint32_t size;
     const forebay_ir_response *response;
@@ -88,14 +88,14 @@ typedef struct forebay_gemini_body_answer {
 } forebay_gemini_body_answer;
 
 /**
- * A stream being read, SSE text to IR events, the provider's from stream_decoder_open until release_stream_decoder. It
+ * A stream being read, SSE text to IR events, the library's from stream_decoder_open until release_stream_decoder. It
  * is used by one thread at a time. A feed that answers anything but OK leaves it as it was before that feed, so the
  * same piece may be fed again.
  */
 typedef struct forebay_gemini_stream_decoder forebay_gemini_stream_decoder;
 
 /**
- * A stream being written, IR events to SSE text, the provider's from stream_encoder_open until release_stream_encoder.
+ * A stream being written, IR events to SSE text, the library's from stream_encoder_open until release_stream_encoder.
  * It is used by one thread at a time, and a feed that answers anything but OK leaves it as it was.
  */
 typedef struct forebay_gemini_stream_encoder forebay_gemini_stream_encoder;
@@ -111,7 +111,7 @@ typedef struct forebay_gemini_stream_decode_argument {
     size_t length;
 } forebay_gemini_stream_decode_argument;
 
-/** The events a feed completed, in order, the provider's until release_events. First shape ends at `storage`. */
+/** The events a feed completed, in order, the library's until release_events. First shape ends at `storage`. */
 typedef struct forebay_gemini_events_answer {
     uint32_t size;
     const forebay_ir_event *events;
@@ -134,6 +134,8 @@ typedef struct forebay_gemini_stream_encode_argument {
  * among it), for a usage whose cached tokens are more than its prompt tokens, for a stream's tool input that is not
  * JSON once its deltas are joined, and for an IR that breaks the rule its header states; and OUT_OF_MEMORY, with the
  * answer empty. A number that is not finite (`1e400`) reads as null. First shape ends at `release_refusal`.
+ *
+ * @revision 1
  */
 typedef struct forebay_gemini_definition {
     uint32_t size;

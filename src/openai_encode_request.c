@@ -294,8 +294,8 @@ cJSON *openai_encode_request_object(wire_writer *writer, const forebay_ir_reques
     if (request->has_top_p) {
         wire_set_number(writer, wire, "top_p", request->top_p);
     }
-    if (ir_effort_of(request) != NULL) {
-        wire_set_text(writer, wire, "reasoning_effort", ir_effort_of(request));
+    if (request->effort != NULL) {
+        wire_set_text(writer, wire, "reasoning_effort", request->effort);
     }
     set_stop(writer, wire, request);
     if (request->stream || !wire_extension_flag_is_set(request->extensions, OPENAI_EXTENSION_STREAM_IS_ABSENT)) {

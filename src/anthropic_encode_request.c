@@ -227,8 +227,8 @@ static void set_thinking(wire_writer *writer, cJSON *wire, const forebay_ir_requ
 /** `output_config`: the effort, the answer's schema and what the body's had besides; none for a request of none. */
 static void set_output_config(wire_writer *writer, cJSON *wire, const forebay_ir_request *request) {
     cJSON *config = wire_new_object(writer);
-    if (ir_effort_of(request) != NULL) {
-        wire_set_text(writer, config, "effort", ir_effort_of(request));
+    if (request->effort != NULL) {
+        wire_set_text(writer, config, "effort", request->effort);
     }
     if (ir_output_schema_of(request) != NULL) {
         cJSON *format = wire_new_object(writer);

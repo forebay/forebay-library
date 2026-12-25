@@ -1,7 +1,7 @@
 {
   "source": "SelectionTest.stickyReturnsMinusOneWhenNoneAvailable; AccountManagerTest.nextAvailableAt_returnsNullWhenNoAccountEverBecomesAvailable",
   "before": {
-    "version": 1,
+    "format": 1,
     "accounts": [
       {
         "id": "a0",
@@ -24,7 +24,7 @@
     "none": true
   },
   "after": {
-    "version": 1,
+    "format": 1,
     "accounts": [
       {
         "id": "a0",

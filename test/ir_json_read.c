@@ -89,6 +89,7 @@ static const forebay_ir_tool_choice *read_tool_choice(ir_reader *reader, const c
     }
     forebay_ir_tool_choice *choice = ir_read_take(reader, 1, sizeof *choice);
     if (choice != NULL) {
+        choice->size = sizeof *choice;
         choice->type = ir_read_text(reader, json, "type", IR_REQUIRED);
         choice->name = ir_read_text(reader, json, "name", IR_OPTIONAL);
         choice->extensions = ir_read_record_opaque(reader, json, "extensions");
@@ -103,6 +104,7 @@ static const forebay_ir_thinking *read_thinking(ir_reader *reader, const cJSON *
     }
     forebay_ir_thinking *thinking = ir_read_take(reader, 1, sizeof *thinking);
     if (thinking != NULL) {
+        thinking->size = sizeof *thinking;
         uint32_t has_enabled = 0;
         ir_read_flag(reader, json, "enabled", IR_REQUIRED, &has_enabled, &thinking->enabled);
         ir_read_count(reader, json, "budgetTokens", IR_OPTIONAL, &thinking->has_budget_tokens,

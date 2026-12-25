@@ -56,7 +56,7 @@
         "outcome": "updated"
       },
       "after": {
-        "version": 1,
+        "format": 1,
         "accounts": [
           {
             "id": "acc1",

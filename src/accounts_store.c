@@ -7,6 +7,9 @@
 #include "spisor/json_file.h"
 #include "spisor/json_write.h"
 
+#define FORMAT_MEMBER "format"
+#define STORE_FORMAT 1
+
 #define LOCK_SUFFIX ".lock"
 
 static char *with_suffix(const char *path, const char *suffix) {
@@ -97,18 +100,20 @@ static int ensure_lane_cursors(cJSON *document) {
     return 1;
 }
 
-static int ensure_version(cJSON *document) {
-    const cJSON *version = cJSON_GetObjectItemCaseSensitive(document, "version");
-    if (cJSON_IsNumber(version) && version->valuedouble == 1) {
-        return 1;
-    }
-    cJSON_DeleteItemFromObjectCaseSensitive(document, "version");
-    return cJSON_AddNumberToObject(document, "version", 1) != NULL;
+/** Whether this library reads the document's format: the one it writes, or none stated. */
+static int is_readable_format(const cJSON *document) {
+    const cJSON *format = cJSON_GetObjectItemCaseSensitive(document, FORMAT_MEMBER);
+    return format == NULL || (cJSON_IsNumber(format) && format->valuedouble == STORE_FORMAT);
+}
+
+static int ensure_format(cJSON *document) {
+    return cJSON_GetObjectItemCaseSensitive(document, FORMAT_MEMBER) != NULL ||
+           cJSON_AddNumberToObject(document, FORMAT_MEMBER, STORE_FORMAT) != NULL;
 }
 
 /** Gives the document its four pool members, leaving every other member as it was. */
 static int normalize(cJSON *document) {
-    return ensure_version(document) && ensure_array(document, "accounts") &&
+    return ensure_format(document) && ensure_array(document, "accounts") &&
            ensure_number(document, "activeIndex", 0) && ensure_lane_cursors(document);
 }
 
@@ -125,6 +130,10 @@ static accounts_store_status read_document(const char *path, cJSON **document) {
     if (state != SPISOR_JSON_FILE_PARSED || !cJSON_IsObject(parsed)) {
         cJSON_Delete(parsed);
         return ACCOUNTS_STORE_UNREADABLE;
+    }
+    if (!is_readable_format(parsed)) {
+        cJSON_Delete(parsed);
+        return ACCOUNTS_STORE_OTHER_FORMAT;
     }
     *document = parsed;
     return ACCOUNTS_STORE_READY;

@@ -53,6 +53,9 @@ forebay_ir_usage *usage_decode(wire_reader *reader, const usage_map *map, const 
  */
 cJSON *usage_encode(wire_writer *writer, const usage_map *map, const forebay_ir_usage *usage);
 
+/** Copies as much of a usage as both sides know, as this library's own shape. */
+void usage_copy(forebay_ir_usage *copy, const forebay_ir_usage *usage);
+
 /** `later`, each count it lacks taken from `earlier`, as a stream's final usage carries what its start reported. */
 void usage_merge(forebay_ir_usage *merged, const forebay_ir_usage *earlier, const forebay_ir_usage *later);
 

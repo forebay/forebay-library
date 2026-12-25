@@ -12,7 +12,6 @@
 #define DEFAULT_JITTER 0.5
 #define DEFAULT_ERROR_REASON "transient error"
 #define DEFAULT_DISABLED_REASON "disabled"
-#define RATE_LIMITED_REASON "rate limited"
 
 typedef enum report_outcome {
     OUTCOME_SUCCESS,
@@ -113,7 +112,7 @@ static int apply_rate_limited(cJSON *account, const report_request *request, int
         return 1;
     }
     *changed = 1;
-    return set_cooldown(account, reset_at, RATE_LIMITED_REASON);
+    return set_cooldown(account, reset_at, FOREBAY_ACCOUNTS_REASON_RATE_LIMITED);
 }
 
 static int apply_disabled(cJSON *account, const report_request *request, int *changed) {

@@ -3,8 +3,11 @@
 #include "ir_request.h"
 #include "spisor/definition.h"
 
-#define REQUEST_SHAPE SPISOR_SHAPE_THROUGH(forebay_ir_request, extensions)
+#define REQUEST_SHAPE SPISOR_SHAPE_THROUGH(forebay_ir_request, shows_thinking)
 #define RESPONSE_SHAPE SPISOR_SHAPE_THROUGH(forebay_ir_response, extensions)
+#define USAGE_SHAPE SPISOR_SHAPE_THROUGH(forebay_ir_usage, extensions)
+#define TOOL_CHOICE_SHAPE SPISOR_SHAPE_THROUGH(forebay_ir_tool_choice, extensions)
+#define THINKING_SHAPE SPISOR_SHAPE_THROUGH(forebay_ir_thinking, budget_tokens)
 
 static spisor_status refuse(ir_problem *problem, const char *member, const char *rule) {
     problem->member = member;
@@ -74,7 +77,7 @@ static spisor_status check_block_values(const forebay_ir_block *block, ir_proble
 
 static spisor_status check_block(const forebay_ir_block *block, ir_problem *problem) {
     if (block->kind < FOREBAY_IR_BLOCK_TEXT || block->kind > FOREBAY_IR_BLOCK_UNKNOWN) {
-        return refuse(problem, "a block's kind", "a forebay_ir_block_kind");
+        return refuse(problem, "a block's kind", "one this version knows; hand it a newer one as unknown, with its raw");
     }
     spisor_status status = check_block_texts(block, problem);
     if (status == SPISOR_OK) {
@@ -140,9 +143,17 @@ static spisor_status check_tool_choice(const forebay_ir_request *request, ir_pro
     if (request->tool_choice == NULL) {
         return SPISOR_OK;
     }
+    if (!spisor_has_shape(request->tool_choice->size, TOOL_CHOICE_SHAPE)) {
+        return refuse(problem, "tool_choice", "a forebay_ir_tool_choice that reaches its first shape");
+    }
     spisor_status status = require(request->tool_choice->type != NULL, problem, "tool_choice's type", "set");
     return status == SPISOR_OK ? check_value(request->tool_choice->extensions, "tool_choice's extensions", problem)
                                : status;
+}
+
+static spisor_status check_thinking(const forebay_ir_request *request, ir_problem *problem) {
+    return require(request->thinking == NULL || spisor_has_shape(request->thinking->size, THINKING_SHAPE), problem,
+                   "thinking", "a forebay_ir_thinking that reaches its first shape");
 }
 
 spisor_status ir_check_request(const forebay_ir_request *request, ir_problem *problem) {
@@ -160,6 +171,9 @@ spisor_status ir_check_request(const forebay_ir_request *request, ir_problem *pr
         status = check_tool_choice(request, problem);
     }
     if (status == SPISOR_OK) {
+        status = check_thinking(request, problem);
+    }
+    if (status == SPISOR_OK) {
         status = check_messages(request, problem);
     }
     if (status == SPISOR_OK) {
@@ -172,7 +186,13 @@ spisor_status ir_check_request(const forebay_ir_request *request, ir_problem *pr
 }
 
 static spisor_status check_usage(const forebay_ir_usage *usage, ir_problem *problem) {
-    return usage == NULL ? SPISOR_OK : check_value(usage->extensions, "a usage's extensions", problem);
+    if (usage == NULL) {
+        return SPISOR_OK;
+    }
+    if (!spisor_has_shape(usage->size, USAGE_SHAPE)) {
+        return refuse(problem, "a usage", "a forebay_ir_usage that reaches its first shape");
+    }
+    return check_value(usage->extensions, "a usage's extensions", problem);
 }
 
 spisor_status ir_check_response(const forebay_ir_response *response, ir_problem *problem) {
@@ -212,9 +232,16 @@ static spisor_status check_started_block(const forebay_ir_event *event, ir_probl
     return check_block(event->block, problem);
 }
 
+int ir_is_known_event(const forebay_ir_event *event) {
+    return event->kind >= FOREBAY_IR_EVENT_MESSAGE_START && event->kind <= FOREBAY_IR_EVENT_ERROR;
+}
+
 static spisor_status check_event(const forebay_ir_event *event, ir_problem *problem) {
-    if (event->kind < FOREBAY_IR_EVENT_MESSAGE_START || event->kind > FOREBAY_IR_EVENT_ERROR) {
-        return refuse(problem, "an event's kind", "a forebay_ir_event_kind");
+    if (event->kind < FOREBAY_IR_EVENT_MESSAGE_START) {
+        return refuse(problem, "an event's kind", "set");
+    }
+    if (!ir_is_known_event(event)) {
+        return SPISOR_OK;
     }
     spisor_status status =
         event->kind == FOREBAY_IR_EVENT_CONTENT_BLOCK_START ? check_started_block(event, problem) : SPISOR_OK;

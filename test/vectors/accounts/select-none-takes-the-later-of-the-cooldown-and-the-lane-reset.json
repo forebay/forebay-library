@@ -1,7 +1,7 @@
 {
   "source": "RateLimitMath.availableAt: max of the cooldown and the lane's reset, floored to now, a disabled account never",
   "before": {
-    "version": 1,
+    "format": 1,
     "accounts": [
       {
         "id": "a0",
@@ -40,7 +40,7 @@
     "nextAvailableAt": 1003000
   },
   "after": {
-    "version": 1,
+    "format": 1,
     "accounts": [
       {
         "id": "a0",

@@ -32,8 +32,8 @@ The rest is for people who work on this repository or build on it.
 ## What this is
 
 The forebay ecosystem's C library, `forebay-library`. `library.json` declares it in the weivel standard's
-format, `forebay-library` 0.5.0, with six services, `routing`, `accounts`, `anthropic`, `openai`, `responses` and `gemini`, each one function of kind
-`definition` and its `description`, `forebay_<service>_definition_description`: the function's exported symbol
+format, `forebay-library` 0.6.0, with six services, `forebay.flow.0`, `forebay.accounts`, `anthropic`, `openai`, `responses` and `gemini`, each one function of kind
+`definition` and its `description`, `forebay_<name>_definition_description`: the function's exported symbol
 (`forebay_routing_definition_of`, `forebay_accounts_definition_of`, `forebay_anthropic_definition_of`,
 `forebay_openai_definition_of`, `forebay_responses_definition_of`, `forebay_gemini_definition_of`)
 answers a static C struct that begins with its `size`, then the provider's `context`, then one function pointer
@@ -44,22 +44,33 @@ and answers, and every refusal; this file says what they decide. No JSON crosses
 `routing` and `anthropic` answer with are `include/forebay/reply.h`'s.
 
 `library.json` also declares one contract, a definition this library describes and does not implement:
-`forebay.provider`, whose description is `forebay_provider_definition_description`, generated from
-`include/forebay/provider.h`. A provider plugin implements it: `models` answers its catalog entry (its models with
-their limits, its ranking and its default model), `handle` serves an IR request as a whole response, an upstream
+`forebay.connector`, whose description is `forebay_connector_definition_description`, generated from
+`include/forebay/connector.h`. A connector, the plugin that reaches a provider, implements it: `models` answers the
+provider's catalog entry (its models with their limits and what a request to each may hold, its ranking and its default model, and the client's headers it
+depends on, the only ones a proxy hands it), `handle` serves an IR request as a whole response, an upstream
 failure, a stream or the message of a call that got no upstream response (which a proxy reports to `step` as thrown), and
 `next` reads that stream event by event to its end or to the message of its failure. `cancel`, from any thread, ends the
 call a `handle` argument's `token` named: its upstream request and the stream it answered, so a waiting `next` soon
 returns a failure. The token is valid until that stream is released, or until `handle` returns when it answers none; after
-that, and for an unknown token, a cancel does nothing. `models`, `handle` and `next` may block. Every header that includes `definition.h` declares a definition: with a
+that, and for an unknown token, a cancel does nothing. `cancel_next` does the same under a name of its own, since a call that
+runs is ended by one operation that names it: when a consumer's process dies, the wire engine runs `cancel` for a waiting
+`handle` and `cancel_next` for a waiting `next`, so nobody works on an answer nobody reads. `models`, `handle` and `next` may block. Every header that includes `definition.h` declares a definition: with a
 `forebay_<id>_definition_of` getter it is a service, and without one it is the contract `forebay.<id>`.
+
+Every enum of a header says what a reader does with a value added after it, so a new one is a revision and no break. What holds
+content is never passed over: a block of an unknown kind is refused by name, and who writes one hands it as `unknown` with its
+`raw` to a reader that may not know it. A stream event of an unknown kind is passed over, since a newer kind may carry no content.
+An answer or a stream step of an unknown kind counts as failed.
+
+What a connector lists, a model and an account, stands in `include/forebay/listing.h`, frozen with the contract; `forebay.flow.0`
+may change and only reads it.
 
 An operation takes the `context` and, when it reads anything, a size-prefixed argument struct; it fills the
 caller's empty answer, or the consumer's empty handle for an operation opening one, or, when it refuses, the
 caller's `spisor_refusal`, and answers a `spisor_status`, both from `spisor/library`'s
 `spisor/status.h`. A size-prefixed struct is read only up to its `size` and only grows at its end; an array
-element has no size, and changes only with the declaration's version. Text handed in is NUL-terminated UTF-8 borrowed for the call, and what an
-answer points at is the provider's until the release for its kind. Data whose shape belongs to someone else (a
+element has no size and never changes, so more about one arrives as a further array beside it. Text handed in is NUL-terminated UTF-8 borrowed for the call, and what an
+answer points at is the library's until the release for its kind. Data whose shape belongs to someone else (a
 user's settings record, an account, a quota reading) crosses as a `spisor_value`. The operations read nothing of
 the process they run in: time, randomness and every path arrive as arguments. Names are the operations' own,
 in snake case.
@@ -76,7 +87,7 @@ model map a slot per tier and the default, each served by `forebay_assignment`s 
 | --- | --- |
 | `tiers` | the tiers: `tier_regex` group 1 over the tier source's ranking, ordered by `tier_order`, unknown last |
 | `model_map` | the map stored in the user's settings, every entry kept in the user's order, one that is no longer offered too, and which slots nobody set another one's chain serves; every stored slot stays, one no tier names too, found whatever the case of its letters; a stored map of any shape but spisor/library's `include/spisor/model_map.h` (an object of tiers to lists of `{provider, model, name?}`) is refused naming the slot at fault, never reshaped, and so is a slot no id can be matched to: one with no name, with a space at an end, stored twice in two cases, or under a `$routing.` name |
-| `resolve` | the chain and its notices for a requested model: exact id, a picked id goes to the model itself and what the user put behind it in the first slot that holds it, and to nobody once it is not offered; a name of the application's own goes to the filled slot whose name it contains (the longest name first), then to the default |
+| `resolve` | the chain and its notices for a requested model: a picked id goes to the model itself and what the user put behind it in the first slot that holds it, and to nobody once it is not offered; a name of the application's own goes to the filled slot whose name it contains (the longest name first), then to the default |
 | `outcome` | whether a response was rate limited (on 429) and its reset: the retry hint in milliseconds when given, else the `retry-after` header in seconds |
 | `step` | the next thing a proxy plugin does for one request, the log lines to write, and the walk to hand back with the report of what happened |
 | `pass_through` | the target (the request path appended to the upstream's origin and path, trailing slashes dropped) and the request headers without the hop-by-hop set, `host` and `content-length`, and without an `authorization` equal to the placeholder, then `host` (with the port only when the upstream names one) and `content-length` set; a relative, non-http(s) or userinfo-carrying upstream, and a path not starting with `/`, are refused |
@@ -197,8 +208,10 @@ it is set there.
 An application may keep a picked model for its new windows too, so a refusal of one says to pick another where it was picked,
 with the words the host hands in `pick_model`; the interface cannot change it.
 
-An id is one the application asks by itself when it is the name of a slot or of a tier in `tier_order` or `tier_fallback`, or `native_model_pattern` matches it, also when a
-provider lists a model of that very id; any other id was picked and is matched whole. A provider is asked only for a model it
+An id is one the application asks by itself when it is the name of a slot or of a tier in `tier_order` or `tier_fallback`, or
+`native_model_pattern` matches it, also when a provider lists a model of that very id; any other id was picked and is matched
+whole. A picked model that stands in one of the user's orders belongs to the provider it was chosen at: another that offers the
+same id is not asked in its place. The application's own login answers no picked model. A provider is asked only for a model it
 lists, whatever plugin has its name, so a target that is gone, mistyped or taken out during the request is passed over like one
 that does not run. One provider name may stand for several vendors, which is why nothing of the same provider stands in. While a
 provider is still asked for its models, a chosen one nobody lists yet waits once for that round.
@@ -239,10 +252,11 @@ binary links; a vector naming `"status": 1` is a call the definition refuses as 
 ## The accounts service
 
 `accounts` holds the account selection, health reporting, backoff and store of basekit's `AccountManager` as
-operations a provider plugin calls once per attempt; the attempt loop, the network and every
+operations a connector calls once per attempt; the attempt loop, the network and every
 token stay in the provider. Every store function takes `store`, the path of the provider's `accounts.json`
-(its `ctx.paths.state`). The file is `{ version: 1, accounts, activeIndex, activeIndexByLane }`, one pool per
-provider. Time and randomness are arguments (`now`, `random` in [0, 1)).
+(its `ctx.paths.state`). The file is `{ format: 1, accounts, activeIndex, activeIndexByLane }`, one pool per
+provider. Time and randomness are arguments (`now`, `random` in [0, 1)). A file that states another `format` was written by
+a newer version: every operation, `list` among them, refuses it and leaves it as it is.
 
 | operation | answer |
 | --- | --- |
@@ -477,7 +491,8 @@ into the checkout: the package's dependencies installed with `npm ci` and its so
 jar built by the checkout's own Gradle wrapper into `test/bindings/weivel-java`. The TypeScript tests need the node
 weivel/typescript's `engines` names and npm on the `PATH`, and the Java tests a JDK of release 22 or later at
 `SPISOR_BINDINGS_JAVA_HOME`, which defaults to `JAVA_HOME`. Without them, without a checkout, on a sanitized build
-or on a 32-bit platform each test is registered as skipped, saying why. Nothing under `test/bindings/` is linked
+or on a 32-bit platform each test is registered as skipped, saying why, and so are the Java tests while the weivel/java checkout is
+built against another weivel/standard than the one `repo.json` pins. Nothing under `test/bindings/` is linked
 into, staged beside or installed with any shipped artifact: the core's `echo` the cost tests measure against is built
 into `test/bindings/echo`, apart from the shipped library.
 
@@ -488,7 +503,7 @@ with its documents in `test/vectors/ir/`; nothing here validates against it.
 
 A `v*` tag runs `intisy/workflows`' `library.yml`, which builds `forebay_library-linux-x64.so` and
 `forebay_library-win32-x64.dll`, and publishes them with `library.json` and `SHA256SUMS` as a GitHub release.
-Publishing is halted, and that workflow cannot release the 0.5.0 declaration yet: it reads a top-level
+Publishing is halted, and that workflow cannot release the 0.6.0 declaration yet: it reads a top-level
 `binary` the weivel standard's format does not have (spisor S-92). The releases below are the JSON builds.
 
 ### Released

@@ -268,19 +268,41 @@ static void expect_malformed_encode(const char *label, const forebay_ir_event *e
 static void events_that_break_their_header_are_malformed(void) {
     static const spisor_value empty_text = {SPISOR_VALUE_TEXT, 0, 0, NULL, 0, NULL, NULL, 0};
     static const forebay_ir_event stop = {.kind = FOREBAY_IR_EVENT_MESSAGE_STOP};
-    static const forebay_ir_event unnamed_kind = {.kind = 99};
     static const forebay_ir_event no_kind = {.kind = 0};
     static const forebay_ir_event unknown_block = {.kind = FOREBAY_IR_EVENT_CONTENT_BLOCK_START,
                                                    .block_kind = FOREBAY_IR_BLOCK_IMAGE};
     static const forebay_ir_event bad_extensions = {.kind = FOREBAY_IR_EVENT_MESSAGE_DELTA, .extensions = &empty_text};
-    const forebay_ir_event after_a_good_one[] = {stop, unnamed_kind};
+    const forebay_ir_event after_a_good_one[] = {stop, no_kind};
     expect_malformed_encode("a NULL encoder", &stop, 1, 0);
     expect_malformed_encode("events NULL beside a count", NULL, 1, 1);
-    expect_malformed_encode("an event kind the header does not name", &unnamed_kind, 1, 1);
     expect_malformed_encode("an event of no kind", &no_kind, 1, 1);
     expect_malformed_encode("a block start of a block kind no start has", &unknown_block, 1, 1);
     expect_malformed_encode("extensions text without bytes", &bad_extensions, 1, 1);
     expect_malformed_encode("a bad event after a good one", after_a_good_one, 2, 1);
+}
+
+static void expect_passed(int is_right) {
+    if (!is_right) {
+        support_fail("an event of a newer kind", "was not passed over");
+    }
+}
+
+/** What a newer provider sends beside the answer is passed over, and the event after it is written. */
+static void an_event_of_a_newer_kind_is_passed_over(void) {
+    static const forebay_ir_event events[] = {{.kind = 99, .message = "newer"}, {.kind = FOREBAY_IR_EVENT_MESSAGE_STOP}};
+    static const char expected[] = "event: message_stop\ndata: {\"type\":\"message_stop\"}\n\n";
+    forebay_anthropic_stream_encoder *opened = NULL;
+    spisor_refusal refusal = SPISOR_INIT(spisor_refusal);
+    expect_passed(anthropic_definition()->stream_encoder_open(NULL, &opened, &refusal) == SPISOR_OK);
+    forebay_anthropic_stream_encode_argument argument = SPISOR_INIT(forebay_anthropic_stream_encode_argument);
+    forebay_anthropic_body_answer body = SPISOR_INIT(forebay_anthropic_body_answer);
+    argument.encoder = opened;
+    argument.events = events;
+    argument.event_count = 2;
+    expect_passed(anthropic_definition()->stream_encode(NULL, &argument, &body, &refusal) == SPISOR_OK);
+    expect_passed(body.length == sizeof expected - 1 && memcmp(body.bytes, expected, sizeof expected - 1) == 0);
+    anthropic_definition()->release_body(NULL, &body);
+    anthropic_definition()->release_stream_encoder(NULL, opened);
 }
 
 /** An open refuses no handle and one already holding an encoder, leaving the held encoder as it was. */
@@ -336,6 +358,7 @@ int main(void) {
     a_decoder_keeps_its_own_stream_and_starts_anew_after_finishing();
     a_decode_without_a_decoder_or_its_bytes_is_malformed();
     events_that_break_their_header_are_malformed();
+    an_event_of_a_newer_kind_is_passed_over();
     an_encoder_opens_only_into_an_empty_handle();
     an_encode_of_no_events_answers_empty_text();
     releasing_an_answer_never_filled_does_nothing();

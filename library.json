@@ -1,9 +1,10 @@
 {
   "importName": "forebay-library",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "services": [
     {
-      "id": "routing",
+      "id": "forebay.flow.0",
+      "revision": 1,
       "description": "forebay_routing_definition_description",
       "functions": [
         {
@@ -14,7 +15,8 @@
       ]
     },
     {
-      "id": "accounts",
+      "id": "forebay.accounts",
+      "revision": 1,
       "description": "forebay_accounts_definition_description",
       "functions": [
         {
@@ -26,6 +28,7 @@
     },
     {
       "id": "anthropic",
+      "revision": 1,
       "description": "forebay_anthropic_definition_description",
       "functions": [
         {
@@ -37,6 +40,7 @@
     },
     {
       "id": "openai",
+      "revision": 1,
       "description": "forebay_openai_definition_description",
       "functions": [
         {
@@ -48,6 +52,7 @@
     },
     {
       "id": "responses",
+      "revision": 1,
       "description": "forebay_responses_definition_description",
       "functions": [
         {
@@ -59,6 +64,7 @@
     },
     {
       "id": "gemini",
+      "revision": 1,
       "description": "forebay_gemini_definition_description",
       "functions": [
         {
@@ -71,8 +77,9 @@
   ],
   "contracts": [
     {
-      "capability": "forebay.provider",
-      "description": "forebay_provider_definition_description"
+      "capability": "forebay.connector",
+      "revision": 1,
+      "description": "forebay_connector_definition_description"
     }
   ]
 }

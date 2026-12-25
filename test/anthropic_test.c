@@ -615,7 +615,7 @@ static void expect_malformed_in_a_block_a_tool_and_a_tool_choice(const char *lab
     request.tool_count = 1;
     snprintf(where, sizeof where, "%s, on a tool", label);
     expect_malformed(where, &request);
-    const forebay_ir_tool_choice choice = {"auto", NULL, extensions};
+    const forebay_ir_tool_choice choice = {sizeof choice, "auto", NULL, extensions};
     request = valid_request();
     request.tool_choice = &choice;
     snprintf(where, sizeof where, "%s, on a tool choice", label);
@@ -634,7 +634,7 @@ static void an_extension_tree_that_is_not_well_formed_is_malformed(void) {
     static const spisor_entry short_key[] = {
         {"abc", 1, {SPISOR_VALUE_NULL, 0, 0, NULL, 0, NULL, NULL, 0}}};
     static const spisor_value short_key_record = {SPISOR_VALUE_RECORD, 0, 0, NULL, 0, NULL, short_key, 1};
-    static const forebay_ir_thinking thinking = {1, 0, 0};
+    static const forebay_ir_thinking thinking = {sizeof thinking, 1, 0, 0};
     static const forebay_ir_block raw_block = {.kind = FOREBAY_IR_BLOCK_UNKNOWN, .raw = &no_entries};
     static const forebay_ir_message raw_message = {"user", &raw_block, 1, NULL};
     static const spisor_value *const bad[] = {&empty_text, &no_entries, &unkeyed_record, &thinking_record,
@@ -939,9 +939,21 @@ static void expect_error_malformed(const char *label, uint32_t reply_kind, const
     anthropic_definition()->release_refusal(NULL, &refusal);
 }
 
+static void a_reply_of_a_newer_kind_is_an_api_error(void) {
+    forebay_anthropic_error_argument error = SPISOR_INIT(forebay_anthropic_error_argument);
+    error.reply_kind = FOREBAY_REPLY_INVALID_REQUEST + 1;
+    error.message = "m";
+    forebay_anthropic_body_answer answer = SPISOR_INIT(forebay_anthropic_body_answer);
+    spisor_refusal refusal = SPISOR_INIT(spisor_refusal);
+    if (anthropic_definition()->error_envelope(NULL, &error, &answer, &refusal) != SPISOR_OK ||
+        strstr((const char *)answer.bytes, "\"api_error\"") == NULL) {
+        support_fail("a reply of a newer kind", "was not answered as an API error");
+    }
+    anthropic_definition()->release_body(NULL, &answer);
+}
+
 static void an_error_call_that_breaks_its_header_is_malformed(void) {
     expect_error_malformed("no reply kind", 0, "m");
-    expect_error_malformed("a reply kind reply.h does not name", FOREBAY_REPLY_INVALID_REQUEST + 1, "m");
     expect_error_malformed("a NULL message", FOREBAY_REPLY_API_ERROR, NULL);
     forebay_anthropic_error_argument error = SPISOR_INIT(forebay_anthropic_error_argument);
     error.reply_kind = FOREBAY_REPLY_API_ERROR;
@@ -1359,6 +1371,7 @@ int main(void) {
     run_shape_cases();
     the_shapes_have_the_bytes_the_proxy_writes();
     an_error_call_that_breaks_its_header_is_malformed();
+    a_reply_of_a_newer_kind_is_an_api_error();
     a_listing_that_breaks_its_header_is_malformed();
     a_lookup_answers_found_or_not_found_with_the_proxys_bodies();
     a_lookup_that_breaks_its_header_is_malformed();

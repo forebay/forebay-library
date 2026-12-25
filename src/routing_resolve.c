@@ -124,13 +124,16 @@ static int is_picked(const routing_resolver *resolver, const char *requested) {
            !names_a_tier(resolver->tier_order, requested) && !names_a_tier(resolver->tier_fallback, requested);
 }
 
-/** Copies the chain from its model `picked` on into `taken`, nothing of one that does not hold it; 0 when memory runs out. */
+/**
+ * Copies the chain from its model `picked` on into `taken`, nothing of one that does not hold it and never the own login, which
+ * answers no picked model; 0 when memory runs out.
+ */
 static int take_from_picked(cJSON *taken, const cJSON *chain, const char *picked) {
     const cJSON *entry = NULL;
     cJSON_ArrayForEach(entry, chain) {
         const char *model = cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(entry, "model"));
         int is_reached = cJSON_GetArraySize(taken) > 0 || (model != NULL && strcmp(model, picked) == 0);
-        if (is_reached && !service_push(taken, cJSON_Duplicate(entry, 1))) {
+        if (is_reached && !routing_is_own_login(entry) && !service_push(taken, cJSON_Duplicate(entry, 1))) {
             return 0;
         }
     }

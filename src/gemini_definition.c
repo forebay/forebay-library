@@ -75,7 +75,7 @@ static spisor_status tell_left_out(const forebay_ir_request *request, forebay_ge
         return SPISOR_OK;
     }
     uint32_t kept = LEFT_OUT_KEEPS_TOP_K | LEFT_OUT_KEEPS_STOP_SEQUENCES;
-    kept |= ir_effort_of(request) == NULL ? (uint32_t)LEFT_OUT_KEEPS_BUDGET : 0u;
+    kept |= request->effort == NULL ? (uint32_t)LEFT_OUT_KEEPS_BUDGET : 0u;
     spisor_status status = left_out_tell(request, kept, "$gemini.", &answer->storage, &answer->left_out);
     if (status != SPISOR_OK) {
         gemini_release_body(NULL, answer);

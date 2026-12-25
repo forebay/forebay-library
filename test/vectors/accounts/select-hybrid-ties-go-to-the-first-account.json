@@ -1,7 +1,7 @@
 {
   "source": "SelectionTest.hybridWithCustomPredicateFloorsSoonestFreeToNow (the strict-less-than tie-break; the predicate itself is not expressible)",
   "before": {
-    "version": 1,
+    "format": 1,
     "accounts": [
       {
         "id": "a0",
@@ -36,7 +36,7 @@
     "availableAt": 1000500
   },
   "after": {
-    "version": 1,
+    "format": 1,
     "accounts": [
       {
         "id": "a0",

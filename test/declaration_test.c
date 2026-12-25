@@ -6,11 +6,12 @@
 
 #include "check.h"
 #include "declaration_file.h"
+#include "service_names.h"
 #include "definition_symbols.h"
 
 /**
  * @file
- * Reads `library.json` with the weivel standard's own reader and requires it to declare forebay-library 0.5.0 with no
+ * Reads `library.json` with the weivel standard's own reader and requires it to declare forebay-library 0.6.0 with no
  * release, since every service is a definition, and exactly one service per `forebay_*_definition_of` a header
  * under `include/forebay` declares: named by the symbol's middle, holding that symbol as its one function of the
  * definition kind and declaring `forebay_<id>_definition_description` as its description. A header including
@@ -62,9 +63,9 @@ static int is_symbol_of(const char *symbol, const char *service_id, const char *
 }
 
 static void check_description(const char *description, const char *service_id) {
-    if (!is_symbol_of(description, service_id, description_suffix)) {
+    if (!is_symbol_of(description, service_word(service_id), description_suffix)) {
         fprintf(stderr, "service %s declares the description %s, not forebay_%s_definition_description\n", service_id,
-                description == NULL ? "(none)" : description, service_id);
+                description == NULL ? "(none)" : description, service_word(service_id));
         check_failures++;
     }
 }
@@ -79,9 +80,9 @@ static void check_service(const weivel_standard_library_service *service) {
     }
     check_text(function->name, "definition", service->id);
     CHECK(function->kind == WEIVEL_STANDARD_FUNCTION_DEFINITION && function->context == 0);
-    if (!is_symbol_of(function->symbol, service->id, definition_suffix)) {
+    if (!is_symbol_of(function->symbol, service_word(service->id), definition_suffix)) {
         fprintf(stderr, "service %s names the symbol %s, not forebay_%s_definition_of\n", service->id,
-                function->symbol, service->id);
+                function->symbol, service_word(service->id));
         check_failures++;
     }
 }
@@ -182,7 +183,7 @@ static void the_declaration_reads_in_the_standards_format(void) {
         return;
     }
     check_text(library.import_name, "forebay-library", "importName");
-    check_text(library.version, "0.5.0", "version");
+    check_text(library.version, "0.6.0", "version");
     CHECK(library.release == NULL);
     every_header_definition_is_declared_and_nothing_else(&library);
     every_header_contract_is_declared_and_nothing_else(&library);

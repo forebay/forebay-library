@@ -341,7 +341,7 @@ static spisor_status encode_error(gemini_encode_feed *feed, wire_writer *writer,
 
 static void keep_start_usage(gemini_encode_state *state, const forebay_ir_usage *usage) {
     if (usage != NULL) {
-        state->start_usage = *usage;
+        usage_copy(&state->start_usage, usage);
         state->start_usage.extensions = NULL;
     }
 }

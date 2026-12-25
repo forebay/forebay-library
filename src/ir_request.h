@@ -3,14 +3,8 @@
 
 #include "forebay/ir.h"
 
-/** The members of a request past its first shape, NULL or 0 for a request whose `size` ends before them. */
-
-const char *ir_effort_of(const forebay_ir_request *request);
-
 /** The answer's schema, NULL for none and for a value that is no record. */
 const spisor_value *ir_output_schema_of(const forebay_ir_request *request);
-
-int ir_shows_thinking(const forebay_ir_request *request);
 
 /** Whether a thinking block is a service's own note, which only that service may send to a vendor. */
 int ir_is_noted_thinking(const forebay_ir_block *block);

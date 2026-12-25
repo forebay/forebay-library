@@ -97,9 +97,26 @@ static inline cJSON *routing_catalog_served_json(const forebay_catalog_read_answ
     return served;
 }
 
+/** What each served entry takes, joined by spaces, an entry of which nothing is known left out. */
+static inline cJSON *routing_catalog_takes_json(const forebay_catalog_read_answer *answer) {
+    cJSON *takes = cJSON_CreateObject();
+    for (size_t index = 0; index < answer->served_entry_count; index++) {
+        const forebay_catalog_model *entry = &answer->served_entries[index];
+        char names[256] = "";
+        for (size_t name = 0; name < entry->take_count; name++) {
+            size_t used = strlen(names);
+            snprintf(names + used, sizeof names - used, "%s%s", used == 0 ? "" : " ", entry->takes[name]);
+        }
+        if (entry->has_takes) {
+            cJSON_AddStringToObject(takes, entry->id, names);
+        }
+    }
+    return takes;
+}
+
 /**
- * The snapshot as {implementations, providers, map, entries, served}, each slot as its chain of `provider/model`, `served`
- * only when it holds an entry.
+ * The snapshot as {implementations, providers, map, entries, served, takes}, each slot as its chain of `provider/model`,
+ * `served` and `takes` only when they hold an entry.
  */
 static inline cJSON *routing_catalog_read_json(const forebay_catalog_read_answer *answer) {
     cJSON *result = cJSON_CreateObject();
@@ -132,6 +149,12 @@ static inline cJSON *routing_catalog_read_json(const forebay_catalog_read_answer
         cJSON_AddItemToObject(result, "served", served);
     } else {
         cJSON_Delete(served);
+    }
+    cJSON *takes = routing_catalog_takes_json(answer);
+    if (takes->child != NULL) {
+        cJSON_AddItemToObject(result, "takes", takes);
+    } else {
+        cJSON_Delete(takes);
     }
     return result;
 }

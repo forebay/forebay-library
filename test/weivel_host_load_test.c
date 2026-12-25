@@ -121,7 +121,7 @@ static void services_work_through_the_definitions_the_host_registered(void) {
     }
     host = create_host();
     if (host != NULL && load_forebay(host, &declaration)) {
-        routing = service_of(host, "routing");
+        routing = service_of(host, "forebay.flow.0");
         CHECK(routing != NULL);
         if (routing != NULL) {
             arrive_through(routing);
@@ -145,7 +145,7 @@ static void a_definition_served_under_another_description_is_refused(void) {
         return;
     }
     check_failures += (int)spisor_check_served_by_another_definition(WEIVEL_CORE_PATH, FOREBAY_LIBRARY_PATH,
-                                                                     &declaration, "routing",
+                                                                     &declaration, "forebay.flow.0",
                                                                      "forebay_accounts_definition_of",
                                                                      "forebay_routing_definition_description");
     weivel_standard_library_release(&declaration);

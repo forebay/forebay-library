@@ -117,7 +117,10 @@ static inline void routing_catalog_provider_of(const cJSON *entry, forebay_catal
         read[index].has_context = cJSON_IsNumber(context) ? 1u : 0u;
         read[index].context = routing_count_of(model, "context");
         read[index].has_output = cJSON_IsNumber(output) ? 1u : 0u;
-        read[index++].output = routing_count_of(model, "output");
+        read[index].output = routing_count_of(model, "output");
+        read[index].has_takes = cJSON_IsArray(cJSON_GetObjectItemCaseSensitive(model, "takes")) ? 1u : 0u;
+        read[index].takes = routing_texts_of(cJSON_GetObjectItemCaseSensitive(model, "takes"), &read[index].take_count);
+        index++;
     }
     provider->provider = entry->string;
     provider->models = read;

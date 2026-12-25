@@ -97,6 +97,9 @@ forebay_ir_usage *usage_decode(wire_reader *reader, const usage_map *map, const 
         return NULL;
     }
     forebay_ir_usage *usage = wire_take(reader, 1, sizeof *usage);
+    if (usage != NULL) {
+        usage->size = sizeof *usage;
+    }
     for (size_t index = 0; usage != NULL && index < map->count; index++) {
         const usage_field *field = &map->fields[index];
         *has_of(usage, field) = (uint32_t)wire_integer(wire_member(holder_of(wire, field), field->key),
@@ -170,8 +173,15 @@ cJSON *usage_encode(wire_writer *writer, const usage_map *map, const forebay_ir_
         (merged)->member = (earlier)->member;                 \
     }
 
+void usage_copy(forebay_ir_usage *copy, const forebay_ir_usage *usage) {
+    size_t known = usage->size < sizeof *copy ? usage->size : sizeof *copy;
+    memset(copy, 0, sizeof *copy);
+    memcpy(copy, usage, known);
+    copy->size = sizeof *copy;
+}
+
 void usage_merge(forebay_ir_usage *merged, const forebay_ir_usage *earlier, const forebay_ir_usage *later) {
-    *merged = *later;
+    usage_copy(merged, later);
     TAKE_MISSING(merged, earlier, cache_creation_input_tokens)
     TAKE_MISSING(merged, earlier, cache_read_input_tokens)
     TAKE_MISSING(merged, earlier, input_tokens)

@@ -1,7 +1,7 @@
 {
   "source": "AccountStore.poolFromEntry skips an entry that is not an object",
   "before": {
-    "version": 1,
+    "format": 1,
     "accounts": [
       7,
       {

@@ -15,19 +15,21 @@ typedef enum accounts_store_status {
     ACCOUNTS_STORE_READY,
     ACCOUNTS_STORE_UNLOCKABLE,
     ACCOUNTS_STORE_UNREADABLE,
+    ACCOUNTS_STORE_OTHER_FORMAT,
     ACCOUNTS_STORE_UNWRITABLE,
     ACCOUNTS_STORE_OUT_OF_MEMORY
 } accounts_store_status;
 
 /**
- * Opens the store at path as {version, accounts, activeIndex, activeIndexByLane}, an absent file being
+ * Opens the store at path as {format, accounts, activeIndex, activeIndexByLane}, an absent file being
  * an empty pool. With locked set it first creates the missing folders and takes `<path>.lock`, which
  * stays held until accounts_store_close; without it nothing is created or locked. On any status but
  * READY the store holds nothing and needs no close.
  *
  * @implNote The lock is the one the runtime registry takes (spisor_lock_file), an OS file lock on an
  * open handle, so a crash cannot leave it held. A file that is not a JSON object is UNREADABLE and is
- * never replaced: a write over it would destroy accounts the caller cannot see.
+ * never replaced: a write over it would destroy accounts the caller cannot see. One of a format this library does not
+ * know, as a newer one wrote it, is OTHER_FORMAT and left the same.
  */
 accounts_store_status accounts_store_open(const char *path, int locked, accounts_store *store);
 

@@ -1,7 +1,7 @@
 {
   "source": "SelectionTest.calculateBackoffMsWithJitterUsesInjectedDoubleDeterministically and ...UsesInjectedRandomSpiDeterministically: raw 8000, floor(4000 + 0.5*4000)",
   "before": {
-    "version": 1,
+    "format": 1,
     "accounts": [
       {
         "id": "acc1",
@@ -27,7 +27,7 @@
     "changed": true
   },
   "after": {
-    "version": 1,
+    "format": 1,
     "accounts": [
       {
         "id": "acc1",

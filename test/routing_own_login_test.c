@@ -138,8 +138,8 @@ typedef struct surroundings {
     const forebay_catalog_provider *catalog;
 } surroundings;
 
-static const forebay_catalog_model ALPHA_LARGE = {"alpha-large", "Alpha Large", 0, 0, 0, 0};
-static const forebay_catalog_model BETA_LARGE = {"beta-large", "Beta Large", 0, 0, 0, 0};
+static const forebay_catalog_model ALPHA_LARGE = {"alpha-large", "Alpha Large", 0, 0, 0, 0, 0, NULL, 0};
+static const forebay_catalog_model BETA_LARGE = {"beta-large", "Beta Large", 0, 0, 0, 0, 0, NULL, 0};
 /** What the providers offer where a scenario says nothing of it. */
 static const forebay_catalog_provider BOTH_OFFER[2] = {{"alpha", &ALPHA_LARGE, 1, 0, NULL, 0, NULL}, {"beta", &BETA_LARGE, 1, 0, NULL, 0, NULL}};
 
@@ -272,9 +272,9 @@ static double most_output_of(const forebay_assignment *chain, size_t count, fore
 }
 
 static void a_reply_measured_for_the_applications_own_model_is_lowered(void) {
-    const forebay_catalog_model small = {"beta-large", NULL, 1, 65536, 0, 0};
-    const forebay_catalog_model brief = {"beta-large", NULL, 1, 131072, 1, 8192};
-    const forebay_catalog_model untold = {"beta-large", NULL, 0, 0, 0, 0};
+    const forebay_catalog_model small = {"beta-large", NULL, 1, 65536, 0, 0, 0, NULL, 0};
+    const forebay_catalog_model brief = {"beta-large", NULL, 1, 131072, 1, 8192, 0, NULL, 0};
+    const forebay_catalog_model untold = {"beta-large", NULL, 0, 0, 0, 0, 0, NULL, 0};
     if (most_output_of(OWN_FIRST, 2, small) != 16384 || most_output_of(OWN_LAST, 2, brief) != 8192 ||
         most_output_of(OWN_FIRST, 2, untold) != 64000) {
         support_fail("beside the login", "another most than the model's limit or a quarter of its context");
@@ -290,7 +290,7 @@ static void a_reply_measured_for_the_applications_own_model_is_lowered(void) {
 static void expect_routed(const forebay_slot *slots, size_t count, const char *offered, const char *model, const char *expected) {
     scenario asked = asking(NULL, 0);
     forebay_own_service own = own_service_of(&asked);
-    forebay_catalog_model held = {offered, NULL, 0, 0, 0, 0};
+    forebay_catalog_model held = {.id = offered};
     forebay_catalog_provider catalog = {"beta", &held, 1, 0, NULL, 0, NULL};
     forebay_routing_profile profile = SPISOR_INIT(forebay_routing_profile);
     forebay_session_plan plan = SPISOR_INIT(forebay_session_plan);
@@ -616,7 +616,7 @@ static void a_window_opened_without_the_login_is_told_who_answers(void) {
 /** What a provider that runs answers the tiers with when nobody chose it. */
 static const forebay_assignment DERIVED = {"beta", "beta-large", "Beta Large", 1};
 static const forebay_assignment WHY = {"", "/settings.json cannot be read", NULL, 0};
-static const forebay_catalog_model OFFERED[2] = {{"beta-large", "Beta Large", 1, 1, 1, 1}, {OWN_MODEL, "Beta's Own", 1, 1, 1, 1}};
+static const forebay_catalog_model OFFERED[2] = {{"beta-large", "Beta Large", 1, 1, 1, 1, 0, NULL, 0}, {OWN_MODEL, "Beta's Own", 1, 1, 1, 1, 0, NULL, 0}};
 static const forebay_catalog_provider BETAS = {"beta", OFFERED, 2, 0, NULL, 0, NULL};
 static const forebay_slot NOTHING[1] = {{"$routing.unchosen", NULL, 0}};
 static const forebay_slot NOTHING_BESIDE_OFFERS[3] = {{"large", &DERIVED, 1}, {"default", &DERIVED, 1}, {"$routing.unchosen", NULL, 0}};

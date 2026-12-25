@@ -35,20 +35,17 @@ cJSON *anthropic_error_object(wire_writer *writer, const char *error_type, const
     return wire;
 }
 
-/** The wire's `error.type` of a reply, NULL for a kind reply.h does not name. */
+/** The wire's `error.type` of a reply, that of an API error for a newer kind, and NULL for none. */
 static const char *error_type_of(uint32_t reply_kind) {
     switch (reply_kind) {
     case FOREBAY_REPLY_PROXY_ERROR:
         return "loader_proxy_error";
-    case FOREBAY_REPLY_API_ERROR:
-    case FOREBAY_REPLY_PROVIDER_FAILURE:
-        return "api_error";
     case FOREBAY_REPLY_RATE_LIMITED:
         return "rate_limit_error";
     case FOREBAY_REPLY_INVALID_REQUEST:
         return "invalid_request_error";
     default:
-        return NULL;
+        return reply_kind == 0 ? NULL : "api_error";
     }
 }
 
