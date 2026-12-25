@@ -57,7 +57,7 @@
       "at": [
         "github:1434914426"
       ],
-      "commit": "53b3acec60a60957e62b2bf169cf2f9ba5bfcedf",
+      "commit": "7534184058e1ed440c50f79eaf06eacfbc54d16e",
       "path": "siblings/library"
     },
     {
@@ -65,7 +65,7 @@
       "at": [
         "github:1455223370"
       ],
-      "commit": "d2f6ec1317478ad351ba0f7a87db28819f1e75dd",
+      "commit": "2d3e5fcec08f7573f445bebafe6bad6c16122386",
       "path": "siblings/core"
     },
     {
@@ -73,7 +73,7 @@
       "at": [
         "github:1456093642"
       ],
-      "commit": "648f3a60ef8e185113808a25d3c3ff811a06a782",
+      "commit": "e4ea922dfe58504b17526f53452246ba3c849f49",
       "path": "siblings/standard"
     },
     {
@@ -89,7 +89,7 @@
       "at": [
         "github:1457141747"
       ],
-      "commit": "652a3e9e01c65a421d7da6f640084e0c908b817c",
+      "commit": "610f55ea15fa7562446d29dcb051e9683d98031b",
       "path": "siblings/c"
     },
     {
@@ -105,17 +105,8 @@
       "at": [
         "github:1427561829"
       ],
-      "commit": "5503386d575fb1c94db5e6380b786c8344e92a60",
+      "commit": "14775e0c257b5446844724966008cee8098031e2",
       "path": "siblings/typescript"
-    },
-    {
-      "id": "git:8cd1eb2f40eab7d6a23c897eee10edfed3b1c871",
-      "at": [
-        "github:1350572676"
-      ],
-      "commit": "eaed631ed116261fdf580c8a049f1983390f7aa8",
-      "path": "siblings/java",
-      "pinned": "S-47"
     },
     {
       "id": "git:afb130120c6e180eb1c4ab4d014ee5b52d711aca",
