@@ -1,85 +1,16 @@
 {
   "importName": "forebay-library",
   "version": "0.6.0",
+  "describedBy": "forebay_contracts",
   "services": [
-    {
-      "id": "forebay.flow.0",
-      "revision": 1,
-      "description": "forebay_routing_definition_description",
-      "functions": [
-        {
-          "name": "definition",
-          "symbol": "forebay_routing_definition_of",
-          "kind": "definition"
-        }
-      ]
-    },
-    {
-      "id": "forebay.accounts",
-      "revision": 1,
-      "description": "forebay_accounts_definition_description",
-      "functions": [
-        {
-          "name": "definition",
-          "symbol": "forebay_accounts_definition_of",
-          "kind": "definition"
-        }
-      ]
-    },
-    {
-      "id": "anthropic",
-      "revision": 1,
-      "description": "forebay_anthropic_definition_description",
-      "functions": [
-        {
-          "name": "definition",
-          "symbol": "forebay_anthropic_definition_of",
-          "kind": "definition"
-        }
-      ]
-    },
-    {
-      "id": "openai",
-      "revision": 1,
-      "description": "forebay_openai_definition_description",
-      "functions": [
-        {
-          "name": "definition",
-          "symbol": "forebay_openai_definition_of",
-          "kind": "definition"
-        }
-      ]
-    },
-    {
-      "id": "responses",
-      "revision": 1,
-      "description": "forebay_responses_definition_description",
-      "functions": [
-        {
-          "name": "definition",
-          "symbol": "forebay_responses_definition_of",
-          "kind": "definition"
-        }
-      ]
-    },
-    {
-      "id": "gemini",
-      "revision": 1,
-      "description": "forebay_gemini_definition_description",
-      "functions": [
-        {
-          "name": "definition",
-          "symbol": "forebay_gemini_definition_of",
-          "kind": "definition"
-        }
-      ]
-    }
+    { "id": "forebay.flow.0", "revision": 1, "kind": "definition" },
+    { "id": "forebay.accounts", "revision": 1, "kind": "definition" },
+    { "id": "anthropic", "revision": 1, "kind": "definition" },
+    { "id": "openai", "revision": 1, "kind": "definition" },
+    { "id": "responses", "revision": 1, "kind": "definition" },
+    { "id": "gemini", "revision": 1, "kind": "definition" }
   ],
   "contracts": [
-    {
-      "capability": "forebay.connector",
-      "revision": 1,
-      "description": "forebay_connector_definition_description"
-    }
+    { "capability": "forebay.connector", "revision": 1 }
   ]
 }
