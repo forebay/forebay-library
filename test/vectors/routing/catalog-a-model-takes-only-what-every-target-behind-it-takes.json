@@ -7,7 +7,7 @@
       "profile": {
         "defaultContext": 200000,
         "defaultOutput": 64000,
-        "tierSourceProvider": "opencode",
+        "tierSourceProvider": "gamma",
         "tierOrder": [],
         "tierFallback": []
       },

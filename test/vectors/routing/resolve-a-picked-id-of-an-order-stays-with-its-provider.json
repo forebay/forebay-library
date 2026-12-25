@@ -8,17 +8,17 @@
       "upstream": "http://127.0.0.1:1",
       "tierSourceProvider": "ok",
       "tierOrder": [
-        "opus"
+        "large"
       ],
       "tierFallback": [
-        "opus"
+        "large"
       ],
-      "tierRegex": "^claude-([a-z]+)-\\d",
-      "envPrefix": "ANTHROPIC",
-      "nativeModelPattern": "^claude-"
+      "tierRegex": "^acme-([a-z]+)-\\d",
+      "envPrefix": "ACME",
+      "nativeModelPattern": "^acme-"
     },
     "map": {
-      "opus": [
+      "large": [
         {
           "provider": "alpha",
           "model": "y",
