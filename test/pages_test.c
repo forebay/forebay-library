@@ -119,14 +119,14 @@ static void every_account_has_a_row(void) {
     terminal_escape(&terminal);
     terminal_enter(&terminal, "item/quince/eve");
     expect("one that is an account itself to its service", strcmp(terminal_top(&terminal), "reach/provider/quince/eve") == 0);
-    expect("which says that a login is there", terminal_shows(&terminal, "Paused\nSigned in\n"));
+    expect("which says that a login is there", terminal_shows(&terminal, "Paused: by you\nKey: signed in\n"));
     close_pages_here();
 }
 
 static void the_accounts_of_a_service_lead_onwards(void) {
     begin_with_keys("reach/provider/quince/mill");
     expect("a service says nothing of a key beside its accounts",
-           terminal_shows(&terminal, "Account 1 answers next.\n") && !terminal_shows(&terminal, "Key saved"));
+           terminal_shows(&terminal, "Account 1 answers next.\n") && !terminal_shows(&terminal, "Key"));
     expect("but how many it has", terminal_shows(&terminal, "> Its 3 accounts\n"));
     terminal_enter(&terminal, "accounts");
     expect("and leads to them", strcmp(terminal_top(&terminal), "reach/accounts/quince/mill") == 0);
@@ -135,12 +135,39 @@ static void the_accounts_of_a_service_lead_onwards(void) {
     terminal_enter(&terminal, "account/quince/mill/3");
     expect("one of them leads to its page", strcmp(terminal_top(&terminal), "reach/account/quince/mill/3") == 0);
     expect("which says how it stands and what to do",
-           terminal_shows(&terminal, "# 3\n") && terminal_shows(&terminal, "Set one\nTo do: set its key\n"));
+           terminal_shows(&terminal, "# 3\n") && terminal_shows(&terminal, "Set one\nKey: missing\nTo do: set its key\n"));
     expect("and leads back in no circle", !terminal_shows(&terminal, "accounts\n"));
     expect("what can be done begins at its service", terminal_shows(&terminal, "are not told which account you chose"));
     terminal_enter(&terminal, "action/set-key");
     expect("an action begins there", strcmp(terminal_top(&terminal), "reach/action") == 0);
     close_pages_here();
+}
+
+typedef struct own_page {
+    const char *listing;
+    const char *listed;
+    const char *shown;
+} own_page;
+
+static void a_page_of_its_own_says_the_key_and_why_it_is_paused(void) {
+    static const own_page PAGES[] = {
+        {"{\"items\":[{\"id\":\"eve\",\"state\":\"ready\",\"said\":\"3 of 5 requests left\",\"credential\":\"key\"}]}",
+         ">   eve : 3 of 5 requests left\n", "3 of 5 requests left\nKey: saved\n"},
+        {"{\"items\":[{\"id\":\"eve\",\"state\":\"paused\",\"said\":\"paused; its keys are locked\",\"fix\":\"wait\"}]}",
+         ">   eve : paused\n", "Paused; its keys are locked\nTo do: wait\n"},
+        {"{\"items\":[{\"id\":\"eve\",\"state\":\"paused\",\"said\":\"its keys are locked\"}]}",
+         ">   eve : paused\n", "Paused: its keys are locked\n"},
+        {"{\"items\":[{\"id\":\"eve\",\"state\":\"paused\",\"said\":\"paused\",\"credential\":\"none\"}]}",
+         ">   eve : paused\n", "Paused\nKey: none\n"}};
+    for (size_t index = 0; index < sizeof PAGES / sizeof *PAGES; index++) {
+        begin("reach/providers");
+        services.answers[1].result = PAGES[index].listing;
+        settle();
+        expect("a list says it in short", terminal_shows(&terminal, PAGES[index].listed));
+        terminal_enter(&terminal, "item/quince/eve");
+        expect("its page in full", terminal_shows(&terminal, PAGES[index].shown));
+        close_pages_here();
+    }
 }
 
 static void an_account_that_is_gone_leaves_its_page(void) {
@@ -618,6 +645,7 @@ int main(void) {
     many_models_are_searched();
     every_account_has_a_row();
     the_accounts_of_a_service_lead_onwards();
+    a_page_of_its_own_says_the_key_and_why_it_is_paused();
     an_account_that_is_gone_leaves_its_page();
     ids_with_slashes_are_told_apart();
     a_long_list_of_accounts_ends_and_says_so();
