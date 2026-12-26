@@ -3,6 +3,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "ascii_case.h"
 #include "pages/declared.h"
 #include "pages/job.h"
 
@@ -56,6 +57,15 @@ standing standing_of_item(sheet *sheet, const pages_clock *clock, const cJSON *i
 static int stands_as(const cJSON *item, const char *state) {
     const char *its = declared_text(item, "state");
     return its != NULL && strcmp(its, state) == 0;
+}
+
+standing standing_of_item_in_full(sheet *sheet, const pages_clock *clock, const cJSON *item) {
+    const char *said = declared_text(item, "said");
+    if (!stands_as(item, "paused") || said == NULL) {
+        return standing_of_item(sheet, clock, item);
+    }
+    const char *beginning = ascii_starts_with_ignoring_case(said, "paused") ? "" : "paused: ";
+    return (standing){sheet_joined(sheet, beginning, said, NULL), ROLE_MUTED};
 }
 
 int standing_is_in_own_words(const cJSON *item) {

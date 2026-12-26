@@ -16,6 +16,9 @@ typedef struct standing {
 
 standing standing_of_item(sheet *sheet, const pages_clock *clock, const cJSON *item);
 
+/** The same for the page of the item alone, where a paused one has what its plugin says of it as well. */
+standing standing_of_item_in_full(sheet *sheet, const pages_clock *clock, const cJSON *item);
+
 /** The same for a narrow column, where a limit takes at most 16 letters. */
 standing standing_of_item_in_short(sheet *sheet, const pages_clock *clock, const cJSON *item);
 
