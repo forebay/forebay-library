@@ -22,7 +22,12 @@ typedef struct page_kind {
 extern const page_kind PROVIDERS_PAGE;
 extern const page_kind PROVIDER_PAGE;
 extern const page_kind ADD_PAGE;
+/** Every account there is. */
 extern const page_kind ACCOUNTS_PAGE;
+/** Those of one item, `<plugin>/<item>`. */
+extern const page_kind ITEM_ACCOUNTS_PAGE;
+/** One of them, `<plugin>/<item>/<account>`, the item as page_name_part writes it. */
+extern const page_kind ACCOUNT_PAGE;
 extern const page_kind PICK_MODEL_PAGE;
 /** The action the user is in, whichever page it began on. */
 extern const page_kind ACTION_PAGE;
@@ -30,6 +35,8 @@ extern const page_kind ACTION_PAGE;
 #define ACTION_PAGE_NAME "action"
 #define ADD_PAGE_NAME "add"
 #define ACCOUNTS_PAGE_NAME "accounts"
+#define ITEM_ACCOUNTS_PAGE_BEGINNING "accounts/"
+#define ACCOUNT_PAGE_BEGINNING "account/"
 
 /** A connector and what follows it in `<plugin>/<rest>`; the connector is NULL when none of that id is on. */
 typedef struct page_place {
@@ -42,6 +49,9 @@ page_place page_place_of(pages_state *pages, const char *text);
 /** What follows `beginning` in `text`, NULL when it does not begin with it. */
 const char *page_after(const char *text, const char *beginning);
 
+/** The id as a part of a page's name that others follow, without a slash, so that no two ids are written alike. */
+const char *page_name_part(sheet *sheet, const char *id);
+
 /** Says what keeps the list of connectors from being whole: that it is being read, or why it could not be. */
 void page_tell_reading(const pages_state *pages, sheet *sheet);
 
@@ -50,6 +60,12 @@ void page_tell_missing(const pages_state *pages, sheet *sheet);
 
 /** How a connector stands, as a paragraph that names it. */
 void page_tell_connector(sheet *sheet, const connector *each);
+
+/** The page of what is not listed: why it may still come, or else it is left. `of` is NULL when no such plugin is on. */
+void page_tell_absent(const pages_state *pages, sheet *sheet, const char *title, const connector *of);
+
+/** How an item or an account stands, whether a key is there and what to do, as paragraphs. */
+void page_tell_item(const pages_state *pages, sheet *sheet, const cJSON *item);
 
 /** The row of a listed item, chosen as `item/<plugin>/<item>`. */
 sheet_part *page_item_row(sheet *sheet, const connector *of, const cJSON *item, const char *indent);
@@ -63,14 +79,11 @@ void page_row_stands(sheet *sheet, sheet_part *row, standing stands);
 /** The same for the row of a listed item, a limit in short words in the cell. */
 void page_item_stands(const pages_state *pages, sheet *sheet, sheet_part *row, const cJSON *item);
 
-/** Says beneath the page whether a key is there, unless how the item stands says it already. */
-void page_item_says_credential(const pages_state *pages, sheet *sheet, sheet_part *row, const cJSON *item);
+/** Says beneath the page whether a key is there, unless the plugin has words of its own for how the item stands. */
+void page_item_says_credential(sheet *sheet, sheet_part *row, const cJSON *item);
 
 /** The same as a cell, empty when the plugin does not say. */
 void page_item_credential(sheet *sheet, sheet_part *row, const cJSON *item);
-
-/** Whether how the item stands leaves unsaid what its plugin says of its key. */
-int page_leaves_credential_unsaid(const pages_state *pages, sheet *sheet, const cJSON *item);
 
 /** Follows such a row; 0 when the row is none. */
 int page_follow_item(sheet *sheet, const char *row);

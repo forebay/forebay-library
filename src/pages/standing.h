@@ -19,6 +19,9 @@ standing standing_of_item(sheet *sheet, const pages_clock *clock, const cJSON *i
 /** The same for a narrow column, where a limit takes at most 16 letters. */
 standing standing_of_item_in_short(sheet *sheet, const pages_clock *clock, const cJSON *item);
 
+/** Whether standing_of_item is what the plugin itself `said`, and not words of this page. */
+int standing_is_in_own_words(const cJSON *item);
+
 /** Whether a key or a sign-in is there, both texts NULL when the plugin does not say it in a word this page knows. */
 typedef struct credential_words {
     /** For a column. */
