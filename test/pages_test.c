@@ -90,6 +90,64 @@ static void a_connector_is_asked_once_at_a_time(void) {
     close_pages_here();
 }
 
+static void begin_with_keys(const char *page) {
+    begin(page);
+    services.answers[1].result = KEYED_LISTING;
+    settle();
+}
+
+static void every_account_has_a_row(void) {
+    begin_with_keys("reach/accounts");
+    expect("one that is free", terminal_shows(&terminal, "> Account 1 : Mill : key saved : saved\n"));
+    expect("one that is limited", terminal_shows(&terminal, "> Account 2 (work) : Mill : until 13:30 : saved\n"));
+    expect("one without a name or a key", terminal_shows(&terminal, "> 3 : Mill : set one : missing\n"));
+    expect("the service has no row beside them", !terminal_shows(&terminal, "> Mill"));
+    expect("one that is an account itself", terminal_shows(&terminal, "> eve : Quince : paused : signed in\n"));
+    expect("accounts that are no list", terminal_shows(&terminal, "> shed : Quince : added : none\n"));
+    expect("a connector that says nothing of keys", terminal_shows(&terminal, "> ben@plum.example : Plum : signed in : \n"));
+    expect("the key goes first, then whose it is", terminal_shows(&terminal, "| Of, goes 1\n") &&
+                                                      terminal_shows(&terminal, "| How it stands, goes 0\n| Key, goes 2\n"));
+    expect("both stand beneath, where no narrow window cuts them",
+           terminal_shows(&terminal, "    about Limited until 13:30\nKey saved\nMill, Quince\n"));
+    expect("what is missing and to do stand there too",
+           terminal_shows(&terminal, "    about A key or sign-in is missing\nMill, Quince\nTo do: set its key\n"));
+    expect("what is said already is not said twice", terminal_shows(&terminal, ": key saved : saved\n    about Mill, Quince\n"));
+    expect("a word that is none is not shown", terminal_shows(&terminal, "> odd : Quince : paused : \n") &&
+                                                  strstr(terminal.everything, TYPED_KEY) == NULL);
+    terminal_enter(&terminal, "account/quince/mill/2");
+    expect("an account leads to its service", strcmp(terminal_top(&terminal), "reach/provider/quince/mill") == 0);
+    expect("which says that a key is there", terminal_shows(&terminal, "Account 1 answers next.\nKey saved\n"));
+    expect("how many accounts it has", terminal_shows(&terminal, "> Its 3 accounts\n"));
+    terminal_enter(&terminal, "accounts");
+    expect("and leads to its accounts", strcmp(terminal_top(&terminal), "reach/accounts") == 0);
+    close_pages_here();
+}
+
+static void a_pick_says_the_size_and_the_key(void) {
+    begin_with_keys("reach/pick/main");
+    expect("in columns", terminal_shows(&terminal, "> grain : Mill : Account 1 answers next. : 128000 : saved\n"));
+    expect("a size nobody said", terminal_shows(&terminal, "> husk : eve : paused :  : signed in\n"));
+    expect("the key goes before the size", terminal_shows(&terminal, "| Tokens at once, goes 3\n| Key, goes 4\n"));
+    expect("both beneath, where no narrow window cuts them",
+           terminal_shows(&terminal, "    about Account 1 answers next.\nKey saved\ngrain, Mill, 128000 tokens at once\n"));
+    close_pages_here();
+}
+
+static void what_is_not_said_leaves_the_pages_as_they_were(void) {
+    begin("reach/accounts");
+    settle();
+    expect("no column for keys", !terminal_shows(&terminal, "| Key"));
+    close_pages_here();
+    begin("reach/pick/main");
+    settle();
+    expect("nor where a model is picked", !terminal_shows(&terminal, "| Key") && !terminal_shows(&terminal, "at once"));
+    close_pages_here();
+    begin("reach/provider/quince/mill");
+    settle();
+    expect("nor accounts to go to", !terminal_shows(&terminal, "account") && !terminal_shows(&terminal, "sign-in"));
+    close_pages_here();
+}
+
 static char many_models[80000];
 
 static void list_many_models(void) {
@@ -480,6 +538,9 @@ int main(void) {
     a_failing_connector_is_said();
     a_connector_is_asked_once_at_a_time();
     many_models_are_searched();
+    every_account_has_a_row();
+    a_pick_says_the_size_and_the_key();
+    what_is_not_said_leaves_the_pages_as_they_were();
     a_pick_is_told_once();
     an_action_on_an_item();
     leaving_stops_an_action();

@@ -511,7 +511,12 @@ actions through `processes.run_action`, in the shapes `spisor/library`'s CONTENT
   alone and unread, and what these pages would keep is lost while it is there. The oldest entries go before a file of ours grows so
   large. A listing that closing the pages stops is not kept.
 - **A plugin that is off or not installed** leads to the program's own page for it.
-- **The window of a model** is shown only where a listing's model states `context`, in tokens.
+- **The size of a model** is `context` in a listing's model, optional: how many tokens it takes at once, a number of 1 or more; any
+  other is taken for not said. It is documented here and not with the rest of the listing, since only a connector's models have one.
+- **Whether a key is there** is an item's `credential`, shown as `saved`, `signed in`, `none` or `missing`. A plugin's own word is
+  never shown in its place, so one that puts a key there by mistake does not show it.
+- **Every account has a row** of its own: those in an item's `accounts`, else the item. A connector that sends none of the three has its
+  pages as they are without them.
 
 **A picked model is told by its full id**, `<provider>:<model>`, its name, and how a slot of the model map names it. The full id is given
 also while one provider alone offers the model, so what an application keeps means the same when another comes or its own leaves.

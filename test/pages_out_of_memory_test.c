@@ -41,6 +41,14 @@ static void look_at_the_offers(void) {
     ask_for_the_offers();
 }
 
+static void look_at_accounts_and_keys(void) {
+    services.answers[1].result = KEYED_LISTING;
+    terminal_open(&terminal, "reach/pick/main");
+    step();
+    terminal_open(&terminal, "reach/accounts");
+    terminal_enter(&terminal, "account/quince/mill/2");
+}
+
 static void add_with_a_key(void) {
     services.reach = "https://kiln.example";
     services.answers[2] = (stand_in_answer){"quince", "add",
@@ -201,6 +209,7 @@ int main(void) {
     spisor_json_use_library_allocator();
     walk_through(look_at_every_page, "every page");
     walk_through(look_at_the_offers, "the offers");
+    walk_through(look_at_accounts_and_keys, "accounts and keys");
     walk_through(add_with_a_key, "adding with a key");
     walk_through(fail_over_it, "a run that fails");
     walk_through(leave_an_action, "an action that was left");
