@@ -56,7 +56,7 @@ static int tell_offer(void *context, const offer *offer) {
         row->about = sheet_joined(told->sheet, offer->model, ", ", service, size_said(told->sheet, offer->context),
                                   NULL);
     }
-    page_item_says_credential(told->pages, told->sheet, row, offer->item);
+    page_item_says_credential(told->sheet, row, offer->item);
     sheet_cell_add(told->sheet, row, service, ROLE_MUTED);
     tell_standing(told, row, offer->item);
     if (told->has_sizes) {
