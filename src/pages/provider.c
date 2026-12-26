@@ -61,7 +61,8 @@ static void tell_item(const pages_state *pages, sheet *sheet, const connector *o
 
 /** Whether the item may still turn up, so that a page opened before its connector answered stays. */
 static int may_come(const pages_state *pages, const connector *of) {
-    return !pages->is_read || pages->is_reading || (of != NULL && (of->is_asked || of->state == LISTING_FAILED));
+    return !pages->is_read || pages->is_reading || pages->has_failed ||
+           (of != NULL && (of->is_asked || of->state == LISTING_FAILED));
 }
 
 static void tell(pages_state *pages, sheet *sheet, const char *rest) {

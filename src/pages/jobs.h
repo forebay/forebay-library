@@ -12,7 +12,7 @@
 /** Reads which connectors are on and then asks each of them; nothing while that runs. `mutex` held. */
 void jobs_read(pages_state *pages);
 
-/** Asks one connector anew, dropping what it still answers to an earlier question; `mutex` held. */
+/** Asks one connector anew, or once more after it answered while it is still being asked; `mutex` held. */
 void jobs_ask(pages_state *pages, connector *asked);
 
 /** Asks what the flow's run would change of what its plugin may reach; 0 when that cannot start. `mutex` held. */

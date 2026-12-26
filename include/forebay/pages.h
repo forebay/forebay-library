@@ -18,7 +18,9 @@
  * A size-prefixed struct is read only up to its `size`. Text handed in is NUL-terminated UTF-8, borrowed for the call.
  *
  * What is slow runs on threads of the service, so every call into the pages returns at once. What a user types as a secret
- * goes to its plugin's action alone and is overwritten once the page is left; no page, refusal or status holds it.
+ * goes to its plugin's action alone and is overwritten once that action ended and the page is left. No page is handed it
+ * back. Where the action says it as it was typed, with or without the spaces around it, it is taken out; one said shortened
+ * or encoded is not recognised.
  */
 
 #include <stddef.h>
@@ -44,8 +46,8 @@ typedef struct forebay_pages_chooser {
     uint32_t size;
     void *context;
     /**
-     * The user picked `model` of `provider`, as a model map names both, on the page `pick/<question>`. Called at most once
-     * for each time that page is opened, on the thread that draws, and never once the page was left. It returns at once.
+     * The user picked `model` of `provider`, as a model map names both, on the page `pick/<question>`. Called for each
+     * pick until one is answered OK, on the thread that draws, and never once the page was left. It returns at once.
      *
      * @return OK, and the page is left; any other status, and the page stays, saying that the choice was not taken.
      */

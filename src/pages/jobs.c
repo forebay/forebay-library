@@ -14,6 +14,7 @@ static void work_and_tell(void *argument) {
     pages_job *job = argument;
     pages_state *pages = job->pages;
     job->work(job);
+    job_wipe_input(job);
     pages->changed(pages->changed_context);
     spisor_mutex_lock(&pages->mutex);
     job->is_done = 1;
@@ -64,6 +65,9 @@ static void work_on_listing(pages_job *job) {
         if (!outcome.is_stopped) {
             take_listing(asked, &outcome);
         }
+        if (asked->is_stale) {
+            jobs_ask(pages, asked);
+        }
     }
     spisor_mutex_unlock(&pages->mutex);
     job_outcome_free(&outcome);
@@ -72,6 +76,10 @@ static void work_on_listing(pages_job *job) {
 void jobs_ask(pages_state *pages, connector *asked) {
     const cJSON *listing = declared_listing(asked->manifest);
     if (listing == NULL) {
+        return;
+    }
+    asked->is_stale = asked->is_asked;
+    if (asked->is_asked) {
         return;
     }
     cJSON *nothing = cJSON_CreateObject();
@@ -140,6 +148,8 @@ static void work_on_run(pages_job *job) {
     }
     if (outcome.is_stopped && (pages->flow == NULL || is_waited_for(job))) {
         flow_stopped(pages);
+    } else if (pages->flow == NULL && outcome.is_answered && !cJSON_HasObjectItem(outcome.answer, "ask")) {
+        state_notice(pages, state_joined("It was done already when it was to be stopped.", NULL), ROLE_WARNING);
     } else if (is_waited_for(job) && outcome.is_answered) {
         flow_answered(pages, outcome.answer);
     } else if (is_waited_for(job)) {

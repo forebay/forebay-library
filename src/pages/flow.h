@@ -12,6 +12,8 @@
  */
 
 typedef enum flow_phase {
+    /** Nothing is done before its page is open. */
+    FLOW_NEW,
     /** A question stands, and nothing is done before a yes. */
     FLOW_QUESTION,
     FLOW_FORM,
@@ -27,6 +29,8 @@ typedef struct flow_given {
     char *text;
     cJSON *value;
     int is_secret;
+    /** A secret that is given no more, kept so that it is still found in what the connector says. */
+    int is_spent;
 } flow_given;
 
 typedef struct pages_flow {
@@ -61,8 +65,14 @@ typedef struct pages_flow {
 
 void flow_free(pages_flow *flow);
 
-/** Goes into the action `id` of a connector, on `item` or with `entry` picked for it, NULL for none; 0 when it cannot. */
+/**
+ * Prepares the action `id` of a connector, on `item` or with `entry` picked for it, NULL for none; 0 when it cannot.
+ * flow_open takes it on once its page is there.
+ */
 int flow_begin(pages_state *pages, const connector *of, const char *id, const cJSON *item, const cJSON *entry);
+
+/** The page of a flow is seen: one that is new begins. */
+void flow_open(pages_state *pages);
 
 /** Whether the form asks for the input now. */
 int flow_asks(const pages_flow *flow, const cJSON *input);
@@ -74,6 +84,9 @@ int flow_give(pages_flow *flow, const char *name, const char *text);
 
 /** Keeps a text or a value for the input, one of them NULL, in place of what was given; 0 when memory runs out. */
 int flow_put(pages_flow *flow, const char *name, const char *text, const cJSON *value);
+
+/** Nothing is given for the input any more. */
+void flow_take_back(pages_flow *flow, const char *name);
 
 /** The user sent the form. */
 void flow_send(pages_state *pages);
@@ -95,7 +108,10 @@ int flow_takes_several(const pages_flow *flow);
 /** The input as an action takes it, freed with forebay_delete_overwritten; NULL when memory runs out. */
 cJSON *flow_input(const pages_flow *flow);
 
-/** The text with every secret given for the flow left out of it, freed by the caller; NULL when memory runs out. */
+/**
+ * The text with every secret ever given for the flow left out of it, with or without the spaces around it, freed by
+ * the caller; NULL when memory runs out.
+ */
 char *flow_without_secrets(const pages_flow *flow, const char *text);
 
 /** What a run of the flow ended with. */

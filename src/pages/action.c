@@ -139,6 +139,7 @@ static void tell_choices(sheet *sheet, const pages_flow *flow) {
 static void tell(pages_state *pages, sheet *sheet, const char *rest) {
     pages_flow *flow = pages->flow;
     (void)rest;
+    flow_open(pages);
     if (flow == NULL || flow->phase == FLOW_OVER) {
         sheet_title(sheet, "Done");
         sheet_back(sheet);

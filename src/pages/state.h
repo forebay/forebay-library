@@ -26,7 +26,9 @@ typedef struct connector {
     cJSON *manifest;
     listing_state state;
     int is_asked;
-    /** The last time it was asked; an answer to an earlier one is dropped. */
+    /** Whether something changed since it was asked, so that it is asked once more when it answered. */
+    int is_stale;
+    /** The job it is asked by; the answer of another, from before it was off for a while, is dropped. */
     unsigned round;
     cJSON *listing;
     /** Why it did not answer, NULL when memory ran out over it. */

@@ -3,7 +3,7 @@
 
 #include "pages/state.h"
 
-/** @file One piece of slow work and what it is done with. Its members but `cancel`, `is_stopped` and `is_done` stay as they are. */
+/** @file One piece of slow work and what it is done with. `mutex` guards `cancel`, `is_stopped` and `is_done`. */
 
 typedef struct pages_job {
     struct pages_job *next;
@@ -18,7 +18,7 @@ typedef struct pages_job {
     char *state;
     char *plugin;
     char *action;
-    /** A JSON object's text, secrets among it. */
+    /** A JSON object's text, secrets among it; NULL once the job has run. */
     char *input;
     char *approved;
 } pages_job;
@@ -37,6 +37,9 @@ pages_job *job_new(pages_state *pages, void (*work)(pages_job *job));
 /** A job that runs `action` with `input`; NULL when memory runs out, and for an input that is NULL. `mutex` held. */
 pages_job *job_of_action(pages_state *pages, void (*work)(pages_job *job), const char *plugin, const cJSON *action,
                          const cJSON *input);
+
+/** Overwrites the job's input and frees it, once it has run. */
+void job_wipe_input(pages_job *job);
 
 /** Frees a job that does not run, its input overwritten. */
 void job_free(pages_job *job);

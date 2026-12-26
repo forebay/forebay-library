@@ -90,10 +90,57 @@ static void walk_through(walk walked, const char *label) {
     printf("%s: %llu allocations\n", label, (unsigned long long)point - 1);
 }
 
+static int is_in_the_action(void) {
+    return strcmp(terminal_top(&terminal), "reach/action") == 0;
+}
+
+/** One press of an action with the `point`th allocation of it failing; whether that many were made. */
+static int press_failing_at(uint64_t point) {
+    two_connectors();
+    services.answers[2] = (stand_in_answer){"plum", "pause", "{}", NULL};
+    open_pages_here();
+    terminal_open(&terminal, "reach/provider/plum/ben");
+    step();
+    spisor_memory_fail_at(point);
+    terminal.program->chosen(terminal.program->context, "reach/provider/plum/ben", "action/pause", "enter");
+    int is_reached = spisor_memory_failed();
+    spisor_memory_fail_at(0);
+    terminal_follow(&terminal);
+    support_case_count++;
+    if (!is_in_the_action()) {
+        if (!terminal_shows(&terminal, "status Memory ran out")) {
+            support_failf("pressing", "nothing is said after failure %llu", (unsigned long long)point);
+        }
+        step();
+        if (services.last_action[0] != '\0') {
+            support_failf("pressing", "it ran without its page after failure %llu", (unsigned long long)point);
+        }
+        terminal_enter(&terminal, "action/pause");
+    }
+    if (!is_in_the_action()) {
+        support_failf("pressing", "no action works after failure %llu", (unsigned long long)point);
+    }
+    step();
+    if (strcmp(services.last_action, "plum/pause") != 0) {
+        support_failf("pressing", "it did not run after failure %llu", (unsigned long long)point);
+    }
+    close_pages_here();
+    return is_reached;
+}
+
+static void press_an_action(void) {
+    uint64_t point = 1;
+    while (press_failing_at(point)) {
+        point++;
+    }
+    printf("pressing an action: %llu allocations\n", (unsigned long long)point - 1);
+}
+
 int main(void) {
     walk_through(look_at_every_page, "every page");
     walk_through(add_with_a_key, "adding with a key");
     walk_through(fail_over_it, "a run that fails");
+    press_an_action();
     printf("%d cases, %d failures\n", support_case_count, support_failures);
     return support_failures == 0 ? 0 : 1;
 }

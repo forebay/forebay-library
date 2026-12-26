@@ -2,6 +2,7 @@
 #define _POSIX_C_SOURCE 200809L
 #endif
 
+#include "pages/job.h"
 #include "pages_orchard.h"
 #include "support.h"
 
@@ -85,19 +86,23 @@ static void a_failing_connector_is_said(void) {
     close_pages_here();
 }
 
-static void an_earlier_answer_is_dropped(void) {
-    enum { READING = 0, EARLIER = 1, LATER = 3 };
+static void a_connector_is_asked_once_at_a_time(void) {
     begin("reach/providers");
-    run_work(&work[READING]);
+    run_next_work();
     terminal_tell(&terminal);
-    terminal_press(&terminal, "", "r");
-    run_work(&work[READING]);
+    for (int pressed = 0; pressed < 5; pressed++) {
+        terminal_press(&terminal, "", "r");
+        run_work(&work[0]);
+        terminal_tell(&terminal);
+    }
+    expect("no second question beside one that waits", waiting_work() == 2);
+    run_next_work();
     services.answers[0].result = "{\"items\":[]}";
-    run_work(&work[LATER]);
-    services.answers[0].result = PLUM_LISTING;
-    run_work(&work[EARLIER]);
+    services.answers[1].result = "{\"items\":[]}";
     settle();
-    expect("the last question's answer counts", terminal_shows(&terminal, "> Plum : on, nothing added yet"));
+    expect("what was asked for meanwhile is asked afterwards", terminal_shows(&terminal, "> Plum : on, nothing added yet") &&
+                                                                   terminal_shows(&terminal, "> Quince : on, nothing added yet"));
+    expect("and once only", services.run_count == 4);
     close_pages_here();
 }
 
@@ -233,6 +238,97 @@ static void a_key_is_never_shown(void) {
     close_pages_here();
 }
 
+static void begin_adding(const char *key) {
+    begin("reach/add");
+    settle();
+    terminal_enter(&terminal, "ready/quince/add/kiln");
+    terminal_fill(&terminal, "key", key);
+}
+
+static void answer_adding(const char *result, const char *failure) {
+    services.answers[2] = (stand_in_answer){"quince", "add", result, failure};
+    terminal_enter(&terminal, "send");
+    settle();
+}
+
+#define ASKS_FOR_MODELS "{\"ask\":{\"input\":\"models\",\"say\":\"Which\""
+#define ONE_CHOICE ",\"choices\":[{\"value\":\"clay\",\"label\":\"Clay\",\"marked\":true}]}}"
+
+static void what_a_field_does_not_show_is_not_sent(void) {
+    begin_adding(TYPED_KEY);
+    answer_adding(ASKS_FOR_MODELS ONE_CHOICE, NULL);
+    answer_adding(NULL, "no such model");
+    terminal_enter(&terminal, "type");
+    int before = services.run_count;
+    terminal_enter(&terminal, "send");
+    settle();
+    expect("typing instead begins empty", services.run_count == before &&
+                                             terminal_shows(&terminal, "problem This is still empty."));
+    close_pages_here();
+    begin_adding(TYPED_KEY);
+    answer_adding(ASKS_FOR_MODELS ONE_CHOICE, NULL);
+    answer_adding(ASKS_FOR_MODELS "}}", NULL);
+    before = services.run_count;
+    terminal_enter(&terminal, "send");
+    settle();
+    expect("asked again begins empty", services.run_count == before &&
+                                             terminal_shows(&terminal, "problem This is still empty."));
+    close_pages_here();
+}
+
+static void a_key_is_found_as_plugins_change_it(void) {
+    begin_adding(" " TYPED_KEY " ");
+    answer_adding(NULL, "refused " TYPED_KEY);
+    expect("a key without the spaces around it", terminal_shows(&terminal, "status refused <key>\n"));
+    answer_adding("{\"ask\":{\"input\":\"key\",\"say\":\"" TYPED_KEY " is no key\"}}", NULL);
+    expect("a key asked for again is not held", terminal_shows(&terminal, "<key> is no key\nsecret Key []"));
+    terminal_fill(&terminal, "key", "sk-another");
+    terminal_tell(&terminal);
+    expect("an earlier key stays out of what is said", terminal_shows(&terminal, "<key> is no key\nsecret Key [held]"));
+    expect("no key is anywhere", strstr(terminal.everything, TYPED_KEY) == NULL);
+    close_pages_here();
+}
+
+static void a_key_goes_with_the_run_it_was_for(void) {
+    begin_adding(TYPED_KEY);
+    services.answers[2] = (stand_in_answer){"quince", "add", "{}", NULL};
+    terminal_enter(&terminal, "send");
+    run_next_work();
+    terminal_tell(&terminal);
+    const queued_work *run = &work[0];
+    while (run->run == NULL || run->is_run) {
+        run++;
+    }
+    const pages_job *job = run->argument;
+    expect("the run holds the key until it is made", strstr(job->input, TYPED_KEY) != NULL);
+    run_next_work();
+    expect("and no longer, whatever page is seen", job->input == NULL && strstr(services.last_input, TYPED_KEY) != NULL);
+    close_pages_here();
+}
+
+static void leave_the_page(void) {
+    terminal_escape(&terminal);
+}
+
+static void an_action_that_was_too_quick_to_stop(void) {
+    begin("reach/provider/plum/ben");
+    settle();
+    services.answers[2] = (stand_in_answer){"plum", "pause", "{}", NULL};
+    services.meanwhile = leave_the_page;
+    terminal_enter(&terminal, "action/pause");
+    settle();
+    expect("what was done all the same is said", terminal_shows(&terminal, "status It was done already when it was to be stopped."));
+    close_pages_here();
+}
+
+static void a_page_opened_first_says_what_is_wrong(void) {
+    begin("reach/provider/plum/ada");
+    services.session_refusal = "the settings are damaged";
+    settle();
+    expect("why there is nothing", terminal.depth == 1 && terminal_shows(&terminal, "could not be read: the settings are damaged"));
+    close_pages_here();
+}
+
 static void a_form_says_what_is_empty(void) {
     begin("reach/add");
     settle();
@@ -337,12 +433,17 @@ int main(void) {
     a_late_connector_is_asked_while_the_page_stands();
     a_limit_says_until_when();
     a_failing_connector_is_said();
-    an_earlier_answer_is_dropped();
+    a_connector_is_asked_once_at_a_time();
     many_models_are_searched();
     a_pick_is_told_once();
     an_action_on_an_item();
     leaving_stops_an_action();
     a_key_is_never_shown();
+    what_a_field_does_not_show_is_not_sent();
+    a_key_is_found_as_plugins_change_it();
+    a_key_goes_with_the_run_it_was_for();
+    an_action_that_was_too_quick_to_stop();
+    a_page_opened_first_says_what_is_wrong();
     a_form_says_what_is_empty();
     an_action_asks_one_thing_more();
     plugins_that_are_not_on_lead_to_their_page();

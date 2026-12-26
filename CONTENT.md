@@ -441,7 +441,8 @@ It knows no connector. Which are on comes from `ui.session`, and everything else
 actions through `processes.run_action`, in the shapes `spisor/library`'s CONTENT.md gives under "What an action says of itself":
 
 - **Its listing** gives the services, how each stands and the models. A page is told at once, a connector that has not answered
-  says `asking`, and what it listed before stays meanwhile. An answer to an earlier question is dropped.
+  says `asking`, and what it listed before stays meanwhile. It is asked by one run at a time, and
+  what is wanted meanwhile is asked once more after that one answered.
 - **An item's state** is said in the plugin's own words, so no page claims that a login works. A limit is shown as the user's clock
   has its end, and as unknown when the connector names none.
 - **An action** runs from one page: its question, its form, what its connector asks back, and what it would change of what the
@@ -450,8 +451,9 @@ actions through `processes.run_action`, in the shapes `spisor/library`'s CONTENT
 - **The window of a model** is shown only where a listing's model states `context`, in tokens.
 
 **Secrets.** What is typed as one is handed to `run_action` alone, is told back to the terminal only as held, is taken out of whatever
-that action answers or fails with, whatever its length, and is overwritten when the page is left. What a connector says in a later
-listing is its own.
+that action answers or fails with where it stands as it was typed, with or without the spaces around it, whatever its length, and
+is overwritten when the action ended and the page is left. One said shortened or encoded is not recognised, and what a connector
+says in a later listing is its own.
 
 `src/pages/sheet.h` is what a page is written to before the terminal is told, so no lock is held while another library is
 called. `pages_test` walks the pages on one thread with a stand-in terminal and services, `pages_threads_test` with real threads,

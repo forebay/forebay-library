@@ -11,14 +11,19 @@
 #define FIRST_INPUT_BYTES 1024
 #define LARGEST_INPUT_BYTES (16 * 1024 * 1024)
 
+void job_wipe_input(pages_job *job) {
+    if (job->input != NULL) {
+        spisor_overwrite(job->input, strlen(job->input));
+        spisor_memory_release(job->input);
+        job->input = NULL;
+    }
+}
+
 void job_free(pages_job *job) {
     if (job->cancel != NULL) {
         job->pages->processes->release_cancel(job->pages->processes->context, job->cancel);
     }
-    if (job->input != NULL) {
-        spisor_overwrite(job->input, strlen(job->input));
-    }
-    spisor_memory_release(job->input);
+    job_wipe_input(job);
     spisor_memory_release(job->cache);
     spisor_memory_release(job->state);
     spisor_memory_release(job->plugin);

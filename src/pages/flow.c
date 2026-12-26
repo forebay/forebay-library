@@ -111,8 +111,13 @@ int flow_begin(pages_state *pages, const connector *of, const char *id, const cJ
         return 0;
     }
     pages->flow = flow;
-    go_on(pages);
     return 1;
+}
+
+void flow_open(pages_state *pages) {
+    if (pages->flow != NULL && pages->flow->phase == FLOW_NEW) {
+        go_on(pages);
+    }
 }
 
 static void forget_reach(pages_flow *flow) {
@@ -195,6 +200,7 @@ void flow_go_on_with_taken(pages_state *pages) {
 }
 
 void flow_type_instead(pages_state *pages) {
+    flow_take_back(pages->flow, asked_input(pages->flow));
     spisor_memory_release(pages->flow->taken);
     pages->flow->taken = NULL;
     pages->flow->phase = FLOW_FORM;
@@ -239,6 +245,7 @@ static void ask_back(pages_state *pages, const cJSON *ask) {
     }
     forebay_delete_overwritten(flow->asked);
     flow->asked = asked;
+    flow_take_back(flow, asked_input(flow));
     flow->is_sent = 0;
     forget_reach(flow);
     if (!offer_choices(flow)) {

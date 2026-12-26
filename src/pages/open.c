@@ -46,12 +46,20 @@ static page_found find(const forebay_pages_handle *pages, const char *page) {
     return found;
 }
 
-static void go(const forebay_pages_handle *pages, const char *prefix, const char *page) {
+/** Opens a page of the program's; 0 when it does not come to that. */
+static int go(const forebay_pages_handle *pages, const char *prefix, const char *page) {
     char *name = state_joined(prefix, page, NULL);
-    if (name != NULL) {
-        pages->writer->go(pages->writer->context, name);
-    }
+    int is_opened = name != NULL && pages->writer->go(pages->writer->context, name) == SPISOR_OK;
     spisor_memory_release(name);
+    return is_opened;
+}
+
+static int go_to_plugins(forebay_pages_handle *pages, const char *page) {
+    int is_opened = pages->state.plugin_pages != NULL && go(pages, pages->state.plugin_pages, page);
+    spisor_mutex_lock(&pages->state.mutex);
+    pages->state.went_to_plugins |= is_opened;
+    spisor_mutex_unlock(&pages->state.mutex);
+    return is_opened;
 }
 
 static void choose(forebay_pages_handle *pages, const sheet_move *move) {
@@ -66,20 +74,35 @@ static void choose(forebay_pages_handle *pages, const sheet_move *move) {
     spisor_mutex_unlock(&pages->state.mutex);
 }
 
-static void make_moves(forebay_pages_handle *pages, const sheet *sheet) {
-    for (size_t index = 0; !sheet->failed && index < sheet->move_count; index++) {
+/** Makes the sheet's moves; 0 when a page it goes to could not be opened. */
+static int make_moves(forebay_pages_handle *pages, const sheet *sheet) {
+    int is_made = !sheet->failed;
+    for (size_t index = 0; is_made && index < sheet->move_count; index++) {
         const sheet_move *move = &sheet->moves[index];
         if (move->kind == MOVE_BACK) {
             pages->writer->back(pages->writer->context);
         } else if (move->kind == MOVE_GO) {
-            go(pages, pages->prefix, move->page);
-        } else if (move->kind == MOVE_PLUGIN && pages->state.plugin_pages != NULL) {
-            pages->state.went_to_plugins = 1;
-            go(pages, pages->state.plugin_pages, move->page);
+            is_made = go(pages, pages->prefix, move->page);
+        } else if (move->kind == MOVE_PLUGIN) {
+            is_made = go_to_plugins(pages, move->page);
         } else if (move->kind == MOVE_CHOOSE) {
             choose(pages, move);
         }
     }
+    return is_made;
+}
+
+/** An action whose page did not open is dropped before it began, or no other could be begun after it. */
+static void give_up_move(pages_state *state) {
+    pages_flow *dropped = NULL;
+    spisor_mutex_lock(&state->mutex);
+    state->is_short = 1;
+    if (state->flow != NULL && state->flow->phase == FLOW_NEW) {
+        dropped = state->flow;
+        state->flow = NULL;
+    }
+    spisor_mutex_unlock(&state->mutex);
+    flow_free(dropped);
 }
 
 static void read_when_due(pages_state *state) {
@@ -132,10 +155,11 @@ static spisor_status chosen(void *context, const char *page, const char *row, co
         jobs_read(&pages->state);
     } else if (strcmp(key, "enter") == 0) {
         found.kind->chosen(&pages->state, &sheet, found.rest, row);
-        pages->state.is_short |= sheet.failed;
     }
     spisor_mutex_unlock(&pages->state.mutex);
-    make_moves(pages, &sheet);
+    if (!make_moves(pages, &sheet)) {
+        give_up_move(&pages->state);
+    }
     sheet_free(&sheet);
     return SPISOR_OK;
 }

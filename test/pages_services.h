@@ -47,6 +47,8 @@ typedef struct stand_in_services {
     char last_action[128];
     char last_approved[256];
     char last_environment[128];
+    /** Called once inside the next run of an action with an input, NULL for none. */
+    void (*meanwhile)(void);
     int run_count;
     int reach_count;
     int session_count;
@@ -107,6 +109,14 @@ static inline void run_all_work(void) {
             }
         }
     }
+}
+
+static inline int waiting_work(void) {
+    int count = 0;
+    for (int index = 0; index < STAND_IN_WORK; index++) {
+        count += work[index].run != NULL && !work[index].is_run;
+    }
+    return count;
 }
 
 /** Runs the piece of work that has waited the longest. */
@@ -258,6 +268,11 @@ static inline spisor_status stand_in_run_action(void *context, const runtime_pro
         answer->cancelled = 1;
         answer->failure = "it was cancelled";
         return SPISOR_OK;
+    }
+    if (services.meanwhile != NULL && strcmp(argument->input, "{}") != 0) {
+        void (*meanwhile)(void) = services.meanwhile;
+        services.meanwhile = NULL;
+        meanwhile();
     }
     if (given == NULL) {
         return spisor_refuse(refusal, "there is no such action", NULL);
