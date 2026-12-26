@@ -114,26 +114,26 @@ void page_item_stands(const pages_state *pages, sheet *sheet, sheet_part *row, c
 }
 
 /** @implNote What a plugin says itself is not told again in this page's words, which would say it twice. */
-static credential_words credential_left_unsaid(const cJSON *item) {
-    return standing_is_in_own_words(item) ? (credential_words){NULL, NULL, ROLE_MUTED} : credential_of_item(item);
-}
-
 void page_item_says_credential(sheet *sheet, sheet_part *row, const cJSON *item) {
-    credential_words words = credential_left_unsaid(item);
-    if (words.in_full != NULL) {
+    credential_words words = credential_of_item(item);
+    if (words.in_full != NULL && !standing_is_in_own_words(item)) {
         page_row_says(sheet, row, (standing){words.in_full, words.role});
     }
 }
 
 /** @implNote The key of an item with accounts is that of any of them, which beside "Account 3 has no key" reads as wrong. */
+static void tell_key(sheet *sheet, const cJSON *item) {
+    const credential_words words = credential_of_item(item);
+    if (words.in_short != NULL && declared_accounts(item) == NULL) {
+        sheet_text(sheet, sheet_joined(sheet, "Key: ", words.in_short, NULL), words.role);
+    }
+}
+
 void page_tell_item(const pages_state *pages, sheet *sheet, const cJSON *item) {
     const char *fix = declared_text(item, "fix");
-    const standing stands = standing_of_item(sheet, &pages->clock, item);
-    const credential_words words = credential_left_unsaid(item);
+    const standing stands = standing_of_item_in_full(sheet, &pages->clock, item);
     sheet_text(sheet, sheet_as_sentence(sheet, stands.text), stands.role);
-    if (words.in_full != NULL && declared_accounts(item) == NULL) {
-        sheet_text(sheet, sheet_as_sentence(sheet, words.in_full), words.role);
-    }
+    tell_key(sheet, item);
     if (fix != NULL) {
         sheet_text(sheet, sheet_joined(sheet, "To do: ", fix, NULL), ROLE_TEXT);
     }
