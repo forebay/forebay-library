@@ -519,14 +519,16 @@ actions through `processes.run_action`, in the shapes `spisor/library`'s CONTENT
   other is taken for not said. It is documented here and not with the rest of the listing, since only a connector's models have one.
 - **Whether a key is there** is an item's `credential`, shown as `saved`, `signed in`, `none` or `missing`. A plugin's own word is
   never shown in its place, so one that puts a key there by mistake does not show it. Beneath a list it is
-  said in a sentence only where the plugin has none of its own for how the item stands, or the same would be said twice. The page of
+  said in a sentence only where the plugin has none of its own for how the item stands, or the same would be said twice; that one is
+  missing is said always, unless those words are a problem's. The page of
   one item or account says it always, as `Key: saved`; that of an item with accounts leaves it to them.
 - **Why an item is paused**, its `said`, stands on its own page; a list says `paused` alone.
 - **Every account has a row** of its own: those in an item's `accounts`, else the item. An item's page leads to its accounts alone, and
   an account to its own page: how it stands and what can be done at its item. **An action begun there is not told the account**, since
   an action declares an input for its item and none for an account; the page says so. A connector that sends none of the three has its
   pages as they are without them.
-- **A list of accounts ends at 500** and says how many more there are, which its search does not find either.
+- **A list of accounts ends at 500** and says above its rows how many there are, since its search does not find the others either.
+- **What a listing has under `problems`**, texts, stands above the providers, each behind its connector's name.
 - **An id in a page's name that others follow** is written with `%2F` for a slash and `%25` for a percent sign, so that item `a` with
   account `b/c` and item `a/b` with account `c` are two pages.
 

@@ -79,7 +79,8 @@ void page_row_stands(sheet *sheet, sheet_part *row, standing stands);
 /** The same for the row of a listed item, a limit in short words in the cell. */
 void page_item_stands(const pages_state *pages, sheet *sheet, sheet_part *row, const cJSON *item);
 
-/** Says beneath the page whether a key is there, unless the plugin has words of its own for how the item stands. */
+/** Says beneath the page whether a key is there, unless the plugin has words of its own for how the item stands; that
+ * one is missing always but beside those of a problem. */
 void page_item_says_credential(sheet *sheet, sheet_part *row, const cJSON *item);
 
 /** The same as a cell, empty when the plugin does not say. */
