@@ -8,6 +8,9 @@
 /** What the terminal library leaves of a wide column before it takes one away; only a very narrow window cuts more. */
 #define SELDOM_CUT 16
 
+/** Of a letter page_name_part writes as `%2F` or `%25`. */
+#define ESCAPED_BYTES 3
+
 const char *page_after(const char *text, const char *beginning) {
     size_t length = strlen(beginning);
     return strncmp(text, beginning, length) == 0 ? text + length : NULL;
@@ -27,16 +30,21 @@ page_place page_place_of(pages_state *pages, const char *text) {
 }
 
 const char *page_name_part(sheet *sheet, const char *id) {
-    const char *written = "";
-    for (;;) {
-        const size_t length = strcspn(id, "%/");
-        const char *start = sheet_copy_start(sheet, id, length);
-        if (id[length] == '\0') {
-            return sheet_joined(sheet, written, start, NULL);
-        }
-        written = sheet_joined(sheet, written, start, id[length] == '/' ? "%2F" : "%25", NULL);
-        id += length + 1;
+    char *written = sheet_space(sheet, strlen(id) * ESCAPED_BYTES);
+    char *end = written;
+    if (written == NULL) {
+        return "";
     }
+    for (; *id != '\0'; id++) {
+        if (*id == '/' || *id == '%') {
+            memcpy(end, *id == '/' ? "%2F" : "%25", ESCAPED_BYTES);
+            end += ESCAPED_BYTES;
+        } else {
+            *end++ = *id;
+        }
+    }
+    *end = '\0';
+    return written;
 }
 
 void page_tell_reading(const pages_state *pages, sheet *sheet) {
@@ -113,10 +121,21 @@ void page_item_stands(const pages_state *pages, sheet *sheet, sheet_part *row, c
     say_when_long(sheet, row, standing_of_item(sheet, &pages->clock, item));
 }
 
-/** @implNote What a plugin says itself is not told again in this page's words, which would say it twice. */
+/**
+ * @implNote What a plugin says itself is not told again in this page's words, which would say it twice. A missing key is
+ * what the words of a problem are about, and beside any others it is news.
+ */
+static int is_said_already(const cJSON *item) {
+    const char *credential = declared_text(item, "credential");
+    const char *state = declared_text(item, "state");
+    const int is_missing = credential != NULL && strcmp(credential, "missing") == 0;
+    const int is_problem = state != NULL && strcmp(state, "problem") == 0;
+    return standing_is_in_own_words(item) && (!is_missing || is_problem);
+}
+
 void page_item_says_credential(sheet *sheet, sheet_part *row, const cJSON *item) {
     credential_words words = credential_of_item(item);
-    if (words.in_full != NULL && !standing_is_in_own_words(item)) {
+    if (words.in_full != NULL && !is_said_already(item)) {
         page_row_says(sheet, row, (standing){words.in_full, words.role});
     }
 }

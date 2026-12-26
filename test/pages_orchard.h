@@ -55,6 +55,7 @@
     "{\"id\":\"eve\",\"state\":\"paused\",\"said\":\"by you\",\"credential\":\"login\",\"accounts\":[]},"      \
     "{\"id\":\"shed\",\"state\":\"ready\",\"credential\":\"none\",\"accounts\":{\"id\":\"no list\"}},"             \
     "{\"id\":\"odd\",\"state\":\"paused\",\"credential\":\"" TYPED_KEY "\",\"accounts\":[\"" TYPED_KEY "\"]}],"       \
+    "\"problems\":[\"a kept key could not be read\"],"                                                             \
     "\"models\":[{\"id\":\"grain\",\"item\":\"mill\",\"context\":128000},{\"id\":\"husk\",\"item\":\"eve\"}]}"
 
 #define HEDGE_MANIFEST "{\"id\":\"hedge\",\"displayName\":\"Hedge\",\"capabilities\":{\"provides\":[\"fence\"]}}"
