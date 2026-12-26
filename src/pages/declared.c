@@ -97,3 +97,7 @@ const cJSON *declared_accounts(const cJSON *item) {
 const cJSON *declared_item(const cJSON *listing, const char *id) {
     return with_id(cJSON_GetObjectItemCaseSensitive(listing, "items"), id);
 }
+
+const cJSON *declared_account(const cJSON *item, const char *id) {
+    return with_id(declared_accounts(item), id);
+}

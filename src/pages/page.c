@@ -26,6 +26,19 @@ page_place page_place_of(pages_state *pages, const char *text) {
     return place;
 }
 
+const char *page_name_part(sheet *sheet, const char *id) {
+    const char *written = "";
+    for (;;) {
+        const size_t length = strcspn(id, "%/");
+        const char *start = sheet_copy_start(sheet, id, length);
+        if (id[length] == '\0') {
+            return sheet_joined(sheet, written, start, NULL);
+        }
+        written = sheet_joined(sheet, written, start, id[length] == '/' ? "%2F" : "%25", NULL);
+        id += length + 1;
+    }
+}
+
 void page_tell_reading(const pages_state *pages, sheet *sheet) {
     if (pages->has_failed) {
         const char *why = pages->read_failure == NULL ? "memory ran out" : pages->read_failure;
@@ -46,6 +59,22 @@ void page_tell_missing(const pages_state *pages, sheet *sheet) {
         if (each->asking != NULL || each->state == LISTING_FAILED) {
             page_tell_connector(sheet, each);
         }
+    }
+}
+
+/** Whether it may still turn up, so that a page opened before its connector answered stays. */
+static int may_come(const pages_state *pages, const connector *of) {
+    return !pages->is_read || pages->is_reading || pages->has_failed ||
+           (of != NULL && (of->asking != NULL || of->state == LISTING_FAILED));
+}
+
+void page_tell_absent(const pages_state *pages, sheet *sheet, const char *title, const connector *of) {
+    sheet_title(sheet, title);
+    page_tell_reading(pages, sheet);
+    if (!may_come(pages, of)) {
+        sheet_back(sheet);
+    } else if (of != NULL) {
+        page_tell_connector(sheet, of);
     }
 }
 
@@ -84,15 +113,29 @@ void page_item_stands(const pages_state *pages, sheet *sheet, sheet_part *row, c
     say_when_long(sheet, row, standing_of_item(sheet, &pages->clock, item));
 }
 
-int page_leaves_credential_unsaid(const pages_state *pages, sheet *sheet, const cJSON *item) {
-    const char *told = credential_of_item(item).in_full;
-    return told != NULL && strstr(standing_of_item(sheet, &pages->clock, item).text, told) == NULL;
+/** @implNote What a plugin says itself is not told again in this page's words, which would say it twice. */
+static credential_words credential_left_unsaid(const cJSON *item) {
+    return standing_is_in_own_words(item) ? (credential_words){NULL, NULL, ROLE_MUTED} : credential_of_item(item);
 }
 
-void page_item_says_credential(const pages_state *pages, sheet *sheet, sheet_part *row, const cJSON *item) {
-    if (page_leaves_credential_unsaid(pages, sheet, item)) {
-        credential_words words = credential_of_item(item);
+void page_item_says_credential(sheet *sheet, sheet_part *row, const cJSON *item) {
+    credential_words words = credential_left_unsaid(item);
+    if (words.in_full != NULL) {
         page_row_says(sheet, row, (standing){words.in_full, words.role});
+    }
+}
+
+/** @implNote The key of an item with accounts is that of any of them, which beside "Account 3 has no key" reads as wrong. */
+void page_tell_item(const pages_state *pages, sheet *sheet, const cJSON *item) {
+    const char *fix = declared_text(item, "fix");
+    const standing stands = standing_of_item(sheet, &pages->clock, item);
+    const credential_words words = credential_left_unsaid(item);
+    sheet_text(sheet, sheet_as_sentence(sheet, stands.text), stands.role);
+    if (words.in_full != NULL && declared_accounts(item) == NULL) {
+        sheet_text(sheet, sheet_as_sentence(sheet, words.in_full), words.role);
+    }
+    if (fix != NULL) {
+        sheet_text(sheet, sheet_joined(sheet, "To do: ", fix, NULL), ROLE_TEXT);
     }
 }
 

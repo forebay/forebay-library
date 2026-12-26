@@ -24,8 +24,9 @@ struct forebay_pages_handle {
     terminal_program program;
 };
 
-static const page_kind *const PAGE_KINDS[] = {&PROVIDERS_PAGE, &PROVIDER_PAGE,   &ADD_PAGE,
-                                              &ACCOUNTS_PAGE,  &PICK_MODEL_PAGE, &ACTION_PAGE};
+static const page_kind *const PAGE_KINDS[] = {&PROVIDERS_PAGE, &PROVIDER_PAGE,      &ADD_PAGE,
+                                              &ACCOUNTS_PAGE,  &ITEM_ACCOUNTS_PAGE, &ACCOUNT_PAGE,
+                                              &PICK_MODEL_PAGE, &ACTION_PAGE};
 
 typedef struct page_found {
     const page_kind *kind;
