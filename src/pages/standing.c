@@ -58,6 +58,10 @@ static int stands_as(const cJSON *item, const char *state) {
     return its != NULL && strcmp(its, state) == 0;
 }
 
+int standing_is_in_own_words(const cJSON *item) {
+    return declared_text(item, "said") != NULL && !stands_as(item, "limited") && !stands_as(item, "paused");
+}
+
 standing standing_of_item_in_short(sheet *sheet, const pages_clock *clock, const cJSON *item) {
     const cJSON *until = cJSON_GetObjectItemCaseSensitive(item, "until");
     if (!stands_as(item, "limited")) {

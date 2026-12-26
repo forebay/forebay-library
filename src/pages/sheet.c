@@ -29,6 +29,7 @@ void sheet_free(sheet *sheet) {
         spisor_memory_release(block);
     }
     spisor_memory_release(sheet->parts);
+    id_set_free(&sheet->ids);
     memset(sheet, 0, sizeof *sheet);
 }
 
@@ -127,18 +128,19 @@ void sheet_column(sheet *sheet, const char *label, int is_number, unsigned rank)
     }
 }
 
-static int stands_already(const sheet *sheet, const char *id) {
-    for (size_t index = 0; index < sheet->count; index++) {
-        const sheet_part *part = &sheet->parts[index];
-        if ((part->kind == PART_ROW || part->kind == PART_FIELD) && part->id != NULL && strcmp(part->id, id) == 0) {
-            return 1;
-        }
-    }
-    return 0;
+/** Whether no row and no field before the part has its id, which is kept for those that follow. */
+static int is_first_of_its_id(sheet *sheet, const sheet_part *part) {
+    const id_set_added added = part == NULL || part->id == NULL ? ID_ADDED : id_set_add(&sheet->ids, part->id);
+    sheet->failed |= added == ID_SET_OUT_OF_MEMORY;
+    return added == ID_ADDED;
 }
 
 sheet_part *sheet_row(sheet *sheet, const char *id, const char *label) {
-    return add(sheet, PART_ROW, id == NULL || stands_already(sheet, id) ? NULL : id, label);
+    sheet_part *part = add(sheet, PART_ROW, id, label);
+    if (!is_first_of_its_id(sheet, part)) {
+        part->id = NULL;
+    }
+    return part;
 }
 
 void sheet_cell_add(sheet *sheet, sheet_part *row, const char *text, sheet_role role) {
@@ -150,6 +152,7 @@ void sheet_cell_add(sheet *sheet, sheet_part *row, const char *text, sheet_role 
 
 sheet_part *sheet_field(sheet *sheet, const char *id, const char *label, sheet_field_kind kind) {
     sheet_part *part = add(sheet, PART_FIELD, id, label);
+    is_first_of_its_id(sheet, part);
     if (part != NULL) {
         part->field = kind;
     }
