@@ -40,7 +40,7 @@ void page_tell_connector(sheet *sheet, const connector *each) {
 void page_tell_missing(const pages_state *pages, sheet *sheet) {
     for (size_t index = 0; index < pages->known.count; index++) {
         const connector *each = &pages->known.connectors[index];
-        if (each->is_asked || each->state == LISTING_FAILED) {
+        if (each->asking != NULL || each->state == LISTING_FAILED) {
             page_tell_connector(sheet, each);
         }
     }

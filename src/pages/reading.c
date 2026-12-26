@@ -128,8 +128,7 @@ void reading_keep_listings(known *from, known *to) {
         connector *now = of_id(to, before->id);
         if (now != NULL) {
             now->state = before->state;
-            now->is_asked = before->is_asked;
-            now->round = before->round;
+            now->asking = before->asking;
             now->listing = before->listing;
             now->failure = before->failure;
             before->listing = NULL;

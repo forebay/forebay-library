@@ -12,7 +12,7 @@
 /** Reads which connectors are on and then asks each of them; nothing while that runs. `mutex` held. */
 void jobs_read(pages_state *pages);
 
-/** Asks one connector anew, or once more after it answered while it is still being asked; `mutex` held. */
+/** Asks one connector anew, or once more after the job that still asks it ended; `mutex` held. */
 void jobs_ask(pages_state *pages, connector *asked);
 
 /** Asks what the flow's run would change of what its plugin may reach; 0 when that cannot start. `mutex` held. */
@@ -20,6 +20,9 @@ int jobs_ask_reach(pages_state *pages);
 
 /** Runs the flow's action with what was given for it; 0 when that cannot start. `mutex` held. */
 int jobs_run(pages_state *pages);
+
+/** Stops the asking of every connector that is late; it is asked anew once that ended. `mutex` not held. */
+void jobs_stop_late(pages_state *pages);
 
 /** Stops the action the flow of that round runs; `mutex` not held. */
 void jobs_stop(pages_state *pages, unsigned round);

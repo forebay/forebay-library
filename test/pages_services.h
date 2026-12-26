@@ -93,6 +93,30 @@ static inline void run_work(queued_work *queued) {
     }
 }
 
+static queued_work alarms[STAND_IN_WORK];
+
+static inline int stand_in_start_after(void **thread, unsigned milliseconds, void (*run)(void *argument), void *argument) {
+    for (int index = 0; index < STAND_IN_WORK; index++) {
+        if (alarms[index].run == NULL && milliseconds == 10000) {
+            alarms[index] = (queued_work){run, argument, 0};
+            *thread = &alarms[index];
+            return 1;
+        }
+    }
+    return 0;
+}
+
+static inline void stand_in_call_off(void *thread) {
+    memset(thread, 0, sizeof(queued_work));
+}
+
+/** So much time passes that every alarm still set goes off. */
+static inline void let_time_pass(void) {
+    for (int index = 0; index < STAND_IN_WORK; index++) {
+        run_work(&alarms[index]);
+    }
+}
+
 static inline void stand_in_join(void *thread) {
     run_work(thread);
     memset(thread, 0, sizeof(queued_work));
@@ -338,12 +362,13 @@ static const runtime_processes_definition PROCESSES = {
     .release_refusal = stand_in_release_refusal};
 static const forebay_pages_chooser CHOOSER = {(uint32_t)sizeof(forebay_pages_chooser), NULL, stand_in_chosen};
 static const pages_clock STAND_IN_CLOCK = {stand_in_now, stand_in_local};
-static const pages_threads STAND_IN_THREADS = {stand_in_start, stand_in_join};
+static const pages_threads STAND_IN_THREADS = {stand_in_start, stand_in_join, stand_in_start_after, stand_in_call_off};
 static const runtime_variable ENVIRONMENT[] = {{"ORCHARD", "north"}};
 
 static inline void services_begin(void) {
     memset(&services, 0, sizeof services);
     memset(work, 0, sizeof work);
+    memset(alarms, 0, sizeof alarms);
     now_told = NOON;
 }
 

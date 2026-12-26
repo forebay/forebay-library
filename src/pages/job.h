@@ -3,7 +3,7 @@
 
 #include "pages/state.h"
 
-/** @file One piece of slow work and what it is done with. `mutex` guards `cancel`, `is_stopped` and `is_done`. */
+/** @file One piece of slow work and what it is done with. `mutex` guards `cancel` and the flags. */
 
 typedef struct pages_job {
     struct pages_job *next;
@@ -13,6 +13,12 @@ typedef struct pages_job {
     runtime_processes_cancel *cancel;
     int is_stopped;
     int is_done;
+    /** Whether what the job came to was taken, so that another of its kind may start. */
+    int has_ended;
+    /** Whether the job runs for longer than an answer may take. */
+    int is_late;
+    /** What sets `is_late`, NULL for a job that has none. */
+    void *alarm;
     unsigned round;
     char *cache;
     char *state;

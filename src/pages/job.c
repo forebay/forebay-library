@@ -20,6 +20,9 @@ void job_wipe_input(pages_job *job) {
 }
 
 void job_free(pages_job *job) {
+    if (job->alarm != NULL) {
+        job->pages->threads.call_off(job->alarm);
+    }
     if (job->cancel != NULL) {
         job->pages->processes->release_cancel(job->pages->processes->context, job->cancel);
     }

@@ -9,6 +9,8 @@
 #include "pages/reading.h"
 #include "spisor/allocation.h"
 
+#define LATE_MILLISECONDS 10000
+
 /** @implNote Done only once `changed` returned, so a job is never joined, on the pages' thread, while it waits for them. */
 static void work_and_tell(void *argument) {
     pages_job *job = argument;
@@ -60,8 +62,9 @@ static void work_on_listing(pages_job *job) {
     job_outcome outcome = job_run(job);
     spisor_mutex_lock(&pages->mutex);
     connector *asked = state_connector(pages, job->plugin);
-    if (asked != NULL && asked->round == job->round) {
-        asked->is_asked = 0;
+    job->has_ended = 1;
+    if (asked != NULL && asked->asking == job) {
+        asked->asking = NULL;
         if (!outcome.is_stopped) {
             take_listing(asked, &outcome);
         }
@@ -73,26 +76,50 @@ static void work_on_listing(pages_job *job) {
     job_outcome_free(&outcome);
 }
 
+static void say_late(void *argument) {
+    pages_job *job = argument;
+    pages_state *pages = job->pages;
+    spisor_mutex_lock(&pages->mutex);
+    job->is_late = 1;
+    spisor_mutex_unlock(&pages->mutex);
+    pages->changed(pages->changed_context);
+}
+
+/** The job that asks the connector, also one from before it was switched off for a while; NULL for none. */
+static pages_job *asking_of(const pages_state *pages, const char *id) {
+    pages_job *job = pages->jobs;
+    while (job != NULL && (job->work != work_on_listing || job->has_ended || strcmp(job->plugin, id) != 0)) {
+        job = job->next;
+    }
+    return job;
+}
+
+/** @implNote Without an alarm the job counts as late at once, or asking again could never stop it. */
+static void watch(pages_job *job) {
+    job->is_late = !job->pages->threads.start_after(&job->alarm, LATE_MILLISECONDS, say_late, job);
+}
+
 void jobs_ask(pages_state *pages, connector *asked) {
     const cJSON *listing = declared_listing(asked->manifest);
     if (listing == NULL) {
         return;
     }
-    asked->is_stale = asked->is_asked;
-    if (asked->is_asked) {
+    asked->asking = asking_of(pages, asked->id);
+    asked->is_stale = asked->asking != NULL;
+    if (asked->is_stale) {
         return;
     }
     cJSON *nothing = cJSON_CreateObject();
     pages_job *job = job_of_action(pages, work_on_listing, asked->id, listing, nothing);
-    unsigned round = job == NULL ? 0 : job->round;
     cJSON_Delete(nothing);
-    asked->is_asked = start(job);
-    asked->round = round;
-    if (!asked->is_asked) {
-        spisor_memory_release(asked->failure);
-        asked->failure = NULL;
-        asked->state = LISTING_FAILED;
+    if (start(job)) {
+        asked->asking = job;
+        watch(job);
+        return;
     }
+    spisor_memory_release(asked->failure);
+    asked->failure = NULL;
+    asked->state = LISTING_FAILED;
 }
 
 static void take_reading(pages_state *pages, known *read, char *failure, int is_read) {
@@ -216,6 +243,22 @@ static void request_stop(pages_job *job) {
     spisor_mutex_unlock(&pages->mutex);
     if (cancel != NULL) {
         pages->processes->request_cancel(pages->processes->context, cancel, NULL);
+    }
+}
+
+static pages_job *late_job(pages_state *pages) {
+    spisor_mutex_lock(&pages->mutex);
+    pages_job *job = pages->jobs;
+    while (job != NULL && (!job->is_late || job->is_stopped || job->has_ended)) {
+        job = job->next;
+    }
+    spisor_mutex_unlock(&pages->mutex);
+    return job;
+}
+
+void jobs_stop_late(pages_state *pages) {
+    for (pages_job *job = late_job(pages); job != NULL; job = late_job(pages)) {
+        request_stop(job);
     }
 }
 

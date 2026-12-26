@@ -442,7 +442,9 @@ actions through `processes.run_action`, in the shapes `spisor/library`'s CONTENT
 
 - **Its listing** gives the services, how each stands and the models. A page is told at once, a connector that has not answered
   says `asking`, and what it listed before stays meanwhile. It is asked by one run at a time, and
-  what is wanted meanwhile is asked once more after that one answered.
+  what is wanted meanwhile is asked once more after that one answered. After 10 seconds the page says that it does not
+  answer; `r` then has that run stopped and the connector asked again once it ended. One that ignores being stopped is waited
+  for, never run twice at once.
 - **An item's state** is said in the plugin's own words, so no page claims that a login works. A limit is shown as the user's clock
   has its end, and as unknown when the connector names none.
 - **An action** runs from one page: its question, its form, what its connector asks back, and what it would change of what the

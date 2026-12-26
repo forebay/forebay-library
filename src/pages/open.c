@@ -149,14 +149,18 @@ static spisor_status chosen(void *context, const char *page, const char *row, co
     if (found.kind == NULL || row == NULL || key == NULL) {
         return SPISOR_MALFORMED;
     }
+    const int asks_again = strcmp(key, ASK_AGAIN_KEY) == 0 && found.kind != &ACTION_PAGE;
     spisor_mutex_lock(&pages->state.mutex);
     state_clear_notice(&pages->state);
-    if (strcmp(key, ASK_AGAIN_KEY) == 0 && found.kind != &ACTION_PAGE) {
+    if (asks_again) {
         jobs_read(&pages->state);
     } else if (strcmp(key, "enter") == 0) {
         found.kind->chosen(&pages->state, &sheet, found.rest, row);
     }
     spisor_mutex_unlock(&pages->state.mutex);
+    if (asks_again) {
+        jobs_stop_late(&pages->state);
+    }
     if (!make_moves(pages, &sheet)) {
         give_up_move(&pages->state);
     }

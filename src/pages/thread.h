@@ -7,6 +7,10 @@ typedef struct pages_threads {
     int (*start)(void **thread, void (*run)(void *argument), void *argument);
     /** Waits until the run returned, and frees what the thread held. */
     void (*join)(void *thread);
+    /** Like `start`, but the run begins only after so many milliseconds; held until `call_off`. */
+    int (*start_after)(void **thread, unsigned milliseconds, void (*run)(void *argument), void *argument);
+    /** Has a run that has not begun never begin, waits for one that has, and frees what the thread held. */
+    void (*call_off)(void *thread);
 } pages_threads;
 
 extern const pages_threads PAGES_SYSTEM_THREADS;

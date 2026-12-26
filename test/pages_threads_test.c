@@ -18,6 +18,10 @@
 static spisor_mutex gate = SPISOR_MUTEX_INIT;
 static int is_plum_held;
 static int is_plum_running;
+/** Whether Plum's runs go on although they are stopped. */
+static int is_plum_deaf;
+static int plum_runs;
+static int most_plum_runs;
 static int stopped_count;
 
 static void rest(void) {
@@ -64,8 +68,12 @@ static void release_cancel_here(void *context, runtime_processes_cancel *cancel)
 
 /** Plum's runs wait until the test lets them go on or they are stopped. */
 static void wait_as_plum(const runtime_processes_run_action_argument *argument) {
-    set_flag(&is_plum_running, 1);
-    while (read_flag(&is_plum_held) && !read_flag(&argument->cancel->is_requested)) {
+    spisor_mutex_lock(&gate);
+    is_plum_running = 1;
+    plum_runs++;
+    most_plum_runs = plum_runs > most_plum_runs ? plum_runs : most_plum_runs;
+    spisor_mutex_unlock(&gate);
+    while (read_flag(&is_plum_held) && (read_flag(&is_plum_deaf) || !read_flag(&argument->cancel->is_requested))) {
         rest();
     }
     if (read_flag(&argument->cancel->is_requested)) {
@@ -73,7 +81,9 @@ static void wait_as_plum(const runtime_processes_run_action_argument *argument) 
         stopped_count++;
         spisor_mutex_unlock(&gate);
     }
-    set_flag(&is_plum_running, 0);
+    spisor_mutex_lock(&gate);
+    is_plum_running = --plum_runs > 0;
+    spisor_mutex_unlock(&gate);
 }
 
 static spisor_status run_action_here(void *context, const runtime_processes_run_action_argument *argument,
@@ -131,6 +141,59 @@ static void begin(const runtime_processes_definition *processes, const char *pag
     terminal_open(&terminal, page);
 }
 
+static int soon_after(void **thread, unsigned milliseconds, void (*run)(void *argument), void *argument) {
+    return PAGES_SYSTEM_THREADS.start_after(thread, milliseconds / 200, run, argument);
+}
+
+static void begin_impatient(const runtime_processes_definition *processes) {
+    two_connectors();
+    most_plum_runs = 0;
+    terminal.writer.changed = changed_here;
+    set_flag(&is_plum_held, 1);
+    pages_threads threads = PAGES_SYSTEM_THREADS;
+    threads.start_after = soon_after;
+    forebay_pages_open_argument argument = open_argument(&terminal.writer);
+    argument.processes = processes;
+    if (pages_open_with(&STAND_IN_CLOCK, &threads, &argument, &pages, &terminal.program, NULL) != SPISOR_OK) {
+        support_fail("open", "refused");
+        exit(1);
+    }
+    terminal_open(&terminal, "reach/providers");
+}
+
+static void press_again_often(void) {
+    for (int pressed = 0; pressed < 50; pressed++) {
+        terminal_press(&terminal, "", "r");
+        rest();
+    }
+}
+
+static void one_that_hangs_is_stopped_and_asked_again(const runtime_processes_definition *processes) {
+    begin_impatient(processes);
+    expect("it is said to hang", comes_to_show("> Plum : does not answer, r asks again"));
+    int stopped = read_flag(&stopped_count);
+    press_again_often();
+    expect("it was stopped", read_flag(&stopped_count) > stopped);
+    set_flag(&is_plum_held, 0);
+    expect("and answers the next time", comes_to_show("> Plum : 1 of 2 limited"));
+    expect("never twice at once", read_flag(&most_plum_runs) == 1);
+    close_pages_here();
+}
+
+static void one_that_ignores_being_stopped_is_waited_for(const runtime_processes_definition *processes) {
+    begin_impatient(processes);
+    set_flag(&is_plum_deaf, 1);
+    expect("it hangs too", comes_to_show("> Plum : does not answer, r asks again"));
+    press_again_often();
+    expect("what is waited for", comes_to_show("> Plum : being stopped, then asked again"));
+    expect("no second one beside it", read_flag(&most_plum_runs) == 1);
+    set_flag(&is_plum_held, 0);
+    expect("once it ended it is asked again", comes_to_show("> Plum : 1 of 2 limited"));
+    expect("still never twice at once", read_flag(&most_plum_runs) == 1);
+    set_flag(&is_plum_deaf, 0);
+    close_pages_here();
+}
+
 int main(void) {
     runtime_processes_definition processes = PROCESSES;
     processes.run_action = run_action_here;
@@ -155,6 +218,8 @@ int main(void) {
     close_pages_here();
     expect("the end stops what still runs", stopped_count == 2 && !read_flag(&is_plum_running));
     expect("and gives every cancel back", services.open_cancels == 0);
+    one_that_hangs_is_stopped_and_asked_again(&processes);
+    one_that_ignores_being_stopped_is_waited_for(&processes);
     printf("%d cases, %d failures\n", support_case_count, support_failures);
     return support_failures == 0 ? 0 : 1;
 }

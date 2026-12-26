@@ -4,6 +4,7 @@
 #include <string.h>
 
 #include "pages/declared.h"
+#include "pages/job.h"
 
 const char *standing_name(const cJSON *item) {
     const char *label = declared_text(item, "label");
@@ -83,12 +84,19 @@ static standing counted(sheet *sheet, const cJSON *items) {
     return (standing){sheet_copy(sheet, text), ROLE_TEXT};
 }
 
+static standing standing_of_asking(const pages_job *asking) {
+    if (asking->is_late && asking->is_stopped) {
+        return (standing){"being stopped, then asked again", ROLE_WARNING};
+    }
+    return asking->is_late ? (standing){"does not answer, r asks again", ROLE_WARNING} : (standing){"asking", ROLE_MUTED};
+}
+
 standing standing_of_connector(sheet *sheet, const connector *each) {
     if (declared_listing(each->manifest) == NULL) {
         return (standing){"on, and lists nothing", ROLE_MUTED};
     }
-    if (each->is_asked) {
-        return (standing){"asking", ROLE_MUTED};
+    if (each->asking != NULL) {
+        return standing_of_asking(each->asking);
     }
     if (each->state == LISTING_FAILED) {
         const char *why = each->failure == NULL ? "memory ran out" : each->failure;
