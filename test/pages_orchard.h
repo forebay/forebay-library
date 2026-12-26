@@ -52,7 +52,7 @@
     "{\"id\":\"1\",\"label\":\"Account 1\",\"state\":\"ready\",\"said\":\"key saved\",\"credential\":\"key\"},"  \
     "{\"id\":\"2\",\"label\":\"Account 2 (work)\",\"state\":\"limited\",\"until\":1798032600000,\"credential\":\"key\"}," \
     "{\"id\":\"3\",\"state\":\"problem\",\"said\":\"set one\",\"fix\":\"set its key\",\"credential\":\"missing\"}]}," \
-    "{\"id\":\"eve\",\"state\":\"paused\",\"credential\":\"login\",\"accounts\":[]},"                            \
+    "{\"id\":\"eve\",\"state\":\"paused\",\"said\":\"by you\",\"credential\":\"login\",\"accounts\":[]},"      \
     "{\"id\":\"shed\",\"state\":\"ready\",\"credential\":\"none\",\"accounts\":{\"id\":\"no list\"}},"             \
     "{\"id\":\"odd\",\"state\":\"paused\",\"credential\":\"" TYPED_KEY "\",\"accounts\":[\"" TYPED_KEY "\"]}],"       \
     "\"models\":[{\"id\":\"grain\",\"item\":\"mill\",\"context\":128000},{\"id\":\"husk\",\"item\":\"eve\"}]}"

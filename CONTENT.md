@@ -525,9 +525,10 @@ actions through `processes.run_action`, in the shapes `spisor/library`'s CONTENT
 - **The size of a model** is `context` in a listing's model, optional: how many tokens it takes at once, a number of 1 or more; any
   other is taken for not said. It is documented here and not with the rest of the listing, since only a connector's models have one.
 - **Whether a key is there** is an item's `credential`, shown as `saved`, `signed in`, `none` or `missing`. A plugin's own word is
-  never shown in its place, so one that puts a key there by mistake does not show it. Beneath a list and on a page of its own it is
-  said in a sentence only where the plugin has none of its own for how the item stands, or the same would be said twice; the page of
-  an item with accounts leaves it to them.
+  never shown in its place, so one that puts a key there by mistake does not show it. Beneath a list it is
+  said in a sentence only where the plugin has none of its own for how the item stands, or the same would be said twice. The page of
+  one item or account says it always, as `Key: saved`; that of an item with accounts leaves it to them.
+- **Why an item is paused**, its `said`, stands on its own page; a list says `paused` alone.
 - **Every account has a row** of its own: those in an item's `accounts`, else the item. An item's page leads to its accounts alone, and
   an account to its own page: how it stands and what can be done at its item. **An action begun there is not told the account**, since
   an action declares an input for its item and none for an account; the page says so. A connector that sends none of the three has its
