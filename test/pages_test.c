@@ -109,18 +109,95 @@ static void every_account_has_a_row(void) {
                                                       terminal_shows(&terminal, "| How it stands, goes 0\n| Key, goes 2\n"));
     expect("both stand beneath, where no narrow window cuts them",
            terminal_shows(&terminal, "    about Limited until 13:30\nKey saved\nMill, Quince\n"));
-    expect("what is missing and to do stand there too",
-           terminal_shows(&terminal, "    about A key or sign-in is missing\nMill, Quince\nTo do: set its key\n"));
+    expect("what the plugin said of a missing key is not said again in other words",
+           terminal_shows(&terminal, ": set one : missing\n    about Mill, Quince\nTo do: set its key\n"));
     expect("what is said already is not said twice", terminal_shows(&terminal, ": key saved : saved\n    about Mill, Quince\n"));
     expect("a word that is none is not shown", terminal_shows(&terminal, "> odd : Quince : paused : \n") &&
                                                   strstr(terminal.everything, TYPED_KEY) == NULL);
     terminal_enter(&terminal, "account/quince/mill/2");
-    expect("an account leads to its service", strcmp(terminal_top(&terminal), "reach/provider/quince/mill") == 0);
-    expect("which says that a key is there", terminal_shows(&terminal, "Account 1 answers next.\nKey saved\n"));
-    expect("how many accounts it has", terminal_shows(&terminal, "> Its 3 accounts\n"));
-    terminal_enter(&terminal, "accounts");
-    expect("and leads to its accounts", strcmp(terminal_top(&terminal), "reach/accounts") == 0);
+    expect("an account leads to its own page", strcmp(terminal_top(&terminal), "reach/account/quince/mill/2") == 0);
+    terminal_escape(&terminal);
+    terminal_enter(&terminal, "item/quince/eve");
+    expect("one that is an account itself to its service", strcmp(terminal_top(&terminal), "reach/provider/quince/eve") == 0);
+    expect("which says that a login is there", terminal_shows(&terminal, "Paused\nSigned in\n"));
     close_pages_here();
+}
+
+static void the_accounts_of_a_service_lead_onwards(void) {
+    begin_with_keys("reach/provider/quince/mill");
+    expect("a service says nothing of a key beside its accounts",
+           terminal_shows(&terminal, "Account 1 answers next.\n") && !terminal_shows(&terminal, "Key saved"));
+    expect("but how many it has", terminal_shows(&terminal, "> Its 3 accounts\n"));
+    terminal_enter(&terminal, "accounts");
+    expect("and leads to them", strcmp(terminal_top(&terminal), "reach/accounts/quince/mill") == 0);
+    expect("to them alone", terminal.row_count == 3 && terminal_shows(&terminal, "# Accounts of Mill\n"));
+    expect("without saying whose each is", !terminal_shows(&terminal, "| Of"));
+    terminal_enter(&terminal, "account/quince/mill/3");
+    expect("one of them leads to its page", strcmp(terminal_top(&terminal), "reach/account/quince/mill/3") == 0);
+    expect("which says how it stands and what to do",
+           terminal_shows(&terminal, "# 3\n") && terminal_shows(&terminal, "Set one\nTo do: set its key\n"));
+    expect("and leads back in no circle", !terminal_shows(&terminal, "accounts\n"));
+    expect("what can be done begins at its service", terminal_shows(&terminal, "are not told which account you chose"));
+    terminal_enter(&terminal, "action/set-key");
+    expect("an action begins there", strcmp(terminal_top(&terminal), "reach/action") == 0);
+    close_pages_here();
+}
+
+static void an_account_that_is_gone_leaves_its_page(void) {
+    begin_with_keys("reach/accounts/quince/mill");
+    terminal_enter(&terminal, "account/quince/mill/2");
+    services.answers[1].result = "{\"items\":[{\"id\":\"mill\",\"state\":\"ready\"}]}";
+    terminal_press(&terminal, "action/set-key", "r");
+    settle();
+    terminal_follow(&terminal);
+    expect("its page and that of the accounts", strcmp(terminal_top(&terminal), "reach/accounts/quince/mill") != 0 &&
+                                                    strcmp(terminal_top(&terminal), "reach/account/quince/mill/2") != 0);
+    close_pages_here();
+}
+
+static void ids_with_slashes_are_told_apart(void) {
+    begin("reach/accounts");
+    services.answers[1].result = "{\"items\":[{\"id\":\"a\",\"accounts\":[{\"id\":\"b/c\",\"label\":\"First\"}]},"
+                                 "{\"id\":\"a/b\",\"accounts\":[{\"id\":\"c\",\"label\":\"Second\"}]},"
+                                 "{\"id\":\"a%2Fb\",\"accounts\":[{\"id\":\"c\",\"label\":\"Third\"}]}]}";
+    settle();
+    static const char *const ROWS[] = {"account/quince/a/b/c", "account/quince/a%2Fb/c", "account/quince/a%252Fb/c"};
+    static const char *const TITLES[] = {"# First\n", "# Second\n", "# Third\n"};
+    for (size_t index = 0; index < sizeof ROWS / sizeof *ROWS; index++) {
+        expect("each has its row", terminal_has_row(&terminal, ROWS[index]));
+        terminal_enter(&terminal, ROWS[index]);
+        expect("and its page", terminal_shows(&terminal, TITLES[index]));
+        terminal_escape(&terminal);
+    }
+    close_pages_here();
+}
+
+#define MANY_ACCOUNTS 8000
+
+static char many_accounts[MANY_ACCOUNTS * 32];
+
+static void list_many_accounts(void) {
+    size_t length = (size_t)snprintf(many_accounts, sizeof many_accounts, "{\"items\":[{\"id\":\"mill\",\"accounts\":[");
+    for (int index = 0; index < MANY_ACCOUNTS; index++) {
+        length += (size_t)snprintf(many_accounts + length, sizeof many_accounts - length, "%s{\"id\":\"%d\"}",
+                                   index == 0 ? "" : ",", index);
+    }
+    snprintf(many_accounts + length, sizeof many_accounts - length, "]}]}");
+    services.answers[1].result = many_accounts;
+}
+
+static void a_long_list_of_accounts_ends_and_says_so(void) {
+    static const char *const PAGES[] = {"reach/accounts", "reach/accounts/quince/mill"};
+    static const char *const LEFT[] = {"And 7502 more, which neither this page nor its search shows.\n",
+                                       "And 7500 more, which neither this page nor its search shows.\n"};
+    for (size_t index = 0; index < sizeof PAGES / sizeof *PAGES; index++) {
+        begin(PAGES[index]);
+        list_many_accounts();
+        settle();
+        expect("the first of them", terminal.row_count == 500);
+        expect("how many more there are", terminal_shows(&terminal, LEFT[index]));
+        close_pages_here();
+    }
 }
 
 static void a_pick_says_the_size_and_the_key(void) {
@@ -128,8 +205,9 @@ static void a_pick_says_the_size_and_the_key(void) {
     expect("in columns", terminal_shows(&terminal, "> grain : Mill : Account 1 answers next. : 128000 : saved\n"));
     expect("a size nobody said", terminal_shows(&terminal, "> husk : eve : paused :  : signed in\n"));
     expect("the key goes before the size", terminal_shows(&terminal, "| Tokens at once, goes 3\n| Key, goes 4\n"));
-    expect("both beneath, where no narrow window cuts them",
-           terminal_shows(&terminal, "    about Account 1 answers next.\nKey saved\ngrain, Mill, 128000 tokens at once\n"));
+    expect("the size beneath, where no narrow window cuts it, and the plugin's own words alone",
+           terminal_shows(&terminal, "    about Account 1 answers next.\ngrain, Mill, 128000 tokens at once\n"));
+    expect("the key beneath where the plugin has none", terminal_shows(&terminal, "Signed in\nhusk, eve\n"));
     close_pages_here();
 }
 
@@ -539,6 +617,10 @@ int main(void) {
     a_connector_is_asked_once_at_a_time();
     many_models_are_searched();
     every_account_has_a_row();
+    the_accounts_of_a_service_lead_onwards();
+    an_account_that_is_gone_leaves_its_page();
+    ids_with_slashes_are_told_apart();
+    a_long_list_of_accounts_ends_and_says_so();
     a_pick_says_the_size_and_the_key();
     what_is_not_said_leaves_the_pages_as_they_were();
     a_pick_is_told_once();

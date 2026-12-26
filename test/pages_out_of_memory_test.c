@@ -47,6 +47,7 @@ static void look_at_accounts_and_keys(void) {
     step();
     terminal_open(&terminal, "reach/accounts");
     terminal_enter(&terminal, "account/quince/mill/2");
+    terminal_open(&terminal, "reach/accounts/quince/mill");
 }
 
 static void add_with_a_key(void) {
