@@ -84,6 +84,23 @@ void page_item_stands(const pages_state *pages, sheet *sheet, sheet_part *row, c
     say_when_long(sheet, row, standing_of_item(sheet, &pages->clock, item));
 }
 
+int page_leaves_credential_unsaid(const pages_state *pages, sheet *sheet, const cJSON *item) {
+    const char *told = credential_of_item(item).in_full;
+    return told != NULL && strstr(standing_of_item(sheet, &pages->clock, item).text, told) == NULL;
+}
+
+void page_item_says_credential(const pages_state *pages, sheet *sheet, sheet_part *row, const cJSON *item) {
+    if (page_leaves_credential_unsaid(pages, sheet, item)) {
+        credential_words words = credential_of_item(item);
+        page_row_says(sheet, row, (standing){words.in_full, words.role});
+    }
+}
+
+void page_item_credential(sheet *sheet, sheet_part *row, const cJSON *item) {
+    credential_words words = credential_of_item(item);
+    sheet_cell_add(sheet, row, words.in_short == NULL ? "" : words.in_short, words.role);
+}
+
 int page_follow_item(sheet *sheet, const char *row) {
     const char *item = page_after(row, "item/");
     if (item == NULL) {
