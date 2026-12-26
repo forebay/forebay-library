@@ -10,7 +10,7 @@ struct sheet_block {
     char text[1];
 };
 
-static char *take(sheet *sheet, size_t length) {
+char *sheet_space(sheet *sheet, size_t length) {
     sheet_block *block = spisor_memory_allocate(sizeof(sheet_block) + length);
     if (block == NULL) {
         sheet->failed = 1;
@@ -38,7 +38,7 @@ const char *sheet_copy(sheet *sheet, const char *text) {
 }
 
 const char *sheet_copy_start(sheet *sheet, const char *text, size_t length) {
-    char *copy = take(sheet, length);
+    char *copy = sheet_space(sheet, length);
     if (copy == NULL) {
         return "";
     }
@@ -54,7 +54,7 @@ const char *sheet_joined(sheet *sheet, const char *first, ...) {
         length += strlen(part);
     }
     va_end(parts);
-    char *joined = take(sheet, length);
+    char *joined = sheet_space(sheet, length);
     if (joined == NULL) {
         return "";
     }
