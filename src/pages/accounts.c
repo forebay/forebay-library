@@ -13,6 +13,7 @@ typedef struct accounts_told {
     /** The item whose accounts alone are told, NULL for every account there is. */
     const cJSON *only;
     size_t count;
+    size_t row_count;
     int has_credentials;
 } accounts_told;
 
@@ -46,7 +47,8 @@ static void accounts_each(accounts_told *told, void (*each)(accounts_told *told,
     }
 }
 
-static void note_credential(accounts_told *told, const account_place *place) {
+static void note(accounts_told *told, const account_place *place) {
+    told->count++;
     told->has_credentials |= credential_of_item(place->account == NULL ? place->item : place->account).in_short != NULL;
 }
 
@@ -88,9 +90,10 @@ static sheet_part *item_row(sheet *sheet, const account_place *place) {
 }
 
 static void tell_account(accounts_told *told, const account_place *place) {
-    if (told->count++ >= MOST_ROWS) {
+    if (told->row_count == MOST_ROWS) {
         return;
     }
+    told->row_count++;
     const cJSON *shown = place->account == NULL ? place->item : place->account;
     sheet_part *row = place->account == NULL ? item_row(told->sheet, place) : account_row(told, place);
     page_item_says_credential(told->sheet, row, shown);
@@ -100,16 +103,18 @@ static void tell_account(accounts_told *told, const account_place *place) {
     }
 }
 
-static void tell_rest(const accounts_told *told) {
+/** Said above the rows, since nobody scrolls to the end of a long list to learn that it is none. */
+static void tell_cut(const accounts_told *told) {
     char text[96];
     if (told->count > MOST_ROWS) {
-        snprintf(text, sizeof text, "And %zu more, which neither this page nor its search shows.", told->count - MOST_ROWS);
+        snprintf(text, sizeof text, "The first %d of %zu are shown, and the search finds no other.", MOST_ROWS, told->count);
         sheet_text(told->sheet, text, ROLE_WARNING);
     }
 }
 
 static void tell_accounts(accounts_told *told) {
-    accounts_each(told, note_credential);
+    accounts_each(told, note);
+    tell_cut(told);
     sheet_column(told->sheet, "Account", 0, 0);
     if (told->only == NULL) {
         sheet_column(told->sheet, "Of", 0, 1);
@@ -120,14 +125,13 @@ static void tell_accounts(accounts_told *told) {
     }
     accounts_each(told, tell_account);
     if (told->count > 0) {
-        tell_rest(told);
         sheet_search(told->sheet, "accounts");
     }
 }
 
 static void tell(pages_state *pages, sheet *sheet, const char *rest) {
     (void)rest;
-    accounts_told told = {pages, sheet, NULL, 0, 0};
+    accounts_told told = {pages, sheet, NULL, 0, 0, 0};
     sheet_title(sheet, "Accounts");
     page_tell_reading(pages, sheet);
     page_tell_missing(pages, sheet);
@@ -144,7 +148,7 @@ static void tell_of_item(pages_state *pages, sheet *sheet, const char *rest) {
         page_tell_absent(pages, sheet, "Accounts", place.connector);
         return;
     }
-    accounts_told told = {pages, sheet, item, 0, 0};
+    accounts_told told = {pages, sheet, item, 0, 0, 0};
     sheet_title(sheet, sheet_joined(sheet, "Accounts of ", standing_name(item), NULL));
     tell_accounts(&told);
 }

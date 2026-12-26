@@ -49,6 +49,7 @@ static void look_at_accounts_and_keys(void) {
     terminal_enter(&terminal, "account/quince/mill/2");
     terminal_open(&terminal, "reach/accounts/quince/mill");
     terminal_open(&terminal, "reach/provider/quince/eve");
+    terminal_open(&terminal, "reach/providers");
 }
 
 static void add_with_a_key(void) {
