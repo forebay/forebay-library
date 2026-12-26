@@ -32,14 +32,14 @@ The rest is for people who work on this repository or build on it.
 ## What this is
 
 The forebay ecosystem's C library, `forebay-library`. `library.json` declares it in the weivel standard's
-format, `forebay-library` 0.7.0, with six services, `forebay.flow.0`, `forebay.accounts`, `anthropic`, `openai`, `responses` and `gemini`, each a
+format, `forebay-library` 0.7.0, with seven services, `forebay.flow.0`, `forebay.accounts`, `anthropic`, `openai`, `responses`, `gemini` and `forebay.pages.0`, each a
 definition, and names `forebay_contracts`, the exported function answering the text that describes them. The function that
 text names for each (`forebay_routing_definition_of`, `forebay_accounts_definition_of`, `forebay_anthropic_definition_of`,
-`forebay_openai_definition_of`, `forebay_responses_definition_of`, `forebay_gemini_definition_of`)
+`forebay_openai_definition_of`, `forebay_responses_definition_of`, `forebay_gemini_definition_of`, `forebay_pages_definition_of`)
 answers a static C struct that begins with its `size`, then the provider's `context`, then one function pointer
 per operation and one release per kind of answer, living until the library is unloaded. The structs are declared
 in `include/forebay/routing.h`, `include/forebay/accounts.h`, `include/forebay/anthropic.h` and
-`include/forebay/openai.h`, `include/forebay/responses.h` and `include/forebay/gemini.h`, which document every operation, what it takes
+`include/forebay/openai.h`, `include/forebay/responses.h`, `include/forebay/gemini.h` and `include/forebay/pages.h`, which document every operation, what it takes
 and answers, and every refusal; this file says what they decide. No JSON crosses the boundary. The reply kinds both
 `routing` and `anthropic` answer with are `include/forebay/reply.h`'s.
 
@@ -429,6 +429,33 @@ each fix; `gemini_test` and `gemini_out_of_memory_test` run them as `openai`'s d
 
 The test-only IR JSON codec the vectors are read with has its own `ir_codec_test` round trip and
 `ir_codec_out_of_memory_test`.
+
+## The pages service
+
+`forebay.pages.0` draws the pages every program with providers shows in its terminal: the providers, one of them, all accounts, what
+can be added, and picking a model. It is `hostOnly`: the program that owns the terminal gets it, no plugin does. Its id ends
+in `.0`, so it may still break. `include/forebay/pages.h` names the pages and what `open` takes. Unlike the other services it
+keeps state, reads the clock and starts threads.
+
+It knows no connector. Which are on comes from `ui.session`, and everything else from each connector's own declared
+actions through `processes.run_action`, in the shapes `spisor/library`'s CONTENT.md gives under "What an action says of itself":
+
+- **Its listing** gives the services, how each stands and the models. A page is told at once, a connector that has not answered
+  says `asking`, and what it listed before stays meanwhile. An answer to an earlier question is dropped.
+- **An item's state** is said in the plugin's own words, so no page claims that a login works. A limit is shown as the user's clock
+  has its end, and as unknown when the connector names none.
+- **An action** runs from one page: its question, its form, what its connector asks back, and what it would change of what the
+  plugin may reach, each question standing on No. Leaving the page stops it.
+- **A plugin that is off or not installed** leads to the program's own page for it.
+- **The window of a model** is shown only where a listing's model states `context`, in tokens.
+
+**Secrets.** What is typed as one is handed to `run_action` alone, is told back to the terminal only as held, is taken out of whatever
+that action answers or fails with, whatever its length, and is overwritten when the page is left. What a connector says in a later
+listing is its own.
+
+`src/pages/sheet.h` is what a page is written to before the terminal is told, so no lock is held while another library is
+called. `pages_test` walks the pages on one thread with a stand-in terminal and services, `pages_threads_test` with real threads,
+and `pages_out_of_memory_test` fails each allocation in turn, those of the slow work too.
 
 ## Building and testing
 
