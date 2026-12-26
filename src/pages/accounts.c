@@ -9,7 +9,7 @@ static size_t tell_accounts_of(const pages_state *pages, sheet *sheet, const con
         sheet_part *row = page_item_row(sheet, each, item, "");
         standing stands = standing_of_item(sheet, &pages->clock, item);
         sheet_cell_add(sheet, row, declared_name(each->manifest), ROLE_MUTED);
-        sheet_cell_add(sheet, row, stands.text, stands.role);
+        page_row_stands(sheet, row, stands);
         count++;
     }
     return count;

@@ -38,13 +38,13 @@ static int tell_offer(void *context, const offer *offer) {
         stands = standing_of_item(told->sheet, &told->pages->clock, offer->item);
     }
     sheet_part *row = sheet_row(told->sheet, offers_row(told->sheet, offer), offer->name);
-    sheet_cell_add(told->sheet, row, service, ROLE_MUTED);
-    sheet_cell_add(told->sheet, row, stands.text, stands.role);
-    if (told->has_sizes) {
-        sheet_cell_add(told->sheet, row, size_told(told->sheet, offer->context), ROLE_MUTED);
-    }
     if (row != NULL) {
         row->about = sheet_copy(told->sheet, offer->model);
+    }
+    sheet_cell_add(told->sheet, row, service, ROLE_MUTED);
+    page_row_stands(told->sheet, row, stands);
+    if (told->has_sizes) {
+        sheet_cell_add(told->sheet, row, size_told(told->sheet, offer->context), ROLE_MUTED);
     }
     return 1;
 }

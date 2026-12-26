@@ -14,14 +14,14 @@ static void tell_items(const pages_state *pages, sheet *sheet, const connector *
     cJSON_ArrayForEach(item, cJSON_GetObjectItemCaseSensitive(each->listing, "items")) {
         sheet_part *row = page_item_row(sheet, each, item, "  ");
         standing stands = standing_of_item(sheet, &pages->clock, item);
-        sheet_cell_add(sheet, row, stands.text, stands.role);
+        page_row_stands(sheet, row, stands);
     }
 }
 
 static void tell_connector(const pages_state *pages, sheet *sheet, const connector *each) {
     sheet_part *row = sheet_row(sheet, sheet_joined(sheet, "connector/", each->id, NULL), declared_name(each->manifest));
     standing stands = standing_of_connector(sheet, each);
-    sheet_cell_add(sheet, row, stands.text, stands.role);
+    page_row_stands(sheet, row, stands);
     tell_items(pages, sheet, each);
 }
 
@@ -40,7 +40,10 @@ static void tell(pages_state *pages, sheet *sheet, const char *rest) {
     (void)rest;
     sheet_title(sheet, "Providers");
     page_tell_reading(pages, sheet);
-    if (pages->is_read && !pages->has_failed && pages->known.count == 0) {
+    if (!pages->is_read) {
+        return;
+    }
+    if (!pages->has_failed && pages->known.count == 0) {
         sheet_text(sheet, "No plugin that reaches a model is on yet.", ROLE_TEXT);
     }
     sheet_column(sheet, "Provider", 0, 0);

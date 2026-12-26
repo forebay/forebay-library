@@ -86,9 +86,9 @@ static standing counted(sheet *sheet, const cJSON *items) {
 
 static standing standing_of_asking(const pages_job *asking) {
     if (asking->is_late && asking->is_stopped) {
-        return (standing){"being stopped, then asked again", ROLE_WARNING};
+        return (standing){"stopping to ask again", ROLE_WARNING};
     }
-    return asking->is_late ? (standing){"does not answer, r asks again", ROLE_WARNING} : (standing){"asking", ROLE_MUTED};
+    return asking->is_late ? (standing){"no answer, r asks again", ROLE_WARNING} : (standing){"asking", ROLE_MUTED};
 }
 
 standing standing_of_connector(sheet *sheet, const connector *each) {

@@ -32,6 +32,7 @@ static void a_late_connector_is_asked_while_the_page_stands(void) {
     expect("a page stands before anything was read", terminal_shows(&terminal, "# Providers") && services.session_count == 0);
     run_next_work();
     terminal_tell(&terminal);
+    expect("the cursor begins on the first of them", strcmp(terminal.cursor, "connector/plum") == 0);
     expect("both are asked", terminal_shows(&terminal, "> Plum : asking") && terminal_shows(&terminal, "> Quince : asking"));
     expect("a plugin that reaches nothing is not listed", !terminal_shows(&terminal, "Hedge"));
     snprintf(terminal.cursor, sizeof terminal.cursor, "connector/quince");
@@ -52,6 +53,8 @@ static void a_limit_says_until_when(void) {
     begin("reach/accounts");
     settle();
     expect("an account, whose it is and until when", terminal_shows(&terminal, "> ada@plum.example : Plum : limited until 13:30"));
+    expect("beneath the page too, where no narrow window cuts it",
+           terminal_shows(&terminal, "    about Limited until 13:30\n"));
     expect("what a login is said to be", terminal_shows(&terminal, "> ben@plum.example : Plum : signed in"));
     now_told = 1798032600000.0;
     terminal_tell(&terminal);
@@ -75,6 +78,8 @@ static void a_failing_connector_is_said(void) {
     services.answers[0].result = PLUM_LISTING;
     terminal_press(&terminal, "", "r");
     settle();
+    expect("a reason stands in full beneath the page",
+           terminal_shows(&terminal, "    about Does not answer: its answer lists nothing this page can read\n"));
     expect("asked again", terminal_shows(&terminal, "> Plum : 1 of 2 limited"));
     close_pages_here();
     begin("reach/providers");

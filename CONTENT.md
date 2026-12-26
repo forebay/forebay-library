@@ -444,9 +444,10 @@ actions through `processes.run_action`, in the shapes `spisor/library`'s CONTENT
   says `asking`, and what it listed before stays meanwhile. It is asked by one run at a time, and
   what is wanted meanwhile is asked once more after that one answered. After 10 seconds the page says that it does not
   answer; `r` then has that run stopped and the connector asked again once it ended. One that ignores being stopped is waited
-  for, never run twice at once.
+  for, never run twice at once. When the plugins cannot be read, those known before are asked again all the same.
 - **An item's state** is said in the plugin's own words, so no page claims that a login works. A limit is shown as the user's clock
   has its end, and as unknown when the connector names none.
+- **What a narrow window may cut** of how a row stands is said beneath the page as well, while the cursor is on the row.
 - **An action** runs from one page: its question, its form, what its connector asks back, and what it would change of what the
   plugin may reach, each question standing on No. Leaving the page stops it.
 - **A plugin that is off or not installed** leads to the program's own page for it.

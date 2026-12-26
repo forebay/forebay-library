@@ -122,20 +122,24 @@ void jobs_ask(pages_state *pages, connector *asked) {
     asked->state = LISTING_FAILED;
 }
 
+static void take_known(pages_state *pages, known *read) {
+    known before = pages->known;
+    reading_keep_listings(&before, read);
+    pages->known = *read;
+    memset(read, 0, sizeof *read);
+    known_free(&before);
+}
+
+/** What was known stays when the plugins could not be read, and is asked again all the same. */
 static void take_reading(pages_state *pages, known *read, char *failure, int is_read) {
     spisor_memory_release(pages->read_failure);
     pages->read_failure = failure;
     pages->has_failed = !is_read;
     pages->is_reading = 0;
     pages->is_read = 1;
-    if (!is_read) {
-        return;
+    if (is_read) {
+        take_known(pages, read);
     }
-    known before = pages->known;
-    reading_keep_listings(&before, read);
-    pages->known = *read;
-    memset(read, 0, sizeof *read);
-    known_free(&before);
     for (size_t index = 0; index < pages->known.count; index++) {
         jobs_ask(pages, &pages->known.connectors[index]);
     }

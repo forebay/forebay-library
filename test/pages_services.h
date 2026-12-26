@@ -94,10 +94,12 @@ static inline void run_work(queued_work *queued) {
 }
 
 static queued_work alarms[STAND_IN_WORK];
+/** Whether no alarm can be set. */
+static int alarms_are_out;
 
 static inline int stand_in_start_after(void **thread, unsigned milliseconds, void (*run)(void *argument), void *argument) {
     for (int index = 0; index < STAND_IN_WORK; index++) {
-        if (alarms[index].run == NULL && milliseconds == 10000) {
+        if (!alarms_are_out && alarms[index].run == NULL && milliseconds == 10000) {
             alarms[index] = (queued_work){run, argument, 0};
             *thread = &alarms[index];
             return 1;

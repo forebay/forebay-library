@@ -4,7 +4,7 @@
 #include "pages_orchard.h"
 #include "support.h"
 
-#define LATE "> Plum : does not answer, r asks again"
+#define LATE "> Plum : no answer, r asks again"
 
 static void expect(const char *label, int holds) {
     support_case_count++;
@@ -59,11 +59,33 @@ static void asking_again_stops_the_old_run_first(void) {
         press_again();
         expect("one run of each", waiting_work() == 2);
     }
-    expect("what is waited for", terminal_shows(&terminal, "> Plum : being stopped, then asked again"));
+    expect("what is waited for", terminal_shows(&terminal, "> Plum : stopping to ask again"));
     settle();
     expect("asked once more", services.run_count == 2 && terminal_shows(&terminal, "> Plum : 1 of 2 limited"));
     close_pages_here();
     expect("every cancel is given back", services.open_cancels == 0);
+}
+
+static void one_that_was_stopped_is_asked_though_the_plugins_cannot_be_read(void) {
+    begin();
+    let_time_pass();
+    services.session_refusal = "the settings are damaged";
+    press_again();
+    settle();
+    expect("it is asked as it was promised", services.run_count == 2 && terminal_shows(&terminal, "> Plum : 1 of 2 limited"));
+    close_pages_here();
+}
+
+static void one_without_an_alarm_can_be_stopped_too(void) {
+    alarms_are_out = 1;
+    begin();
+    expect("it is late at once", terminal_shows(&terminal, LATE));
+    press_again();
+    expect("and can be asked again", terminal_shows(&terminal, "> Plum : stopping to ask again"));
+    alarms_are_out = 0;
+    settle();
+    expect("with an answer then", terminal_shows(&terminal, "> Plum : 1 of 2 limited"));
+    close_pages_here();
 }
 
 static void one_that_is_not_late_is_not_stopped(void) {
@@ -108,6 +130,8 @@ static void one_switched_off_and_on_runs_once(void) {
 int main(void) {
     one_that_hangs_is_said_to();
     asking_again_stops_the_old_run_first();
+    one_that_was_stopped_is_asked_though_the_plugins_cannot_be_read();
+    one_without_an_alarm_can_be_stopped_too();
     one_that_is_not_late_is_not_stopped();
     one_that_answers_after_all_is_shown();
     one_switched_off_and_on_runs_once();

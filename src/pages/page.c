@@ -5,6 +5,9 @@
 #include "pages/declared.h"
 #include "pages/standing.h"
 
+/** How many bytes of a cell are seen even where the window is narrow. */
+#define NEVER_CUT 16
+
 const char *page_after(const char *text, const char *beginning) {
     size_t length = strlen(beginning);
     return strncmp(text, beginning, length) == 0 ? text + length : NULL;
@@ -55,6 +58,15 @@ sheet_part *page_item_row(sheet *sheet, const connector *of, const cJSON *item, 
         row->about = sheet_joined(sheet, "To do: ", fix, NULL);
     }
     return row;
+}
+
+void page_row_stands(sheet *sheet, sheet_part *row, standing stands) {
+    sheet_cell_add(sheet, row, stands.text, stands.role);
+    if (row == NULL || stands.text == NULL || strlen(stands.text) <= NEVER_CUT) {
+        return;
+    }
+    const char *said = sheet_as_sentence(sheet, stands.text);
+    row->about = row->about == NULL ? said : sheet_joined(sheet, said, "\n", row->about, NULL);
 }
 
 int page_follow_item(sheet *sheet, const char *row) {

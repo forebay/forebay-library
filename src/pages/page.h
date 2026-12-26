@@ -1,6 +1,7 @@
 #ifndef FOREBAY_PAGES_PAGE_H
 #define FOREBAY_PAGES_PAGE_H
 
+#include "pages/standing.h"
 #include "pages/state.h"
 
 /**
@@ -52,6 +53,9 @@ void page_tell_connector(sheet *sheet, const connector *each);
 
 /** The row of a listed item, chosen as `item/<plugin>/<item>`. */
 sheet_part *page_item_row(sheet *sheet, const connector *of, const cJSON *item, const char *indent);
+
+/** The cell that says how a row stands, said beneath the page as well where a narrow window may cut it. */
+void page_row_stands(sheet *sheet, sheet_part *row, standing stands);
 
 /** Follows such a row; 0 when the row is none. */
 int page_follow_item(sheet *sheet, const char *row);

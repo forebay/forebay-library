@@ -170,7 +170,7 @@ static void press_again_often(void) {
 
 static void one_that_hangs_is_stopped_and_asked_again(const runtime_processes_definition *processes) {
     begin_impatient(processes);
-    expect("it is said to hang", comes_to_show("> Plum : does not answer, r asks again"));
+    expect("it is said to hang", comes_to_show("> Plum : no answer, r asks again"));
     int stopped = read_flag(&stopped_count);
     press_again_often();
     expect("it was stopped", read_flag(&stopped_count) > stopped);
@@ -183,9 +183,9 @@ static void one_that_hangs_is_stopped_and_asked_again(const runtime_processes_de
 static void one_that_ignores_being_stopped_is_waited_for(const runtime_processes_definition *processes) {
     begin_impatient(processes);
     set_flag(&is_plum_deaf, 1);
-    expect("it hangs too", comes_to_show("> Plum : does not answer, r asks again"));
+    expect("it hangs too", comes_to_show("> Plum : no answer, r asks again"));
     press_again_often();
-    expect("what is waited for", comes_to_show("> Plum : being stopped, then asked again"));
+    expect("what is waited for", comes_to_show("> Plum : stopping to ask again"));
     expect("no second one beside it", read_flag(&most_plum_runs) == 1);
     set_flag(&is_plum_held, 0);
     expect("once it ended it is asked again", comes_to_show("> Plum : 1 of 2 limited"));
