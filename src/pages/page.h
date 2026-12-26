@@ -54,8 +54,14 @@ void page_tell_connector(sheet *sheet, const connector *each);
 /** The row of a listed item, chosen as `item/<plugin>/<item>`. */
 sheet_part *page_item_row(sheet *sheet, const connector *of, const cJSON *item, const char *indent);
 
-/** The cell that says how a row stands, said beneath the page as well where a narrow window may cut it. */
+/** Says in full beneath the page how the row stands, above what is said of it there already. */
+void page_row_says(sheet *sheet, sheet_part *row, standing stands);
+
+/** The cell that says how a row stands, in a column that never goes; beneath the page as well where it may be cut. */
 void page_row_stands(sheet *sheet, sheet_part *row, standing stands);
+
+/** The same for the row of a listed item, a limit in short words in the cell. */
+void page_item_stands(const pages_state *pages, sheet *sheet, sheet_part *row, const cJSON *item);
 
 /** Follows such a row; 0 when the row is none. */
 int page_follow_item(sheet *sheet, const char *row);

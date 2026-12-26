@@ -5,8 +5,8 @@
 #include "pages/declared.h"
 #include "pages/standing.h"
 
-/** How many bytes of a cell are seen even where the window is narrow. */
-#define NEVER_CUT 16
+/** What the terminal library leaves of a wide column before it takes one away; only a very narrow window cuts more. */
+#define SELDOM_CUT 16
 
 const char *page_after(const char *text, const char *beginning) {
     size_t length = strlen(beginning);
@@ -60,13 +60,28 @@ sheet_part *page_item_row(sheet *sheet, const connector *of, const cJSON *item, 
     return row;
 }
 
+void page_row_says(sheet *sheet, sheet_part *row, standing stands) {
+    if (row != NULL) {
+        const char *said = sheet_as_sentence(sheet, stands.text);
+        row->about = row->about == NULL ? said : sheet_joined(sheet, said, "\n", row->about, NULL);
+    }
+}
+
+static void say_when_long(sheet *sheet, sheet_part *row, standing stands) {
+    if (strlen(stands.text) > SELDOM_CUT) {
+        page_row_says(sheet, row, stands);
+    }
+}
+
 void page_row_stands(sheet *sheet, sheet_part *row, standing stands) {
     sheet_cell_add(sheet, row, stands.text, stands.role);
-    if (row == NULL || stands.text == NULL || strlen(stands.text) <= NEVER_CUT) {
-        return;
-    }
-    const char *said = sheet_as_sentence(sheet, stands.text);
-    row->about = row->about == NULL ? said : sheet_joined(sheet, said, "\n", row->about, NULL);
+    say_when_long(sheet, row, stands);
+}
+
+void page_item_stands(const pages_state *pages, sheet *sheet, sheet_part *row, const cJSON *item) {
+    standing in_short = standing_of_item_in_short(sheet, &pages->clock, item);
+    sheet_cell_add(sheet, row, in_short.text, in_short.role);
+    say_when_long(sheet, row, standing_of_item(sheet, &pages->clock, item));
 }
 
 int page_follow_item(sheet *sheet, const char *row) {

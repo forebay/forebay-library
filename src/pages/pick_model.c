@@ -30,19 +30,27 @@ static const char *size_told(sheet *sheet, double tokens) {
     return sheet_copy(sheet, text);
 }
 
+static void tell_standing(const listing_told *told, sheet_part *row, const cJSON *item) {
+    standing in_short = {"its plugin does not say", ROLE_MUTED};
+    standing in_full = in_short;
+    if (item != NULL) {
+        in_short = standing_of_item_in_short(told->sheet, &told->pages->clock, item);
+        in_full = standing_of_item(told->sheet, &told->pages->clock, item);
+    }
+    sheet_cell_add(told->sheet, row, in_short.text, in_short.role);
+    page_row_says(told->sheet, row, in_full);
+}
+
+/** @implNote A narrow window takes whole columns away, so the service and how it stands are always said beneath too. */
 static int tell_offer(void *context, const offer *offer) {
     listing_told *told = context;
     const char *service = offer->item == NULL ? declared_name(offer->of->manifest) : standing_name(offer->item);
-    standing stands = {"its plugin does not say", ROLE_MUTED};
-    if (offer->item != NULL) {
-        stands = standing_of_item(told->sheet, &told->pages->clock, offer->item);
-    }
     sheet_part *row = sheet_row(told->sheet, offers_row(told->sheet, offer), offer->name);
     if (row != NULL) {
-        row->about = sheet_copy(told->sheet, offer->model);
+        row->about = sheet_joined(told->sheet, offer->model, ", ", service, NULL);
     }
     sheet_cell_add(told->sheet, row, service, ROLE_MUTED);
-    page_row_stands(told->sheet, row, stands);
+    tell_standing(told, row, offer->item);
     if (told->has_sizes) {
         sheet_cell_add(told->sheet, row, size_told(told->sheet, offer->context), ROLE_MUTED);
     }
@@ -77,8 +85,8 @@ static void tell(pages_state *pages, sheet *sheet, const char *rest) {
         return;
     }
     sheet_column(sheet, "Model", 0, 0);
-    sheet_column(sheet, "Service", 0, 1);
-    sheet_column(sheet, "How it stands", 0, 2);
+    sheet_column(sheet, "Service", 0, 2);
+    sheet_column(sheet, "How it stands", 0, 1);
     if (told.has_sizes) {
         sheet_column(sheet, "Tokens at once", 1, 3);
     }

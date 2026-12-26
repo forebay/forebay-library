@@ -447,7 +447,8 @@ actions through `processes.run_action`, in the shapes `spisor/library`'s CONTENT
   for, never run twice at once. When the plugins cannot be read, those known before are asked again all the same.
 - **An item's state** is said in the plugin's own words, so no page claims that a login works. A limit is shown as the user's clock
   has its end, and as unknown when the connector names none.
-- **What a narrow window may cut** of how a row stands is said beneath the page as well, while the cursor is on the row.
+- **What a narrow window may cut** is said beneath the page as well, while the cursor is on the row: how it stands when that is
+  long, and when picking a model always, with the service. A list names a limit in short, `until 13:30` or `until Sun 09:05`.
 - **An action** runs from one page: its question, its form, what its connector asks back, and what it would change of what the
   plugin may reach, each question standing on No. Leaving the page stops it.
 - **A plugin that is off or not installed** leads to the program's own page for it.

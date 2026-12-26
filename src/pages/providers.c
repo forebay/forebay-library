@@ -13,8 +13,7 @@ static void tell_items(const pages_state *pages, sheet *sheet, const connector *
     const cJSON *item = NULL;
     cJSON_ArrayForEach(item, cJSON_GetObjectItemCaseSensitive(each->listing, "items")) {
         sheet_part *row = page_item_row(sheet, each, item, "  ");
-        standing stands = standing_of_item(sheet, &pages->clock, item);
-        page_row_stands(sheet, row, stands);
+        page_item_stands(pages, sheet, row, item);
     }
 }
 

@@ -19,4 +19,7 @@ extern const pages_clock PAGES_SYSTEM_CLOCK;
  */
 const char *pages_until(sheet *sheet, const pages_clock *clock, double until);
 
+/** The same in at most 10 letters, for a narrow column: `15:40`, `Sun 09:05` within six days, else `2026-12-31`. */
+const char *pages_until_in_short(sheet *sheet, const pages_clock *clock, double until);
+
 #endif

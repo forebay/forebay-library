@@ -52,13 +52,13 @@ static void a_late_connector_is_asked_while_the_page_stands(void) {
 static void a_limit_says_until_when(void) {
     begin("reach/accounts");
     settle();
-    expect("an account, whose it is and until when", terminal_shows(&terminal, "> ada@plum.example : Plum : limited until 13:30"));
+    expect("an account, whose it is and until when", terminal_shows(&terminal, "> ada@plum.example : Plum : until 13:30\n"));
     expect("beneath the page too, where no narrow window cuts it",
            terminal_shows(&terminal, "    about Limited until 13:30\n"));
     expect("what a login is said to be", terminal_shows(&terminal, "> ben@plum.example : Plum : signed in"));
     now_told = 1798032600000.0;
     terminal_tell(&terminal);
-    expect("a limit that ended", terminal_shows(&terminal, "> ada@plum.example : Plum : its limit is over"));
+    expect("a limit that ended", terminal_shows(&terminal, "> ada@plum.example : Plum : limit over\n    about Its limit is over\n"));
     now_told = NOON;
     terminal_enter(&terminal, "item/plum/ada");
     expect("an account leads to its page", strcmp(terminal_top(&terminal), "reach/provider/plum/ada") == 0);
@@ -131,6 +131,9 @@ static void many_models_are_searched(void) {
     list_many_models();
     settle();
     expect("all of them", terminal.row_count == 400 && terminal_shows(&terminal, "search models"));
+    expect("the service goes before how it stands",
+           terminal_shows(&terminal, "| Service, goes 2\n") && terminal_shows(&terminal, "| How it stands, goes 1\n"));
+    expect("both stand beneath, however short", terminal_shows(&terminal, "    about Key saved\nm/1, Mill\n"));
     expect("by name", terminal_found(&terminal, "Grain 217") == 1);
     expect("by service", terminal_found(&terminal, "Forge") == 98 && terminal_found(&terminal, "Mill") == 300);
     expect("how the service stands", terminal_shows(&terminal, "> Grain 001 : Mill : key saved"));
@@ -391,23 +394,35 @@ static void plugins_that_are_not_on_lead_to_their_page(void) {
     close_pages_here();
 }
 
+static void expect_time(const char *label, size_t index, const char *shown, const char *wanted) {
+    support_case_count++;
+    if ((shown == NULL) != (wanted == NULL) || (shown != NULL && strcmp(shown, wanted) != 0)) {
+        support_failf(label, "case %zu is %s", index, shown == NULL ? "none" : shown);
+    }
+}
+
 static void times_are_the_users(void) {
     static const struct {
         double until;
         const char *shown;
-    } CASES[] = {{NOON + 5400000.0, "13:30"},          {NOON + 1.0, "12:01"},
-                 {NOON + 46800000.0, "tomorrow 01:00"}, {NOON + 864000000.0, "2027-01-02 12:00"},
-                 {NOON + 86400000.0 * 432, "2028-02-28 12:00"}, {NOON + 86400000.0 * 433, "2028-02-29 12:00"},
-                 {NOON, NULL},                         {-1.0, NULL},
-                 {1e300, NULL}};
+        const char *in_short;
+    } CASES[] = {{NOON + 5400000.0, "13:30", "13:30"},
+                 {NOON + 1.0, "12:01", "12:01"},
+                 {NOON + 46800000.0, "tomorrow 01:00", "Thu 01:00"},
+                 {NOON + 86400000.0 * 6, "2026-12-29 12:00", "Tue 12:00"},
+                 {NOON + 86400000.0 * 7, "2026-12-30 12:00", "2026-12-30"},
+                 {NOON + 864000000.0, "2027-01-02 12:00", "2027-01-02"},
+                 {NOON + 86400000.0 * 432, "2028-02-28 12:00", "2028-02-28"},
+                 {NOON + 86400000.0 * 433, "2028-02-29 12:00", "2028-02-29"},
+                 {NOON, NULL, NULL},
+                 {-1.0, NULL, NULL},
+                 {1e300, NULL, NULL}};
     services_begin();
     for (size_t index = 0; index < sizeof CASES / sizeof *CASES; index++) {
         sheet sheet = {0};
-        const char *shown = pages_until(&sheet, &STAND_IN_CLOCK, CASES[index].until);
-        support_case_count++;
-        if ((shown == NULL) != (CASES[index].shown == NULL) || (shown != NULL && strcmp(shown, CASES[index].shown) != 0)) {
-            support_failf("until", "case %zu is %s", index, shown == NULL ? "none" : shown);
-        }
+        double until = CASES[index].until;
+        expect_time("until", index, pages_until(&sheet, &STAND_IN_CLOCK, until), CASES[index].shown);
+        expect_time("in short", index, pages_until_in_short(&sheet, &STAND_IN_CLOCK, until), CASES[index].in_short);
         sheet_free(&sheet);
     }
 }

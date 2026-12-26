@@ -16,6 +16,9 @@ typedef struct standing {
 
 standing standing_of_item(sheet *sheet, const pages_clock *clock, const cJSON *item);
 
+/** The same for a narrow column, where a limit takes at most 16 letters. */
+standing standing_of_item_in_short(sheet *sheet, const pages_clock *clock, const cJSON *item);
+
 /** What a listed item is called: its label, else its id. */
 const char *standing_name(const cJSON *item);
 

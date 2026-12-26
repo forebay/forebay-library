@@ -58,6 +58,19 @@ static int stands_as(const cJSON *item, const char *state) {
     return its != NULL && strcmp(its, state) == 0;
 }
 
+standing standing_of_item_in_short(sheet *sheet, const pages_clock *clock, const cJSON *item) {
+    const cJSON *until = cJSON_GetObjectItemCaseSensitive(item, "until");
+    if (!stands_as(item, "limited")) {
+        return standing_of_item(sheet, clock, item);
+    }
+    const char *end = cJSON_IsNumber(until) ? pages_until_in_short(sheet, clock, until->valuedouble) : NULL;
+    if (end != NULL) {
+        return (standing){sheet_joined(sheet, "until ", end, NULL), ROLE_WARNING};
+    }
+    int is_over = cJSON_IsNumber(until) && until->valuedouble <= clock->now();
+    return is_over ? (standing){"limit over", ROLE_SUCCESS} : (standing){"limited", ROLE_WARNING};
+}
+
 static standing counted(sheet *sheet, const cJSON *items) {
     char text[96];
     const cJSON *item = NULL;

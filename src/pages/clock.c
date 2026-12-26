@@ -33,26 +33,50 @@ static long days_of(const struct tm *shown) {
     return year * 365 + year / 4 - year / 100 + year / 400 + (153 * month + 2) / 5 + shown->tm_mday - 719469;
 }
 
-const char *pages_until(sheet *sheet, const pages_clock *clock, double until) {
+typedef struct limit_end {
+    long days;
+    int week_day;
+    char time[16];
+    char date[16];
+} limit_end;
+
+/** 0 once it has passed, and for what is no time. */
+static int end_of(const pages_clock *clock, double until, limit_end *limit) {
     double now = clock->now();
     struct tm end;
     struct tm today;
-    char time_text[16];
-    char date_text[32];
     if (!isfinite(until) || until <= now || until > LAST_MOMENT ||
         !clock->local((time_t)(ceil(until / MINUTE_MILLISECONDS) * 60), &end) ||
         !clock->local((time_t)(now / 1000), &today)) {
+        return 0;
+    }
+    limit->days = days_of(&end) - days_of(&today);
+    limit->week_day = end.tm_wday;
+    snprintf(limit->time, sizeof limit->time, "%02d:%02d", end.tm_hour % 24, end.tm_min % 60);
+    snprintf(limit->date, sizeof limit->date, "%04d-%02d-%02d", (end.tm_year + 1900) % 10000, (end.tm_mon + 1) % 100,
+             end.tm_mday % 100);
+    return 1;
+}
+
+const char *pages_until(sheet *sheet, const pages_clock *clock, double until) {
+    limit_end end;
+    if (!end_of(clock, until, &end)) {
         return NULL;
     }
-    long days = days_of(&end) - days_of(&today);
-    snprintf(time_text, sizeof time_text, "%02d:%02d", end.tm_hour % 24, end.tm_min % 60);
-    if (days == 0) {
-        return sheet_copy(sheet, time_text);
+    if (end.days == 0) {
+        return sheet_copy(sheet, end.time);
     }
-    if (days == 1) {
-        return sheet_joined(sheet, "tomorrow ", time_text, NULL);
+    return sheet_joined(sheet, end.days == 1 ? "tomorrow" : end.date, " ", end.time, NULL);
+}
+
+const char *pages_until_in_short(sheet *sheet, const pages_clock *clock, double until) {
+    static const char *const WEEK_DAYS[] = {"Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"};
+    limit_end end;
+    if (!end_of(clock, until, &end)) {
+        return NULL;
     }
-    snprintf(date_text, sizeof date_text, "%04d-%02d-%02d ", (end.tm_year + 1900) % 10000, (end.tm_mon + 1) % 100,
-             end.tm_mday % 100);
-    return sheet_joined(sheet, date_text, time_text, NULL);
+    if (end.days == 0) {
+        return sheet_copy(sheet, end.time);
+    }
+    return end.days < 7 ? sheet_joined(sheet, WEEK_DAYS[end.week_day], " ", end.time, NULL) : sheet_copy(sheet, end.date);
 }

@@ -99,7 +99,9 @@ static inline spisor_status stand_in_heading(void *context, const char *heading)
 }
 
 static inline spisor_status stand_in_column(void *context, const terminal_column *column) {
-    return say_text(context, "| ", column->label);
+    char line[200];
+    snprintf(line, sizeof line, "%s, goes %u", column->label, column->rank);
+    return say_text(context, "| ", line);
 }
 
 static inline spisor_status stand_in_row(void *context, const terminal_row *row) {
