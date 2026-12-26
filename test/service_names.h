@@ -9,6 +9,9 @@ static inline const char *service_word(const char *id) {
     if (strcmp(id, "forebay.flow.0") == 0) {
         return "routing";
     }
+    if (strcmp(id, "forebay.pages.0") == 0) {
+        return "pages";
+    }
     return strncmp(id, namespace_prefix, sizeof namespace_prefix - 1) == 0 ? id + sizeof namespace_prefix - 1 : id;
 }
 

@@ -1,0 +1,160 @@
+#if !defined(_WIN32)
+#define _POSIX_C_SOURCE 200809L
+#endif
+
+/** The pages with the threads they really run on: what is slow holds up neither a page nor its end. */
+
+#include "pages_orchard.h"
+#include "spisor/mutex.h"
+#include "support.h"
+
+#if defined(_WIN32)
+#include <windows.h>
+#endif
+
+/** How often a test looks for what has to come, resting in between. */
+#define PATIENCE 1000
+
+static spisor_mutex gate = SPISOR_MUTEX_INIT;
+static int is_plum_held;
+static int is_plum_running;
+static int stopped_count;
+
+static void rest(void) {
+#if defined(_WIN32)
+    Sleep(2);
+#else
+    const struct timespec moment = {0, 2000000};
+    nanosleep(&moment, NULL);
+#endif
+}
+
+static int read_flag(const int *flag) {
+    spisor_mutex_lock(&gate);
+    int value = *flag;
+    spisor_mutex_unlock(&gate);
+    return value;
+}
+
+static void set_flag(int *flag, int value) {
+    spisor_mutex_lock(&gate);
+    *flag = value;
+    spisor_mutex_unlock(&gate);
+}
+
+static spisor_status open_cancel_here(void *context, runtime_processes_cancel **cancel, spisor_refusal *refusal) {
+    spisor_mutex_lock(&gate);
+    spisor_status status = stand_in_open_cancel(context, cancel, refusal);
+    spisor_mutex_unlock(&gate);
+    return status;
+}
+
+static spisor_status request_cancel_here(void *context, runtime_processes_cancel *cancel, spisor_refusal *refusal) {
+    spisor_mutex_lock(&gate);
+    spisor_status status = stand_in_request_cancel(context, cancel, refusal);
+    spisor_mutex_unlock(&gate);
+    return status;
+}
+
+static void release_cancel_here(void *context, runtime_processes_cancel *cancel) {
+    spisor_mutex_lock(&gate);
+    stand_in_release_cancel(context, cancel);
+    spisor_mutex_unlock(&gate);
+}
+
+/** Plum's runs wait until the test lets them go on or they are stopped. */
+static void wait_as_plum(const runtime_processes_run_action_argument *argument) {
+    set_flag(&is_plum_running, 1);
+    while (read_flag(&is_plum_held) && !read_flag(&argument->cancel->is_requested)) {
+        rest();
+    }
+    if (read_flag(&argument->cancel->is_requested)) {
+        spisor_mutex_lock(&gate);
+        stopped_count++;
+        spisor_mutex_unlock(&gate);
+    }
+    set_flag(&is_plum_running, 0);
+}
+
+static spisor_status run_action_here(void *context, const runtime_processes_run_action_argument *argument,
+                                     runtime_processes_run_action_answer *answer, spisor_refusal *refusal) {
+    if (strcmp(argument->plugin, "plum") == 0) {
+        wait_as_plum(argument);
+    }
+    spisor_mutex_lock(&gate);
+    spisor_status status = stand_in_run_action(context, argument, answer, refusal);
+    spisor_mutex_unlock(&gate);
+    return status;
+}
+
+static void expect(const char *label, int holds) {
+    support_case_count++;
+    if (!holds) {
+        support_failf(label, "the page is\n%s", terminal.page);
+    }
+}
+
+/** Tells the page until it shows the text; 0 when it never does. */
+static int comes_to_show(const char *text) {
+    for (int waited = 0; waited < PATIENCE; waited++) {
+        terminal_tell(&terminal);
+        if (terminal_shows(&terminal, text)) {
+            return 1;
+        }
+        rest();
+    }
+    return 0;
+}
+
+static int comes_to_run(void) {
+    for (int waited = 0; waited < PATIENCE && !read_flag(&is_plum_running); waited++) {
+        rest();
+    }
+    return read_flag(&is_plum_running);
+}
+
+static spisor_status changed_here(void *context) {
+    (void)context;
+    return SPISOR_OK;
+}
+
+static void begin(const runtime_processes_definition *processes, const char *page) {
+    two_connectors();
+    terminal.writer.changed = changed_here;
+    set_flag(&is_plum_held, 1);
+    forebay_pages_open_argument argument = open_argument(&terminal.writer);
+    argument.processes = processes;
+    if (pages_definition()->open(NULL, &argument, &pages, &terminal.program, NULL) != SPISOR_OK) {
+        support_fail("open", "refused");
+        exit(1);
+    }
+    terminal_open(&terminal, page);
+}
+
+int main(void) {
+    runtime_processes_definition processes = PROCESSES;
+    processes.run_action = run_action_here;
+    processes.open_cancel = open_cancel_here;
+    processes.request_cancel = request_cancel_here;
+    processes.release_cancel = release_cancel_here;
+
+    begin(&processes, "reach/providers");
+    expect("the quick one answers", comes_to_show("> Quince : 1 of 1 needs attention"));
+    expect("while the late one is asked", terminal_shows(&terminal, "> Plum : asking"));
+    set_flag(&is_plum_held, 0);
+    expect("which then answers too", comes_to_show("> Plum : 1 of 2 limited"));
+
+    set_flag(&is_plum_held, 1);
+    services.answers[2] = (stand_in_answer){"plum", "pause", "{}", NULL};
+    terminal_enter(&terminal, "item/plum/ben");
+    terminal_enter(&terminal, "action/pause");
+    expect("an action runs", comes_to_run() && terminal_shows(&terminal, "Running."));
+    terminal_escape(&terminal);
+    expect("leaving its page stops it", comes_to_show("status Stopped before it finished.") && stopped_count == 1);
+    expect("and its connector is asked again", comes_to_run());
+    close_pages_here();
+    expect("the end stops what still runs", stopped_count == 2 && !read_flag(&is_plum_running));
+    expect("and gives every cancel back", services.open_cancels == 0);
+    printf("%d cases, %d failures\n", support_case_count, support_failures);
+    return support_failures == 0 ? 0 : 1;
+}

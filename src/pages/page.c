@@ -1,0 +1,67 @@
+#include "pages/page.h"
+
+#include <string.h>
+
+#include "pages/declared.h"
+#include "pages/standing.h"
+
+const char *page_after(const char *text, const char *beginning) {
+    size_t length = strlen(beginning);
+    return strncmp(text, beginning, length) == 0 ? text + length : NULL;
+}
+
+page_place page_place_of(pages_state *pages, const char *text) {
+    page_place place = {NULL, ""};
+    const char *slash = strchr(text, '/');
+    for (size_t index = 0; slash != NULL && index < pages->known.count; index++) {
+        connector *each = &pages->known.connectors[index];
+        if (strlen(each->id) == (size_t)(slash - text) && strncmp(each->id, text, (size_t)(slash - text)) == 0) {
+            place.connector = each;
+            place.rest = slash + 1;
+        }
+    }
+    return place;
+}
+
+void page_tell_reading(const pages_state *pages, sheet *sheet) {
+    if (pages->has_failed) {
+        const char *why = pages->read_failure == NULL ? "memory ran out" : pages->read_failure;
+        sheet_text(sheet, sheet_joined(sheet, "Your plugins could not be read: ", why, NULL), ROLE_DANGER);
+    } else if (!pages->is_read) {
+        sheet_text(sheet, "Reading which plugins are on.", ROLE_MUTED);
+    }
+}
+
+void page_tell_connector(sheet *sheet, const connector *each) {
+    standing stands = standing_of_connector(sheet, each);
+    sheet_text(sheet, sheet_joined(sheet, declared_name(each->manifest), ": ", stands.text, NULL), stands.role);
+}
+
+void page_tell_missing(const pages_state *pages, sheet *sheet) {
+    for (size_t index = 0; index < pages->known.count; index++) {
+        const connector *each = &pages->known.connectors[index];
+        if (each->is_asked || each->state == LISTING_FAILED) {
+            page_tell_connector(sheet, each);
+        }
+    }
+}
+
+sheet_part *page_item_row(sheet *sheet, const connector *of, const cJSON *item, const char *indent) {
+    const char *id = declared_text(item, "id");
+    sheet_part *row = sheet_row(sheet, id == NULL ? NULL : sheet_joined(sheet, "item/", of->id, "/", id, NULL),
+                                sheet_joined(sheet, indent, standing_name(item), NULL));
+    const char *fix = declared_text(item, "fix");
+    if (row != NULL && fix != NULL) {
+        row->about = sheet_joined(sheet, "To do: ", fix, NULL);
+    }
+    return row;
+}
+
+int page_follow_item(sheet *sheet, const char *row) {
+    const char *item = page_after(row, "item/");
+    if (item == NULL) {
+        return 0;
+    }
+    sheet_go(sheet, sheet_joined(sheet, "provider/", item, NULL));
+    return 1;
+}

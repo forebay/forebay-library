@@ -5,6 +5,7 @@
 #include "forebay/gemini.h"
 #include "forebay/ir.h"
 #include "forebay/openai.h"
+#include "forebay/pages.h"
 #include "forebay/connector.h"
 #include "forebay/responses.h"
 #include "forebay/routing.h"
@@ -1053,8 +1054,34 @@ static void print_provider_layouts(void) {
     SIZE(forebay_provider_account);
 }
 
+static void print_pages_layouts(void) {
+    FIELD(forebay_pages_chooser, size);
+    FIELD(forebay_pages_chooser, context);
+    FIELD(forebay_pages_chooser, chosen);
+    SIZE(forebay_pages_chooser);
+    FIELD(forebay_pages_open_argument, size);
+    FIELD(forebay_pages_open_argument, writer);
+    FIELD(forebay_pages_open_argument, prefix);
+    FIELD(forebay_pages_open_argument, environment);
+    FIELD(forebay_pages_open_argument, environment_count);
+    FIELD(forebay_pages_open_argument, host_id);
+    FIELD(forebay_pages_open_argument, plugin_pages);
+    FIELD(forebay_pages_open_argument, chooser);
+    FIELD(forebay_pages_open_argument, ui);
+    FIELD(forebay_pages_open_argument, processes);
+    FIELD(forebay_pages_open_argument, places);
+    SIZE(forebay_pages_open_argument);
+    FIELD(forebay_pages_definition, size);
+    FIELD(forebay_pages_definition, context);
+    FIELD(forebay_pages_definition, open);
+    FIELD(forebay_pages_definition, close);
+    FIELD(forebay_pages_definition, release_refusal);
+    SIZE(forebay_pages_definition);
+}
+
 int main(void) {
     print_accounts_layouts();
+    print_pages_layouts();
     print_routing_layouts();
     print_ir_layouts();
     print_anthropic_layouts();
