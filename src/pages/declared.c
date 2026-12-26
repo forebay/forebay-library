@@ -83,6 +83,17 @@ int declared_leaves_open(const cJSON *entry, const char *input) {
            !declared_has(entry, "withoutInputs", input);
 }
 
+const cJSON *declared_accounts(const cJSON *item) {
+    const cJSON *accounts = cJSON_GetObjectItemCaseSensitive(item, "accounts");
+    const cJSON *account = NULL;
+    cJSON_ArrayForEach(account, accounts) {
+        if (!cJSON_IsObject(account)) {
+            return NULL;
+        }
+    }
+    return cJSON_IsArray(accounts) && accounts->child != NULL ? accounts : NULL;
+}
+
 const cJSON *declared_item(const cJSON *listing, const char *id) {
     return with_id(cJSON_GetObjectItemCaseSensitive(listing, "items"), id);
 }
