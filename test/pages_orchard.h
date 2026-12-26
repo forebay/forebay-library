@@ -45,6 +45,18 @@
 /** Not a real key; it is what no page may ever hold. */
 #define TYPED_KEY "sk-invented-7f3a"
 
+/** What `quince` lists once it says which keys are there: accounts behind a service, and words and lists that are none. */
+#define KEYED_LISTING                                                                                                \
+    "{\"items\":[{\"id\":\"mill\",\"label\":\"Mill\",\"state\":\"ready\",\"said\":\"Account 1 answers next.\"," \
+    "\"credential\":\"key\",\"accounts\":["                                                                      \
+    "{\"id\":\"1\",\"label\":\"Account 1\",\"state\":\"ready\",\"said\":\"key saved\",\"credential\":\"key\"},"  \
+    "{\"id\":\"2\",\"label\":\"Account 2 (work)\",\"state\":\"limited\",\"until\":1798032600000,\"credential\":\"key\"}," \
+    "{\"id\":\"3\",\"state\":\"problem\",\"said\":\"set one\",\"fix\":\"set its key\",\"credential\":\"missing\"}]}," \
+    "{\"id\":\"eve\",\"state\":\"paused\",\"credential\":\"login\",\"accounts\":[]},"                            \
+    "{\"id\":\"shed\",\"state\":\"ready\",\"credential\":\"none\",\"accounts\":{\"id\":\"no list\"}},"             \
+    "{\"id\":\"odd\",\"state\":\"paused\",\"credential\":\"" TYPED_KEY "\",\"accounts\":[\"" TYPED_KEY "\"]}],"       \
+    "\"models\":[{\"id\":\"grain\",\"item\":\"mill\",\"context\":128000},{\"id\":\"husk\",\"item\":\"eve\"}]}"
+
 #define HEDGE_MANIFEST "{\"id\":\"hedge\",\"displayName\":\"Hedge\",\"capabilities\":{\"provides\":[\"fence\"]}}"
 
 #define OFFERED                                                                                                    \
