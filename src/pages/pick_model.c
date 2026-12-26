@@ -47,7 +47,10 @@ static const char *size_said(sheet *sheet, double tokens) {
     return tokens == 0 ? "" : sheet_joined(sheet, ", ", size_told(sheet, tokens), " tokens at once", NULL);
 }
 
-/** @implNote A narrow window takes whole columns away, so what stands in them is always said beneath too. */
+/**
+ * @implNote A narrow window takes whole columns away, so what stands in them is said beneath too: a key
+ * that is there not beside the plugin's own words, one that is missing always, unless the words are those of a problem.
+ */
 static int tell_offer(void *context, const offer *offer) {
     listing_told *told = context;
     const char *service = offer->item == NULL ? declared_name(offer->of->manifest) : standing_name(offer->item);

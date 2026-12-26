@@ -24,6 +24,20 @@ static void tell_connector(const pages_state *pages, sheet *sheet, const connect
     tell_items(pages, sheet, each);
 }
 
+/** What each connector says is wrong beside its items, above the table, where its rows cannot hide it. */
+static void tell_connector_problems(const pages_state *pages, sheet *sheet) {
+    for (size_t index = 0; index < pages->known.count; index++) {
+        const connector *each = &pages->known.connectors[index];
+        const cJSON *problem = NULL;
+        cJSON_ArrayForEach(problem, cJSON_GetObjectItemCaseSensitive(each->listing, "problems")) {
+            if (cJSON_IsString(problem) && problem->valuestring[0] != '\0') {
+                sheet_text(sheet, sheet_joined(sheet, declared_name(each->manifest), ": ", problem->valuestring, NULL),
+                           ROLE_WARNING);
+            }
+        }
+    }
+}
+
 static void tell_problems(const pages_state *pages, sheet *sheet) {
     char count[64];
     if (pages->known.problem_count == 0) {
@@ -45,6 +59,7 @@ static void tell(pages_state *pages, sheet *sheet, const char *rest) {
     if (!pages->has_failed && pages->known.count == 0) {
         sheet_text(sheet, "No plugin that reaches a model is on yet.", ROLE_TEXT);
     }
+    tell_connector_problems(pages, sheet);
     sheet_column(sheet, "Provider", 0, 0);
     sheet_column(sheet, "How it stands", 0, 0);
     for (size_t index = 0; index < pages->known.count; index++) {

@@ -215,14 +215,14 @@ static void list_many_accounts(void) {
 
 static void a_long_list_of_accounts_ends_and_says_so(void) {
     static const char *const PAGES[] = {"reach/accounts", "reach/accounts/quince/mill"};
-    static const char *const LEFT[] = {"And 7502 more, which neither this page nor its search shows.\n",
-                                       "And 7500 more, which neither this page nor its search shows.\n"};
+    static const char *const SHOWN[] = {"The first 500 of 8002 are shown, and the search finds no other.\n| Account",
+                                       "The first 500 of 8000 are shown, and the search finds no other.\n| Account"};
     for (size_t index = 0; index < sizeof PAGES / sizeof *PAGES; index++) {
         begin(PAGES[index]);
         list_many_accounts();
         settle();
         expect("the first of them", terminal.row_count == 500);
-        expect("how many more there are", terminal_shows(&terminal, LEFT[index]));
+        expect("above them that there are more", terminal_shows(&terminal, SHOWN[index]));
         close_pages_here();
     }
 }
@@ -235,6 +235,38 @@ static void a_pick_says_the_size_and_the_key(void) {
     expect("the size beneath, where no narrow window cuts it, and the plugin's own words alone",
            terminal_shows(&terminal, "    about Account 1 answers next.\ngrain, Mill, 128000 tokens at once\n"));
     expect("the key beneath where the plugin has none", terminal_shows(&terminal, "Signed in\nhusk, eve\n"));
+    close_pages_here();
+}
+
+static void a_pick_says_beneath_that_a_key_is_missing(void) {
+    begin("reach/pick/main");
+    services.answers[1].result =
+        "{\"items\":[{\"id\":\"kiln\",\"state\":\"ready\",\"said\":\"3 of 5 requests left\",\"credential\":\"missing\"},"
+        "{\"id\":\"shed\",\"state\":\"problem\",\"said\":\"set its key\",\"credential\":\"missing\"},"
+        "{\"id\":\"barn\",\"state\":\"problem\",\"credential\":\"missing\"}],"
+        "\"models\":[{\"id\":\"clay\",\"item\":\"kiln\"},{\"id\":\"wood\",\"item\":\"shed\"},{\"id\":\"hay\",\"item\":\"barn\"}]}";
+    settle();
+    expect("beside words about something else",
+           terminal_shows(&terminal, "    about 3 of 5 requests left\nA key or sign-in is missing\nclay, kiln\n"));
+    expect("not beside the words of a problem", terminal_shows(&terminal, "    about Set its key\nwood, shed\n"));
+    expect("but where a problem has none",
+           terminal_shows(&terminal, "    about Needs attention\nA key or sign-in is missing\nhay, barn\n"));
+    close_pages_here();
+}
+
+static void what_a_connector_has_problems_with_is_said(void) {
+    begin("reach/providers");
+    services.answers[1].result = "{\"items\":[{\"id\":\"mill\",\"state\":\"ready\"}],"
+                                 "\"problems\":[\"a kept key could not be read\",7,\"\",\"its limit is no number\"]}";
+    settle();
+    expect("above the list, each on a line of its own",
+           terminal_shows(&terminal, "Quince: a kept key could not be read\nQuince: its limit is no number\n| Provider"));
+    expect("and hides no service", terminal_shows(&terminal, ">   mill : added\n"));
+    close_pages_here();
+    begin("reach/providers");
+    services.answers[1].result = "{\"items\":[],\"problems\":\"no list\"}";
+    settle();
+    expect("nothing of what is no list", !terminal_shows(&terminal, "no list"));
     close_pages_here();
 }
 
@@ -650,6 +682,8 @@ int main(void) {
     ids_with_slashes_are_told_apart();
     a_long_list_of_accounts_ends_and_says_so();
     a_pick_says_the_size_and_the_key();
+    a_pick_says_beneath_that_a_key_is_missing();
+    what_a_connector_has_problems_with_is_said();
     what_is_not_said_leaves_the_pages_as_they_were();
     a_pick_is_told_once();
     an_action_on_an_item();

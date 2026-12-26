@@ -104,6 +104,9 @@ void sheet_free(sheet *sheet);
 /** A copy of the text that lives with the sheet; NULL for NULL, and an empty text once memory ran out. */
 const char *sheet_copy(sheet *sheet, const char *text);
 
+/** Room for a text of `length` bytes, ended there, that lives with the sheet; NULL once memory ran out. */
+char *sheet_space(sheet *sheet, size_t length);
+
 /** The first `length` bytes of the text, living with the sheet. */
 const char *sheet_copy_start(sheet *sheet, const char *text, size_t length);
 
