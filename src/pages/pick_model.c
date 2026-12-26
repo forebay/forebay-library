@@ -12,12 +12,14 @@ typedef struct listing_told {
     sheet *sheet;
     size_t count;
     int has_sizes;
+    int has_credentials;
 } listing_told;
 
 static int note_size(void *context, const offer *offer) {
     listing_told *told = context;
     told->count++;
     told->has_sizes |= offer->context > 0;
+    told->has_credentials |= credential_of_item(offer->item).in_short != NULL;
     return 1;
 }
 
@@ -41,18 +43,27 @@ static void tell_standing(const listing_told *told, sheet_part *row, const cJSON
     page_row_says(told->sheet, row, in_full);
 }
 
-/** @implNote A narrow window takes whole columns away, so the service and how it stands are always said beneath too. */
+static const char *size_said(sheet *sheet, double tokens) {
+    return tokens == 0 ? "" : sheet_joined(sheet, ", ", size_told(sheet, tokens), " tokens at once", NULL);
+}
+
+/** @implNote A narrow window takes whole columns away, so what stands in them is always said beneath too. */
 static int tell_offer(void *context, const offer *offer) {
     listing_told *told = context;
     const char *service = offer->item == NULL ? declared_name(offer->of->manifest) : standing_name(offer->item);
     sheet_part *row = sheet_row(told->sheet, offers_row(told->sheet, offer), offer->name);
     if (row != NULL) {
-        row->about = sheet_joined(told->sheet, offer->model, ", ", service, NULL);
+        row->about = sheet_joined(told->sheet, offer->model, ", ", service, size_said(told->sheet, offer->context),
+                                  NULL);
     }
+    page_item_says_credential(told->pages, told->sheet, row, offer->item);
     sheet_cell_add(told->sheet, row, service, ROLE_MUTED);
     tell_standing(told, row, offer->item);
     if (told->has_sizes) {
         sheet_cell_add(told->sheet, row, size_told(told->sheet, offer->context), ROLE_MUTED);
+    }
+    if (told->has_credentials) {
+        page_item_credential(told->sheet, row, offer->item);
     }
     return 1;
 }
@@ -69,7 +80,7 @@ static int is_open(const pages_state *pages, const char *question) {
 }
 
 static void tell(pages_state *pages, sheet *sheet, const char *rest) {
-    listing_told told = {pages, sheet, 0, 0};
+    listing_told told = {pages, sheet, 0, 0, 0};
     if (!is_open(pages, rest)) {
         spisor_memory_release(pages->question);
         pages->question = spisor_memory_duplicate_text(rest);
@@ -89,6 +100,9 @@ static void tell(pages_state *pages, sheet *sheet, const char *rest) {
     sheet_column(sheet, "How it stands", 0, 1);
     if (told.has_sizes) {
         sheet_column(sheet, "Tokens at once", 1, 3);
+    }
+    if (told.has_credentials) {
+        sheet_column(sheet, "Key", 0, 4);
     }
     offers_each(pages, tell_offer, &told);
     sheet_search(sheet, "models");

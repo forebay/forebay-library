@@ -42,6 +42,9 @@ const char *declared_added_by(const cJSON *action, const cJSON *entry);
 /** Whether the user still has to give `input` once the entry is picked. */
 int declared_leaves_open(const cJSON *entry, const char *input);
 
+/** The accounts behind an item, NULL for an item that names none and so is one itself. */
+const cJSON *declared_accounts(const cJSON *item);
+
 /** The item `id` of a listing, NULL when it lists none. */
 const cJSON *declared_item(const cJSON *listing, const char *id);
 

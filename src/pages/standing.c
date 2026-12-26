@@ -71,6 +71,23 @@ standing standing_of_item_in_short(sheet *sheet, const pages_clock *clock, const
     return is_over ? (standing){"limit over", ROLE_SUCCESS} : (standing){"limited", ROLE_WARNING};
 }
 
+credential_words credential_of_item(const cJSON *item) {
+    static const struct {
+        const char *word;
+        credential_words words;
+    } KNOWN[] = {{"key", {"saved", "key saved", ROLE_MUTED}},
+                 {"login", {"signed in", "signed in", ROLE_MUTED}},
+                 {"none", {"none", "no key", ROLE_MUTED}},
+                 {"missing", {"missing", "a key or sign-in is missing", ROLE_DANGER}}};
+    const char *word = declared_text(item, "credential");
+    for (size_t index = 0; word != NULL && index < sizeof KNOWN / sizeof *KNOWN; index++) {
+        if (strcmp(KNOWN[index].word, word) == 0) {
+            return KNOWN[index].words;
+        }
+    }
+    return (credential_words){NULL, NULL, ROLE_MUTED};
+}
+
 static standing counted(sheet *sheet, const cJSON *items) {
     char text[96];
     const cJSON *item = NULL;
