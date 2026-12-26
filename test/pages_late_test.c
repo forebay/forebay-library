@@ -1,3 +1,7 @@
+#if !defined(_WIN32)
+#define _POSIX_C_SOURCE 200809L
+#endif
+
 /** A connector that does not answer: what its row says, and that asking again never runs it twice at once. */
 
 #include "pages/job.h"
