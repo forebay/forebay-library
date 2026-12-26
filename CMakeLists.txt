@@ -95,6 +95,18 @@ add_library(forebay_objects OBJECT
     src/openai_stream_decoder.c
     src/openai_stream_encoder.c
     src/openai_tables.c
+    src/pages/clock.c
+    src/pages/declared.c
+    src/pages/flow.c
+    src/pages/flow_given.c
+    src/pages/job.c
+    src/pages/jobs.c
+    src/pages/offers.c
+    src/pages/reading.c
+    src/pages/sheet.c
+    src/pages/standing.c
+    src/pages/state.c
+    src/pages/thread.c
     src/responses_decode_response.c
     src/responses_decode_stream.c
     src/responses_definition.c

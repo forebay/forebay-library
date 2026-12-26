@@ -1,0 +1,99 @@
+#include "pages/standing.h"
+
+#include <stdio.h>
+#include <string.h>
+
+#include "pages/declared.h"
+
+const char *standing_name(const cJSON *item) {
+    const char *label = declared_text(item, "label");
+    const char *id = declared_text(item, "id");
+    return label != NULL ? label : id != NULL ? id : "";
+}
+
+static standing said_or(sheet *sheet, const cJSON *item, const char *otherwise, sheet_role role) {
+    const char *said = declared_text(item, "said");
+    return (standing){sheet_copy(sheet, said != NULL ? said : otherwise), role};
+}
+
+static standing limited(sheet *sheet, const pages_clock *clock, const cJSON *item) {
+    const cJSON *until = cJSON_GetObjectItemCaseSensitive(item, "until");
+    if (!cJSON_IsNumber(until)) {
+        return (standing){"limited, nobody said until when", ROLE_WARNING};
+    }
+    const char *end = pages_until(sheet, clock, until->valuedouble);
+    if (end != NULL) {
+        return (standing){sheet_joined(sheet, "limited until ", end, NULL), ROLE_WARNING};
+    }
+    return until->valuedouble <= clock->now() ? (standing){"its limit is over", ROLE_SUCCESS}
+                                              : (standing){"limited, nobody said until when", ROLE_WARNING};
+}
+
+standing standing_of_item(sheet *sheet, const pages_clock *clock, const cJSON *item) {
+    const char *state = declared_text(item, "state");
+    if (state == NULL) {
+        return said_or(sheet, item, "its plugin does not say how it stands", ROLE_MUTED);
+    }
+    if (strcmp(state, "ready") == 0) {
+        return said_or(sheet, item, "added", ROLE_SUCCESS);
+    }
+    if (strcmp(state, "limited") == 0) {
+        return limited(sheet, clock, item);
+    }
+    if (strcmp(state, "paused") == 0) {
+        return (standing){"paused", ROLE_MUTED};
+    }
+    if (strcmp(state, "problem") == 0) {
+        return said_or(sheet, item, "needs attention", ROLE_DANGER);
+    }
+    if (strcmp(state, "unused") == 0) {
+        return said_or(sheet, item, "not used", ROLE_MUTED);
+    }
+    return said_or(sheet, item, state, ROLE_TEXT);
+}
+
+static int stands_as(const cJSON *item, const char *state) {
+    const char *its = declared_text(item, "state");
+    return its != NULL && strcmp(its, state) == 0;
+}
+
+static standing counted(sheet *sheet, const cJSON *items) {
+    char text[96];
+    const cJSON *item = NULL;
+    int count = 0;
+    int limited_count = 0;
+    int problem_count = 0;
+    cJSON_ArrayForEach(item, items) {
+        count++;
+        limited_count += stands_as(item, "limited");
+        problem_count += stands_as(item, "problem");
+    }
+    if (count == 0) {
+        return (standing){"on, nothing added yet", ROLE_MUTED};
+    }
+    if (problem_count > 0) {
+        snprintf(text, sizeof text, "%d of %d %s attention", problem_count, count, problem_count == 1 ? "needs" : "need");
+        return (standing){sheet_copy(sheet, text), ROLE_DANGER};
+    }
+    if (limited_count > 0) {
+        snprintf(text, sizeof text, "%d of %d limited", limited_count, count);
+        return (standing){sheet_copy(sheet, text), ROLE_WARNING};
+    }
+    snprintf(text, sizeof text, "on, %d added", count);
+    return (standing){sheet_copy(sheet, text), ROLE_TEXT};
+}
+
+standing standing_of_connector(sheet *sheet, const connector *each) {
+    if (declared_listing(each->manifest) == NULL) {
+        return (standing){"on, and lists nothing", ROLE_MUTED};
+    }
+    if (each->is_asked) {
+        return (standing){"asking", ROLE_MUTED};
+    }
+    if (each->state == LISTING_FAILED) {
+        const char *why = each->failure == NULL ? "memory ran out" : each->failure;
+        return (standing){sheet_joined(sheet, "does not answer: ", why, NULL), ROLE_DANGER};
+    }
+    return each->state == LISTING_NONE ? (standing){"not asked yet", ROLE_MUTED}
+                                       : counted(sheet, cJSON_GetObjectItemCaseSensitive(each->listing, "items"));
+}
