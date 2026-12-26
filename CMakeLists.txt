@@ -96,6 +96,7 @@ add_library(forebay_objects OBJECT
     src/openai_stream_decoder.c
     src/openai_stream_encoder.c
     src/openai_tables.c
+    src/pages/account.c
     src/pages/accounts.c
     src/pages/action.c
     src/pages/add.c
@@ -103,6 +104,8 @@ add_library(forebay_objects OBJECT
     src/pages/declared.c
     src/pages/flow.c
     src/pages/flow_given.c
+    src/pages/id_set.c
+    src/pages/item_actions.c
     src/pages/job.c
     src/pages/jobs.c
     src/pages/offering.c

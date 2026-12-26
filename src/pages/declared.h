@@ -45,6 +45,9 @@ int declared_leaves_open(const cJSON *entry, const char *input);
 /** The accounts behind an item, NULL for an item that names none and so is one itself. */
 const cJSON *declared_accounts(const cJSON *item);
 
+/** The account `id` of those behind an item, NULL when it names none. */
+const cJSON *declared_account(const cJSON *item, const char *id);
+
 /** The item `id` of a listing, NULL when it lists none. */
 const cJSON *declared_item(const cJSON *listing, const char *id);
 

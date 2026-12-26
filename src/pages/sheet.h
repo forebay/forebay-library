@@ -6,6 +6,7 @@
 #include "forebay/pages.h"
 
 #include "cJSON.h"
+#include "pages/id_set.h"
 #include "terminal/pages.h"
 
 /**
@@ -93,6 +94,8 @@ typedef struct sheet {
     sheet_move moves[SHEET_MOVES];
     size_t move_count;
     sheet_block *blocks;
+    /** Those of the rows and the fields. */
+    id_set ids;
     int failed;
 } sheet;
 
