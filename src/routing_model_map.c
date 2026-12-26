@@ -3,7 +3,7 @@
 #include <stdio.h>
 #include <string.h>
 
-#include "spisor/model_map.h"
+#include "model_map/model_map.h"
 
 #include "ascii_case.h"
 #include "routing_tiers.h"
@@ -253,14 +253,14 @@ static int refuses_slot_names(const cJSON *stored, service_reply *reply, spisor_
 }
 
 /**
- * Refuses a stored map of any shape but spisor/model_map.h's, or a slot no id can be matched to, naming the slot at
+ * Refuses a stored map of any shape but model_map/model_map.h's, or a slot no id can be matched to, naming the slot at
  * fault; 0 when it is one.
  *
  * @implNote A map of another shape is refused rather than reshaped, so it is repaired where it is stored and every
  * reader of it, the front door's launch included, reads the one shape.
  */
 static int refuses_stored_map(const cJSON *stored, service_reply *reply, spisor_status *status) {
-    const char *fault = spisor_model_map_fault(stored);
+    const char *fault = forebay_model_map_fault(stored);
     char cause[320];
     if (fault == NULL) {
         return refuses_slot_names(stored, reply, status);

@@ -21,6 +21,13 @@ foreach(output RUNTIME LIBRARY ARCHIVE)
     set(CMAKE_${output}_OUTPUT_DIRECTORY_RELEASE ${CMAKE_BINARY_DIR}/bin)
 endforeach()
 
+# The user's model map read as JSON, for the library's routing and for a loader's program that links it.
+add_library(forebay_model_map STATIC model_map/model_map.c)
+target_include_directories(forebay_model_map PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+target_link_libraries(forebay_model_map PUBLIC naula)
+set_target_properties(forebay_model_map PROPERTIES POSITION_INDEPENDENT_CODE ON C_VISIBILITY_PRESET hidden)
+spisor_strict_warnings(forebay_model_map)
+
 add_library(forebay_objects OBJECT
     src/accounts_availability.c
     src/accounts_backoff.c
@@ -182,7 +189,7 @@ add_library(forebay_objects OBJECT
     src/wire_refusal.c
     src/wire_writer.c)
 target_include_directories(forebay_objects PUBLIC include PRIVATE src)
-target_link_libraries(forebay_objects PUBLIC spisor_library naula)
+target_link_libraries(forebay_objects PUBLIC spisor_library naula forebay_model_map)
 target_compile_definitions(forebay_objects PRIVATE FOREBAY_LIBRARY_BUILDING)
 set_target_properties(forebay_objects PROPERTIES POSITION_INDEPENDENT_CODE ON C_VISIBILITY_PRESET hidden)
 spisor_strict_warnings(forebay_objects)

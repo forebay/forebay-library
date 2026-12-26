@@ -32,6 +32,16 @@ target_compile_definitions(index_map_test PRIVATE LIBRARY_SCRATCH_PATH="${CMAKE_
 spisor_strict_warnings(index_map_test)
 add_test(NAME index_map_test COMMAND index_map_test)
 
+foreach(name IN ITEMS model_map_test model_map_shape_test)
+    add_executable(${name} ${name}.c)
+    target_link_libraries(${name} PRIVATE forebay_model_map spisor_library spisor_allocator)
+    target_include_directories(${name} PRIVATE ${forebay_spisor_test_directory})
+    target_compile_definitions(${name} PRIVATE
+        FOREBAY_MODEL_MAP_VECTORS_PATH="${CMAKE_CURRENT_SOURCE_DIR}/vectors/model-map.json")
+    spisor_strict_warnings(${name})
+    add_test(NAME ${name} COMMAND ${name})
+endforeach()
+
 forebay_vector_list(routing)
 set(forebay_routing_vectors ROUTING_VECTOR_LIST="${CMAKE_CURRENT_BINARY_DIR}/routing_vectors.txt")
 forebay_definition_test(routing_test spisor_allocator ${forebay_routing_vectors})
