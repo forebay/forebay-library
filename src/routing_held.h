@@ -36,7 +36,7 @@ int routing_held_is_planned(const step_walk *walk, const routing_session *sessio
 
 /**
  * Whether the provider that served the model last may be one that does not run, for a chain whose first is the only one to offer it: the
- * plan holds one more than run, or cannot be told, or one may still answer.
+ * plan holds more than one or one that is down, or cannot be told, or one may still answer.
  */
 int routing_held_may_be_missing(const routing_session *session);
 

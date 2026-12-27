@@ -364,12 +364,10 @@ static void a_file_that_cannot_be_used_costs_no_answer(void) {
     static const char *const TEXTS[] = {"{\"format\":1,\"ser", "[]", "{\"format\":1,\"served\":[]}", "{\"format\":1,\"served\":{\"my-large\":7}}"};
     static const char NEWER[] = "{\"format\":2,\"served\":{\"my-large\":{\"provider\":\"alpha\"}}}";
     scenario asked = {.catalog = BETA, PLAN(STOPPED)};
-    scenario restarted = {.catalog = ALPHA, PLAN(STOPPED)};
     for (size_t index = 0; index < sizeof TEXTS / sizeof *TEXTS; index++) {
         char *file = served_by_alpha();
         support_write(file, TEXTS[index]);
         asked.file = file;
-        restarted.file = file;
         expect(&asked, CALLS("beta"), TEXTS[index]);
         answer_with(&asked, FOREBAY_REPORT_RESPONSE, NULL);
         char *after = support_read_text(file);
