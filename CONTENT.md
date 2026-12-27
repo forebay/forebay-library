@@ -32,14 +32,14 @@ The rest is for people who work on this repository or build on it.
 ## What this is
 
 The forebay ecosystem's C library, `forebay-library`. `library.json` declares it in the weivel standard's
-format, `forebay-library` 0.8.0, with six services, `forebay.flow.0`, `forebay.accounts`, `anthropic`, `openai`, `responses` and `gemini`, each a
+format, `forebay-library` 0.8.0, with seven services, `forebay.flow.0`, `forebay.accounts`, `anthropic`, `openai`, `responses`, `gemini` and `forebay.pages.0`, each a
 definition, and names `forebay_contracts`, the exported function answering the text that describes them. The function that
 text names for each (`forebay_routing_definition_of`, `forebay_accounts_definition_of`, `forebay_anthropic_definition_of`,
-`forebay_openai_definition_of`, `forebay_responses_definition_of`, `forebay_gemini_definition_of`)
+`forebay_openai_definition_of`, `forebay_responses_definition_of`, `forebay_gemini_definition_of`, `forebay_pages_definition_of`)
 answers a static C struct that begins with its `size`, then the provider's `context`, then one function pointer
 per operation and one release per kind of answer, living until the library is unloaded. The structs are declared
 in `include/forebay/routing.h`, `include/forebay/accounts.h`, `include/forebay/anthropic.h` and
-`include/forebay/openai.h`, `include/forebay/responses.h` and `include/forebay/gemini.h`, which document every operation, what it takes
+`include/forebay/openai.h`, `include/forebay/responses.h`, `include/forebay/gemini.h` and `include/forebay/pages.h`, which document every operation, what it takes
 and answers, and every refusal; this file says what they decide. No JSON crosses the boundary. The reply kinds both
 `routing` and `anthropic` answer with are `include/forebay/reply.h`'s.
 
@@ -478,6 +478,48 @@ each fix; `gemini_test` and `gemini_out_of_memory_test` run them as `openai`'s d
 
 The test-only IR JSON codec the vectors are read with has its own `ir_codec_test` round trip and
 `ir_codec_out_of_memory_test`.
+
+## The pages service
+
+`forebay.pages.0` draws the pages every program with providers shows in its terminal: the providers, one of them, all accounts, what
+can be added, and picking a model. It is `hostOnly`: the program that owns the terminal gets it, no plugin does. Its id ends
+in `.0`, so it may still break. `include/forebay/pages.h` names the pages and what `open` takes. Unlike the other services it
+keeps state, reads the clock and starts threads.
+
+It knows no connector. Which are on comes from `ui.session`, and everything else from each connector's own declared
+actions through `processes.run_action`, in the shapes `spisor/library`'s CONTENT.md gives under "What an action says of itself":
+
+- **Its listing** gives the services, how each stands and the models. A page is told at once, a connector that has not answered
+  says `asking`, and what it listed before stays meanwhile. It is asked by one run at a time, and
+  what is wanted meanwhile is asked once more after that one answered. After 10 seconds the page says that it does not
+  answer; `r` then has that run stopped and the connector asked again once it ended. One that ignores being stopped is waited
+  for, never run twice at once. When the plugins cannot be read, those known before are asked again all the same.
+- **An item's state** is said in the plugin's own words, so no page claims that a login works. A limit is shown as the user's clock
+  has its end, and as unknown when the connector names none.
+- **What a narrow window may cut** is said beneath the page as well, while the cursor is on the row: how it stands when that is
+  long, and when picking a model always, with the service. A list names a limit in short, `until 13:30` or `until Sun 09:05`.
+- **An action** runs from one page: its question, its form, what its connector asks back, and what it would change of what the
+  plugin may reach, each question standing on No. Leaving the page stops it.
+- **A plugin that is off or not installed** leads to the program's own page for it.
+- **The window of a model** is shown only where a listing's model states `context`, in tokens.
+
+**A picked model is told by its full id**, `<provider>:<model>`, its name, and how a slot of the model map names it. The full id is given
+also while one provider alone offers the model, so what an application keeps means the same when another comes or its own leaves.
+The pages show the name and the service, never that id.
+
+**A program asks `offers` what is on offer**, and is told by the chooser's `changed` when that is new, so it asks no connector
+itself. Before anything is known `offers` begins the reading the pages share. A connector that has not said stands in it by its own id, since the name its models go by comes
+with its answer: a chosen model that is missing is gone only once all have said. A listing whose `provider` holds `:` or `/` counts as a
+failed answer, since no id could name its models.
+
+**Secrets.** What is typed as one is handed to `run_action` alone, is told back to the terminal only as held, is taken out of whatever
+that action answers or fails with where it stands as it was typed, with or without the spaces around it, whatever its length, and
+is overwritten when the action ended and the page is left. One said shortened or encoded is not recognised, and what a connector
+says in a later listing is its own.
+
+`src/pages/sheet.h` is what a page is written to before the terminal is told, so no lock is held while another library is
+called. `pages_test` walks the pages on one thread with a stand-in terminal and services, `pages_offers_test` asks what is on offer, `pages_threads_test` with real threads,
+and `pages_out_of_memory_test` fails each allocation in turn, those of the slow work too.
 
 ## Building and testing
 
