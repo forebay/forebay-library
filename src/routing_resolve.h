@@ -22,8 +22,8 @@ typedef struct routing_resolver {
 } routing_resolver;
 
 /**
- * `map` is as the catalog answers it, and `plan` the session's (routing_plan.h), NULL for none handed. 1 with `resolver` open,
- * to be closed; 0 with it empty, as routing_resolution answers NULL.
+ * `map` is as the catalog answers it, and `plan` the session's (routing_plan.h), NULL for none handed; they and `models` have
+ * to outlive the resolver. 1 with `resolver` open, to be closed; 0 with it empty, as routing_resolution answers NULL.
  */
 int routing_open_resolver(const routing_profile *profile, const cJSON *map, const cJSON *models, const cJSON *plan,
                           routing_resolver *resolver, routing_refusal *refusal);
