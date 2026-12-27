@@ -1,0 +1,61 @@
+{
+  "source": "spisor S-378: a provider whose name begins like the names of the application is one all the same",
+  "function": "resolve",
+  "argument": {
+    "profile": {
+      "defaultContext": 200000,
+      "defaultOutput": 64000,
+      "upstream": "http://127.0.0.1:1",
+      "tierSourceProvider": "ok",
+      "tierOrder": [
+        "large"
+      ],
+      "tierFallback": [
+        "large"
+      ],
+      "tierRegex": "^acme-([a-z]+)-\\d",
+      "envPrefix": "ACME",
+      "nativeModelPattern": "^acme-"
+    },
+    "map": {
+      "large": [
+        {
+          "provider": "alpha",
+          "model": "y",
+          "name": "y",
+          "derived": true
+        }
+      ],
+      "default": [
+        {
+          "provider": "alpha",
+          "model": "y",
+          "name": "y",
+          "derived": true
+        }
+      ],
+      "$routing.gone": [
+        {
+          "provider": "acme-login",
+          "model": "large-9",
+          "name": "large-9",
+          "derived": false
+        }
+      ]
+    },
+    "models": {
+      "alpha": {
+        "models": {
+          "y": {
+            "name": "y"
+          }
+        }
+      }
+    },
+    "requestedModel": "acme-login:large-9"
+  },
+  "result": {
+    "chain": [],
+    "notices": []
+  }
+}

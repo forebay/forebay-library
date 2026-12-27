@@ -4,6 +4,7 @@
 
 #include "ascii_case.h"
 #include "model_id.h"
+#include "routing_full_id.h"
 #include "spisor/allocation.h"
 
 #define NOTICE_HEALED "healed"
@@ -17,6 +18,8 @@ typedef struct resolution {
     int is_picked;
     /** The ids to pick from for one that means two models, NULL for any other. */
     cJSON *either;
+    /** Whether those two stand in slots of the user's rather than being on offer. */
+    int is_chosen_twice;
 } resolution;
 
 /** The map with every chain as a list, without the slots routing keeps for itself, which serve nothing. */
@@ -123,36 +126,17 @@ static int names_a_tier(const cJSON *tiers, const char *requested) {
     return 0;
 }
 
-static int is_full_id(const routing_resolver *resolver, const char *requested) {
-    const cJSON *chain = NULL;
-    const cJSON *entry = NULL;
-    for (size_t index = 0; index < resolver->offer_count; index++) {
-        if (model_id_is_full(requested, &resolver->offers[index])) {
-            return 1;
-        }
-    }
-    cJSON_ArrayForEach(chain, resolver->map) {
-        cJSON_ArrayForEach(entry, chain) {
-            const forebay_model_source source = source_of(entry);
-            if (is_model_of_full_id(&source, requested)) {
-                return 1;
-            }
-        }
-    }
-    return 0;
-}
-
 /**
  * Whether the user picked the model by its id, as they do where the models are listed.
  *
  * @implNote The application asks by its own names without the user having picked one, and a window by those of the slots it is
  * handed, which are tiers the map need not hold any more. A provider may list a model under such a name too, which then keeps
- * the application's meaning.
+ * the application's meaning. One that begins with a provider's name and a colon is that provider's all the same.
  */
 static int is_picked(const routing_resolver *resolver, const char *requested) {
     return requested[0] != '\0' && !names_a_slot(resolver->map, requested) && !names_a_tier(resolver->tier_order, requested) &&
            !names_a_tier(resolver->tier_fallback, requested) &&
-           (!matches_native(resolver->native, requested) || is_full_id(resolver, requested));
+           (!matches_native(resolver->native, requested) || routing_full_ids_may_read(&resolver->full_ids, requested));
 }
 
 /**
@@ -187,25 +171,59 @@ static cJSON *chain_from_picked(const cJSON *map, const char *picked, source_tes
     return taken;
 }
 
-/** What the user put in their slots for the picked id, empty for nothing: read as a full id first, then as a model's own. */
-static cJSON *chosen_chain(const cJSON *map, const char *picked) {
-    cJSON *chain = chain_from_picked(map, picked, is_model_of_full_id);
-    if (chain == NULL || chain->child != NULL) {
-        return chain;
-    }
-    cJSON_Delete(chain);
-    return chain_from_picked(map, picked, is_model_named);
+/** Adds the full id once; 0 when memory runs out. */
+static int push_full_id(cJSON *ids, const forebay_model_source *source) {
+    char *full = routing_formatted("%s:%s", source->provider, source->model);
+    int is_added = full != NULL && (routing_is_listed(ids, full) || service_push(ids, cJSON_CreateString(full)));
+    spisor_memory_release(full);
+    return is_added;
 }
 
-static int is_meant(const routing_resolver *resolver, size_t offer, const char *picked) {
-    return model_id_means(picked, &resolver->offers[offer]);
+/** Adds the full id of the first model of that own id in the chain, whose later ones only stand behind it. */
+static int push_first_of(cJSON *ids, const cJSON *chain, const char *picked) {
+    const cJSON *entry = NULL;
+    cJSON_ArrayForEach(entry, chain) {
+        const forebay_model_source source = source_of(entry);
+        if (!routing_is_own_login(entry) && is_model_named(&source, picked)) {
+            return push_full_id(ids, &source);
+        }
+    }
+    return 1;
+}
+
+/** The full ids of the models the user's slots hold under that own id, each once; NULL when memory runs out. */
+static cJSON *chosen_ids(const cJSON *map, const char *picked) {
+    cJSON *ids = cJSON_CreateArray();
+    const cJSON *chain = NULL;
+    cJSON_ArrayForEach(chain, map) {
+        if (ids != NULL && routing_is_mapped(chain) && !push_first_of(ids, chain, picked)) {
+            cJSON_Delete(ids);
+            return NULL;
+        }
+    }
+    return ids;
+}
+
+/** Has what the user put in their slots for the model's own id answer it, and none where they hold it at two providers. */
+static int resolve_chosen_by_own_id(const cJSON *map, const char *picked, resolution *resolved) {
+    cJSON *ids = chosen_ids(map, picked);
+    if (ids != NULL && cJSON_GetArraySize(ids) > 1) {
+        resolved->either = ids;
+        resolved->is_chosen_twice = 1;
+        return 1;
+    }
+    int is_whole = ids != NULL;
+    cJSON_Delete(ids);
+    cJSON_Delete(resolved->owned_chain);
+    resolved->owned_chain = is_whole ? chain_from_picked(map, picked, is_model_named) : NULL;
+    return resolved->owned_chain != NULL;
 }
 
 /** How many offered models the picked id means, `*last` one of them. */
-static size_t count_meant(const routing_resolver *resolver, const char *picked, size_t *last) {
+static size_t count_meant(const routing_resolver *resolver, const char *picked, source_test is_it, size_t *last) {
     size_t count = 0;
     for (size_t index = 0; index < resolver->offer_count; index++) {
-        if (is_meant(resolver, index, picked)) {
+        if (is_it(&resolver->offers[index], picked)) {
             *last = index;
             count++;
         }
@@ -213,22 +231,11 @@ static size_t count_meant(const routing_resolver *resolver, const char *picked, 
     return count;
 }
 
-static cJSON *listed_id(const routing_resolver *resolver, size_t offer) {
-    const forebay_model_source *source = &resolver->offers[offer];
-    if (!model_id_needs_full(resolver->offers, resolver->offer_count, offer)) {
-        return cJSON_CreateString(source->model);
-    }
-    char *full = routing_formatted("%s:%s", source->provider, source->model);
-    cJSON *id = full == NULL ? NULL : cJSON_CreateString(full);
-    spisor_memory_release(full);
-    return id;
-}
-
-/** The listed ids of every offered model the picked id means; NULL when memory runs out. */
-static cJSON *listed_ids(const routing_resolver *resolver, const char *picked) {
+/** The full ids of every offered model the picked id means; NULL when memory runs out. */
+static cJSON *offered_ids(const routing_resolver *resolver, const char *picked, source_test is_it) {
     cJSON *ids = cJSON_CreateArray();
     for (size_t index = 0; ids != NULL && index < resolver->offer_count; index++) {
-        if (is_meant(resolver, index, picked) && !service_push(ids, listed_id(resolver, index))) {
+        if (is_it(&resolver->offers[index], picked) && !push_full_id(ids, &resolver->offers[index])) {
             cJSON_Delete(ids);
             return NULL;
         }
@@ -237,11 +244,11 @@ static cJSON *listed_ids(const routing_resolver *resolver, const char *picked) {
 }
 
 /** Has the one offered model the picked id means answer it, and none where it means two. */
-static int resolve_offered(const routing_resolver *resolver, const char *picked, resolution *resolved) {
+static int resolve_offered(const routing_resolver *resolver, const char *picked, source_test is_it, resolution *resolved) {
     size_t offer = 0;
-    size_t count = count_meant(resolver, picked, &offer);
+    size_t count = count_meant(resolver, picked, is_it, &offer);
     if (count > 1) {
-        resolved->either = listed_ids(resolver, picked);
+        resolved->either = offered_ids(resolver, picked, is_it);
         return resolved->either != NULL;
     }
     if (count == 1) {
@@ -252,12 +259,22 @@ static int resolve_offered(const routing_resolver *resolver, const char *picked,
     return resolved->owned_chain != NULL;
 }
 
+static int is_unresolved(const resolution *resolved) {
+    return resolved->either == NULL && resolved->owned_chain->child == NULL;
+}
+
 /** @implNote No slot stands in for a picked model that is gone, so its chain is empty then. */
 static int resolve_picked(const routing_resolver *resolver, const char *picked, resolution *resolved) {
+    int is_full = routing_full_ids_reads(&resolver->full_ids, picked);
     resolved->is_picked = 1;
-    resolved->owned_chain = chosen_chain(resolver->map, picked);
-    int is_resolved = resolved->owned_chain != NULL &&
-                      (resolved->owned_chain->child != NULL || resolve_offered(resolver, picked, resolved));
+    resolved->owned_chain = chain_from_picked(resolver->map, picked, is_model_of_full_id);
+    int is_resolved = resolved->owned_chain != NULL;
+    if (is_resolved && !is_full && is_unresolved(resolved)) {
+        is_resolved = resolve_chosen_by_own_id(resolver->map, picked, resolved);
+    }
+    if (is_resolved && is_unresolved(resolved)) {
+        is_resolved = resolve_offered(resolver, picked, is_full ? is_model_of_full_id : is_model_named, resolved);
+    }
     resolved->chain = resolved->owned_chain;
     return is_resolved;
 }
@@ -268,7 +285,7 @@ static int resolve_picked(const routing_resolver *resolver, const char *picked, 
  */
 static int resolve_chain(const routing_resolver *resolver, const char *requested, resolution *resolved) {
     const cJSON *map = resolver->map;
-    *resolved = (resolution){NULL, NULL, 0, 0, 0, NULL};
+    *resolved = (resolution){0};
     if (is_picked(resolver, requested)) {
         return resolve_picked(resolver, requested, resolved);
     }
@@ -290,13 +307,15 @@ static int add_notices(cJSON *result, const resolution *resolved) {
     return service_add(result, "notices", notices);
 }
 
-static cJSON *answer_for(const resolution *resolved, int is_native) {
+static cJSON *answer_for(const resolution *resolved, int is_native, int needs_plan) {
     cJSON *result = cJSON_CreateObject();
     if (result == NULL ||
         !service_add(result, "chain",
                      resolved->chain == NULL ? cJSON_CreateArray() : cJSON_Duplicate(resolved->chain, 1)) ||
         !add_notices(result, resolved) ||
         (resolved->either != NULL && !service_add(result, "either", cJSON_Duplicate(resolved->either, 1))) ||
+        cJSON_AddBoolToObject(result, "isChosenTwice", resolved->is_chosen_twice) == NULL ||
+        cJSON_AddBoolToObject(result, "needsPlan", needs_plan) == NULL ||
         cJSON_AddBoolToObject(result, "isOffered", resolved->is_offered) == NULL ||
         cJSON_AddBoolToObject(result, "isPicked", resolved->is_picked) == NULL ||
         cJSON_AddBoolToObject(result, "isNative", is_native) == NULL) {
@@ -329,7 +348,7 @@ static int note_offers(routing_resolver *resolver) {
     return 1;
 }
 
-int routing_open_resolver(const routing_profile *profile, const cJSON *map, const cJSON *models,
+int routing_open_resolver(const routing_profile *profile, const cJSON *map, const cJSON *models, const cJSON *plan,
                           routing_resolver *resolver, routing_refusal *refusal) {
     *resolver = (routing_resolver){0};
     resolver->tier_order = profile->tier_order;
@@ -341,7 +360,8 @@ int routing_open_resolver(const routing_profile *profile, const cJSON *map, cons
         resolver->catalog = routing_catalog(models, unserved);
     }
     routing_pattern_free(unserved);
-    if (resolver->map == NULL || resolver->catalog == NULL || !note_offers(resolver)) {
+    if (resolver->map == NULL || resolver->catalog == NULL || !note_offers(resolver) ||
+        !routing_full_ids_open(&resolver->full_ids, models, map, plan)) {
         routing_close_resolver(resolver);
         return 0;
     }
@@ -352,23 +372,26 @@ void routing_close_resolver(routing_resolver *resolver) {
     cJSON_Delete(resolver->map);
     cJSON_Delete(resolver->catalog);
     spisor_memory_release(resolver->offers);
+    routing_full_ids_close(&resolver->full_ids);
     routing_pattern_free(resolver->native);
     *resolver = (routing_resolver){0};
 }
 
 cJSON *routing_resolved_by(const routing_resolver *resolver, const char *requested) {
-    int is_native = resolver->native == NULL || matches_native(resolver->native, requested);
     resolution resolved;
-    cJSON *result = resolve_chain(resolver, requested, &resolved) ? answer_for(&resolved, is_native) : NULL;
+    int is_resolved = resolve_chain(resolver, requested, &resolved);
+    int is_native = resolver->native == NULL || (matches_native(resolver->native, requested) && !resolved.is_picked);
+    int needs_plan = resolver->native != NULL && is_native && routing_full_ids_needs_plan(&resolver->full_ids, requested);
+    cJSON *result = is_resolved ? answer_for(&resolved, is_native, needs_plan) : NULL;
     cJSON_Delete(resolved.owned_chain);
     cJSON_Delete(resolved.either);
     return result;
 }
 
-cJSON *routing_resolution(const routing_profile *profile, const cJSON *map, const cJSON *models, const char *requested,
-                          routing_refusal *refusal) {
+cJSON *routing_resolution(const routing_profile *profile, const cJSON *map, const cJSON *models, const cJSON *plan,
+                          const char *requested, routing_refusal *refusal) {
     routing_resolver resolver;
-    if (!routing_open_resolver(profile, map, models, &resolver, refusal)) {
+    if (!routing_open_resolver(profile, map, models, plan, &resolver, refusal)) {
         return NULL;
     }
     cJSON *result = routing_resolved_by(&resolver, requested);
@@ -384,7 +407,7 @@ static spisor_status answer_call(const cJSON *profile_json, const cJSON *map, co
         return status;
     }
     routing_refusal refusal = {0, "", NULL};
-    cJSON *result = routing_resolution(&profile, map, models, requested, &refusal);
+    cJSON *result = routing_resolution(&profile, map, models, NULL, requested, &refusal);
     return result == NULL ? routing_answer_refusal(&refusal, reply) : service_answer(result, reply);
 }
 

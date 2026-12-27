@@ -5,8 +5,8 @@
 
 /**
  * What a session holds as a request arrives: the user's slots and the providers running, with what the slots routing
- * keeps for itself say: the providers that left, whether one offered has not answered, whether an open round asks it or
- * it is past its wait, whether the map the user just changed names a model an open round may still list, why the stored map cannot be read, NULL when it can, and the plan of its providers (routing_plan.h),
+ * keeps for itself say: the providers that left, whether one offered has not answered, whether an open round asks it, the
+ * round closed before its answer came or it is past its wait, whether the map the user just changed names a model an open round may still list, why the stored map cannot be read, NULL when it can, and the plan of its providers (routing_plan.h),
  * NULL while the step did not ask for it, whether the user chose no model at all, and why that cannot be told, NULL when it can.
  * The members point into the call being answered.
  */
@@ -17,6 +17,7 @@ typedef struct routing_session {
     const char *unreadable;
     int is_unanswered;
     int is_asking;
+    int is_late;
     int is_silent;
     int is_map_ahead;
     const cJSON *plan;

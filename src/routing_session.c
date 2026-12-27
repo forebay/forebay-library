@@ -27,7 +27,7 @@ routing_session routing_session_of(const cJSON *map, const cJSON *providers, con
     const cJSON *unchosen = cJSON_GetObjectItemCaseSensitive(map, ROUTING_UNCHOSEN_SLOT);
     routing_session session = {map, providers, cJSON_GetObjectItemCaseSensitive(map, ROUTING_GONE_SLOT), NULL,
                                unanswered != NULL, is_in_state(unanswered, ROUTING_ASKING),
-                               is_in_state(unanswered, ROUTING_SILENT),
+                               is_in_state(unanswered, ROUTING_LATE), is_in_state(unanswered, ROUTING_SILENT),
                                cJSON_GetObjectItemCaseSensitive(map, ROUTING_AHEAD_SLOT) != NULL, plan, 0, NULL};
     if (unreadable != NULL) {
         session.unreadable = unreadable->child == NULL ? "" : text_of(unreadable->child, "model");
@@ -121,15 +121,22 @@ static int name_absent(cJSON *names, const routing_session *session, const cJSON
     return 1;
 }
 
+/** Names the planned provider whose full id was asked for, which no slot tells of while it never answered. */
+static int name_the_one_planned(cJSON *names, const routing_session *session, const char *requested) {
+    const char *provider = routing_plan_named_by(session->plan, requested);
+    return provider == NULL || routing_is_listed(session->providers, provider) || service_push(names, cJSON_CreateString(provider));
+}
+
+/** Names the provider that listed the model before it left, or whose full id was asked for. */
 static int name_the_one_that_listed(cJSON *names, const routing_session *session, const char *requested) {
     const cJSON *entry = NULL;
     cJSON_ArrayForEach(entry, session->gone) {
         const forebay_model_source left = {text_of(entry, "provider"), text_of(entry, "model")};
-        if (requested[0] != '\0' && model_id_means(requested, &left)) {
+        if (requested[0] != '\0' && (model_id_means(requested, &left) || model_id_names(requested, left.provider))) {
             return service_push(names, cJSON_CreateString(text_of(entry, "provider")));
         }
     }
-    return 1;
+    return name_the_one_planned(names, session, requested);
 }
 
 static int name_every_mapped(cJSON *names, const routing_session *session) {

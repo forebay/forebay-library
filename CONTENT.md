@@ -230,22 +230,30 @@ what it stated last, so switching one off shrinks nothing. A model its provider 
 for over a minute without a word. One whose provider has not answered yet does not, until each such provider is silent.
 **A model whose provider answered waits for no other**: one the user's slot serves, once every provider of its chain runs,
 and one asked for by its full id. A slot nobody set waits for the open round, since the answer may bring the model asked for
-itself, and so does a model asked for by its own id, since another provider may offer it too.
+itself; what then stands in is told with its provider's name, also where its model is the one asked for.
+**A plain id no slot holds is never sent while another provider may still answer** that it offers the model too: after one wait
+the prompt is refused, naming the full id that is sure, until each such provider has answered, failed or is silent. Past one
+that failed or is silent the prompt is served, and the notice `provider_unsure` and the log say by whom, so one broken provider
+does not block every plain id.
 **A model two providers offer is listed for each under its full id**, `<provider>:<model>`, and named `<name> (<provider>)`; one
-that a single provider offers keeps its own id. A full id is understood whether it is listed or not and never goes to another
-provider, so one a user keeps means the same whoever comes or leaves. A model's own id that two providers offer goes by the
-user's slots when one holds it; else no provider is asked, and the refusal names the ids to pick from, since the first in order may be a vendor the
-user never chose. So a stored own id stops working on the day a second provider offers the model, until the user picks one or
-puts it in a slot. A slot names a model by its provider and its own id, never by the full one. A provider's name holds no `:`,
-which ends it in a full id, and no `/`, which parts the ids of applications: an answer that names one so is refused. A model whose own id reads as another's full id
-is listed under its full id too, and what the two then share is refused in the same way.
+that a single provider offers keeps its own id. A model's own id that two providers offer goes by the user's slots when one
+holds it; else no provider is asked, and the refusal names the ids to pick from, since the first in order may be a vendor the
+user never chose. So it is where two slots hold it at different providers, but not where one slot has the second behind the
+first. A stored own id thus stops working on the day a second provider offers the model, until the user picks one or puts it in
+a slot. A slot names a model by its provider and its own id, never by the full one.
+**A full id always means its provider**, whether it is listed or not and whoever comes or leaves; only what the user put behind
+that very model in a slot answers in its place. An id is a full one when what stands before its first colon names a provider that
+answered or left, whatever model of another has that very id: such a model is listed under its own full id alone. Before a name
+of the application's own is served by a slot, a provider in a slot or in the session's plan counts too, for which the step asks
+the plan, and while one has not answered, any name with a colon may be that one's and is refused. A provider's name holds no `:`,
+which ends it in a full id, and no `/`, which parts the ids of applications: an answer that names one so is refused.
 **A model asked for by its own id can move to another provider** once the one that offered it left and another came. The host
 hands a step the provider that last answered the model as `served_by`, and the step says so, in the log and as the notice
 `provider_changed`; a slot in the model map or the full id keeps it at one.
 So a host waits for no round before a first step, which says when it must. What a step reads this from are slots `catalog_read` answers after
 the map's, which serve no request: `$routing.gone` (the models of each provider that left, until one of its name answers
 again), `$routing.unanswered`, whose one assignment says `asking` while an open round asks
-such a provider and `silent` once each was first asked 10 seconds ago or more, and `$routing.unreadable`. A host hands the slots on as they come and says in `operation`
+such a provider, `late` while its answer is due though the round closed, and `silent` once each was first asked 10 seconds ago or more, and `$routing.unreadable`. A host hands the slots on as they come and says in `operation`
 what the request is: a message, a count of tokens, or another prompt, as a batch is, which only a bare session lets pass, or what the
 proxy answers itself, a listing of models or a body it cannot read, which a bare session sends upstream too. A
 catalog whose implementations are none, at its first event or after the last one left, warns once that no provider runs.

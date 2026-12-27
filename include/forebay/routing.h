@@ -138,8 +138,10 @@ typedef struct forebay_model_map_answer {
  * application asks by itself: the filled slot whose name it contains whatever the case serves it, the longest name first, else
  * `default`. Any other was picked by the user: that model itself, with the targets behind it in the first slot of theirs that
  * holds it, and an empty chain once nobody offers it and no slot holds it. A full id, `<provider>:<model>`, is always such a
- * pick and means that provider's model alone, also once it left. An id that means the models of two providers, and that no slot
- * of the user's holds, answers an empty chain, and `step` then refuses it naming the ids to pick from.
+ * pick and means that provider's model alone, with the targets the user put behind it, whatever other model or name of the
+ * application's reads the same: an id is one when what stands before its first colon names a provider that answered, left or
+ * stands in a slot, or may name one that has not answered. An own id that two providers offer and no slot holds, or that two
+ * slots hold at different providers, answers an empty chain, and `step` then refuses it naming the ids to pick from.
  * First shape ends at `requested_model`.
  */
 typedef struct forebay_resolve_argument {
@@ -194,7 +196,7 @@ typedef struct forebay_model_source {
  * Every model the catalog serves, in catalog order, each once for a provider's name, with `id` what the application asks
  * for it by, and `entry_sources` whose model it is at the same index. The id is the model's own while one provider offers
  * it. Once a second does, each is listed under its full id, `<provider>:<model>`, and named `<name> (<provider>)`, and so is
- * a model whose own id reads as the full id of another. `resolve` and `step` understand a full id whether it is listed or not.
+ * a model whose own id begins with the name of a provider of the catalog and a colon, in `catalog_read` also of one that left. `resolve` and `step` understand a full id whether it is listed or not.
  * `name` is the catalog's, or the model's id when the catalog names none, and each limit the model's, else the profile's
  * default, present when its `has_` flag is 1. First shape ends at `storage`.
  */
@@ -499,7 +501,12 @@ typedef enum forebay_notice_kind {
      * The chain holds the application's own login, which the asking window was opened without, so another entry answers in it. A
      * host may write it as the ones above.
      */
-    FOREBAY_NOTICE_LOGIN_MISSING = 8
+    FOREBAY_NOTICE_LOGIN_MISSING = 8,
+    /**
+     * A provider answers a model asked for by its own id while another, which failed or is silent, has not said whether it offers
+     * the model too: the text names who answers and the full id that keeps it there.
+     */
+    FOREBAY_NOTICE_PROVIDER_UNSURE = 9
 } forebay_notice_kind;
 
 /**
@@ -720,7 +727,7 @@ typedef struct forebay_catalog_read_argument {
  * order, beside its answer at the same index of `providers`, the catalog a step reads; the model map last derived,
  * after it the slots a step reads to tell what the session holds: `$routing.gone` once a provider left, of the models it
  * had listed, `$routing.unanswered` while one offered has never answered or none was asked for, its one assignment's
- * `model` `asking` while an open round asks it and `silent` once each such was first asked 10 seconds or more before the
+ * `model` `asking` while an open round waits for it, `late` while its answer is due though the round closed, and `silent` once each such was first asked 10 seconds or more before the
  * latest event, `$routing.ahead`, empty, while the round a changed map started is open and the map names a model that a
  * provider has not listed so far, as one added a moment ago, `$routing.unchosen` while the user has chosen no model, empty, or
  * with one assignment whose `model` says why that cannot be told for sure, and `$routing.unreadable` while no map could be derived, its one assignment's `model` saying why; and the

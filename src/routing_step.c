@@ -5,6 +5,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "model_id.h"
 #include "routing_next_account.h"
 #include "routing_outcome.h"
 #include "routing_own_service.h"
@@ -648,7 +649,8 @@ static cJSON *resolved(const service_call *call, const char *model, service_repl
         return NULL;
     }
     cJSON *resolution = routing_resolution(&profile, cJSON_GetObjectItemCaseSensitive(call->argument, "map"),
-                                           cJSON_GetObjectItemCaseSensitive(call->argument, "models"), model, &refusal);
+                                           cJSON_GetObjectItemCaseSensitive(call->argument, "models"),
+                                           cJSON_GetObjectItemCaseSensitive(call->argument, "session"), model, &refusal);
     if (resolution == NULL) {
         *status = routing_answer_refusal(&refusal, reply);
     }
@@ -849,25 +851,20 @@ static cJSON *no_model_step(const step_walk *walk, const routing_session *sessio
     return step;
 }
 
-static int is_serving_what_was_asked(const step_walk *walk) {
-    return routing_walk_is_asked_for(walk, 0);
-}
-
-/** Tells that what the user chose for another name answers one they chose nothing for. */
+/**
+ * Tells what stands in for a name of the application's own that the user chose nothing for.
+ *
+ * @implNote Of two providers that offer it the first stands in, so its name is told also where the model is the one asked for.
+ */
 static int raise_resolve_notice(step_walk *walk, const char *kind) {
-    return is_serving_what_was_asked(walk) ||
-           routing_walk_notice(walk, kind, "Routing picked %s to serve %s, since the model map holds no choice for it.",
-                               routing_walk_model(walk, 0), routing_walk_asked_for(walk));
-}
-
-static int log_resolve_notices(step_walk *walk, const cJSON *notices) {
-    const cJSON *notice = NULL;
-    cJSON_ArrayForEach(notice, notices) {
-        if (!routing_walk_log(walk, "info", "routing %s: %s", walk->requested, notice->valuestring)) {
-            return 0;
-        }
-    }
-    return 1;
+    const char *asked_for = routing_walk_asked_for(walk);
+    char *target = routing_walk_target(walk, 0);
+    int is_raised = target != NULL &&
+                    routing_walk_log(walk, "info", "%s serves %s, since the model map holds no choice for it", target, asked_for) &&
+                    routing_walk_notice(walk, kind, "Routing picked %s to serve %s, since the model map holds no choice for it.",
+                                        target, asked_for);
+    spisor_memory_release(target);
+    return is_raised;
 }
 
 static int raise_resolve_notices(step_walk *walk, const cJSON *notices) {
@@ -902,9 +899,9 @@ static int is_users_choice(const step_walk *walk, const cJSON *resolution) {
 /**
  * @implNote A model nothing serves is asked for again once: a login after the last refresh offers models the snapshot
  * lacks, and a provider that has not answered may have by then. One that is served waits only for a provider an open
- * round still asks, and only when its answer may change by whom.
+ * round still asks, and only when its answer may change by whom; a plain id also for one whose answer the last round missed.
  */
-static int is_refresh_due(const step_walk *walk, const routing_session *session, int is_users_choice) {
+static int is_refresh_due(const step_walk *walk, const routing_session *session, int is_users_choice, int is_plain) {
     if (walk->is_refreshed) {
         return 0;
     }
@@ -912,7 +909,7 @@ static int is_refresh_due(const step_walk *walk, const routing_session *session,
         return 1;
     }
     if (is_anybody_there(walk, session)) {
-        return session->is_asking && !routing_session_is_settled(session, walk, is_users_choice);
+        return (session->is_asking || (is_plain && session->is_late)) && !routing_session_is_settled(session, walk, is_users_choice);
     }
     return session->is_unanswered || is_any_unlisted(walk, session->providers) ||
            (cJSON_GetArraySize(walk->chain) == 0 && cJSON_GetArraySize(session->providers) > 0);
@@ -1000,15 +997,46 @@ static void remember_served_before(step_walk *walk, const cJSON *resolution, con
         is_users_choice(walk, resolution) ? NULL : cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(request, "servedBy"));
 }
 
+/** Whether a model no slot holds was picked by its own id, which another provider may offer too. */
+static int is_plain_pick(const step_walk *walk, const cJSON *resolution) {
+    if (!cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(resolution, "isOffered"))) {
+        return 0;
+    }
+    const forebay_model_source first = {routing_walk_provider(walk, 0), routing_walk_model(walk, 0)};
+    return !model_id_is_full(walk->requested, &first);
+}
+
+/** Refuses a plain id while another provider may still answer that it offers the model too, naming the id that is sure. */
+static cJSON *refuse_unsure(step_walk *walk) {
+    const char *how = walk->pick_model == NULL ? "" : " with ";
+    char *message = routing_formatted("%s may be another provider's model too, as one has not answered yet which models it serves: "
+                                      "%s %s:%s%s%s, or try again shortly",
+                                      walk->requested, walk->pick_model == NULL ? "ask for" : "pick", routing_walk_provider(walk, 0),
+                                      routing_walk_model(walk, 0), how, walk->pick_model == NULL ? "" : walk->pick_model);
+    cJSON *step = message == NULL ? NULL : routing_reply_step("apiError", SERVICE_UNAVAILABLE, message);
+    spisor_memory_release(message);
+    return refuse_logged(walk, step);
+}
+
+/** Tells who answers a plain id while a provider that failed or is silent may offer the model too. */
+static int raise_unsure_notice(step_walk *walk) {
+    const char *provider = routing_walk_provider(walk, 0);
+    return routing_walk_log(walk, "info", "%s serves %s, though a provider has not said which models it serves", provider,
+                            walk->requested) &&
+           routing_walk_notice(walk, "provider_unsure",
+                               "%s answers %s, though a provider has not said which models it serves: ask for %s:%s to keep it at %s.",
+                               provider, walk->requested, provider, routing_walk_model(walk, 0), provider);
+}
+
 /** Refuses an id that means the models of two providers, naming the ids to pick from. */
-static cJSON *refuse_either(step_walk *walk, const cJSON *ids) {
+static cJSON *refuse_either(step_walk *walk, const cJSON *ids, int is_chosen_twice) {
     char *others = routing_joined(ids, " or ");
     char *with = walk->pick_model == NULL ? routing_formatted("in the application's own list")
                                           : routing_formatted("with %s", walk->pick_model);
     char *message = others == NULL || with == NULL
                         ? NULL
-                        : routing_formatted("%s is offered by more than one provider: pick %s %s, then " ROUTING_SEND_AGAIN,
-                                            walk->requested, others, with);
+                        : routing_formatted("%s is %s more than one provider: pick %s %s, then " ROUTING_SEND_AGAIN, walk->requested,
+                                            is_chosen_twice ? "in your slots at" : "offered by", others, with);
     cJSON *step = message == NULL ? NULL : routing_final_reply_step("apiError", SERVICE_UNAVAILABLE, message);
     spisor_memory_release(message);
     spisor_memory_release(with);
@@ -1031,22 +1059,29 @@ static cJSON *walk_over(step_walk *walk, const cJSON *resolution, const routing_
     walk->is_own_model = cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(resolution, "isNative"));
     walk->is_picked = cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(resolution, "isPicked"));
     walk->is_slot_name = walk->requested[0] != '\0' && !walk->is_picked && !walk->is_own_model;
-    if (!log_resolve_notices(walk, notices)) {
-        return NULL;
+    if (cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(resolution, "needsPlan"))) {
+        return routing_answer_of(walk, routing_kind_step("askSession"), 0);
     }
     const cJSON *either = cJSON_GetObjectItemCaseSensitive(resolution, "either");
     if (either != NULL && (walk->is_refreshed || !session->is_map_ahead)) {
-        return refuse_either(walk, either);
+        return refuse_either(walk, either, cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(resolution, "isChosenTwice")));
     }
-    if (is_refresh_due(walk, session, is_users_choice(walk, resolution))) {
+    int is_plain = is_plain_pick(walk, resolution);
+    if (is_refresh_due(walk, session, is_users_choice(walk, resolution), is_plain)) {
         return routing_answer_of(walk, routing_kind_step("refreshModels"), 0);
     }
     if (is_anybody_there(walk, session)) {
+        if (is_plain && (session->is_asking || session->is_late)) {
+            return refuse_unsure(walk);
+        }
         walk->is_count = is_operation(call, "countTokens");
         if (walk->is_count) {
             return routing_holds_own_login(walk->chain) ? next_entry(walk, session->providers, 0) : estimated(walk);
         }
         remember_served_before(walk, resolution, call);
+        if (is_plain && session->is_unanswered && !raise_unsure_notice(walk)) {
+            return NULL;
+        }
         return raise_resolve_notices(walk, notices) ? next_entry(walk, session->providers, 0) : NULL;
     }
     return unserved(walk, session, notices, cJSON_GetObjectItemCaseSensitive(call->argument, "wording"));
