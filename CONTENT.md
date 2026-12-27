@@ -353,7 +353,8 @@ did not sign, so with `shares_conversation` set a provider's signatures go out m
 that service takes, `decode_request` takes both back and leaves out the thinking the service signed, and
 `own_service_body` cuts the marked thinking out of the bytes on their way to the service. Thinking a provider did not sign goes out
 with the mark alone and comes back to a provider with an empty signature. Thinking without a mark is not ours: it goes as it came,
-since the service may be one whose models sign nothing. A block that broke off before it ended has no mark. It scans the text
+since the service may be one whose models sign nothing. A block that broke off before it ended has no mark.
+Of a signature that comes in several parts the first alone is marked, so an application has to join them. The cut scans the text
 (`src/json_scan.c`) and copies all else unread; whatever it cannot read for sure it leaves whole. The cut is the same at every
 request, so the service sees one unchanging conversation. `prompt_models` names the models of a batch.
 `anthropic_shared_test` holds the bodies that only look as if something had to go.
