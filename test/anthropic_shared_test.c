@@ -43,6 +43,7 @@
 #define SIGNED "{\"type\":\"thinking\",\"thinking\":\"own\",\"signature\":\"EqQB\"}"
 #define UNSIGNED "{\"type\":\"thinking\",\"thinking\":\"other\"}"
 #define EMPTY "{\"type\":\"thinking\",\"thinking\":\"other\",\"signature\":\"\"}"
+#define BARE "{\"type\":\"thinking\",\"thinking\":\"other\",\"signature\":\"forebay:\"}"
 #define MARKED "{\"type\":\"thinking\",\"thinking\":\"other\",\"signature\":\"forebay:c2ln\"}"
 #define MARKED_DATA "{\"type\":\"redacted_thinking\",\"data\":\"forebay:c2ln\"}"
 #define SIGNED_DATA "{\"type\":\"redacted_thinking\",\"data\":\"EqQB\"}"
@@ -80,8 +81,8 @@ static void expect_kept(const char *body, const char *label) {
 }
 
 static void foreign_thinking_goes_and_every_other_byte_stays(void) {
-    expect_cut(BODY(USER "," ASSISTANT(UNSIGNED "," SAID) "," USER), BODY(USER "," ASSISTANT(SAID) "," USER), "first, unsigned");
-    expect_cut(BODY(USER "," ASSISTANT(SAID "," EMPTY) "," USER), BODY(USER "," ASSISTANT(SAID) "," USER), "last, empty");
+    expect_cut(BODY(USER "," ASSISTANT(BARE "," SAID) "," USER), BODY(USER "," ASSISTANT(SAID) "," USER), "first, a mark alone");
+    expect_cut(BODY(USER "," ASSISTANT(SAID "," BARE) "," USER), BODY(USER "," ASSISTANT(SAID) "," USER), "last, a mark alone");
     expect_cut(BODY(USER "," ASSISTANT(SAID "," MARKED "," SAID) "," USER), BODY(USER "," ASSISTANT(SAID "," SAID) "," USER),
                "between, marked");
     expect_cut(BODY(USER "," ASSISTANT(TOLD "," MARKED "," SAID) "," USER), BODY(USER "," ASSISTANT(SAID) "," USER), "the line for the user");
@@ -92,7 +93,7 @@ static void foreign_thinking_goes_and_every_other_byte_stays(void) {
     expect_cut(BODY(USER "," ASSISTANT(UNSURE_TOLD_AS("\\n\\n") "," SAID) "," USER), BODY(USER "," ASSISTANT(SAID) "," USER), "the line of an unsure provider");
     expect_cut(BODY(USER "," ASSISTANT(WINDOW_TOLD "," SAID) "," USER), BODY(USER "," ASSISTANT(SAID) "," USER), "the line of a window without the login");
     expect_cut(BODY(USER "," ASSISTANT(STRANGER_TOLD "," SAID) "," USER), BODY(USER "," ASSISTANT(SAID) "," USER), "the line of a program turned away");
-    expect_cut(BODY(USER "," ASSISTANT(MARKED "," MARKED_DATA "," UNSIGNED "," SAID "," EMPTY "," MARKED) "," USER),
+    expect_cut(BODY(USER "," ASSISTANT(MARKED "," MARKED_DATA "," BARE "," SAID "," BARE "," MARKED) "," USER),
                BODY(USER "," ASSISTANT(SAID) "," USER), "several at both ends");
     expect_cut(BODY(USER "," ASSISTANT(SIGNED "," SAID) "," USER "," ASSISTANT(MARKED "," SAID) "," USER),
                BODY(USER "," ASSISTANT(SIGNED "," SAID) "," USER "," ASSISTANT(SAID) "," USER), "beside the service's own");
@@ -103,7 +104,7 @@ static void foreign_thinking_goes_and_every_other_byte_stays(void) {
 
 static void a_message_of_nothing_else_goes_whole(void) {
     expect_cut(BODY(USER "," ASSISTANT(MARKED) "," USER), BODY(USER "," USER), "in the middle");
-    expect_cut(BODY(USER "," ASSISTANT(MARKED) "," ASSISTANT(UNSIGNED) "," ASSISTANT(EMPTY "," SAID) "," USER),
+    expect_cut(BODY(USER "," ASSISTANT(MARKED) "," ASSISTANT(BARE) "," ASSISTANT(BARE "," SAID) "," USER),
                BODY(USER "," ASSISTANT(SAID) "," USER), "two before one that keeps something");
     expect_cut(BODY(USER "," ASSISTANT(MARKED "," MARKED)), BODY(USER), "at the end");
     expect_kept(BODY(ASSISTANT(MARKED)), "the only one");
@@ -111,6 +112,7 @@ static void a_message_of_nothing_else_goes_whole(void) {
 
 static void what_only_looks_foreign_stays(void) {
     expect_kept(BODY(USER "," ASSISTANT(SIGNED "," SIGNED_DATA "," SAID) "," USER), "the service's own");
+    expect_kept(BODY(USER "," ASSISTANT(UNSIGNED "," EMPTY "," SAID) "," USER), "thinking nobody signed or marked, as of a service that signs none");
     expect_kept(BODY("{\"role\":\"user\",\"content\":[" UNSIGNED "," TOLD "]}"), "a user's message");
     expect_kept(BODY(ASSISTANT("{\"type\":\"text\",\"text\":\"It says: forebay: Your own login was refused\"}")), "a model that quotes the line");
     expect_kept(BODY(ASSISTANT("{\"type\":\"text\",\"text\":\"{\\\"type\\\":\\\"thinking\\\",\\\"thinking\\\":\\\"x\\\"}\"}")),
@@ -129,7 +131,7 @@ static void what_only_looks_foreign_stays(void) {
     expect_kept(BODY(ASSISTANT("{\"type\":\"redacted_thinking\"}")), "redacted thinking without data");
     expect_kept(BODY(ASSISTANT("{\"type\":\"th\\u0069nking\",\"thinking\":\"x\"}") "," USER), "a type with an escape");
     expect_kept(BODY("{\"role\":\"assistant\",\"content\":\"" "thinking" "\"}"), "content that is a text");
-    expect_kept(BODY(ASSISTANT("null,7,\"thinking\",[" UNSIGNED "]")), "elements that are no blocks");
+    expect_kept(BODY(ASSISTANT("null,7,\"thinking\",[" MARKED "]")), "elements that are no blocks");
     expect_kept("{\"messages\":{\"role\":\"assistant\",\"content\":[" MARKED "]}}", "messages that are no list");
 }
 
@@ -310,6 +312,160 @@ static void a_stream_is_marked_as_a_whole_answer_is(void) {
     anthropic()->release_stream_encoder(NULL, encoder);
 }
 
+/** The one thinking block of an answer as the client gets it, then as own_service_body and decode_request take it on. */
+static void expect_thinking_known_as_ours(const char *block, const char *label) {
+    char body[1024];
+    forebay_anthropic_body_argument argument = SPISOR_INIT(forebay_anthropic_body_argument);
+    forebay_anthropic_request_answer read = SPISOR_INIT(forebay_anthropic_request_answer);
+    snprintf(body, sizeof body, BODY(USER "," ASSISTANT("%s," SAID) "," USER), block);
+    expect_cut(body, BODY(USER "," ASSISTANT(SAID) "," USER), label);
+    argument.bytes = (const uint8_t *)body;
+    argument.length = strlen(body);
+    argument.shares_conversation = 1;
+    CHECK(anthropic()->decode_request(NULL, &argument, &read, NULL) == SPISOR_OK && read.request != NULL);
+    const forebay_ir_block *thinking = &read.request->messages[1].content[0];
+    if (thinking->kind != FOREBAY_IR_BLOCK_THINKING || strcmp(thinking->text, "other") != 0 || thinking->signature == NULL ||
+        thinking->signature[0] != '\0') {
+        support_failf(label, "handed back as %s signed %s", thinking->text, thinking->signature == NULL ? "(none)" : thinking->signature);
+    }
+    anthropic()->release_request(NULL, &read);
+}
+
+/** Without the mark nobody could tell it from the thinking of a service that signs none. */
+static void a_providers_unsigned_thinking_goes_out_marked(void) {
+    static const char *const SIGNATURES[] = {NULL, ""};
+    for (size_t index = 0; index < 2; index++) {
+        forebay_ir_block thinking = {0};
+        forebay_ir_response response = SPISOR_INIT(forebay_ir_response);
+        forebay_anthropic_encode_response_argument written = SPISOR_INIT(forebay_anthropic_encode_response_argument);
+        forebay_anthropic_body_answer answer = SPISOR_INIT(forebay_anthropic_body_answer);
+        thinking.kind = FOREBAY_IR_BLOCK_THINKING;
+        thinking.text = "other";
+        thinking.signature = SIGNATURES[index];
+        response.id = "r";
+        response.model = "m";
+        response.stop_reason = "end_turn";
+        response.content = &thinking;
+        response.content_count = 1;
+        written.response = &response;
+        written.shares_conversation = 1;
+        CHECK(anthropic()->encode_response(NULL, &written, &answer, NULL) == SPISOR_OK);
+        if (answer.bytes == NULL || strstr((const char *)answer.bytes, BARE) == NULL) {
+            support_failf("a whole answer", "%s", answer.bytes == NULL ? "" : (const char *)answer.bytes);
+        }
+        anthropic()->release_body(NULL, &answer);
+        written.shares_conversation = 0;
+        CHECK(anthropic()->encode_response(NULL, &written, &answer, NULL) == SPISOR_OK);
+        CHECK(answer.bytes != NULL && strstr((const char *)answer.bytes, "forebay:") == NULL);
+        anthropic()->release_body(NULL, &answer);
+    }
+    expect_thinking_known_as_ours(BARE, "unsigned thinking");
+}
+
+#define SIGNATURE_FRAME(index, signature) \
+    "event: content_block_delta\ndata: {\"type\":\"content_block_delta\",\"index\":" index ",\"delta\":{\"type\":\"signature_delta\",\"signature\":\"" signature "\"}}\n\n"
+#define STOP_FRAME(index) "event: content_block_stop\ndata: {\"type\":\"content_block_stop\",\"index\":" index "}\n\n"
+
+static forebay_ir_event event_at(uint32_t kind, uint64_t index) {
+    forebay_ir_event event = {0};
+    event.kind = kind;
+    event.index = index;
+    event.block_kind = FOREBAY_IR_BLOCK_THINKING;
+    return event;
+}
+
+static forebay_ir_event signature_at(uint64_t index, const char *signature) {
+    forebay_ir_event event = event_at(FOREBAY_IR_EVENT_THINKING_SIGNATURE, index);
+    event.signature = signature;
+    return event;
+}
+
+/** The frames of the events from their first signature or stop on, `at_once` or each in a call of its own. */
+static void expect_frames(const forebay_ir_event *events, size_t count, int at_once, uint32_t is_shared, const char *expected, const char *label) {
+    char frames[4096] = "";
+    forebay_anthropic_stream_encoder *encoder = NULL;
+    CHECK(anthropic()->stream_encoder_open(NULL, &encoder, NULL) == SPISOR_OK);
+    for (size_t index = 0; index < count; index += at_once ? count : 1) {
+        forebay_anthropic_stream_encode_argument argument = SPISOR_INIT(forebay_anthropic_stream_encode_argument);
+        forebay_anthropic_body_answer answer = SPISOR_INIT(forebay_anthropic_body_answer);
+        argument.encoder = encoder;
+        argument.events = &events[index];
+        argument.event_count = at_once ? count : 1;
+        argument.shares_conversation = is_shared;
+        CHECK(anthropic()->stream_encode(NULL, &argument, &answer, NULL) == SPISOR_OK);
+        strcat(frames, answer.bytes == NULL ? "" : (const char *)answer.bytes);
+        anthropic()->release_body(NULL, &answer);
+    }
+    const char *delta = strstr(frames, "event: content_block_delta");
+    const char *stop = strstr(frames, "event: content_block_stop");
+    const char *told = delta != NULL && (stop == NULL || delta < stop) ? delta : stop;
+    if (told == NULL || strcmp(told, expected) != 0) {
+        support_failf(label, "\n  expected %s\n  got      %s", expected, frames);
+    }
+    anthropic()->release_stream_encoder(NULL, encoder);
+}
+
+/** @implNote A client may set a signature to each it is told, or join them, so a block is told one alone. */
+static void a_streams_unsigned_thinking_is_marked_as_it_ends(void) {
+    const forebay_ir_event start = event_at(FOREBAY_IR_EVENT_CONTENT_BLOCK_START, 0);
+    const forebay_ir_event second = event_at(FOREBAY_IR_EVENT_CONTENT_BLOCK_START, 1);
+    const forebay_ir_event stop = event_at(FOREBAY_IR_EVENT_CONTENT_BLOCK_STOP, 0);
+    const forebay_ir_event second_stop = event_at(FOREBAY_IR_EVENT_CONTENT_BLOCK_STOP, 1);
+    forebay_ir_event text = start;
+    text.block_kind = FOREBAY_IR_BLOCK_TEXT;
+    const forebay_ir_event unsigned_one[] = {start, stop};
+    const forebay_ir_event signed_one[] = {start, signature_at(0, "c2ln"), stop};
+    const forebay_ir_event empty_one[] = {start, signature_at(0, ""), stop};
+    const forebay_ir_event text_one[] = {text, stop};
+    const forebay_ir_event beside[] = {start, second, signature_at(1, "c2ln"), second_stop, stop};
+    const forebay_ir_event again[] = {start, signature_at(0, "c2ln"), stop, start, stop};
+    for (int at_once = 0; at_once < 2; at_once++) {
+        expect_frames(unsigned_one, 2, at_once, 1, SIGNATURE_FRAME("0", "forebay:") STOP_FRAME("0"), "unsigned");
+        expect_frames(unsigned_one, 2, at_once, 0, STOP_FRAME("0"), "in a conversation that is not shared");
+        expect_frames(signed_one, 3, at_once, 1, SIGNATURE_FRAME("0", "forebay:c2ln") STOP_FRAME("0"), "signed");
+        expect_frames(empty_one, 3, at_once, 1, SIGNATURE_FRAME("0", "") SIGNATURE_FRAME("0", "forebay:") STOP_FRAME("0"), "signed with nothing");
+        expect_frames(text_one, 2, at_once, 1, STOP_FRAME("0"), "a text");
+        expect_frames(beside, 5, at_once, 1,
+                      SIGNATURE_FRAME("1", "forebay:c2ln") STOP_FRAME("1") SIGNATURE_FRAME("0", "forebay:") STOP_FRAME("0"), "two open at once");
+        expect_frames(again, 5, at_once, 1,
+                      SIGNATURE_FRAME("0", "forebay:c2ln") STOP_FRAME("0") "event: content_block_start\ndata: {\"type\":\"content_block_start\","
+                      "\"index\":0,\"content_block\":{\"type\":\"thinking\",\"thinking\":\"\"}}\n\n"
+                      SIGNATURE_FRAME("0", "forebay:") STOP_FRAME("0"), "an index used again");
+    }
+}
+
+/** Every allocation of a call fails in turn: nothing is written and nothing noted, so the same call then ends as it would have. */
+static void a_mark_without_memory_is_written_by_the_next_call(void) {
+    const forebay_ir_event start = event_at(FOREBAY_IR_EVENT_CONTENT_BLOCK_START, 0);
+    const forebay_ir_event stop = event_at(FOREBAY_IR_EVENT_CONTENT_BLOCK_STOP, 0);
+    int64_t before = spisor_memory_live_blocks();
+    for (uint64_t attempt = 1, has_failed = 1; has_failed && support_failures == 0; attempt++) {
+        forebay_anthropic_stream_encoder *encoder = NULL;
+        forebay_anthropic_stream_encode_argument argument = SPISOR_INIT(forebay_anthropic_stream_encode_argument);
+        forebay_anthropic_body_answer answer = SPISOR_INIT(forebay_anthropic_body_answer);
+        CHECK(anthropic()->stream_encoder_open(NULL, &encoder, NULL) == SPISOR_OK);
+        argument.encoder = encoder;
+        argument.events = &start;
+        argument.event_count = 1;
+        argument.shares_conversation = 1;
+        CHECK(anthropic()->stream_encode(NULL, &argument, &answer, NULL) == SPISOR_OK);
+        anthropic()->release_body(NULL, &answer);
+        argument.events = &stop;
+        spisor_memory_fail_at(attempt);
+        spisor_status status = anthropic()->stream_encode(NULL, &argument, &answer, NULL);
+        has_failed = (uint64_t)spisor_memory_failed();
+        spisor_memory_fail_at(0);
+        CHECK(status == (has_failed ? SPISOR_OUT_OF_MEMORY : SPISOR_OK));
+        if (has_failed) {
+            CHECK(anthropic()->stream_encode(NULL, &argument, &answer, NULL) == SPISOR_OK);
+        }
+        CHECK(answer.bytes != NULL && strcmp((const char *)answer.bytes, SIGNATURE_FRAME("0", "forebay:") STOP_FRAME("0")) == 0);
+        anthropic()->release_body(NULL, &answer);
+        anthropic()->release_stream_encoder(NULL, encoder);
+        CHECK(spisor_memory_live_blocks() == before);
+    }
+}
+
 static void expect_models(const char *body, const char *expected, const char *label) {
     forebay_anthropic_body_argument argument = SPISOR_INIT(forebay_anthropic_body_argument);
     forebay_anthropic_prompt_models_answer answer = SPISOR_INIT(forebay_anthropic_prompt_models_answer);
@@ -370,6 +526,9 @@ int main(void) {
     an_answer_that_only_begins_as_the_line_stays();
     a_providers_answer_goes_out_marked_and_comes_back_as_it_was();
     a_stream_is_marked_as_a_whole_answer_is();
+    a_providers_unsigned_thinking_goes_out_marked();
+    a_streams_unsigned_thinking_is_marked_as_it_ends();
+    a_mark_without_memory_is_written_by_the_next_call();
     a_prompt_names_its_models();
     a_cut_without_memory_says_so();
     return support_summary("anthropic_shared_test");

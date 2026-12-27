@@ -48,9 +48,14 @@ static char *joined(const char *start, const char *end) {
     return text;
 }
 
-static int mark_text(cJSON *object, const char *name) {
-    const char *text = text_of(object, name);
-    return text == NULL || text[0] == '\0' || replace_text(object, name, joined(ANTHROPIC_SIGNATURE_MARK, text));
+/** Marks a block's signature, which is the mark alone for a block without one. */
+static int mark_seal(cJSON *block, const char *name) {
+    const char *text = text_of(block, name);
+    if (text != NULL) {
+        return replace_text(block, name, joined(ANTHROPIC_SIGNATURE_MARK, text));
+    }
+    cJSON_DeleteItemFromObjectCaseSensitive(block, name);
+    return cJSON_AddStringToObject(block, name, ANTHROPIC_SIGNATURE_MARK) != NULL;
 }
 
 /** Whether the own service accepts the id as it is, and none of ours would be read out of it. */
@@ -76,14 +81,24 @@ static int mark_id(cJSON *block) {
     return id == NULL || id[0] == '\0' || is_plain_id(id) || replace_text(block, "id", hex_id(id));
 }
 
-static int mark_block(cJSON *block) {
-    if (is_of_type(block, "thinking")) {
-        return mark_text(block, "signature");
-    }
-    if (is_of_type(block, "redacted_thinking")) {
-        return mark_text(block, "data");
-    }
+/** The member a thinking block of either kind is signed with, NULL for any other block. */
+static const char *seal_of(const cJSON *block) {
+    return is_of_type(block, "thinking") ? "signature" : is_of_type(block, "redacted_thinking") ? "data" : NULL;
+}
+
+static int mark_call(cJSON *block) {
     return !is_of_type(block, "tool_use") || mark_id(block);
+}
+
+static int mark_block(cJSON *block) {
+    const char *seal = seal_of(block);
+    return seal == NULL ? mark_call(block) : mark_seal(block, seal);
+}
+
+/** @implNote An empty signature stays, since the mark of a block nobody signed is written as the block ends. */
+static int mark_signature(cJSON *delta) {
+    const char *signature = text_of(delta, "signature");
+    return signature == NULL || signature[0] == '\0' || mark_seal(delta, "signature");
 }
 
 int anthropic_mark_response(cJSON *response) {
@@ -98,8 +113,8 @@ int anthropic_mark_response(cJSON *response) {
 
 int anthropic_mark_frame(cJSON *data) {
     cJSON *delta = cJSON_GetObjectItemCaseSensitive(data, "delta");
-    return is_of_type(data, "content_block_start") ? mark_block(cJSON_GetObjectItemCaseSensitive(data, "content_block"))
-                                                   : !is_of_type(delta, "signature_delta") || mark_text(delta, "signature");
+    return is_of_type(data, "content_block_start") ? mark_call(cJSON_GetObjectItemCaseSensitive(data, "content_block"))
+                                                   : !is_of_type(delta, "signature_delta") || mark_signature(delta);
 }
 
 static int hex_value(char digit) {
@@ -140,11 +155,6 @@ static int take_mark_off(cJSON *block, const char *name) {
     const char *text = text_of(block, name);
     return !begins_with(text, ANTHROPIC_SIGNATURE_MARK) ||
            replace_text(block, name, joined("", text + strlen(ANTHROPIC_SIGNATURE_MARK)));
-}
-
-/** The member a thinking block of either kind is signed with, NULL for any other block. */
-static const char *seal_of(const cJSON *block) {
-    return is_of_type(block, "thinking") ? "signature" : is_of_type(block, "redacted_thinking") ? "data" : NULL;
 }
 
 /** Whether the block is a line that told the user something before the answer of an assistant's message. */
