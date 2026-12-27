@@ -47,6 +47,13 @@ forebay_definition_test(routing_step_test spisor_allocator)
 forebay_definition_test(routing_notices_test spisor_allocator)
 forebay_definition_test(routing_notices_concurrent_test spisor_allocator)
 
+foreach(pages_case IN ITEMS pages_test pages_late_test pages_offers_test pages_threads_test)
+    forebay_definition_test(${pages_case} spisor_allocator)
+    target_include_directories(${pages_case} PRIVATE ${PROJECT_SOURCE_DIR}/src)
+endforeach()
+forebay_definition_test(pages_out_of_memory_test spisor_allocator_counting)
+target_include_directories(pages_out_of_memory_test PRIVATE ${PROJECT_SOURCE_DIR}/src)
+
 add_test(NAME sources_are_ascii
     COMMAND ${CMAKE_COMMAND} -DDIRECTORY=${PROJECT_SOURCE_DIR}/src
         -P ${forebay_spisor_test_directory}/ascii_check.cmake)
