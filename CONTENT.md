@@ -257,8 +257,10 @@ which ends it in a full id, and no `/`, which parts the ids of applications: an 
 and hands it to every step in `servers`: a step reads there which provider answered each such id last, with the `plugin` a report names,
 by which the session's plan knows a provider that has not told its name yet, and adds what it learns, which its answer tells in
 `learned`. A step touches no disk, since it runs where every request waits. `keep_servers`, an operation of its own marked blocking,
-writes what was learned into a file of the host's own and takes in what the file says: once before the first step, again before a step
-while the file was never read (`is_read`), and after each request, one call at a time. **So a host knows what another one over the same file learned as soon as its first call after that has read
+writes what was learned into a file of the host's own and takes in what the file says: once before the first step, again when a
+step asks for it, and after each request, one call at a time. **A step asks for the file (`FOREBAY_STEP_READ_SERVERS`) only while it was never
+read and could change whom the model goes to**: several providers offer it and no slot decides, or one does and the session has another
+that does not run or was not heard of. The host says in `servers_awaited` that it waited, and how long is its own choice. **So a host knows what another one over the same file learned as soon as its first call after that has read
 it**, with the prompt after the next one at the latest while it can read the file, and until then goes by what it knew. What it
 learned itself counts at once and before what the file says, until it is written. **Each choice carries the time of its answer, and the
 newer one stays**, whichever host writes last. A time may stand up to a minute too early, since the same provider is not written again
@@ -270,7 +272,7 @@ answered without the model. Then the next provider serves, and the step says so 
 estimated in place of a refusal. A file that cannot be opened is never
 written over. At the start it leaves the record empty and later as it was; the answer of `keep_servers` says so for the log. A step that
 ran before the file could be read marks what it chose (`is_unread`), and that never replaces a choice in the file. A damaged file is
-replaced with the next answer. A record may be released while a call still keeps it: the call goes on and frees it when it ends, so a host that stops waits for no disk.
+replaced with the next answer. A record may be released while a call that has begun to run still keeps it: that call frees it when it ends.
 The file is locked only to change what it says, and for a tenth of a second at most: what could not be written is tried
 again by the next call.
 So a host waits for no round before a first step, which says when it must. What a step reads this from are slots `catalog_read` answers after

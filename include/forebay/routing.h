@@ -464,6 +464,11 @@ typedef struct forebay_step_argument {
      * full id that is not listed as a way out. 0 when `size` ends before it.
      */
     uint32_t takes_model_id;
+    /**
+     * 1 once the host waited for `servers` as FOREBAY_STEP_READ_SERVERS asks, or will not: the step then goes by what the record knows,
+     * and marks what it learns as `is_unread` when the file was not read. 0 when `size` ends before it.
+     */
+    uint32_t servers_awaited;
 } forebay_step_argument;
 
 /** What the caller does next. Append-only: a published value keeps its number. */
@@ -494,7 +499,12 @@ typedef enum forebay_step_kind {
      * Wait `wait_milliseconds`, and up to half a second more by chance, so that many who wait for one account do not ask it at
      * once; then report FOREBAY_REPORT_WAITED. Nothing is reported, and nobody asked, once the client went away.
      */
-    FOREBAY_STEP_WAIT = 13
+    FOREBAY_STEP_WAIT = 13,
+    /**
+     * Have keep_servers read the file of `servers` and make the same first step again with `servers_awaited` 1, read or not: whom the
+     * model goes to depends on what the file says, and it was never read.
+     */
+    FOREBAY_STEP_READ_SERVERS = 14
 } forebay_step_kind;
 
 /** A log line's level. Append-only: a published value keeps its number. */
@@ -1142,8 +1152,8 @@ typedef struct forebay_routing_definition {
     spisor_status (*servers_open)(void *context, forebay_servers **servers, spisor_refusal *refusal);
     /**
      * Writes what steps learned since the last call into the record's file, made with its folder when it is missing, and takes in what the
-     * file says of every other model, as other hosts wrote it. A host calls it once before its first step, again before a
-     * step while `is_read` is 0, and after each request. What was learned here goes before what the file says until it is written, so that
+     * file says of every other model, as other hosts wrote it. A host calls it once before its first step, again when a
+     * step answers FOREBAY_STEP_READ_SERVERS, and after each request. What was learned here goes before what the file says until it is written, so that
      * what could not be written is tried again by the next call. The newer of two choices stays, whichever is written last; a time in the
      * file may be a minute too early, and one more than ten minutes ahead of `now`, left by a clock that was set back, counts as unknown.
      * What a step chose before the file could be read never replaces a choice in it.
@@ -1158,10 +1168,7 @@ typedef struct forebay_routing_definition {
     spisor_status (*keep_servers)(void *context, const forebay_keep_servers_argument *argument,
                                   forebay_keep_servers_answer *answer, spisor_refusal *refusal);
     void (*release_keep_servers_answer)(void *context, forebay_keep_servers_answer *answer);
-    /**
-     * Frees a record, NULL doing nothing; only after every step using it has returned. A keep_servers that already runs goes on, still
-     * writes what it can, and frees the record when it ends, so a host that stops need not wait for its disk.
-     */
+    /** Frees a record, NULL doing nothing; only after every step has returned and every keep_servers has at least begun to run. */
     void (*release_servers)(void *context, forebay_servers *servers);
 } forebay_routing_definition;
 

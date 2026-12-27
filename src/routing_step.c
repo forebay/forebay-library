@@ -1010,6 +1010,11 @@ static int is_plain_pick(const step_walk *walk, const cJSON *resolution) {
     return !model_id_is_full(walk->requested, &first);
 }
 
+/** Whether the host is to read the record's file, which was never read, before the step goes by what the record knows. */
+static int is_record_due(const step_walk *walk, const service_call *call) {
+    return walk->is_record_unread && !cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(call->argument, "isRecordAwaited"));
+}
+
 /**
  * @implNote A refresh step and a refused model raise no resolve notice: the refresh may find the model offered, and the
  * ledger would hold back the true notice that follows; a refused model is served by nothing a notice could name.
@@ -1030,6 +1035,9 @@ static cJSON *walk_over(step_walk *walk, const cJSON *resolution, const routing_
     }
     const cJSON *either = cJSON_GetObjectItemCaseSensitive(resolution, "either");
     if (either != NULL && (walk->is_refreshed || !session->is_map_ahead)) {
+        if (is_record_due(walk, call) && !cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(resolution, "isChosenTwice"))) {
+            return routing_answer_of(walk, routing_kind_step("readServers"), 0);
+        }
         return refuse_logged(walk, routing_either_step(walk, either, resolution, cJSON_GetObjectItemCaseSensitive(call->argument, "wording")));
     }
     walk->is_plain = is_plain_pick(walk, resolution);
@@ -1041,6 +1049,14 @@ static cJSON *walk_over(step_walk *walk, const cJSON *resolution, const routing_
         walk->is_count = is_operation(call, "countTokens");
         if (walk->is_count) {
             return routing_holds_own_login(walk->chain) ? next_entry(walk, session->providers, 0) : estimated(walk);
+        }
+        if (walk->is_plain && is_record_due(walk, call)) {
+            if (session->plan == NULL) {
+                return routing_answer_of(walk, routing_kind_step("askSession"), 0);
+            }
+            if (routing_held_may_be_missing(session)) {
+                return routing_answer_of(walk, routing_kind_step("readServers"), 0);
+            }
         }
         if (walk->is_server_kept) {
             routing_held_recall(walk);
