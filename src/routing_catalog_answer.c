@@ -455,8 +455,17 @@ static int fill_slots(const forebay_catalog *catalog, forebay_catalog_read_answe
     return 1;
 }
 
+static int fill_entries(const forebay_catalog *catalog, forebay_catalog_read_answer *answer) {
+    routing_entry_list list = {NULL, NULL, 0};
+    int is_filled = routing_fill_model_entries(&answer->storage, &catalog->defaults, answer->providers,
+                                               answer->provider_count, &list);
+    answer->entries = list.entries;
+    answer->entry_count = list.count;
+    answer->entry_sources = list.sources;
+    answer->entry_source_count = list.count;
+    return is_filled;
+}
+
 int routing_catalog_fill_read(const forebay_catalog *catalog, forebay_catalog_read_answer *answer) {
-    return fill_read_providers(catalog, answer) && fill_slots(catalog, answer) &&
-           routing_fill_model_entries(&answer->storage, &catalog->defaults, answer->providers, answer->provider_count,
-                                      &answer->entries, &answer->entry_count);
+    return fill_read_providers(catalog, answer) && fill_slots(catalog, answer) && fill_entries(catalog, answer);
 }

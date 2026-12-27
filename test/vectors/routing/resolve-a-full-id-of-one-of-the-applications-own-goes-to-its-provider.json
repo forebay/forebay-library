@@ -1,0 +1,59 @@
+{
+  "source": "spisor S-378: the application never asks by a full id, so it is a pick",
+  "function": "resolve",
+  "argument": {
+    "profile": {
+      "defaultContext": 200000,
+      "defaultOutput": 64000,
+      "upstream": "http://127.0.0.1:1",
+      "tierSourceProvider": "ok",
+      "tierOrder": [
+        "large"
+      ],
+      "tierFallback": [
+        "large"
+      ],
+      "tierRegex": "^acme-([a-z]+)-\\d",
+      "envPrefix": "ACME",
+      "nativeModelPattern": "^acme-"
+    },
+    "map": {
+      "large": [
+        {
+          "provider": "beta",
+          "model": "y",
+          "name": "y",
+          "derived": false
+        }
+      ]
+    },
+    "models": {
+      "alpha": {
+        "models": {
+          "acme-large-1": {
+            "name": "acme-large-1"
+          }
+        }
+      },
+      "beta": {
+        "models": {
+          "y": {
+            "name": "y"
+          }
+        }
+      }
+    },
+    "requestedModel": "alpha:acme-large-1"
+  },
+  "result": {
+    "chain": [
+      {
+        "provider": "alpha",
+        "model": "acme-large-1",
+        "name": "acme-large-1",
+        "derived": false
+      }
+    ],
+    "notices": []
+  }
+}

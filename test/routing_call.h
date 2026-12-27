@@ -393,6 +393,15 @@ static inline cJSON *routing_limits_json_of(const forebay_limits_answer *answer)
     return result;
 }
 
+/** Whose model an entry is, as `of`, only where its id is not the model's own. */
+static inline void routing_add_source_json(cJSON *json, const forebay_catalog_model *entry, const forebay_model_source *source) {
+    char of[256];
+    if (strcmp(entry->id, source->model) != 0) {
+        snprintf(of, sizeof of, "%s/%s", source->provider, source->model);
+        cJSON_AddStringToObject(json, "of", of);
+    }
+}
+
 static inline cJSON *routing_entries_json_of(const forebay_model_entries_answer *answer) {
     cJSON *entries = cJSON_CreateArray();
     for (size_t index = 0; index < answer->entry_count; index++) {
@@ -406,6 +415,7 @@ static inline cJSON *routing_entries_json_of(const forebay_model_entries_answer 
         if (entry->has_output) {
             cJSON_AddNumberToObject(json, "output", (double)entry->output);
         }
+        routing_add_source_json(json, entry, &answer->entry_sources[index]);
         cJSON_AddItemToArray(entries, json);
     }
     return entries;

@@ -3,6 +3,7 @@
 #include <stdio.h>
 
 #include "definition_support.h"
+#include "model_id.h"
 #include "routing_support.h"
 
 #define PROFILE_SHAPE SPISOR_SHAPE_THROUGH(forebay_routing_profile, unserved_model_pattern)
@@ -54,7 +55,7 @@ int routing_are_slots(const forebay_slot *slots, size_t count) {
 }
 
 static int is_catalog_provider(const forebay_catalog_provider *provider) {
-    if (provider->provider == NULL || !ROUTING_IS_ARRAY(provider->models, provider->model_count) ||
+    if (provider->provider == NULL || !model_id_is_provider_name(provider->provider) || !ROUTING_IS_ARRAY(provider->models, provider->model_count) ||
         !routing_are_texts(provider->ranking, provider->ranking_count)) {
         return 0;
     }

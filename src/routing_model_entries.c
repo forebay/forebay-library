@@ -1,9 +1,11 @@
 #include "routing_model_entries.h"
 
+#include <stdio.h>
 #include <string.h>
 
 #include "answer_storage.h"
 #include "definition_support.h"
+#include "model_id.h"
 #include "routing_arguments.h"
 #include "routing_model_takes.h"
 #include "spisor/definition.h"
@@ -38,13 +40,26 @@ static size_t catalog_model_total(const forebay_catalog_provider *catalog, size_
     return total;
 }
 
-static int is_entered(const forebay_catalog_model *entries, size_t count, const char *id) {
+static int is_entered(const forebay_model_source *sources, size_t count, const char *provider, const char *model) {
     for (size_t index = 0; index < count; index++) {
-        if (strcmp(entries[index].id, id) == 0) {
+        if (strcmp(sources[index].model, model) == 0 && strcmp(sources[index].provider, provider) == 0) {
             return 1;
         }
     }
     return 0;
+}
+
+/** Copies what is offered as `<first><between><second><after>` into the answer's storage; 0 when memory runs out. */
+static int store_joined(void **storage, const char *first, const char *between, const char *second, const char *after,
+                        const char **stored) {
+    size_t size = strlen(first) + strlen(between) + strlen(second) + strlen(after) + 1;
+    char *text = forebay_storage_allocate(storage, size);
+    if (text == NULL) {
+        return 0;
+    }
+    snprintf(text, size, "%s%s%s%s", first, between, second, after);
+    *stored = text;
+    return 1;
 }
 
 static int fill_entry(void **storage, forebay_catalog_model *entry, const forebay_catalog_model *model,
@@ -58,43 +73,59 @@ static int fill_entry(void **storage, forebay_catalog_model *entry, const foreba
     entry->context = context.value;
     entry->has_output = output.present;
     entry->output = output.value;
-    return forebay_storage_text(storage, model->id, &entry->id) &&
-           forebay_storage_text(storage, forebay_is_text(model->name) ? model->name : model->id, &entry->name) &&
+    return forebay_storage_text(storage, forebay_is_text(model->name) ? model->name : model->id, &entry->name) &&
            routing_copy_takes(storage, model, entry);
 }
 
+/** Has each entry go by the id it is listed under; 0 when memory runs out. */
+static int fill_ids(void **storage, forebay_catalog_model *entries, const forebay_model_source *sources, size_t count) {
+    for (size_t index = 0; index < count; index++) {
+        const forebay_model_source *source = &sources[index];
+        forebay_catalog_model *entry = &entries[index];
+        entry->id = source->model;
+        if (model_id_needs_full(sources, count, index) &&
+            (!store_joined(storage, source->provider, ":", source->model, "", &entry->id) ||
+             !store_joined(storage, entry->name, " (", source->provider, ")", &entry->name))) {
+            return 0;
+        }
+    }
+    return 1;
+}
+
 int routing_fill_model_entries(void **storage, const forebay_routing_profile *profile,
-                               const forebay_catalog_provider *catalog, size_t catalog_count,
-                               const forebay_catalog_model **entries, size_t *entry_count) {
+                               const forebay_catalog_provider *catalog, size_t catalog_count, routing_entry_list *list) {
     size_t total = catalog_model_total(catalog, catalog_count);
     forebay_catalog_model *filled = forebay_storage_array(storage, total, sizeof *filled);
+    forebay_model_source *sources = forebay_storage_array(storage, total, sizeof *sources);
     size_t count = 0;
-    if (total > 0 && filled == NULL) {
+    if (total > 0 && (filled == NULL || sources == NULL)) {
         return 0;
     }
     for (size_t provider = 0; provider < catalog_count; provider++) {
         const forebay_catalog_provider *offered = &catalog[provider];
         for (size_t index = 0; index < offered->model_count; index++) {
             const forebay_catalog_model *model = &offered->models[index];
-            if (is_entered(filled, count, model->id)) {
+            if (is_entered(sources, count, offered->provider, model->id)) {
                 continue;
             }
-            if (!fill_entry(storage, &filled[count], model, profile)) {
+            if (!fill_entry(storage, &filled[count], model, profile) ||
+                !forebay_storage_text(storage, offered->provider, &sources[count].provider) ||
+                !forebay_storage_text(storage, model->id, &sources[count].model)) {
                 return 0;
             }
             count++;
         }
     }
-    *entries = filled;
-    *entry_count = count;
-    return 1;
+    *list = (routing_entry_list){filled, sources, count};
+    return fill_ids(storage, filled, sources, count);
 }
 
 spisor_status routing_model_entries(void *context, const forebay_model_entries_argument *argument,
                                     forebay_model_entries_answer *answer, spisor_refusal *refusal) {
     (void)context;
     if (argument == NULL || !spisor_has_shape(argument->size, MODEL_ENTRIES_SHAPE) ||
-        !SPISOR_IS_EMPTY_COUNTED_ANSWER(answer, MODEL_ENTRIES_ANSWER_SHAPE, answer->entry_count)) {
+        !SPISOR_IS_EMPTY_COUNTED_ANSWER(answer, MODEL_ENTRIES_ANSWER_SHAPE,
+                                        answer->entry_count | answer->entry_source_count)) {
         return spisor_refuse_shape(refusal, "routing's model_entries");
     }
     if (!routing_is_profile(argument->profile, 0)) {
@@ -103,12 +134,16 @@ spisor_status routing_model_entries(void *context, const forebay_model_entries_a
     if (!routing_is_catalog(argument->catalog, argument->catalog_count)) {
         return forebay_refuse_member(refusal, "the catalog", "complete, with every text set");
     }
-    if (!routing_fill_model_entries(&answer->storage, argument->profile, argument->catalog, argument->catalog_count,
-                                    &answer->entries, &answer->entry_count)) {
+    routing_entry_list list = {NULL, NULL, 0};
+    if (!routing_fill_model_entries(&answer->storage, argument->profile, argument->catalog, argument->catalog_count, &list)) {
         forebay_storage_release(answer->storage);
         SPISOR_CLEAR_ANSWER(answer, MODEL_ENTRIES_ANSWER_SHAPE);
         return SPISOR_OUT_OF_MEMORY;
     }
+    answer->entries = list.entries;
+    answer->entry_count = list.count;
+    answer->entry_sources = list.sources;
+    answer->entry_source_count = list.count;
     return SPISOR_OK;
 }
 

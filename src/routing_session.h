@@ -40,9 +40,12 @@ int routing_session_maps_own_login(const routing_session *session);
 
 /**
  * Whether no answer still awaited could change by whom the walk's chain serves: every provider of it runs and offers its model, and the user
- * chose it or its first model is the one asked for.
+ * chose it or asked by its full id, since a model's own id another provider may be about to offer too.
  */
-int routing_session_is_settled(const routing_session *session, const step_walk *walk);
+int routing_session_is_settled(const routing_session *session, const step_walk *walk, int is_users_choice);
+
+/** The names one behind the other, `between` two of them; to free, NULL when memory runs out. */
+char *routing_joined(const cJSON *names, const char *between);
 
 /** How the user comes to another model, as a sentence goes on after a colon; to free, NULL when memory runs out. */
 char *routing_other_model(const step_walk *walk);

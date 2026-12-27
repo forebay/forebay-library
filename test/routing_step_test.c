@@ -23,6 +23,7 @@ static const char *pick_model = NULL;
     "{\"provider\":\"beta\",\"model\":\"beta-large\",\"name\":\"Beta Large\",\"derived\":false}]}"
 #define BOTH_RUNNING "[\"alpha\",\"beta\"]"
 #define NO_CATALOG "{}"
+#define BOTH_OFFER "{\"alpha\":{\"models\":{\"my-large\":{}}},\"beta\":{\"models\":{\"my-large\":{}}}}"
 #define DERIVED_DEFAULT \
     "{\"default\":[{\"provider\":\"alpha\",\"model\":\"alpha-small\",\"name\":\"Alpha Small\",\"derived\":true}]}"
 #define FALLBACK_NOTICE                                                                                          \
@@ -757,8 +758,7 @@ static void a_model_whose_provider_answered_waits_for_no_other(void) {
     const char *label = "a_model_whose_provider_answered_waits_for_no_other";
     static const char ALPHA[] = "[\"alpha\"]";
     expect_while_asking("{" ALPHA_ALONE "," ASKING "}", ALPHA_OFFERS, ALPHA, REQUESTED, 0, CALLS_ALPHA("alpha-large"), label);
-    expect_while_asking("{" ASKING "}", ALPHA_OFFERS, ALPHA, "alpha-large", 0, CALLS_ALPHA("alpha-large"), label);
-    expect_while_asking("{" ALPHA_DERIVED "," ASKING "}", ALPHA_OFFERS, ALPHA, "alpha-large", 0, CALLS_ALPHA("alpha-large"), label);
+    expect_while_asking("{" ALPHA_DERIVED "," ASKING "}", ALPHA_OFFERS, ALPHA, "alpha:alpha-large", 0, CALLS_ALPHA("alpha-large"), label);
 }
 
 /** What the provider still asked may answer decides these, so an answer given before it would change with luck. */
@@ -1599,6 +1599,19 @@ static void a_target_taken_out_is_asked_on_no_other_account(void) {
     release_walk(followed(walk, "[\"beta\"]", WAITED, BETA_CALLED, NULL, 1, "switched off while it was waited for"));
 }
 
+#define ALPHA_ON_MY_LARGE(id) "{\"kind\":\"callProvider\",\"provider\":\"alpha\",\"model\":\"my-large\",\"account\":\"" id "\"}"
+
+/** The provider asked goes on with the request it was given, on its other accounts too. */
+static void a_second_provider_that_comes_meanwhile_takes_no_request_away(void) {
+    const char *label = "a_second_provider_that_comes_meanwhile_takes_no_request_away";
+    step_result begun = step_among("{}", "{\"alpha\":{\"models\":{\"my-large\":{}}}}", "{\"model\":\"my-large\"}", 0);
+    forebay_walk *walk = expect_step(&begun, "{\"kind\":\"callProvider\",\"provider\":\"alpha\",\"model\":\"my-large\"}", "[]", 1, label);
+    walk = followed(walk, BOTH_RUNNING, LIMITED_ON("a", "60"), "{\"kind\":\"listAccounts\",\"provider\":\"alpha\",\"model\":\"my-large\"}",
+                    NULL, 1, label);
+    standing_catalog = BOTH_OFFER;
+    release_walk(followed(walk, BOTH_RUNNING, ACCOUNTS(FREE("b")), ALPHA_ON_MY_LARGE("b"), NULL, 1, label));
+}
+
 /** What the vendor said on the last account asked is the client's, as it is with one account. */
 static void a_failure_of_the_last_account_is_the_clients(void) {
     const char *label = "a_failure_of_the_last_account_is_the_clients";
@@ -1707,6 +1720,41 @@ static void a_picked_model_is_replaced_by_nothing_but_what_stands_behind_it(void
     release_walk(walk);
     step_result second = step_among(CHOSEN, OFFERED, "{\"model\":\"beta-large\"}", 0);
     release_walk(expect_step(&second, CALL_BETA, "[]", 1, "one that stands behind another"));
+}
+
+#define REFUSED_SAYING(message)                                                                                  \
+    "{\"kind\":\"reply\",\"reply\":{\"kind\":\"apiError\",\"status\":503,\"message\":\"" message "\"" NO_RETRY "}}"
+#define PICK_ONE(how)                                                                                            \
+    REFUSED_SAYING("my-large is offered by more than one provider: pick alpha:my-large or beta:my-large " how    \
+                   ", then send the prompt again")
+
+/** Whoever comes to offer a model gets no prompt that was meant for the one before. */
+static void an_id_two_providers_offer_is_refused_naming_both(void) {
+    static const char PLAIN[] = "{\"model\":\"my-large\"}";
+    step_result listed = step_among("{}", BOTH_OFFER, PLAIN, 0);
+    release_walk(expect_step(&listed, PICK_ONE("in the application's own list"), NULL, 0, "an id of two"));
+    pick_model = "/pick";
+    step_result commanded = step_among("{}", BOTH_OFFER, PLAIN, 0);
+    pick_model = NULL;
+    release_walk(expect_step(&commanded, PICK_ONE("with /pick"), NULL, 0, "an id of two, with a command"));
+    step_result full = step_among("{}", BOTH_OFFER, "{\"model\":\"beta:my-large\"}", 0);
+    release_walk(expect_step(&full, "{\"kind\":\"callProvider\",\"provider\":\"beta\",\"model\":\"my-large\"}", "[]", 1, "a full id"));
+}
+
+/** Another provider may be about to offer the model too, and only a full id says already whose is meant. */
+static void only_a_full_id_waits_for_no_other_provider(void) {
+    const char *label = "only_a_full_id_waits_for_no_other_provider";
+    static const char ALPHA[] = "[\"alpha\"]";
+    expect_while_asking("{" ASKING "}", ALPHA_OFFERS, ALPHA, "alpha-large", 0, WAITS, label);
+    expect_while_asking("{" ASKING "}", ALPHA_OFFERS, ALPHA, "alpha-large", 1, CALLS_ALPHA("alpha-large"), label);
+    expect_while_asking("{" ASKING "}", ALPHA_OFFERS, ALPHA, "alpha:alpha-large", 0, CALLS_ALPHA("alpha-large"), label);
+}
+
+static void a_full_id_of_a_provider_that_left_is_refused_naming_it(void) {
+    step_result left = first_step_over("{}", "{\"$routing.gone\":[{\"provider\":\"delta\",\"model\":\"other\",\"derived\":false},"
+                                       "{\"provider\":\"gamma\",\"model\":\"my-large\",\"derived\":false}]}", BOTH_OFFER, BOTH_RUNNING,
+                                       "{\"model\":\"gamma:my-large\"}", 1);
+    expect_unserved(&left, "", "the provider gamma is not running, so nothing serves gamma:my-large" START_AGAIN, "a full id of one that left");
 }
 
 /** The one the user took out of the map meanwhile is not theirs any more. */
@@ -2116,6 +2164,7 @@ int main(void) {
     a_limit_of_a_moment_is_waited_out_once_on_the_same_account();
     an_account_that_was_waited_for_is_known_without_being_named();
     a_target_taken_out_is_asked_on_no_other_account();
+    a_second_provider_that_comes_meanwhile_takes_no_request_away();
     a_failure_of_the_last_account_is_the_clients();
     a_request_at_fault_is_the_clients_behind_a_limit_too();
     the_next_entry_has_accounts_of_its_own();
@@ -2124,6 +2173,9 @@ int main(void) {
     a_chain_of_missing_providers_never_calls_one();
     an_empty_chain_asks_for_a_refresh_once();
     a_picked_model_is_replaced_by_nothing_but_what_stands_behind_it();
+    an_id_two_providers_offer_is_refused_naming_both();
+    only_a_full_id_waits_for_no_other_provider();
+    a_full_id_of_a_provider_that_left_is_refused_naming_it();
     a_refusal_names_no_model_the_user_took_out();
     a_refusal_always_names_a_model();
     a_refresh_finding_a_default_goes_to_it();

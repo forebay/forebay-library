@@ -1,11 +1,11 @@
 {
-  "source": "OpencodeProxyPlugin.profile: no tiers, defaultContext 200000 and defaultOutput 64000: one entry per model id, the first provider in catalog order winning",
+  "source": "spisor S-378: a model two providers offer is listed under an id of its own for each, named by its provider, and one a single provider offers as it is",
   "function": "modelEntries",
   "argument": {
     "profile": {
       "defaultContext": 200000,
       "defaultOutput": 64000,
-      "tierSourceProvider": "opencode",
+      "tierSourceProvider": "none",
       "tierOrder": [],
       "tierFallback": []
     },
@@ -35,10 +35,18 @@
   "result": {
     "entries": [
       {
-        "id": "shared",
-        "name": "Shared first",
+        "id": "first:shared",
+        "name": "Shared first (first)",
         "context": 10,
-        "output": 64000
+        "output": 64000,
+        "of": "first/shared"
+      },
+      {
+        "id": "second:shared",
+        "name": "Shared second (second)",
+        "context": 20,
+        "output": 30,
+        "of": "second/shared"
       },
       {
         "id": "own",

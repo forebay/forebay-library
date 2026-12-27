@@ -6,6 +6,8 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "model_id.h"
+
 /** @implNote A sentence begins with a provider's id as it is, so this one, which may begin it too, has no article. */
 #define OWN_LOGIN "your own login"
 
@@ -102,6 +104,11 @@ const char *routing_walk_provider(const step_walk *walk, int index) {
 
 const char *routing_walk_model(const step_walk *walk, int index) {
     return routing_walk_is_own(walk, index) ? walk->requested : member_of_entry(walk, index, "model");
+}
+
+int routing_walk_is_asked_for(const step_walk *walk, int index) {
+    const forebay_model_source source = {routing_walk_provider(walk, index), routing_walk_model(walk, index)};
+    return model_id_means(walk->requested, &source);
 }
 
 static int does_run(const step_walk *walk, const cJSON *providers, int index) {

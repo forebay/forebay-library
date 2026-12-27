@@ -1,6 +1,7 @@
 #ifndef ROUTING_RESOLVE_H
 #define ROUTING_RESOLVE_H
 
+#include "forebay/routing.h"
 #include "routing_support.h"
 
 /** The profile members routing_resolution reads, for routing_read_profile. */
@@ -10,6 +11,9 @@
 typedef struct routing_resolver {
     cJSON *map;
     cJSON *catalog;
+    /** Whose model each entry of `catalog` is, borrowed from it. */
+    forebay_model_source *offers;
+    size_t offer_count;
     routing_pattern *native;
     const cJSON *tier_order;
     const cJSON *tier_fallback;
@@ -25,7 +29,8 @@ cJSON *routing_resolved_by(const routing_resolver *resolver, const char *request
 
 /**
  * {chain, notices, isOffered, isNative} for the requested model, `isOffered` true for one served as itself, no slot serving
- * it, and `isNative` for one of the application's own, any when the profile declares no pattern of them; or
+ * it, and `isNative` for one of the application's own, any when the profile declares no pattern of them. An id that means the
+ * models of two providers has an empty chain and `either`, the ids they are listed under, which no other answer holds. Or
  * NULL with refusal filled when a profile pattern is refused, or with it clear when memory runs out.
  */
 cJSON *routing_resolution(const routing_profile *profile, const cJSON *map, const cJSON *models, const char *requested,
