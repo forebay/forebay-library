@@ -692,6 +692,32 @@ static void with_nothing_chosen_a_provider_gets_nothing_a_window_asks_it_by_name
                             "a provider's model");
 }
 
+/** A provider's name may begin like the login's own models, which its full id is none of. */
+static void a_full_id_that_reads_like_the_logins_models_is_not_sent_to_it(void) {
+    static const forebay_assignment left[1] = {{"acme-login", "large-9", NULL, 0}};
+    static const forebay_slot slots[2] = {{"$routing.unchosen", NULL, 0}, {"$routing.gone", left, 1}};
+    scenario asked = asking(NULL, 0);
+    forebay_own_service own = own_service_of(&asked);
+    forebay_routing_profile profile = SPISOR_INIT(forebay_routing_profile);
+    forebay_step_argument argument = SPISOR_INIT(forebay_step_argument);
+    profile.native_model_pattern = "^acme-";
+    argument.providers = RUNNING;
+    argument.provider_count = 1;
+    argument.profile = &profile;
+    argument.slots = slots;
+    argument.slot_count = 2;
+    argument.model = "acme-login:large-9";
+    argument.refreshed = 1;
+    argument.operation = FOREBAY_OPERATION_MESSAGE;
+    argument.interface_command = "host-cli ui";
+    argument.settings_file = "/settings.json";
+    argument.session = &NO_PLAN;
+    argument.own_service = &own;
+    told answer = step_with(&argument);
+    expect_text(answer.step, "reply 503 of 2|no model is chosen, so your Claude login answers, and acme-login:large-9 is none of its models: "
+                "pick one of them in the application's own list, then send the prompt again", "a full id");
+}
+
 /** A window opened while a tier was set goes on asking by its name, which no other pick changes. */
 static void a_tiers_name_is_no_pick_while_it_is_no_slot(void) {
     static const char *const TIERS[1] = {"swift"};
@@ -846,6 +872,7 @@ static void a_choice_taken_back_sends_no_running_prompt_to_the_login(void) {
 int main(void) {
     with_nothing_chosen_the_login_answers_whoever_runs();
     with_nothing_chosen_a_provider_gets_nothing_a_window_asks_it_by_name();
+    a_full_id_that_reads_like_the_logins_models_is_not_sent_to_it();
     a_tiers_name_is_no_pick_while_it_is_no_slot();
     with_nothing_chosen_and_no_login_nothing_is_sent();
     a_session_without_any_provider_is_as_without_the_proxy();

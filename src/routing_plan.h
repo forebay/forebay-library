@@ -27,6 +27,9 @@ int routing_plan_awaits(const cJSON *plan, int saw_any);
 /** Whether the user switched off one of the providers named, an array of texts. */
 int routing_plan_switched_off(const cJSON *plan, const cJSON *names);
 
+/** The planned provider whose name the id begins with as a full id does (model_id.h), NULL for none. */
+const char *routing_plan_named_by(const cJSON *plan, const char *id);
+
 /** Whether one of the providers named, an array of texts, is in the plan. */
 int routing_plan_holds(const cJSON *plan, const cJSON *names);
 

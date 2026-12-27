@@ -128,7 +128,7 @@ static int open_resolver(const forebay_catalog *catalog, const forebay_catalog_r
     cJSON *models = routing_catalog_json(answer->providers, answer->provider_count);
     int is_open = models != NULL &&
                   routing_read_profile(catalog->profile, ROUTING_RESOLUTION_NEEDS, &profile, &reply, &status) &&
-                  routing_open_resolver(&profile, catalog->map, models, resolver, &refusal);
+                  routing_open_resolver(&profile, catalog->map, models, NULL, resolver, &refusal);
     *is_refused = refusal.refused || status == SPISOR_REFUSED || status == SPISOR_MALFORMED;
     cJSON_Delete(models);
     spisor_refusal_release(&unread);

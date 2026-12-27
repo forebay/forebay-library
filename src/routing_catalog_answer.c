@@ -320,17 +320,21 @@ static int fill_unanswered_slot(void **storage, const char *state, forebay_slot 
 
 /**
  * What is to be told of the implementations offered that have no answer kept: NULL when there is none, ROUTING_SILENT
- * when each is past its wait, ROUTING_ASKING while an open round asks one, else an empty text, as of a catalog no one
- * asked yet, which knows of none either way.
+ * when each is past its wait, ROUTING_ASKING while an open round waits for one, ROUTING_LATE while one may still answer the
+ * round that closed without it, else an empty text, as of those that failed and of a catalog no one asked yet, which knows of
+ * none either way.
  */
 static const char *unanswered_state(const forebay_catalog *catalog) {
     const catalog_round *round = catalog->round;
     size_t unanswered = 0;
     size_t silent = 0;
+    int is_one_awaited = 0;
     for (size_t index = 0; round != NULL && index < round->count; index++) {
         if (routing_catalog_kept_of(catalog, NULL, round->implementations[index]) == NULL) {
+            int is_past_its_wait = catalog->now - round->asks[index].since >= SILENT_AFTER_MILLISECONDS;
             unanswered++;
-            silent += catalog->now - round->asks[index].since >= SILENT_AFTER_MILLISECONDS;
+            silent += is_past_its_wait;
+            is_one_awaited |= !is_past_its_wait && round->asks[index].is_out;
         }
     }
     if (round == NULL || unanswered == 0) {
@@ -339,7 +343,10 @@ static const char *unanswered_state(const forebay_catalog *catalog) {
     if (silent == unanswered) {
         return ROUTING_SILENT;
     }
-    return round->closed ? "" : ROUTING_ASKING;
+    if (!is_one_awaited) {
+        return "";
+    }
+    return round->closed ? ROUTING_LATE : ROUTING_ASKING;
 }
 
 /** Whether an entry of the stored map names a model its provider, which has answered, has not listed. */
@@ -455,10 +462,26 @@ static int fill_slots(const forebay_catalog *catalog, forebay_catalog_read_answe
     return 1;
 }
 
+/** The names of the providers that left, `*count` of them; NULL when memory runs out. */
+static const char **gone_names(const forebay_catalog *catalog, void **storage, size_t *count) {
+    const catalog_kept *gone = NULL;
+    size_t total = 0;
+    for (gone = catalog->gone; gone != NULL; gone = gone->next) {
+        total++;
+    }
+    const char **names = forebay_storage_array(storage, total + 1, sizeof *names);
+    for (gone = catalog->gone; names != NULL && gone != NULL; gone = gone->next) {
+        names[(*count)++] = gone->provider.provider;
+    }
+    return names;
+}
+
 static int fill_entries(const forebay_catalog *catalog, forebay_catalog_read_answer *answer) {
     routing_entry_list list = {NULL, NULL, 0};
-    int is_filled = routing_fill_model_entries(&answer->storage, &catalog->defaults, answer->providers,
-                                               answer->provider_count, &list);
+    size_t gone_count = 0;
+    const char **gone = gone_names(catalog, &answer->storage, &gone_count);
+    int is_filled = gone != NULL && routing_fill_model_entries(&answer->storage, &catalog->defaults, answer->providers,
+                                                               answer->provider_count, gone, gone_count, &list);
     answer->entries = list.entries;
     answer->entry_count = list.count;
     answer->entry_sources = list.sources;

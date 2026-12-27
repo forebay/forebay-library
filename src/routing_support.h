@@ -20,8 +20,9 @@
 
 /** The slot held while a provider offered has never answered, empty or with one assignment saying more of it. */
 #define ROUTING_UNANSWERED_SLOT ROUTING_RESERVED_SLOTS "unanswered"
-/** What the unanswered slot's one assignment says: an open round asks for it, or it is past its wait. */
+/** What the unanswered slot's one assignment says: an open round asks for it, the round closed while its answer is still due, or it is past its wait. */
 #define ROUTING_ASKING "asking"
+#define ROUTING_LATE "late"
 #define ROUTING_SILENT "silent"
 
 /** The slot held, empty, while a changed map names a model no provider listed yet and the round it started is open. */

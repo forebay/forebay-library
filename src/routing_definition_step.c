@@ -109,7 +109,8 @@ static size_t notices_held(const forebay_step_answer *answer) {
 
 static uint32_t notice_kind_of(const char *kind) {
     static const char *const kinds[] = {"model_switched", "healed", "fallback", "rate_limited", "provider_changed",
-                                        "login_refused", "key_refused", "login_missing"};
+                                        "login_refused", "key_refused", "login_missing",
+                                        "provider_unsure"};
     for (uint32_t index = 0; kind != NULL && index < sizeof kinds / sizeof kinds[0]; index++) {
         if (strcmp(kinds[index], kind) == 0) {
             return FOREBAY_NOTICE_MODEL_SWITCHED + index;

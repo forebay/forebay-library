@@ -1,5 +1,5 @@
 {
-  "source": "spisor S-378: the id means two models",
+  "source": "spisor S-378: which of the two the user meant cannot be told",
   "function": "resolve",
   "argument": {
     "profile": {
@@ -17,24 +17,41 @@
       "envPrefix": "ACME",
       "nativeModelPattern": "^acme-"
     },
-    "map": {},
+    "map": {
+      "large": [
+        {
+          "provider": "alpha",
+          "model": "x",
+          "name": "x",
+          "derived": false
+        }
+      ],
+      "small": [
+        {
+          "provider": "beta",
+          "model": "x",
+          "name": "x",
+          "derived": false
+        }
+      ]
+    },
     "models": {
-      "small": {
+      "alpha": {
         "models": {
-          "7b": {
-            "name": "7b"
+          "x": {
+            "name": "x"
           }
         }
       },
-      "many": {
+      "beta": {
         "models": {
-          "small:7b": {
-            "name": "small:7b"
+          "x": {
+            "name": "x"
           }
         }
       }
     },
-    "requestedModel": "small:7b"
+    "requestedModel": "x"
   },
   "result": {
     "chain": [],
