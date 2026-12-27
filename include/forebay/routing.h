@@ -1175,10 +1175,12 @@ typedef struct forebay_routing_definition {
      * one is a minute old. It is replaced as a whole under its lock, `<record_file>.lock`, which is tried for a tenth of a second. A
      * record more than ten minutes ahead of `now`, left by a clock that was set back, counts as older.
      *
-     * No reply has to wait for this: a caller hands the reply on first or meanwhile. @blocking it waits for the disk.
+     * No reply has to wait for this: a caller hands the reply on first or meanwhile. A file another program holds keeps a call for seconds,
+     * so a caller makes one call at a time. @blocking it waits for the disk.
      *
-     * @return OK too when nothing could be kept, `unkept` then saying why; MALFORMED for a text or a number that is missing, `names`
-     * that name a credential, pairs that are not whole; OUT_OF_MEMORY, the file then as it was.
+     * @return OK too when nothing could be kept, `unkept` then saying why; REFUSED, telling the name, for one that carries a credential
+     * (`authorization`, `proxy-authorization`, `cookie`, `set-cookie`, `x-api-key`); MALFORMED for a text or a number that is missing
+     * and pairs that are not whole; OUT_OF_MEMORY, the file then as it was.
      */
     spisor_status (*keep_headers)(void *context, const forebay_keep_headers_argument *argument,
                                   forebay_keep_headers_answer *answer, spisor_refusal *refusal);

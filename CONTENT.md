@@ -267,7 +267,7 @@ the lock, the answer goes on, and the log says that it was not kept.
 **A caller that names headers has them kept for a page to show**, such as what a service tells of a login's limits. `keep_headers` keeps
 those alone, never a credential, and asks nobody for anything: what no reply told is not known. It is its own operation, marked
 blocking, because it waits for the disk and `reply_headers` runs where a reply waits; a caller hands the reply on meanwhile, and what
-could not be written is a sentence for its log. The file is written when a value changed or a time is a minute old, as a whole and
+could not be written is a sentence for its log. It makes one call at a time, as a file another program holds keeps each for seconds. The file is written when a value changed or a time is a minute old, as a whole and
 under its lock, and an older reply never replaces a newer one. **It holds the figures of one login and cannot say whose**: a door, one
 running caller, is told by a text it drew at random, and a login by how many followed each other at that door. The first figures of
 another login or another door replace the whole record; a good reply without any does so only on another login of the same door, since

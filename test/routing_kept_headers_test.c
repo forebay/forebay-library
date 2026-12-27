@@ -344,19 +344,20 @@ static void check_writers_at_once(void) {
     free(file);
 }
 
-static void expect_malformed(const char *label, const forebay_keep_headers_argument *argument) {
+/** Expects the call refused, in a sentence that holds `named`. */
+static void expect_answer(const char *label, spisor_status expected, const forebay_keep_headers_argument *argument, const char *named) {
     forebay_keep_headers_answer answer = SPISOR_INIT(forebay_keep_headers_answer);
     spisor_refusal refusal = SPISOR_INIT(spisor_refusal);
     spisor_status status = routing()->keep_headers(NULL, argument, &answer, &refusal);
-    if (status != SPISOR_MALFORMED || refusal.detail == NULL) {
-        support_failf(label, "answered %d", (int)status);
+    if (status != expected || refusal.detail == NULL || strstr(refusal.detail, named) == NULL) {
+        support_failf(label, "answered %d, %s", (int)status, refusal.detail == NULL ? "(nothing)" : refusal.detail);
     }
     routing()->release_keep_headers_answer(NULL, &answer);
     routing()->release_refusal(NULL, &refusal);
 }
 
 static void check_refusals(void) {
-    static const char *const credentials[] = {"Authorization", "proxy-authorization", "Cookie", "set-cookie"};
+    static const char *const credentials[] = {"Authorization", "proxy-authorization", "Cookie", "set-cookie", "X-Api-Key"};
     static const char *const holed[] = {USED, NULL};
     char *file = fresh_file();
     reply came = {NOON, {{USED, "1"}}, DOOR, 1, 0};
@@ -364,20 +365,20 @@ static void check_refusals(void) {
     argument.name_count = 1;
     for (size_t index = 0; index < sizeof credentials / sizeof *credentials; index++) {
         argument.names = &credentials[index];
-        expect_malformed(credentials[index], &argument);
+        expect_answer(credentials[index], SPISOR_REFUSED, &argument, credentials[index]);
     }
     argument.names = holed;
     argument.name_count = 2;
-    expect_malformed("a name that is missing", &argument);
+    expect_answer("a name that is missing", SPISOR_MALFORMED, &argument, "names");
     argument = argument_of(NULL, &came);
-    expect_malformed("no file", &argument);
+    expect_answer("no file", SPISOR_MALFORMED, &argument, "record_file");
     argument = argument_of(file, &came);
     argument.door = NULL;
-    expect_malformed("no door", &argument);
+    expect_answer("no door", SPISOR_MALFORMED, &argument, "door");
     argument = argument_of(file, &came);
     argument.now = strtod("inf", NULL);
-    expect_malformed("no time", &argument);
-    expect_malformed("no argument", NULL);
+    expect_answer("no time", SPISOR_MALFORMED, &argument, "now");
+    expect_answer("no argument", SPISOR_MALFORMED, NULL, "keep_headers");
     expect_kept("a refused call", file, "nothing");
     expect_text("no file to read", "failed", kept(NULL));
     free(file);

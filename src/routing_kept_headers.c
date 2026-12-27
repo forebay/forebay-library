@@ -1,5 +1,6 @@
 #include "routing_kept_headers.h"
 
+#include <stdio.h>
 #include <string.h>
 
 #include "answer_storage.h"
@@ -14,8 +15,16 @@
 #define KEPT_ANSWER_SHAPE SPISOR_SHAPE_THROUGH(forebay_kept_headers_answer, storage)
 
 static int carries_credential(const char *name) {
-    static const char *const names[] = {"authorization", "proxy-authorization", "cookie", "set-cookie"};
+    static const char *const names[] = {"authorization", "proxy-authorization", "cookie", "set-cookie", "x-api-key"};
     return ascii_is_one_of_ignoring_case(name, names, sizeof names / sizeof *names);
+}
+
+static spisor_status refuse_credential(const char *name, spisor_refusal *refusal) {
+    char detail[120];
+    char fix[120];
+    snprintf(detail, sizeof detail, "the header %.40s carries a credential", name);
+    snprintf(fix, sizeof fix, "take %.40s out of names", name);
+    return spisor_refuse_as(refusal, SPISOR_REFUSED, detail, fix);
 }
 
 static spisor_status check_names(const forebay_keep_headers_argument *argument, spisor_refusal *refusal) {
@@ -23,8 +32,11 @@ static spisor_status check_names(const forebay_keep_headers_argument *argument, 
         return forebay_refuse_member(refusal, "names", "as many names as name_count says");
     }
     for (size_t index = 0; index < argument->name_count; index++) {
-        if (!forebay_is_text(argument->names[index]) || carries_credential(argument->names[index])) {
-            return forebay_refuse_member(refusal, "names", "names of headers, none of which carries a credential");
+        if (!forebay_is_text(argument->names[index])) {
+            return forebay_refuse_member(refusal, "names", "names of headers");
+        }
+        if (carries_credential(argument->names[index])) {
+            return refuse_credential(argument->names[index], refusal);
         }
     }
     return SPISOR_OK;
