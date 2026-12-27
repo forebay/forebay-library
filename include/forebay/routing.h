@@ -883,6 +883,33 @@ typedef struct forebay_reply_headers_answer {
 } forebay_reply_headers_answer;
 
 /**
+ * An upstream reply, of which the headers named in `names` (compared ignoring case) are to be kept in `record_file`, an absolute path
+ * only this record is written to, for `kept_headers` to read. No other header is kept, and a name that carries a credential is refused.
+ * `status` is the reply's, `now` when it came, in milliseconds since 1970. `door` is a text the caller drew at random as it started,
+ * and `login` a number of its own that goes up with each request sent on another login than the request before: the two tell apart
+ * whose figures they are, and tell nobody whose login it is. First shape ends at `login`.
+ */
+typedef struct forebay_keep_headers_argument {
+    uint32_t size;
+    const char *record_file;
+    const char *const *names;
+    size_t name_count;
+    const forebay_pair *headers;
+    size_t header_count;
+    uint32_t status;
+    double now;
+    const char *door;
+    uint32_t login;
+} forebay_keep_headers_argument;
+
+/** Why nothing could be kept, a sentence for a log, NULL when nothing went wrong. First shape ends at `storage`. */
+typedef struct forebay_keep_headers_answer {
+    uint32_t size;
+    const char *unkept;
+    void *storage;
+} forebay_keep_headers_answer;
+
+/**
  * The record to keep, its file, an absolute path in a folder that outlives a session, and `now` in milliseconds since 1970. First shape
  * ends at `now`.
  */
@@ -903,6 +930,55 @@ typedef struct forebay_keep_servers_answer {
     uint32_t is_read;
     void *storage;
 } forebay_keep_servers_answer;
+
+/** The file `keep_headers` keeps its record in, an absolute path. First shape ends at `record_file`. */
+typedef struct forebay_kept_headers_argument {
+    uint32_t size;
+    const char *record_file;
+} forebay_kept_headers_argument;
+
+/** What a kept value is. Append-only: a published value keeps its number. */
+typedef enum forebay_kept_form {
+    /** Neither a number nor other JSON, so nothing can be said from it. */
+    FOREBAY_KEPT_UNREADABLE = 0,
+    FOREBAY_KEPT_NUMBER = 1,
+    /** JSON that is no number, whole in `text`. */
+    FOREBAY_KEPT_JSON = 2
+} forebay_kept_form;
+
+/**
+ * One kept header: its name as the caller of `keep_headers` spelled it, its value as it came, when the last reply that carried it came,
+ * in milliseconds since 1970 and up to a minute too early, and `number` for one that is a number.
+ */
+typedef struct forebay_kept_header {
+    const char *name;
+    const char *text;
+    double kept_at;
+    double number;
+    /** What the value is (forebay_kept_form). */
+    uint32_t form;
+} forebay_kept_header;
+
+/** What a record tells. Append-only: a published value keeps its number. */
+typedef enum forebay_kept_state {
+    /** No reply has carried a named header yet, or none has on the login in use now. */
+    FOREBAY_KEPT_NOTHING_KNOWN = 0,
+    FOREBAY_KEPT_KNOWN = 1,
+    /** The file is there and cannot be read, is damaged, or a newer version wrote it. */
+    FOREBAY_KEPT_RECORD_UNREADABLE = 2
+} forebay_kept_state;
+
+/**
+ * What the record tells and, when that is known, every kept header, at least one, in the order they were first kept. They are all of one login, the one whose reply came last. First shape ends at `storage`.
+ */
+typedef struct forebay_kept_headers_answer {
+    uint32_t size;
+    /** What the record tells (forebay_kept_state). */
+    uint32_t state;
+    const forebay_kept_header *headers;
+    size_t header_count;
+    void *storage;
+} forebay_kept_headers_answer;
 
 /**
  * A request as it arrives at the proxy listening on `port`, from 1 to 65535. With `secret` the path has to begin with it as
@@ -1170,6 +1246,31 @@ typedef struct forebay_routing_definition {
     void (*release_keep_servers_answer)(void *context, forebay_keep_servers_answer *answer);
     /** Frees a record, NULL doing nothing; only after every step has returned and every keep_servers has at least begun to run. */
     void (*release_servers)(void *context, forebay_servers *servers);
+    /**
+     * Keeps the named headers of a reply, each in place of an older value of its own and none in place of a newer one. What was kept of
+     * another login, or through another door, goes with the first reply that carries a named header, and with a good one (200 to 299) of
+     * the same door on another login that carries none. The file is read each time and written only when a value changed or the time of
+     * one is a minute old. It is replaced as a whole under its lock, `<record_file>.lock`, which is tried for a tenth of a second. A
+     * record more than ten minutes ahead of `now`, left by a clock that was set back, counts as older.
+     *
+     * No reply has to wait for this: a caller hands the reply on first or meanwhile. A file another program holds keeps a call for seconds,
+     * so a caller makes one call at a time. @blocking it waits for the disk.
+     *
+     * @return OK too when nothing could be kept, `unkept` then saying why; REFUSED, telling the name, for one that carries a credential
+     * (`authorization`, `proxy-authorization`, `cookie`, `set-cookie`, `x-api-key`); MALFORMED for a text or a number that is missing
+     * and pairs that are not whole; OUT_OF_MEMORY, the file then as it was.
+     */
+    spisor_status (*keep_headers)(void *context, const forebay_keep_headers_argument *argument,
+                                  forebay_keep_headers_answer *answer, spisor_refusal *refusal);
+    /**
+     * What `keep_headers` keeps in a file, read without its lock and never written. Nothing is asked of anybody for it.
+     *
+     * @return OK for a file that is missing or unreadable too, which `state` tells; MALFORMED for no `record_file`; OUT_OF_MEMORY.
+     */
+    spisor_status (*kept_headers)(void *context, const forebay_kept_headers_argument *argument,
+                                  forebay_kept_headers_answer *answer, spisor_refusal *refusal);
+    void (*release_keep_headers_answer)(void *context, forebay_keep_headers_answer *answer);
+    void (*release_kept_headers_answer)(void *context, forebay_kept_headers_answer *answer);
 } forebay_routing_definition;
 
 /** The static forebay_routing_definition, living until the library is unloaded. */
