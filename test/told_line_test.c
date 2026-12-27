@@ -1,6 +1,6 @@
 #include "support.h"
 
-#include "forebay/anthropic.h"
+#include "anthropic_short.h"
 #include "forebay/routing.h"
 #include "kept_servers.h"
 #include "routing_blocks.h"
@@ -56,10 +56,6 @@ static const forebay_routing_definition *routing(void) {
     return forebay_routing_definition_of();
 }
 
-static const forebay_anthropic_definition *anthropic(void) {
-    return (const forebay_anthropic_definition *)forebay_anthropic_definition_of();
-}
-
 static cJSON *text_block(const char *text) {
     cJSON *block = cJSON_CreateObject();
     cJSON_AddStringToObject(block, "type", "text");
@@ -82,22 +78,22 @@ static char *body_after(const char *line) {
 }
 
 static void expect_taken_off(const char *line, const char *label) {
-    forebay_anthropic_body_argument argument = SPISOR_INIT(forebay_anthropic_body_argument);
-    forebay_anthropic_own_body_answer cut = SPISOR_INIT(forebay_anthropic_own_body_answer);
-    forebay_anthropic_request_answer read = SPISOR_INIT(forebay_anthropic_request_answer);
+    body_argument argument = SPISOR_INIT(body_argument);
+    own_body_answer cut = SPISOR_INIT(own_body_answer);
+    request_answer read = SPISOR_INIT(request_answer);
     char *body = body_after(line);
     argument.bytes = (const uint8_t *)body;
     argument.length = strlen(body);
-    if (anthropic()->own_service_body(NULL, &argument, &cut, NULL) != SPISOR_OK || !cut.is_cut ||
+    if (format()->own_service_body(NULL, &argument, &cut, NULL) != SPISOR_OK || !cut.is_cut ||
         strstr((const char *)cut.bytes, "forebay: ") != NULL || strstr((const char *)cut.bytes, ANSWER) == NULL) {
         support_failf(label, "not cut from the body for the own service: %s", line);
     }
-    if (anthropic()->decode_request(NULL, &argument, &read, NULL) != SPISOR_OK || read.request == NULL ||
+    if (format()->decode_request(NULL, &argument, &read, NULL) != SPISOR_OK || read.request == NULL ||
         read.request->messages[1].content_count != 1) {
         support_failf(label, "read as a part of the conversation: %s", line);
     }
-    anthropic()->release_own_service_body(NULL, &cut);
-    anthropic()->release_request(NULL, &read);
+    format()->release_own_service_body(NULL, &cut);
+    format()->release_request(NULL, &read);
     cJSON_free(body);
 }
 
