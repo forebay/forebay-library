@@ -256,12 +256,11 @@ static int log_account(step_walk *walk, const cJSON *report) {
 
 /** @implNote A fallback serving is always logged: the user asked for one model and is answered by another. */
 static cJSON *served(step_walk *walk, const cJSON *report, cJSON *step) {
-    if (!(walk->index > 0 ? announce_fallback(walk) : announce_change(walk)) || !log_account(walk, report) ||
-        !routing_held_keep(walk, report)) {
+    if (!(walk->index > 0 ? announce_fallback(walk) : announce_change(walk)) || !log_account(walk, report)) {
         cJSON_Delete(step);
         return NULL;
     }
-    return routing_answer_of(walk, step, 0);
+    return routing_held_learned(walk, report, routing_answer_of(walk, step, 0));
 }
 
 static spisor_status read_served(step_walk *walk, const cJSON *providers, const cJSON *report, service_reply *reply) {
@@ -828,7 +827,6 @@ static spisor_status continue_walk(const service_call *call, const cJSON *provid
     walk.models = cJSON_GetObjectItemCaseSensitive(call->argument, "models");
     walk.pick_model = cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(call->argument, "pickModel"));
     walk.takes_model_id = cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(call->argument, "takesModelId"));
-    walk.served_file = cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(call->argument, "servedFile"));
     if (!routing_walk_start(&walk) || !routing_walk_read(handed_back, &walk)) {
         status = service_out_of_memory(reply);
     } else {
@@ -1044,8 +1042,8 @@ static cJSON *walk_over(step_walk *walk, const cJSON *resolution, const routing_
         if (walk->is_count) {
             return routing_holds_own_login(walk->chain) ? next_entry(walk, session->providers, 0) : estimated(walk);
         }
-        if (walk->is_server_kept && !routing_held_recall(walk)) {
-            return NULL;
+        if (walk->is_server_kept) {
+            routing_held_recall(walk);
         }
         if (walk->is_plain && routing_held_is_missing(walk, session)) {
             if (session->plan == NULL) {
@@ -1077,9 +1075,7 @@ static spisor_status settle_by_server(step_walk *walk, const service_call *call,
     if (either == NULL || cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(*resolution, "isChosenTwice"))) {
         return SPISOR_OK;
     }
-    if (!routing_held_recall(walk)) {
-        return service_out_of_memory(reply);
-    }
+    routing_held_recall(walk);
     const char *full_id = routing_held_among(walk, either, session->providers);
     if (full_id == NULL) {
         return SPISOR_OK;
@@ -1354,7 +1350,7 @@ static spisor_status start_walk(const service_call *call, const cJSON *providers
     walk.models = cJSON_GetObjectItemCaseSensitive(call->argument, "models");
     walk.pick_model = cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(call->argument, "pickModel"));
     walk.takes_model_id = cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(call->argument, "takesModelId"));
-    walk.served_file = cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(call->argument, "servedFile"));
+    walk.last_server = cJSON_GetObjectItemCaseSensitive(call->argument, "servedBefore");
     if (!routing_walk_start(&walk)) {
         status = service_out_of_memory(reply);
     } else if (is_left_to_own(call, &session)) {

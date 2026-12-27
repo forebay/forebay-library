@@ -7,13 +7,14 @@
 #include "routing_arguments.h"
 #include "routing_definition.h"
 #include "routing_own_service.h"
+#include "routing_servers.h"
 #include "routing_step.h"
 #include "routing_vendor_reason.h"
 #include "spisor/allocation.h"
 
 #define STEP_SHAPE SPISOR_SHAPE_THROUGH(forebay_step_argument, report)
 #define STEP_OPERATION_SHAPE SPISOR_SHAPE_THROUGH(forebay_step_argument, operation)
-#define STEP_SERVED_FILE_SHAPE SPISOR_SHAPE_THROUGH(forebay_step_argument, served_file)
+#define STEP_SERVERS_SHAPE SPISOR_SHAPE_THROUGH(forebay_step_argument, servers)
 #define STEP_SESSION_SHAPE SPISOR_SHAPE_THROUGH(forebay_step_argument, session)
 #define STEP_OWN_SERVICE_SHAPE SPISOR_SHAPE_THROUGH(forebay_step_argument, own_service)
 #define STEP_PICK_MODEL_SHAPE SPISOR_SHAPE_THROUGH(forebay_step_argument, pick_model)
@@ -25,6 +26,7 @@
 #define STEP_OWN_SHAPE SPISOR_SHAPE_THROUGH(forebay_step_answer, closes_connection)
 #define STEP_ACCOUNT_SHAPE SPISOR_SHAPE_THROUGH(forebay_step_answer, account)
 #define STEP_WAIT_SHAPE SPISOR_SHAPE_THROUGH(forebay_step_answer, wait_milliseconds)
+#define STEP_LEARNED_SHAPE SPISOR_SHAPE_THROUGH(forebay_step_answer, learned)
 #define REPORT_SHAPE SPISOR_SHAPE_THROUGH(forebay_report, now)
 #define REPORT_ACCOUNTS_SHAPE SPISOR_SHAPE_THROUGH(forebay_report, account_count)
 #define REPORT_PLUGIN_SHAPE SPISOR_SHAPE_THROUGH(forebay_report, plugin)
@@ -89,6 +91,9 @@ static int take_walk(cJSON *result, forebay_step_answer *answer) {
 
 /** How far an answer reaches: through the last member its size does, else through its first shape. */
 static size_t answer_shape(const forebay_step_answer *answer) {
+    if (spisor_has_shape(answer->size, STEP_LEARNED_SHAPE)) {
+        return STEP_LEARNED_SHAPE;
+    }
     if (spisor_has_shape(answer->size, STEP_WAIT_SHAPE)) {
         return STEP_WAIT_SHAPE;
     }
@@ -183,6 +188,18 @@ static void fill_wait(const cJSON *step, forebay_step_answer *answer) {
     }
 }
 
+/** Who served a model, into an answer reaching it; 0 when memory runs out. */
+static int fill_learned(const cJSON *learned, forebay_step_answer *answer) {
+    if (learned == NULL || answer_shape(answer) < STEP_LEARNED_SHAPE) {
+        return 1;
+    }
+    forebay_server *server = forebay_storage_array(&answer->storage, 1, sizeof *server);
+    answer->learned = server;
+    return server != NULL && routing_read_text(&answer->storage, learned, "model", &server->model) &&
+           routing_read_text(&answer->storage, learned, "provider", &server->provider) &&
+           routing_read_text(&answer->storage, learned, "plugin", &server->plugin);
+}
+
 static int fill_step(const cJSON *result, void *filled) {
     forebay_step_answer *answer = filled;
     const cJSON *step = cJSON_GetObjectItemCaseSensitive(result, "step");
@@ -190,6 +207,7 @@ static int fill_step(const cJSON *result, void *filled) {
         !routing_read_log(&answer->storage, cJSON_GetObjectItemCaseSensitive(result, "log"), &answer->log,
                           &answer->log_count) ||
         !fill_notices(&answer->storage, cJSON_GetObjectItemCaseSensitive(result, "notices"), answer) ||
+        !fill_learned(cJSON_GetObjectItemCaseSensitive(result, "learned"), answer) ||
         !take_walk((cJSON *)result, answer)) {
         return 0;
     }
@@ -204,10 +222,15 @@ static uint32_t operation_of(const forebay_step_argument *argument) {
     return is_unnamed ? FOREBAY_OPERATION_MESSAGE : argument->operation;
 }
 
-/** Adds the file the steps keep who served a model in, when the host named one; 0 when memory runs out. */
-static int add_served_file(cJSON *call, const forebay_step_argument *argument) {
-    const char *path = spisor_has_shape(argument->size, STEP_SERVED_FILE_SHAPE) ? argument->served_file : NULL;
-    return path == NULL || cJSON_AddStringToObject(call, "servedFile", path) != NULL;
+/** The host's record of who served each model last, NULL when it hands none. */
+static forebay_servers *servers_of(const forebay_step_argument *argument) {
+    return spisor_has_shape(argument->size, STEP_SERVERS_SHAPE) ? argument->servers : NULL;
+}
+
+/** Adds who served the model asked for last, when that is known; 0 when memory runs out. */
+static int add_server(cJSON *call, const forebay_step_argument *argument) {
+    forebay_servers *servers = servers_of(argument);
+    return servers == NULL || argument->model == NULL || routing_servers_tell(servers, argument->model, call);
 }
 
 /** The session's providers as the host tells them, NULL when it was not asked and for an argument ending before them. */
@@ -305,7 +328,7 @@ static cJSON *first_step_json(const forebay_step_argument *argument) {
         !routing_add_json(call, "request", request_json(argument)) ||
         !routing_add_json(call, "refreshed", cJSON_CreateBool(argument->refreshed != 0)) ||
         (plan != NULL && !routing_add_json(call, "session", plan_json(plan))) || !add_own_service(call, argument) ||
-        !add_pick(call, argument) || !add_served_file(call, argument) || !routing_add_json(call, "wording", wording_json(argument))) {
+        !add_pick(call, argument) || !add_server(call, argument) || !routing_add_json(call, "wording", wording_json(argument))) {
         cJSON_Delete(call);
         return NULL;
     }
@@ -389,7 +412,7 @@ static cJSON *later_step_json(const forebay_step_argument *argument) {
     if (call == NULL || !routing_add_json(call, "walk", cJSON_CreateObjectReference(argument->walk->tree->child)) ||
         !routing_add_json(call, "providers", routing_texts_json(argument->providers, argument->provider_count)) ||
         (argument->report != NULL && !routing_add_json(call, "report", report_json(argument->report))) ||
-        !add_map(call, argument) || !add_own_service(call, argument) || !add_pick(call, argument) || !add_served_file(call, argument)) {
+        !add_map(call, argument) || !add_own_service(call, argument) || !add_pick(call, argument)) {
         cJSON_Delete(call);
         return NULL;
     }
@@ -461,6 +484,17 @@ static int is_first_step(const forebay_step_argument *argument) {
            is_plan(plan_of(argument));
 }
 
+/** Has the record know what the step learned, or takes the answer back when memory runs out. */
+static spisor_status learn(forebay_servers *servers, forebay_step_answer *answer) {
+    int is_new = servers != NULL && answer_shape(answer) >= STEP_LEARNED_SHAPE && answer->learned != NULL;
+    if (!is_new || routing_servers_learn(servers, answer->learned)) {
+        return SPISOR_OK;
+    }
+    routing_release_walk(NULL, answer->walk);
+    routing_release_step_answer(NULL, answer);
+    return SPISOR_OUT_OF_MEMORY;
+}
+
 spisor_status routing_step(void *context, const forebay_step_argument *argument, forebay_step_answer *answer,
                            spisor_refusal *refusal) {
     (void)context;
@@ -482,8 +516,9 @@ spisor_status routing_step(void *context, const forebay_step_argument *argument,
                                                               "and every number in range, or none once `refreshed`");
     }
     cJSON *call = argument->walk == NULL ? first_step_json(argument) : later_step_json(argument);
-    return routing_decide(routing_step_call, call, fill_step, answer, &answer->storage, answer_shape(answer),
-                          refusal);
+    spisor_status status =
+        routing_decide(routing_step_call, call, fill_step, answer, &answer->storage, answer_shape(answer), refusal);
+    return status == SPISOR_OK ? learn(servers_of(argument), answer) : status;
 }
 
 void routing_release_walk(void *context, forebay_walk *walk) {

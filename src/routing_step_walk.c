@@ -86,7 +86,6 @@ void routing_walk_discard(step_walk *walk) {
     cJSON_Delete(walk->log);
     cJSON_Delete(walk->notices);
     cJSON_Delete(walk->asked);
-    cJSON_Delete(walk->recalled);
 }
 
 const char *routing_walk_asked_for(const step_walk *walk) {

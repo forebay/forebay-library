@@ -2,6 +2,7 @@
 
 #include "spisor/definition.h"
 #include "spisor/json_allocation.h"
+#include "kept_servers.h"
 #include "routing_blocks.h"
 
 /**
@@ -20,7 +21,7 @@ static const char *settings_file = SETTINGS_FILE;
 static const char *pick_model = NULL;
 static uint32_t takes_model_id = 0;
 /** Where a scenario's steps keep who served a model, NULL for nowhere; its folder and name live until the next one. */
-static char *served_file = NULL;
+static forebay_servers *servers = NULL;
 #define TWO_ENTRIES                                                                                        \
     "{\"large\":[{\"provider\":\"alpha\",\"model\":\"alpha-large\",\"name\":\"Alpha Large\",\"derived\":false}," \
     "{\"provider\":\"beta\",\"model\":\"beta-large\",\"name\":\"Beta Large\",\"derived\":false}]}"
@@ -249,20 +250,22 @@ static cJSON *offered_as_mapped(const char *catalog, const cJSON *map, const cJS
     return offered;
 }
 
-/** Has the scenario's file say that the request's `servedBy` answered its model last, or has it none. */
+/** Has the scenario's record say that the request's `servedBy` answered its model last, or has it none. */
 static void keep_server_of(const cJSON *request) {
     const char *provider = routing_text_of(request, "servedBy");
     char text[256];
-    free(served_file);
-    served_file = NULL;
+    routing()->release_servers(NULL, servers);
+    servers = NULL;
     if (provider == NULL) {
         return;
     }
     char *folder = support_scratch();
-    served_file = support_join(folder, "served.json");
+    char *file = support_join(folder, "served.json");
     free(folder);
     snprintf(text, sizeof text, "{\"format\":1,\"served\":{\"%s\":{\"provider\":\"%s\"}}}", routing_text_of(request, "model"), provider);
-    support_write(served_file, text);
+    support_write(file, text);
+    servers = servers_from(file);
+    free(file);
 }
 
 static step_result first_step_over(const char *profile, const char *map, const char *catalog, const char *providers,
@@ -284,7 +287,7 @@ static step_result first_step_over(const char *profile, const char *map, const c
     argument.pass_through = cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(request_json, "passThrough")) ? 1u : 0u;
     argument.operation = operation_named(routing_text_of(request_json, "operation"));
     keep_server_of(request_json);
-    argument.served_file = served_file;
+    argument.servers = servers;
     argument.session = session_of(request_json);
     argument.refreshed = (uint32_t)refreshed;
     argument.interface_command = INTERFACE_COMMAND;
@@ -367,7 +370,7 @@ static step_result reported_step(const forebay_walk *walk, const char *providers
     argument.catalog = routing_catalog_of(catalog_json, &argument.catalog_count);
     argument.walk = walk;
     argument.refreshed = report == NULL;
-    argument.served_file = served_file;
+    argument.servers = servers;
     argument.pick_model = pick_model;
     argument.takes_model_id = takes_model_id;
     if (report != NULL) {

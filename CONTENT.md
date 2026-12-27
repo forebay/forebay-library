@@ -92,6 +92,7 @@ model map a slot per tier and the default, each served by `forebay_assignment`s 
 | `pass_through` | the target (the request path appended to the upstream's origin and path, trailing slashes dropped) and the request headers without the hop-by-hop set, `host` and `content-length`, and without an `authorization` equal to the placeholder, then `host` set (with the port only when the upstream names one). `authorization`, `cookie` and the key headers the argument names are answered apart, as `secret_headers`, for the sender to keep out of every log and error text. No length is answered, since the sender sets it from the bytes it sends, and `sends_body` is 0 for a GET or a HEAD, whose body is left out because it means nothing to a server; a relative, non-http(s) or userinfo-carrying upstream, and a path not starting with `/`, are refused |
 | `reply_headers` | the reply headers without the hop-by-hop set, and for a rewritten body also without `content-encoding` and `content-length` |
 | `keep_headers` | which headers of a reply, of those the caller names, a record file keeps, with the time the reply came; see below |
+| `servers_open`, `keep_servers` | the record of who served each model last, which steps read and add to in memory, and what of it a file keeps for the next start and other hosts; see below |
 | `kept_headers` | what such a file tells, for a page: every kept header with its value, its time and whether it is a number, other JSON or unreadable, that nothing is known, or that the file cannot be read |
 | `arrival` | refuse (with a 403 `proxyError` reply) when an `origin` header is present, whatever its value, or `host`, ignoring case, is neither `127.0.0.1:<port>` nor `localhost:<port>`; else health (200, `text/plain`, `ok`) for the path `/health` without its query; else, when the host hands a `secret`, refuse the same way unless it is the first part of the path, compared in constant time; else route, with the `path` left without the secret. No answer names the secret or a path that was refused |
 | `limits` | the largest request body, the 413 `proxyError` reply for a larger one (its kind, status and message), the wait for providers' models at a start or a request finding no model (a host reads it from `catalog`'s ask), the least time between that request's asks (`catalog`'s alone, never a host's), and the interval of the periodic refresh |
@@ -243,7 +244,7 @@ that failed or is silent the prompt is served, and the notice `provider_unsure` 
 does not block every plain id.
 **A model two providers offer is listed for each under its full id**, `<provider>:<model>`, and named `<name> (<provider>)`; one
 that a single provider offers keeps its own id. A model's own id that two providers offer goes by the user's slots when one
-holds it; else the running one of them that served it last answers, as `served_file` says. Without such a record no provider is
+holds it; else the running one of them that served it last answers, as the record in `servers` says. Without such a record no provider is
 asked, and the refusal names the ids to pick from, since the first in order may be a vendor the user never chose. So it is where
 two slots hold it at different providers, but not where one slot has the second behind the first. A stored own id thus stops
 working on the day a second provider offers the model only where no answer to it was kept, or while the one that served it does
@@ -254,16 +255,23 @@ answered or left, whatever model of another has that very id: such a model is li
 of the application's own is served by a slot, a provider in a slot or in the session's plan counts too, for which the step asks
 the plan, and while one has not answered, any name with a colon may be that one's and is refused. A provider's name holds no `:`,
 which ends it in a full id, and no `/`, which parts the ids of applications: an answer that names one so is refused.
-**A model asked for by its own id stays with the provider that served it**, across every restart. The host names a file of its
-own in `served_file`, and the step keeps in it which provider answered each such id last, with the `plugin` a report names, by
-which the session's plan knows a provider that has not told its name yet. While that provider is down, starting or silent and
+**A model asked for by its own id stays with the provider that served it**, across every restart. The host opens a record with `servers_open`
+and hands it to every step in `servers`: a step reads there which provider answered each such id last, with the `plugin` a report names,
+by which the session's plan knows a provider that has not told its name yet, and adds what it learns, which its answer tells in
+`learned`. A step touches no disk, since it runs where every request waits. `keep_servers`, an operation of its own marked blocking,
+writes what was learned into a file of the host's own and takes in what the file says: once before the first step, and after each
+request, one call at a time. **So a host knows what another one over the same file learned as soon as its first call after that has read
+it**, with the prompt after the next one at the latest while it can read the file, and until then goes by what it knew. What it
+learned itself counts at once and before what the file says, until it is written; of two hosts the one whose answer is written last
+says who served a model. While that provider is down, starting or silent and
 another offers the id, the prompt is refused naming both; a retry can help only while it may still come. It does not hold the id
 once the user switched it off or removed it, which the plan says (`is_switched_off`, `is_unwanted`, or no entry), nor once it
 answered without the model. Then the next provider serves, and the step says so in the log and as the notice
 `provider_changed`. A slot in the model map or the full id names a provider itself, so neither is held, and a count of tokens is
-estimated in place of a refusal. A file that cannot be read holds nothing, which the log says, and a damaged one is replaced with
-the next answer. The file is locked only to change what it says, and for a tenth of a second at most: while another program keeps
-the lock, the answer goes on, and the log says that it was not kept.
+estimated in place of a refusal. A file that cannot be read at the start is an empty
+record, and later leaves the record as it was; the answer of `keep_servers` says so for the log, and a damaged file is replaced with the
+next answer. The file is locked only to change what it says, and for a tenth of a second at most: what could not be written is tried
+again by the next call.
 **A caller that names headers has them kept for a page to show**, such as what a service tells of a login's limits. `keep_headers` keeps
 those alone, never a credential, and asks nobody for anything: what no reply told is not known. It is its own operation, marked
 blocking, because it waits for the disk and `reply_headers` runs where a reply waits; a caller hands the reply on meanwhile, and what

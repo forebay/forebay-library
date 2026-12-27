@@ -164,6 +164,7 @@ add_library(forebay_objects OBJECT
     src/routing_kept_headers.c
     src/routing_kept_record.c
     src/routing_server_record.c
+    src/routing_servers.c
     src/store_document.c
     src/store_file.c
     src/routing_upstream.c

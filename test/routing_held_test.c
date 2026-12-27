@@ -1,6 +1,7 @@
 #include "support.h"
 
 #include "forebay/routing.h"
+#include "kept_servers.h"
 #include "routing_blocks.h"
 #include "spisor/lock.h"
 
@@ -70,7 +71,7 @@ typedef struct scenario {
 #define PLAN(array) .plan = array, .plan_count = sizeof array / sizeof *(array)
 
 static char told[4096];
-/** The last line the last step logged. */
+/** Why what the last step learned was not kept, empty when it was. */
 static char logged[1024];
 
 static const forebay_routing_definition *routing(void) {
@@ -97,7 +98,7 @@ static void tell_step(const forebay_step_answer *answer) {
     }
 }
 
-/** The step's answer in `told`, and its walk, NULL for none. */
+/** The step's answer in `told`, and its walk, NULL for none, of a host that starts for this step and keeps what it learned. */
 static forebay_walk *step_over(const scenario *asked, const forebay_walk *walk, const forebay_report *report) {
     forebay_session_plan plan = SPISOR_INIT(forebay_session_plan);
     forebay_routing_profile profile = SPISOR_INIT(forebay_routing_profile);
@@ -127,14 +128,18 @@ static forebay_walk *step_over(const scenario *asked, const forebay_walk *walk, 
     argument.interface_command = "host-cli ui";
     argument.pick_model = "/pick";
     argument.takes_model_id = asked->takes_model_id;
-    argument.served_file = asked->file;
+    argument.servers = servers_from(asked->file);
     argument.session = asked->is_unasked ? NULL : &plan;
     argument.refreshed = report == NULL;
     argument.walk = walk;
     argument.report = report;
     spisor_status status = routing()->step(NULL, &argument, &answer, &refusal);
     tell_step(&answer);
-    snprintf(logged, sizeof logged, "%s", answer.log_count == 0 ? "" : answer.log[answer.log_count - 1].message);
+    logged[0] = '\0';
+    if (argument.servers != NULL) {
+        keep_servers_in(argument.servers, asked->file, logged, sizeof logged);
+    }
+    routing()->release_servers(NULL, argument.servers);
     if (status != SPISOR_OK) {
         snprintf(told, sizeof told, "status %d %s", (int)status, refusal.detail == NULL ? "" : refusal.detail);
     }
