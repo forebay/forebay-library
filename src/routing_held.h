@@ -10,7 +10,10 @@
  * session may still have that one, no other provider that offers the same id is sent the prompt.
  */
 
-/** Has the walk know who served the model it asks for last, saying in the log when that cannot be told; 0 when memory runs out. */
+/**
+ * Has the walk know who served the model it asks for last, unless it does, saying in the log when that cannot be told; 0 when memory
+ * runs out.
+ */
 int routing_held_recall(step_walk *walk);
 
 /** Notes that the entry last called answered, `report` naming its plugin, unless a slot or a full id chose it; 0 when memory runs out. */
@@ -18,6 +21,12 @@ int routing_held_keep(step_walk *walk, const cJSON *report);
 
 /** The provider that served the model last, NULL for nobody known and for the one that is the chain's first. */
 const char *routing_held_before(const step_walk *walk);
+
+/** Whether the chain's first is the one that served the model last. */
+int routing_held_is_first(const step_walk *walk);
+
+/** The one of `ids`, the full ids of a model several providers offer, that means the running one that served it last; NULL for none. */
+const char *routing_held_among(const step_walk *walk, const cJSON *ids, const cJSON *providers);
 
 /** Whether that provider is none of those that run, so that only the plan tells whether the session has it. */
 int routing_held_is_missing(const step_walk *walk, const routing_session *session);

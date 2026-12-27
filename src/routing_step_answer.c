@@ -36,8 +36,11 @@ static cJSON *step_carrying(const char *kind, const char *name, cJSON *item) {
 
 cJSON *routing_reply_step(const char *kind, int status, const char *message) {
     cJSON *reply = routing_kind_step(kind);
-    if (reply == NULL || cJSON_AddNumberToObject(reply, "status", status) == NULL ||
-        cJSON_AddStringToObject(reply, "message", message) == NULL) {
+    char *line = routing_on_one_line(message);
+    int is_whole = reply != NULL && line != NULL && cJSON_AddNumberToObject(reply, "status", status) != NULL &&
+                   cJSON_AddStringToObject(reply, "message", line) != NULL;
+    spisor_memory_release(line);
+    if (!is_whole) {
         cJSON_Delete(reply);
         return NULL;
     }

@@ -2,6 +2,9 @@
 
 #include "forebay/routing.h"
 #include "routing_blocks.h"
+#include "spisor/lock.h"
+
+#include <time.h>
 #include "spisor/definition.h"
 
 /**
@@ -16,6 +19,9 @@
 #define BOTH "{\"alpha\":{\"models\":{\"my-large\":{}}},\"beta\":{\"models\":{\"my-large\":{}}}}"
 #define ALPHA_WITHOUT_IT "{\"alpha\":{\"models\":{\"other\":{}}},\"beta\":{\"models\":{\"my-large\":{}}}}"
 #define IN_A_SLOT "{\"large\":[{\"provider\":\"beta\",\"model\":\"my-large\",\"name\":\"\",\"derived\":false}]}"
+#define IN_TWO_SLOTS                                                                                     \
+    "{\"large\":[{\"provider\":\"alpha\",\"model\":\"my-large\",\"name\":\"\",\"derived\":false}],"        \
+    "\"small\":[{\"provider\":\"beta\",\"model\":\"my-large\",\"name\":\"\",\"derived\":false}]}"
 #define NAMED_LATE(state) "{\"$routing.unanswered\":[{\"provider\":\"\",\"model\":\"" state "\",\"derived\":false}]}"
 #define NAMED_FAILED "{\"$routing.unanswered\":[]}"
 
@@ -23,6 +29,10 @@
 #define REFUSED(wrong, way) \
     "reply 503 " wrong ", and it served my-large last, so nothing was sent to beta, which offers it too: " way \
     ", or switch alpha off in the interface, which host-cli ui opens"
+#define EITHER(where)                                                                                    \
+    "reply 503 my-large is " where " more than one provider: pick alpha:my-large or beta:my-large with /pick, then send the prompt " \
+    "again" FINAL
+#define UNSURE " {9 forebay: Another provider may offer this model too: alpha answers my-large. One provider has not said which models it serves.}"
 #define START_AGAIN "close every window and start again"
 #define FINAL " [final]"
 #define CHANGED                                                                                                  \
@@ -39,7 +49,10 @@ static const forebay_planned_provider OFF_BESIDE_STOPPED[] = {{"alpha", 1, 0, 0,
 static const forebay_planned_provider DISABLED[] = {{"alpha", 0, 0, 0, 0, 1, "it was disabled"}};
 static const forebay_planned_provider REMOVED[] = {{"beta", 1, 0, 0, 0, 0, "it runs"}};
 
-/** What a step is asked over; a plan of no provider is a known one unless `unknown` says why it is not. */
+/**
+ * What a step is asked over; a plan of no provider is a known one unless `unknown` says why it is not, and every provider of the
+ * catalog runs but the one that is `down`.
+ */
 typedef struct scenario {
     const char *file;
     const char *catalog;
@@ -51,11 +64,14 @@ typedef struct scenario {
     uint32_t operation;
     uint32_t takes_model_id;
     int is_unasked;
+    const char *down;
 } scenario;
 
 #define PLAN(array) .plan = array, .plan_count = sizeof array / sizeof *(array)
 
 static char told[4096];
+/** The last line the last step logged. */
+static char logged[1024];
 
 static const forebay_routing_definition *routing(void) {
     return forebay_routing_definition_of();
@@ -95,7 +111,9 @@ static forebay_walk *step_over(const scenario *asked, const forebay_walk *walk, 
     profile.native_model_pattern = "^acme-";
     profile.size = (uint32_t)SPISOR_SHAPE_THROUGH(forebay_routing_profile, unserved_model_pattern);
     cJSON_ArrayForEach(provider, catalog) {
-        names[argument.provider_count++] = provider->string;
+        if (asked->down == NULL || strcmp(asked->down, provider->string) != 0) {
+            names[argument.provider_count++] = provider->string;
+        }
     }
     plan.providers = asked->plan;
     plan.provider_count = asked->plan_count;
@@ -116,6 +134,7 @@ static forebay_walk *step_over(const scenario *asked, const forebay_walk *walk, 
     argument.report = report;
     spisor_status status = routing()->step(NULL, &argument, &answer, &refusal);
     tell_step(&answer);
+    snprintf(logged, sizeof logged, "%s", answer.log_count == 0 ? "" : answer.log[answer.log_count - 1].message);
     if (status != SPISOR_OK) {
         snprintf(told, sizeof told, "status %d %s", (int)status, refusal.detail == NULL ? "" : refusal.detail);
     }
@@ -240,6 +259,64 @@ static void what_names_its_provider_or_sends_no_prompt_is_not_held(void) {
     free(file);
 }
 
+/** The one the user has been answered by is known, so another one that comes to offer the id takes nothing from it. */
+static void of_two_that_offer_an_id_the_one_that_served_it_answers(void) {
+    char *file = served_by_alpha();
+    char *none = new_file();
+    char *gone = served_by_alpha();
+    support_write(gone, "{\"format\":1,\"served\":{\"my-large\":{\"provider\":\"gamma\"}}}");
+    scenario both = {.file = file, .catalog = BOTH, PLAN(SERVING)};
+    expect(&both, CALLS("alpha"), "the one that served it");
+    both.slots = NAMED_LATE("late");
+    expect(&both, CALLS("alpha") UNSURE, "while a third has not answered");
+    both.catalog = ALPHA;
+    expect(&both, CALLS("alpha") UNSURE, "while a second has not answered");
+    both.catalog = BOTH;
+    both.slots = IN_A_SLOT;
+    expect(&both, CALLS("beta"), "the user's slot goes before");
+    both.slots = IN_TWO_SLOTS;
+    expect(&both, EITHER("in your slots at"), "two slots of the user's");
+    both.slots = NULL;
+    both.down = "alpha";
+    expect(&both, EITHER("offered by"), "the one that served it does not run");
+    both.down = NULL;
+    both.operation = FOREBAY_OPERATION_COUNT_TOKENS;
+    expect(&both, "step 7", "a count");
+    both.operation = 0;
+    both.file = none;
+    expect(&both, EITHER("offered by"), "no record");
+    both.file = gone;
+    expect(&both, EITHER("offered by"), "a record of one that does not offer it");
+    both.file = NULL;
+    expect(&both, EITHER("offered by"), "a host that keeps nothing");
+    free(gone);
+    free(none);
+    free(file);
+}
+
+static void what_the_one_of_two_answers_is_kept_and_its_failure_is_the_clients(void) {
+    char *file = served_by_alpha();
+    char *before = support_read_text(file);
+    scenario both = {.file = file, .catalog = BOTH, PLAN(SERVING)};
+    forebay_report failed = SPISOR_INIT(forebay_report);
+    answer_with(&both, FOREBAY_REPORT_RESPONSE, "acme-login");
+    char *after = support_read_text(file);
+    if (strcmp(told, "step 6") != 0 || before == NULL || after == NULL || strcmp(before, after) != 0) {
+        support_failf("the one of two answered", "%s, %s", told, after == NULL ? "" : after);
+    }
+    forebay_walk *walk = step_over(&both, NULL, NULL);
+    failed.kind = FOREBAY_REPORT_THROWN;
+    failed.message = "it went away";
+    routing()->release_walk(NULL, step_over(&both, walk, &failed));
+    routing()->release_walk(NULL, walk);
+    if (strcmp(told, "reply 502 no chain entry could serve the request: it went away") != 0) {
+        support_fail("the one of two failed", told);
+    }
+    free(after);
+    free(before);
+    free(file);
+}
+
 /** Only what answered the id itself is kept, so neither a slot nor a full id, nor a call that failed, moves the model. */
 static void only_an_answer_to_the_plain_id_is_kept(void) {
     char *file = served_by_alpha();
@@ -315,14 +392,55 @@ static void a_file_that_cannot_be_used_costs_no_answer(void) {
     free(file);
 }
 
+/** Another process of the host that was stopped with the file's lock costs no answer to an id served as it was before. */
+static void a_lock_that_is_never_given_back_holds_no_answer_up(void) {
+    char *file = served_by_alpha();
+    char lock_file[1024];
+    char *before = support_read_text(file);
+    scenario same = {.file = file, .catalog = ALPHA, PLAN(SERVING)};
+    scenario moved = {.file = file, .catalog = BETA, PLAN(REMOVED)};
+    char expected[1024];
+    spisor_lock *held = NULL;
+    snprintf(lock_file, sizeof lock_file, "%s.lock", file);
+    if (spisor_lock_file(lock_file, &held) != SPISOR_OK) {
+        support_fail("a lock never given back", "the test cannot take it");
+    }
+    time_t start = time(NULL);
+    answer_with(&same, FOREBAY_REPORT_STREAMED, "acme-login");
+    if (strcmp(told, "step 6") != 0 || logged[0] != '\0') {
+        support_failf("served as before", "%s, %s", told, logged);
+    }
+    answer_with(&moved, FOREBAY_REPORT_STREAMED, "beta-login");
+    snprintf(expected, sizeof expected, "the file %s is locked by another program, so which provider served a model is not kept", file);
+    if (strcmp(told, "step 6") != 0 || strcmp(logged, expected) != 0) {
+        support_failf("served by another", "%s, %s", told, logged);
+    }
+    if (difftime(time(NULL), start) > 5) {
+        support_fail("a lock never given back", "the answers waited for it");
+    }
+    spisor_unlock(held);
+    char *after = support_read_text(file);
+    if (before == NULL || after == NULL || strcmp(before, after) != 0) {
+        support_failf("written past the lock", "%s", after == NULL ? "" : after);
+    }
+    answer_with(&moved, FOREBAY_REPORT_STREAMED, "beta-login");
+    expect(&moved, CALLS("beta"), "kept once the lock is free");
+    free(after);
+    free(before);
+    free(file);
+}
+
 int main(void) {
     after_a_restart_a_plain_id_waits_for_the_provider_that_served_it();
     a_provider_without_a_name_is_known_by_its_plugin();
     how_the_provider_stands_is_told_with_what_ends_it();
     a_provider_the_user_took_away_holds_nothing();
     what_names_its_provider_or_sends_no_prompt_is_not_held();
+    of_two_that_offer_an_id_the_one_that_served_it_answers();
+    what_the_one_of_two_answers_is_kept_and_its_failure_is_the_clients();
     only_an_answer_to_the_plain_id_is_kept();
     a_plain_id_moves_to_no_other_provider_on_its_way();
     a_file_that_cannot_be_used_costs_no_answer();
+    a_lock_that_is_never_given_back_holds_no_answer_up();
     return support_summary("routing_held_test");
 }

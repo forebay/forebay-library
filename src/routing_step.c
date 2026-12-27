@@ -1055,7 +1055,7 @@ static cJSON *walk_over(step_walk *walk, const cJSON *resolution, const routing_
                 return refuse_logged(walk, routing_held_step(walk, session));
             }
         }
-        if (walk->is_plain && (session->is_asking || session->is_late)) {
+        if (walk->is_plain && (session->is_asking || session->is_late) && !routing_held_is_first(walk)) {
             return refuse_logged(walk, routing_unsure_step(walk));
         }
         if (walk->is_plain && session->is_unanswered && !routing_raise_unsure(walk)) {
@@ -1064,6 +1064,30 @@ static cJSON *walk_over(step_walk *walk, const cJSON *resolution, const routing_
         return raise_resolve_notices(walk, notices) ? next_entry(walk, session->providers, 0) : NULL;
     }
     return unserved(walk, session, notices, cJSON_GetObjectItemCaseSensitive(call->argument, "wording"));
+}
+
+/**
+ * Has a model several providers offer resolve to the running one that served it last, `*resolution` replaced, and leaves it at
+ * nobody without such a one or when slots of the user's hold it at two.
+ */
+static spisor_status settle_by_server(step_walk *walk, const service_call *call, const routing_session *session, cJSON **resolution,
+                                      service_reply *reply) {
+    spisor_status status = SPISOR_OK;
+    const cJSON *either = cJSON_GetObjectItemCaseSensitive(*resolution, "either");
+    if (either == NULL || cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(*resolution, "isChosenTwice"))) {
+        return SPISOR_OK;
+    }
+    if (!routing_held_recall(walk)) {
+        return service_out_of_memory(reply);
+    }
+    const char *full_id = routing_held_among(walk, either, session->providers);
+    if (full_id == NULL) {
+        return SPISOR_OK;
+    }
+    cJSON *settled = resolved(call, full_id, reply, &status);
+    cJSON_Delete(*resolution);
+    *resolution = settled;
+    return status;
 }
 
 static spisor_status routed(const service_call *call, const routing_session *session, step_walk *walk,
@@ -1077,9 +1101,11 @@ static spisor_status routed(const service_call *call, const routing_session *ses
         return status;
     }
     walk->requested = requested;
-    if (!take_outputs(cJSON_GetObjectItemCaseSensitive(resolution, "chain"), call, routing_session_maps_own_login(session))) {
+    status = settle_by_server(walk, call, session, &resolution, reply);
+    if (status == SPISOR_OK &&
+        !take_outputs(cJSON_GetObjectItemCaseSensitive(resolution, "chain"), call, routing_session_maps_own_login(session))) {
         status = service_out_of_memory(reply);
-    } else {
+    } else if (status == SPISOR_OK) {
         status = service_answer(walk_over(walk, resolution, session, call), reply);
     }
     cJSON_Delete(resolution);

@@ -37,6 +37,7 @@ set(forebay_routing_vectors ROUTING_VECTOR_LIST="${CMAKE_CURRENT_BINARY_DIR}/rou
 forebay_definition_test(routing_test spisor_allocator ${forebay_routing_vectors})
 forebay_definition_test(routing_out_of_memory_test spisor_allocator_counting ${forebay_routing_vectors})
 forebay_definition_test(routing_held_test spisor_allocator)
+forebay_definition_test(told_line_test spisor_allocator)
 forebay_definition_test(routing_own_login_test spisor_allocator)
 forebay_definition_test(anthropic_shared_test spisor_allocator_counting)
 forebay_definition_test(routing_step_test spisor_allocator)

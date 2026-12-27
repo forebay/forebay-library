@@ -81,6 +81,7 @@ static cJSON *server_json(const char *provider, const char *plugin) {
 static routing_server_status status_of(spisor_status status) {
     return status == SPISOR_OK              ? ROUTING_SERVER_READY
            : status == SPISOR_OUT_OF_MEMORY ? ROUTING_SERVER_OUT_OF_MEMORY
+           : status == SPISOR_NONE          ? ROUTING_SERVER_LOCKED
                                             : ROUTING_SERVER_UNUSABLE;
 }
 
@@ -91,26 +92,42 @@ static routing_server_status write_document(const char *path, const cJSON *docum
     return status_of(status);
 }
 
-static routing_server_status keep_in(const char *path, cJSON *document, const char *model, const char *provider, const char *plugin) {
+static int says_so(const cJSON *document, const char *model, const char *provider, const char *plugin) {
+    const cJSON *held = member_of(member_of(document, "served"), model);
+    return is_server(held) && is_same_text(held, "provider", provider) && is_same_text(held, "plugin", plugin);
+}
+
+static routing_server_status write_server(const char *path, cJSON *document, const char *model, const char *provider, const char *plugin) {
     cJSON *served = member_of(document, "served");
-    const cJSON *held = member_of(served, model);
-    if (is_server(held) && is_same_text(held, "provider", provider) && is_same_text(held, "plugin", plugin)) {
-        return ROUTING_SERVER_READY;
-    }
     cJSON_DeleteItemFromObjectCaseSensitive(served, model);
     return service_add(served, model, server_json(provider, plugin)) ? write_document(path, document) : ROUTING_SERVER_OUT_OF_MEMORY;
+}
+
+/** Whether the file says so as it stands, which no lock is needed for, since a file is replaced as a whole. */
+static routing_server_status read_whether_kept(const char *path, const char *model, const char *provider, const char *plugin, int *is_kept) {
+    cJSON *document = NULL;
+    int is_damaged = 0;
+    routing_server_status status = read_document(path, &document, &is_damaged);
+    *is_kept = says_so(document, model, provider, plugin);
+    cJSON_Delete(document);
+    return status;
 }
 
 routing_server_status routing_server_keep(const char *path, const char *model, const char *provider, const char *plugin) {
     spisor_lock *guard = NULL;
     cJSON *document = NULL;
     int is_damaged = 0;
-    routing_server_status status = status_of(store_file_lock(path, &guard));
+    int is_kept = 0;
+    routing_server_status status = read_whether_kept(path, model, provider, plugin, &is_kept);
+    if (status != ROUTING_SERVER_READY || is_kept) {
+        return status;
+    }
+    status = status_of(store_file_lock_soon(path, &guard));
     if (status == ROUTING_SERVER_READY) {
         status = read_document(path, &document, &is_damaged);
     }
     if (status == ROUTING_SERVER_READY) {
-        status = keep_in(path, document, model, provider, plugin);
+        status = write_server(path, document, model, provider, plugin);
     }
     cJSON_Delete(document);
     spisor_unlock(guard);

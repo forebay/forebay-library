@@ -38,8 +38,10 @@ int routing_walk_log(step_walk *walk, const char *level, const char *format, ...
 int routing_walk_notice(step_walk *walk, const char *kind, const char *format, ...) {
     va_list values;
     va_start(values, format);
-    char *text = routing_formatted_list(format, values);
+    char *formatted = routing_formatted_list(format, values);
+    char *text = formatted == NULL ? NULL : routing_on_one_line(formatted);
     va_end(values);
+    spisor_memory_release(formatted);
     cJSON *notice = cJSON_CreateObject();
     int added = text != NULL && notice != NULL && cJSON_AddStringToObject(notice, "kind", kind) != NULL &&
                 cJSON_AddStringToObject(notice, "model", walk->requested) != NULL &&
