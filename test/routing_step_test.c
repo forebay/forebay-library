@@ -18,6 +18,7 @@
 static const char *settings_file = SETTINGS_FILE;
 /** With what a scenario's application has another model picked, NULL for its own list. */
 static const char *pick_model = NULL;
+static uint32_t takes_model_id = 0;
 #define TWO_ENTRIES                                                                                        \
     "{\"large\":[{\"provider\":\"alpha\",\"model\":\"alpha-large\",\"name\":\"Alpha Large\",\"derived\":false}," \
     "{\"provider\":\"beta\",\"model\":\"beta-large\",\"name\":\"Beta Large\",\"derived\":false}]}"
@@ -269,6 +270,7 @@ static step_result first_step_over(const char *profile, const char *map, const c
     argument.interface_command = INTERFACE_COMMAND;
     argument.settings_file = settings_file;
     argument.pick_model = pick_model;
+    argument.takes_model_id = takes_model_id;
     step_result result = step_with(&argument);
     cJSON_Delete(profile_json);
     cJSON_Delete(map_json);
@@ -346,6 +348,7 @@ static step_result reported_step(const forebay_walk *walk, const char *providers
     argument.walk = walk;
     argument.refreshed = report == NULL;
     argument.pick_model = pick_model;
+    argument.takes_model_id = takes_model_id;
     if (report != NULL) {
         read_report(report_json, &read);
         argument.report = &read;
@@ -1746,7 +1749,7 @@ static void an_id_two_providers_offer_is_refused_naming_both(void) {
     "{\"provider\":\"" provider "\",\"model\":\"" model "\",\"name\":\"" model "\",\"derived\":" derived "}"
 #define MAY_BE_ANOTHERS(way_out)                                                                                  \
     "{\"kind\":\"reply\",\"reply\":{\"kind\":\"apiError\",\"status\":503,\"message\":\"alpha-large may be another provider's "  \
-    "model too, as one has not answered yet which models it serves: " way_out ", or try again shortly\"}}"
+    "model too, as one has not answered yet which models it serves: " way_out "try again shortly\"}}"
 
 /** What a provider answers next must not decide where a prompt goes, also once the round no longer waits for it. */
 static void a_plain_id_is_not_sent_while_another_provider_is_asked(void) {
@@ -1754,29 +1757,56 @@ static void a_plain_id_is_not_sent_while_another_provider_is_asked(void) {
     static const char ALPHA[] = "[\"alpha\"]";
     static const char LATE[] = "{" UNANSWERED_YET("late") "}";
     expect_while_asking(LATE, ALPHA_OFFERS, ALPHA, "alpha-large", 0, WAITS, label);
-    expect_while_asking(LATE, ALPHA_OFFERS, ALPHA, "alpha-large", 1, MAY_BE_ANOTHERS("ask for alpha:alpha-large"), label);
+    expect_while_asking(LATE, ALPHA_OFFERS, ALPHA, "alpha-large", 1, MAY_BE_ANOTHERS(""), label);
     expect_while_asking(LATE, ALPHA_OFFERS, ALPHA, "alpha:alpha-large", 0, CALLS_ALPHA("alpha-large"), label);
     expect_while_asking("{" ALPHA_ALONE "," UNANSWERED_YET("late") "}", ALPHA_OFFERS, ALPHA, "alpha-large", 0, CALLS_ALPHA("alpha-large"), label);
     expect_while_asking("{" ALPHA_DERIVED "," UNANSWERED_YET("late") "}", ALPHA_OFFERS, ALPHA, REQUESTED, 0, CALLS_ALPHA("alpha-large"), label);
+}
+
+/** An application that takes only what its list holds lists a model of one provider by its own id, so the full one leads nowhere. */
+static void the_full_id_is_named_only_where_the_application_takes_it(void) {
+    const char *label = "the_full_id_is_named_only_where_the_application_takes_it";
+    static const char ALPHA[] = "[\"alpha\"]";
+    static const char LATE[] = "{" UNANSWERED_YET("late") "}";
     pick_model = "/pick";
-    expect_while_asking(LATE, ALPHA_OFFERS, ALPHA, "alpha-large", 1, MAY_BE_ANOTHERS("pick alpha:alpha-large with /pick"), label);
+    expect_while_asking(LATE, ALPHA_OFFERS, ALPHA, "alpha-large", 1, MAY_BE_ANOTHERS(""), label);
+    takes_model_id = 1;
+    expect_while_asking(LATE, ALPHA_OFFERS, ALPHA, "alpha-large", 1, MAY_BE_ANOTHERS("pick alpha:alpha-large with /pick, or "), label);
     pick_model = NULL;
+    expect_while_asking(LATE, ALPHA_OFFERS, ALPHA, "alpha-large", 1, MAY_BE_ANOTHERS("ask for alpha:alpha-large, or "), label);
+    takes_model_id = 0;
+}
+
+/** A count goes to no provider, so nothing it says can reach the wrong one. */
+static void a_count_of_a_plain_id_is_estimated_while_another_provider_is_asked(void) {
+    static const char *const MAPS[] = {"{" ASKING "}", "{" UNANSWERED_YET("late") "}"};
+    for (size_t index = 0; index < sizeof MAPS / sizeof *MAPS; index++) {
+        step_result counted = first_step_over("{}", MAPS[index], ALPHA_OFFERS, "[\"alpha\"]",
+                                              "{\"model\":\"alpha-large\",\"operation\":\"countTokens\"}", 1);
+        release_walk(expect_step(&counted, "{\"kind\":\"estimateTokens\"}", NULL, 0, MAPS[index]));
+    }
 }
 
 /** One provider that is broken blocks no plain id, but the user is told whose answer they get. */
 static void a_plain_id_is_served_past_a_silent_or_failed_provider_and_says_by_whom(void) {
     static const char *const MAPS[] = {"{" UNANSWERED "}", "{" UNANSWERED_YET("silent") "}"};
-    for (size_t index = 0; index < sizeof MAPS / sizeof *MAPS; index++) {
-        step_result plain = first_step_over("{}", MAPS[index], ALPHA_OFFERS, "[\"alpha\"]", "{\"model\":\"alpha-large\"}", 0);
+    static const char *const TEXTS[] = {
+        "[{\"kind\":\"provider_unsure\",\"model\":\"alpha-large\",\"text\":\"alpha answers alpha-large, though a provider has not "
+        "said which models it serves.\"}]",
+        "[{\"kind\":\"provider_unsure\",\"model\":\"alpha-large\",\"text\":\"alpha answers alpha-large, though a provider has not "
+        "said which models it serves: ask for alpha:alpha-large to keep it at alpha.\"}]"};
+    for (size_t index = 0; index < 2 * sizeof MAPS / sizeof *MAPS; index++) {
+        const char *map = MAPS[index / 2];
+        takes_model_id = index % 2;
+        step_result plain = first_step_over("{}", map, ALPHA_OFFERS, "[\"alpha\"]", "{\"model\":\"alpha-large\"}", 0);
         release_walk(expect_noticed_step(
             &plain, CALLS_ALPHA("alpha-large"),
             "[{\"level\":\"info\",\"message\":\"alpha serves alpha-large, though a provider has not said which models it serves\"}]",
-            "[{\"kind\":\"provider_unsure\",\"model\":\"alpha-large\",\"text\":\"alpha answers alpha-large, though a provider has not "
-            "said which models it serves: ask for alpha:alpha-large to keep it at alpha.\"}]",
-            1, MAPS[index]));
-        step_result full = first_step_over("{}", MAPS[index], ALPHA_OFFERS, "[\"alpha\"]", "{\"model\":\"alpha:alpha-large\"}", 0);
-        release_walk(expect_noticed_step(&full, CALLS_ALPHA("alpha-large"), "[]", "[]", 1, MAPS[index]));
+            TEXTS[index % 2], 1, map));
+        step_result full = first_step_over("{}", map, ALPHA_OFFERS, "[\"alpha\"]", "{\"model\":\"alpha:alpha-large\"}", 0);
+        release_walk(expect_noticed_step(&full, CALLS_ALPHA("alpha-large"), "[]", "[]", 1, map));
     }
+    takes_model_id = 0;
 }
 
 static void a_model_of_two_slots_at_two_providers_is_refused_naming_both(void) {
@@ -1791,6 +1821,17 @@ static void a_model_of_two_slots_at_two_providers_is_refused_naming_both(void) {
     release_walk(expect_step(&full, "{\"kind\":\"callProvider\",\"provider\":\"beta\",\"model\":\"my-large\"}", "[]", 1, label));
     step_result behind = step_among(BEHIND, BOTH_OFFER, "{\"model\":\"my-large\"}", 0);
     release_walk(expect_step(&behind, "{\"kind\":\"callProvider\",\"provider\":\"alpha\",\"model\":\"my-large\"}", "[]", 1, label));
+    static const char ALPHA_ONLY[] = "{\"alpha\":{\"models\":{\"my-large\":{}}},\"beta\":{\"models\":{}}}";
+    step_result unlisted = step_among(APART, ALPHA_ONLY, "{\"model\":\"my-large\"}", 0);
+    release_walk(expect_step(&unlisted, REFUSED_SAYING("my-large is in your slots at more than one provider: leave it at one of them in "
+                                                       "routing.modelMap of /home/settings.json, then send the prompt again"),
+                             NULL, 0, "an application that lists no full id"));
+    takes_model_id = 1;
+    step_result typed = step_among(APART, ALPHA_ONLY, "{\"model\":\"my-large\"}", 0);
+    takes_model_id = 0;
+    release_walk(expect_step(&typed, REFUSED_SAYING("my-large is in your slots at more than one provider: pick alpha:my-large or "
+                                                    "beta:my-large in the application's own list, then send the prompt again"),
+                             NULL, 0, "an application that takes one"));
 }
 
 #define STANDS_IN "\"large\":[" ENTRY_AT("alpha", "alpha-large", "true") "],\"default\":[" ENTRY_AT("alpha", "alpha-large", "true") "]"
@@ -1853,7 +1894,7 @@ static void only_a_full_id_waits_for_no_other_provider(void) {
     const char *label = "only_a_full_id_waits_for_no_other_provider";
     static const char ALPHA[] = "[\"alpha\"]";
     expect_while_asking("{" ASKING "}", ALPHA_OFFERS, ALPHA, "alpha-large", 0, WAITS, label);
-    expect_while_asking("{" ASKING "}", ALPHA_OFFERS, ALPHA, "alpha-large", 1, MAY_BE_ANOTHERS("ask for alpha:alpha-large"), label);
+    expect_while_asking("{" ASKING "}", ALPHA_OFFERS, ALPHA, "alpha-large", 1, MAY_BE_ANOTHERS(""), label);
     expect_while_asking("{" ASKING "}", ALPHA_OFFERS, ALPHA, "alpha:alpha-large", 0, CALLS_ALPHA("alpha-large"), label);
 }
 
@@ -2283,6 +2324,8 @@ int main(void) {
     an_id_two_providers_offer_is_refused_naming_both();
     only_a_full_id_waits_for_no_other_provider();
     a_plain_id_is_not_sent_while_another_provider_is_asked();
+    the_full_id_is_named_only_where_the_application_takes_it();
+    a_count_of_a_plain_id_is_estimated_while_another_provider_is_asked();
     a_plain_id_is_served_past_a_silent_or_failed_provider_and_says_by_whom();
     a_model_of_two_slots_at_two_providers_is_refused_naming_both();
     a_full_id_that_reads_like_an_own_name_goes_to_no_other_provider();

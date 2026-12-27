@@ -14,6 +14,7 @@
 #include "routing_session.h"
 #include "routing_step_answer.h"
 #include "routing_step_output.h"
+#include "routing_unsure.h"
 #include "told_line.h"
 
 #define LONGEST_WAIT_MILLISECONDS 5000
@@ -816,6 +817,7 @@ static spisor_status continue_walk(const service_call *call, const cJSON *provid
     walk.own = cJSON_GetObjectItemCaseSensitive(call->argument, "own");
     walk.models = cJSON_GetObjectItemCaseSensitive(call->argument, "models");
     walk.pick_model = cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(call->argument, "pickModel"));
+    walk.takes_model_id = cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(call->argument, "takesModelId"));
     if (!routing_walk_start(&walk) || !routing_walk_read(handed_back, &walk)) {
         status = service_out_of_memory(reply);
     } else {
@@ -1006,44 +1008,6 @@ static int is_plain_pick(const step_walk *walk, const cJSON *resolution) {
     return !model_id_is_full(walk->requested, &first);
 }
 
-/** Refuses a plain id while another provider may still answer that it offers the model too, naming the id that is sure. */
-static cJSON *refuse_unsure(step_walk *walk) {
-    const char *how = walk->pick_model == NULL ? "" : " with ";
-    char *message = routing_formatted("%s may be another provider's model too, as one has not answered yet which models it serves: "
-                                      "%s %s:%s%s%s, or try again shortly",
-                                      walk->requested, walk->pick_model == NULL ? "ask for" : "pick", routing_walk_provider(walk, 0),
-                                      routing_walk_model(walk, 0), how, walk->pick_model == NULL ? "" : walk->pick_model);
-    cJSON *step = message == NULL ? NULL : routing_reply_step("apiError", SERVICE_UNAVAILABLE, message);
-    spisor_memory_release(message);
-    return refuse_logged(walk, step);
-}
-
-/** Tells who answers a plain id while a provider that failed or is silent may offer the model too. */
-static int raise_unsure_notice(step_walk *walk) {
-    const char *provider = routing_walk_provider(walk, 0);
-    return routing_walk_log(walk, "info", "%s serves %s, though a provider has not said which models it serves", provider,
-                            walk->requested) &&
-           routing_walk_notice(walk, "provider_unsure",
-                               "%s answers %s, though a provider has not said which models it serves: ask for %s:%s to keep it at %s.",
-                               provider, walk->requested, provider, routing_walk_model(walk, 0), provider);
-}
-
-/** Refuses an id that means the models of two providers, naming the ids to pick from. */
-static cJSON *refuse_either(step_walk *walk, const cJSON *ids, int is_chosen_twice) {
-    char *others = routing_joined(ids, " or ");
-    char *with = walk->pick_model == NULL ? routing_formatted("in the application's own list")
-                                          : routing_formatted("with %s", walk->pick_model);
-    char *message = others == NULL || with == NULL
-                        ? NULL
-                        : routing_formatted("%s is %s more than one provider: pick %s %s, then " ROUTING_SEND_AGAIN, walk->requested,
-                                            is_chosen_twice ? "in your slots at" : "offered by", others, with);
-    cJSON *step = message == NULL ? NULL : routing_final_reply_step("apiError", SERVICE_UNAVAILABLE, message);
-    spisor_memory_release(message);
-    spisor_memory_release(with);
-    spisor_memory_release(others);
-    return refuse_logged(walk, step);
-}
-
 /**
  * @implNote A refresh step and a refused model raise no resolve notice: the refresh may find the model offered, and the
  * ledger would hold back the true notice that follows; a refused model is served by nothing a notice could name.
@@ -1064,22 +1028,22 @@ static cJSON *walk_over(step_walk *walk, const cJSON *resolution, const routing_
     }
     const cJSON *either = cJSON_GetObjectItemCaseSensitive(resolution, "either");
     if (either != NULL && (walk->is_refreshed || !session->is_map_ahead)) {
-        return refuse_either(walk, either, cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(resolution, "isChosenTwice")));
+        return refuse_logged(walk, routing_either_step(walk, either, resolution, cJSON_GetObjectItemCaseSensitive(call->argument, "wording")));
     }
     int is_plain = is_plain_pick(walk, resolution);
     if (is_refresh_due(walk, session, is_users_choice(walk, resolution), is_plain)) {
         return routing_answer_of(walk, routing_kind_step("refreshModels"), 0);
     }
     if (is_anybody_there(walk, session)) {
-        if (is_plain && (session->is_asking || session->is_late)) {
-            return refuse_unsure(walk);
-        }
         walk->is_count = is_operation(call, "countTokens");
         if (walk->is_count) {
             return routing_holds_own_login(walk->chain) ? next_entry(walk, session->providers, 0) : estimated(walk);
         }
+        if (is_plain && (session->is_asking || session->is_late)) {
+            return refuse_logged(walk, routing_unsure_step(walk));
+        }
         remember_served_before(walk, resolution, call);
-        if (is_plain && session->is_unanswered && !raise_unsure_notice(walk)) {
+        if (is_plain && session->is_unanswered && !routing_raise_unsure(walk)) {
             return NULL;
         }
         return raise_resolve_notices(walk, notices) ? next_entry(walk, session->providers, 0) : NULL;
@@ -1348,6 +1312,7 @@ static spisor_status start_walk(const service_call *call, const cJSON *providers
     step_walk walk = {0};
     walk.models = cJSON_GetObjectItemCaseSensitive(call->argument, "models");
     walk.pick_model = cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(call->argument, "pickModel"));
+    walk.takes_model_id = cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(call->argument, "takesModelId"));
     if (!routing_walk_start(&walk)) {
         status = service_out_of_memory(reply);
     } else if (is_left_to_own(call, &session)) {

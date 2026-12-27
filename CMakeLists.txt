@@ -136,6 +136,7 @@ add_library(forebay_objects OBJECT
     src/routing_step_walk.c
     src/routing_support.c
     src/routing_tiers.c
+    src/routing_unsure.c
     src/routing_upstream.c
     src/routing_vendor_reason.c
     src/service_support.c

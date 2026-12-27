@@ -487,12 +487,16 @@ static void every_failure_of_the_steps_of_the_gone(allocation_failure_mode mode)
     every_failure_of_step(&unsure, FOREBAY_STEP_REFRESH_MODELS, "first step, a plain id while one is late", mode);
     unsure.refreshed = 1;
     every_failure_of_step(&unsure, FOREBAY_STEP_REPLY, "first step, a plain id once one stayed late", mode);
+    unsure.takes_model_id = 1;
+    every_failure_of_step(&unsure, FOREBAY_STEP_REPLY, "first step, a plain id once one stayed late, for who takes a full id", mode);
     unsure.slots = failed_slots;
     every_failure_of_step(&unsure, FOREBAY_STEP_CALL_PROVIDER, "first step, a plain id past one that failed", mode);
     of_two.model = "alpha-large";
     of_two.slots = apart_slots;
     of_two.slot_count = 2;
     every_failure_of_step(&of_two, FOREBAY_STEP_REPLY, "first step, a model of two slots at two providers", mode);
+    of_two.catalog_count = 1;
+    every_failure_of_step(&of_two, FOREBAY_STEP_REPLY, "first step, a model of two slots one of which does not offer it", mode);
     every_failure_of_step(&bare, FOREBAY_STEP_PASS_THROUGH, "first step, a bare session", mode);
     bare.session = NULL;
     every_failure_of_step(&bare, FOREBAY_STEP_ASK_SESSION, "first step, a session not asked for", mode);

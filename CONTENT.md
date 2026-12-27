@@ -232,7 +232,9 @@ for over a minute without a word. One whose provider has not answered yet does n
 and one asked for by its full id. A slot nobody set waits for the open round, since the answer may bring the model asked for
 itself; what then stands in is told with its provider's name, also where its model is the one asked for.
 **A plain id no slot holds is never sent while another provider may still answer** that it offers the model too: after one wait
-the prompt is refused, naming the full id that is sure, until each such provider has answered, failed or is silent. Past one
+the prompt is refused until each such provider has answered, failed or is silent. The refusal names the full id that is sure only
+where the host says in `takes_model_id` that the application takes an id its own list does not hold; elsewhere it says to try again.
+A count of such an id is estimated meanwhile, as it goes to nobody. Past one
 that failed or is silent the prompt is served, and the notice `provider_unsure` and the log say by whom, so one broken provider
 does not block every plain id.
 **A model two providers offer is listed for each under its full id**, `<provider>:<model>`, and named `<name> (<provider>)`; one
