@@ -7,7 +7,6 @@
 #include <weivel/c/standard.h>
 #include <weivel/library.h>
 
-#include "another_definition.h"
 #include "check.h"
 #include "declaration_file.h"
 #include "forebay/anthropic.h"
@@ -16,15 +15,15 @@
 /**
  * @file
  * Loads the built forebay-library as a weivel host loads a C library: reads `library.json` with the standard, hands it
- * to `weivel/c`'s host on the pinned core, which runs the standard's check on every description the declaration names
- * before it registers anything, resolves `routing` as that host's own context gets a service, and calls `arrival`
- * through the very definition the host registered, and `anthropic` the same way, writing an error body. The same
- * declaration with one service's definition function pointed at another's is refused.
+ * to `weivel/c`'s host on the pinned core, which has the text the library carries read by the standard and holds the
+ * declaration and every definition to it before it registers anything, resolves `routing` as that host's own context gets
+ * a service, and calls `arrival` through the very definition the host registered, and `anthropic` the same way, writing
+ * an error body.
  */
 
 static int read_library(weivel_standard_library *library) {
     size_t length = 0;
-    char *text = read_declaration_file(&length);
+    char *text = read_test_file(FOREBAY_DECLARATION_PATH, &length);
     weivel_status status;
     CHECK(text != NULL);
     if (text == NULL) {
@@ -37,11 +36,12 @@ static int read_library(weivel_standard_library *library) {
 }
 
 static weivel_c_host *create_host(void) {
+    const weivel_c_contracts_reader reader = weivel_c_standard_contracts_reader();
     weivel_c_host_options options = WEIVEL_INIT(weivel_c_host_options);
     weivel_c_core_load_failure failure = WEIVEL_INIT(weivel_c_core_load_failure);
     weivel_c_host *host = NULL;
     options.core_path = WEIVEL_CORE_PATH;
-    options.description_check.check = weivel_c_standard_check_description;
+    options.contracts_reader = reader;
     CHECK(weivel_c_host_create(&options, &host, &failure) == WEIVEL_C_STATUS_OK && host != NULL);
     return host;
 }
@@ -52,11 +52,10 @@ static int load_forebay(weivel_c_host *host, const weivel_standard_library *decl
     weivel_c_status status = weivel_c_host_load_library(host, FOREBAY_LIBRARY_PATH, declaration, &library, &failure,
                                                         NULL);
     if (status != WEIVEL_C_STATUS_OK) {
-        fprintf(stderr, "the host did not load %s: status %d, missing %s, wrong kind %s, refused %s, description %s\n",
+        fprintf(stderr, "the host did not load %s: status %d, missing %s, missing table of %s, refused text %s\n",
                 FOREBAY_LIBRARY_PATH, (int)status, failure.missing_symbol == NULL ? "-" : failure.missing_symbol,
-                failure.wrong_kind == NULL ? "-" : failure.wrong_kind,
-                failure.refused_definition == NULL ? "-" : failure.refused_definition,
-                failure.refused_description == NULL ? "-" : failure.refused_description);
+                failure.missing_table == NULL ? "-" : failure.missing_table,
+                failure.refused_text == NULL ? "-" : failure.refused_text);
         check_failures++;
     }
     return status == WEIVEL_C_STATUS_OK;
@@ -138,28 +137,7 @@ static void services_work_through_the_definitions_the_host_registered(void) {
     weivel_standard_library_release(&declaration);
 }
 
-/** `routing` served by `accounts`' definition under routing's own description. */
-static void a_definition_served_under_another_description_is_refused(void) {
-    weivel_standard_library declaration = WEIVEL_INIT(weivel_standard_library);
-    if (!read_library(&declaration)) {
-        return;
-    }
-    check_failures += (int)spisor_check_served_by_another_definition(WEIVEL_CORE_PATH, FOREBAY_LIBRARY_PATH,
-                                                                     &declaration, "forebay.flow.0",
-                                                                     "forebay_accounts_definition_of",
-                                                                     "forebay_routing_definition_description");
-    weivel_standard_library_release(&declaration);
-}
-
-/**
- * With the argument `another-definition`, runs the refusal alone: a process loads forebay-library once, since ASan on
- * macOS reports a library loaded again after its unload as an ODR violation of its own globals.
- */
-int main(int argument_count, char **arguments) {
-    if (argument_count == 2 && strcmp(arguments[1], "another-definition") == 0) {
-        a_definition_served_under_another_description_is_refused();
-    } else {
-        services_work_through_the_definitions_the_host_registered();
-    }
+int main(void) {
+    services_work_through_the_definitions_the_host_registered();
     return check_summary("weivel_host_load_test");
 }

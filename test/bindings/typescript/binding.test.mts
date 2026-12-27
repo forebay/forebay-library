@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
-import { openForebay, forebayLibraryPath, routingServiceId, type OpenedForebay } from "./forebay.mts";
+import { forebayLibraryPath, openForebay, readForebayContracts, routingServiceId, type OpenedForebay } from "./forebay.mts";
 import { CopiedDescription, withMemberMoved } from "./moved-member.mts";
 import { koffi, weivelModule } from "./weivel.mts";
 
@@ -61,7 +61,7 @@ const firstStep = {
   settings_file: "/home/settings.json",
 };
 
-describe("forebay-library bound from its descriptions by weivel/typescript", () => {
+describe("forebay-library bound from its text by weivel/typescript", () => {
   it("answers routing.step's first step as a call of the chain's first entry, with a walk to hand back", async () => {
     const answer = await step(firstStep);
     try {
@@ -97,10 +97,10 @@ describe("forebay-library bound from its descriptions by weivel/typescript", () 
   it("refuses a description whose member offset disagrees with the platform's layout, and binds it unmoved", () => {
     const binary = koffi.load(forebayLibraryPath);
     const copies = new CopiedDescription();
+    const contracts = readForebayContracts(binary.func(opened.declaration.describedBy!, "str", [])());
     try {
-      const service = opened.declaration.services.find((candidate) => candidate.id === routingServiceId)!;
-      const definition = binary.func(service.functions[0]!.symbol, "void *", [])();
-      const description = binary.func(service.description!, "void *", [])();
+      const { description, answeredBy } = contracts.named(routingServiceId)!;
+      const definition = binary.func(answeredBy!, "void *", [])();
 
       const unmoved = withMemberMoved(copies, description, "forebay_step_answer", "walk", 0);
       const moved = withMemberMoved(copies, description, "forebay_step_answer", "walk", 8);
@@ -109,6 +109,7 @@ describe("forebay-library bound from its descriptions by weivel/typescript", () 
       assert.throws(() => bindDefinition(definition, moved), /forebay_step_answer\.walk is described at offset/);
     } finally {
       copies.free();
+      contracts.release();
       binary.unload();
     }
   });

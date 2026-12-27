@@ -161,38 +161,33 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
 endif()
 spisor_strict_warnings(forebay_library)
 
-# Each symbol is its definition's name with `_description`, the name weivel_describe's DESCRIBED_ELSEWHERE expects, so
-# a library nesting one of forebay's definitions finds its description without being told the symbol.
 file(GLOB forebay_described_headers CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/include/forebay/*.h)
 list(SORT forebay_described_headers)
-weivel_describe(forebay_library
-    HEADERS ${spisor_library_SOURCE_DIR}/include/spisor/status.h ${forebay_described_headers}
-    PREFIX forebay_described_
-    EXPORT FOREBAY_DEFINITION_API
-    STATUS spisor_status
-    REFUSAL spisor_refusal
-    VALUE spisor_value
-    TREE spisor_value_tree
-    SERVICE forebay_routing_definition SYMBOL forebay_routing_definition_description
-        ANSWERED_BY forebay_routing_definition_of
-    SERVICE forebay_accounts_definition SYMBOL forebay_accounts_definition_description
-        ANSWERED_BY forebay_accounts_definition_of
-    SERVICE forebay_anthropic_definition SYMBOL forebay_anthropic_definition_description
-        ANSWERED_BY forebay_anthropic_definition_of
-    SERVICE forebay_openai_definition SYMBOL forebay_openai_definition_description
-        ANSWERED_BY forebay_openai_definition_of
-    SERVICE forebay_responses_definition SYMBOL forebay_responses_definition_description
-        ANSWERED_BY forebay_responses_definition_of
-    SERVICE forebay_gemini_definition SYMBOL forebay_gemini_definition_description
-        ANSWERED_BY forebay_gemini_definition_of
-    SERVICE forebay_connector_definition SYMBOL forebay_connector_definition_description)
+
+# forebay_contract(<id> <the word its C names carry> <weivel_contract's origin of the table>...)
+function(forebay_contract id word)
+    weivel_contract(forebay_library ${id} DEFINITION forebay_${word}_definition ${ARGN}
+        HEADERS ${spisor_library_SOURCE_DIR}/include/spisor/status.h ${forebay_described_headers}
+        STATUS spisor_status REFUSAL spisor_refusal VALUE spisor_value TREE spisor_value_tree)
+endfunction()
+forebay_contract(forebay.flow.0 routing ANSWERED_BY forebay_routing_definition_of)
+forebay_contract(forebay.accounts accounts ANSWERED_BY forebay_accounts_definition_of)
+foreach(format IN ITEMS anthropic openai responses gemini)
+    forebay_contract(${format} ${format} ANSWERED_BY forebay_${format}_definition_of)
+endforeach()
+forebay_contract(forebay.connector connector PROVIDED_BY_PLUGINS)
+weivel_carry_contracts(forebay_library FUNCTION forebay_contracts
+    EXPORT FOREBAY_DEFINITION_API INCLUDE include/forebay/definition.h)
 target_link_libraries(forebay_library PRIVATE weivel_standard)
 
 if(CMAKE_SOURCE_DIR STREQUAL PROJECT_SOURCE_DIR)
     enable_testing()
     include(${forebay_siblings}/library/cmake/test_timeouts.cmake)
     spisor_refuse_unbounded_tests("${CMAKE_CURRENT_SOURCE_DIR}")
+    spisor_bound_tests()
     spisor_add_weivel()
+    weivel_check_contracts(forebay_library DECLARATION library.json)
+    weivel_test_offsets(forebay_library)
     add_subdirectory(test)
 endif()
 

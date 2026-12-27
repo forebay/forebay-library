@@ -25,15 +25,12 @@ jobs:
   release:
     uses: naula/workflows/.github/workflows/test.yml@main
     with:
-      toolchains: 'cmake node gradle'
+      toolchains: 'cmake node'
       runners: '["ubuntu-latest","windows-latest","macos-latest"]'
       node_version: '24'
       node_install: 'node --version'
       node_build: ''
       node_test: 'node --version'
-      java_version: '25'
-      gradle_root: 'siblings/java'
-      gradle_test: ''
       cmake_configure: '-S . -B build -DCMAKE_BUILD_TYPE=Release'
       cmake_build: '--build build --config Release'
       cmake_test: >-

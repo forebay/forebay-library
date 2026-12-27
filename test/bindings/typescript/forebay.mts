@@ -13,17 +13,11 @@ export interface Bound {
   readonly [operation: string]: (argument?: object) => Promise<unknown>;
 }
 
-export interface DeclaredService {
-  readonly id: string;
-  readonly description?: string;
-  readonly functions: readonly { readonly symbol: string }[];
-}
-
 export interface Declaration {
-  readonly services: readonly DeclaredService[];
+  readonly describedBy?: string;
 }
 
-/** forebay-library loaded on a host given the standard's check, its routing definition bound from its description. */
+/** forebay-library loaded on a host given the standard as its reader, its routing definition bound from the library's text. */
 export interface OpenedForebay {
   readonly declaration: Declaration;
   readonly routing: Bound;
@@ -36,7 +30,7 @@ export async function openForebay(): Promise<OpenedForebay> {
   const host = Host.create({
     edgeSource: EdgeSource.Capabilities,
     coreLibraryPath,
-    descriptionCheck: (description: object, definition: object | null) => standard.checkDescription(description, definition),
+    contractsReader: standard,
     log: { debug() {}, info() {}, warn() {}, error() {} },
   });
   const read = standard.readLibrary(readFileSync(declarationPath, "utf8"));
@@ -52,4 +46,13 @@ export async function openForebay(): Promise<OpenedForebay> {
       await host.destroy();
     },
   };
+}
+
+/** What the library's own text says, read through the standard; its descriptions are valid until `release` is called. */
+export function readForebayContracts(text: string): { named(id: string): { description: object; answeredBy: string | null } | undefined; release(): void } {
+  const read = loadStandard(standardLibraryPath).readContracts(Buffer.from(text, "utf8"));
+  if (read.value === undefined) {
+    throw new Error(`the standard refused forebay-library's text: ${read.refusal?.detail}`);
+  }
+  return read.value;
 }

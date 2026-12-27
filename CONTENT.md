@@ -32,9 +32,9 @@ The rest is for people who work on this repository or build on it.
 ## What this is
 
 The forebay ecosystem's C library, `forebay-library`. `library.json` declares it in the weivel standard's
-format, `forebay-library` 0.6.1, with six services, `forebay.flow.0`, `forebay.accounts`, `anthropic`, `openai`, `responses` and `gemini`, each one function of kind
-`definition` and its `description`, `forebay_<name>_definition_description`: the function's exported symbol
-(`forebay_routing_definition_of`, `forebay_accounts_definition_of`, `forebay_anthropic_definition_of`,
+format, `forebay-library` 0.7.0, with six services, `forebay.flow.0`, `forebay.accounts`, `anthropic`, `openai`, `responses` and `gemini`, each a
+definition, and names `forebay_contracts`, the exported function answering the text that describes them. The function that
+text names for each (`forebay_routing_definition_of`, `forebay_accounts_definition_of`, `forebay_anthropic_definition_of`,
 `forebay_openai_definition_of`, `forebay_responses_definition_of`, `forebay_gemini_definition_of`)
 answers a static C struct that begins with its `size`, then the provider's `context`, then one function pointer
 per operation and one release per kind of answer, living until the library is unloaded. The structs are declared
@@ -44,8 +44,7 @@ and answers, and every refusal; this file says what they decide. No JSON crosses
 `routing` and `anthropic` answer with are `include/forebay/reply.h`'s.
 
 `library.json` also declares one contract, a definition this library describes and does not implement:
-`forebay.connector`, whose description is `forebay_connector_definition_description`, generated from
-`include/forebay/connector.h`. A connector, the plugin that reaches a provider, implements it: `models` answers the
+`forebay.connector`, which the text describes from `include/forebay/connector.h`. A connector, the plugin that reaches a provider, implements it: `models` answers the
 provider's catalog entry (its models with their limits and what a request to each may hold, its ranking and its default model, and the client's headers it
 depends on, the only ones a proxy hands it), `handle` serves an IR request as a whole response, an upstream
 failure, a stream or the message of a call that got no upstream response (which a proxy reports to `step` as thrown), and
@@ -442,28 +441,20 @@ ctest --test-dir build --output-on-failure -C Debug
 The shared C conventions come from `spisor/library`, built from the checkout under `siblings/library`
 at the commit `repo.json` declares (CI checks it out; locally a link to the checkout does), and so do
 weivel's `core`, `standard` and `c` under `siblings/`. The tests call the definitions through the built shared
-library, one CTest executable per concern; `declaration_test` reads `library.json` with the weivel standard,
-requiring a service for every getter and a contract for every header that includes `definition.h` without one, and
-`weivel_host_load_test` loads the library through `weivel/c`'s host, which checks every description with the
-standard's check and its check that the description answers the definition its service's getter answers, and
-`weivel_host_refuses_another_definition_test` runs it again, alone in its process, with `routing` served by
-`accounts`' getter under `routing`'s own description, which only that second check refuses. Each description is
-generated at build time by the weivel standard's `weivel_describe` from `spisor/status.h` and every
-`include/forebay` header, a service's naming as its `answered_by` the getter the service declares and the contract's
-naming none, so a language that cannot read a C header binds the definition from it, and `description_test` loads
-each one, a contract's among them, from the built library and runs the standard's own check on it; library's
-described checks require each service's description to answer the definition its getter answers, and library's
-`testing/another_definition.c` runs the refusal above. The symbol is the definition's name with `_description`, which
-is the name another library nesting a forebay definition
-looks for. `forebay_library` links `weivel_standard` statically, and no other weivel library, and exports its
-definitions, their descriptions and the contract's description and nothing else, which
-`forebay_exports_only_definitions_test` holds.
+library, one CTest executable per concern; `declaration_test` reads `library.json` and the text of the contracts with the
+weivel standard, requiring a service for every getter and a contract for every header that includes `definition.h` without
+one, and `weivel_host_load_test` loads the library through `weivel/c`'s host, which holds the declaration and every
+definition to the text. The build writes that text with the standard's `weivel-describe` from `spisor/status.h` and every
+`include/forebay` header, so a language that cannot read a C header binds the definitions from it, and stops when the
+finished library differs from its declaration or its text. The text is not committed; `forebay_library_offsets` compares every offset the compiler chose with the text's. `forebay_library`
+links `weivel_standard` statically, and no other weivel library, and exports its definitions and its text and nothing
+else, which `forebay_exports_only_definitions_test` holds.
 `forebay_library_short_shape_test` and `forebay_library_empty_answer_test`, added by `spisor/library`'s
 `spisor_add_described_checks`, walk those descriptions through the built library: every operation with each
 size-prefixed argument and answer one byte short of its first shape, and every operation whose answer counts an array, text or
 bytes with that count nonzero beside NULL storage, each refused MALFORMED with every answer untouched. They walk the
-services alone: a contract has no definition here to call, so `description_test` and the `layouts` check are what
-hold its description and its structs. The `layouts`
+services alone: a contract has no definition here to call, so the
+offsets and the `layouts` check are what hold it. The `layouts`
 program prints every public
 struct's fields with offset, size and `sizeof`, held to the headers by `spisor/library`'s
 `cmake/layouts_check.cmake`, and a translation of a header in another language is checked against it. The shared
@@ -471,30 +462,25 @@ library links `spisor_allocator`, the tests may take `spisor_allocator_counting`
 requires an empty answer. CI runs six jobs: Debug under ASan and UBSan on Linux and macOS, Release on all three,
 and Debug on Windows.
 
-### Bound from TypeScript and Java
+### Bound from TypeScript
 
-`test/bindings/` proves that a language which cannot read a C header binds forebay-library from its descriptions
-alone, through weivel's generic binding: no file translates a forebay header, and the tests name
-`forebay_step_answer.walk` and `forebay_walk` only as strings, the data a check is about. `bindings_typescript` and `bindings_java`
-load the built `forebay_library` from `library.json` through weivel/typescript's and weivel/java's hosts, given the
-standard's check: `routing`'s `step` answers a request for a slot's model as a call of the chain's first entry with
-the `forebay_walk` handle its report hands back, and a second `step` taking that walk and a report that the entry
-threw answers a call of the next entry with a warning logged, every answer read as plain values; a copy of
-`routing`'s description with `forebay_step_answer.walk` moved by 8 bytes is refused by each binding naming the member,
-and the same copy unmoved binds. `bindings_typescript_cost` and `bindings_java_cost` print a
-`spisor-bindings-measurement` line, the median time of a `routing.arrival` beside the binding's own echo benchmark,
-which nothing judges.
+`test/bindings/` proves that a language which cannot read a C header binds forebay-library from its text alone, through
+weivel's generic binding: no file translates a forebay header, and the tests name `forebay_step_answer.walk` and
+`forebay_walk` only as strings, the data a check is about. `bindings_typescript` loads the built `forebay_library` from
+`library.json` through weivel/typescript's host, given the standard as its reader: `routing`'s `step` answers a request for
+a slot's model as a call of the chain's first entry with the `forebay_walk` handle its report hands back, and a second
+`step` taking that walk and a report that the entry threw answers a call of the next entry with a warning logged, every
+answer read as plain values; a copy of `routing`'s description with `forebay_step_answer.walk` moved by 8 bytes is refused
+naming the member, and the same copy unmoved binds. `bindings_typescript_cost` prints a `spisor-bindings-measurement` line,
+the median time of a `routing.arrival` beside the binding's own echo benchmark, which nothing judges. A binding test in Java
+comes back once weivel/java reads the text a library carries (weivel S-47).
 
-weivel/typescript and weivel/java come from `siblings/typescript` and `siblings/java` at the commits `repo.json`
-pins, or from `SPISOR_WEIVEL_TYPESCRIPT_DIR` and `SPISOR_WEIVEL_JAVA_DIR`, and are built into the build tree, never
-into the checkout: the package's dependencies installed with `npm ci` and its sources compiled beside them, and the
-jar built by the checkout's own Gradle wrapper into `test/bindings/weivel-java`. The TypeScript tests need the node
-weivel/typescript's `engines` names and npm on the `PATH`, and the Java tests a JDK of release 22 or later at
-`SPISOR_BINDINGS_JAVA_HOME`, which defaults to `JAVA_HOME`. Without them, without a checkout, on a sanitized build
-or on a 32-bit platform each test is registered as skipped, saying why, and so are the Java tests while the weivel/java checkout is
-built against another weivel/standard than the one `repo.json` pins. Nothing under `test/bindings/` is linked
-into, staged beside or installed with any shipped artifact: the core's `echo` the cost tests measure against is built
-into `test/bindings/echo`, apart from the shipped library.
+weivel/typescript comes from `siblings/typescript` at the commit `repo.json` pins, or from `SPISOR_WEIVEL_TYPESCRIPT_DIR`,
+and is built into the build tree, never into the checkout: its dependencies installed with `npm ci` and its sources
+compiled beside them. The tests need the node weivel/typescript's `engines` names and npm on the `PATH`. Without them,
+without a checkout, on a sanitized build or on a 32-bit platform each test is registered as skipped, saying why. Nothing
+under `test/bindings/` is linked into, staged beside or installed with any shipped artifact: the standard's `echo` the cost
+test measures against is built into `test/bindings/echo`, apart from the shipped library.
 
 `contracts/ir.schema.json` keeps the IR's schema as a file, which `include/forebay/ir.h` follows member for member,
 with its documents in `test/vectors/ir/`; nothing here validates against it.
@@ -503,7 +489,7 @@ with its documents in `test/vectors/ir/`; nothing here validates against it.
 
 A `v*` tag runs `intisy/workflows`' `library.yml`, which builds `forebay_library-linux-x64.so` and
 `forebay_library-win32-x64.dll`, and publishes them with `library.json` and `SHA256SUMS` as a GitHub release.
-Publishing is halted, and that workflow cannot release the 0.6.1 declaration yet: it reads a top-level
+Publishing is halted, and that workflow cannot release the 0.7.0 declaration yet: it reads a top-level
 `binary` the weivel standard's format does not have (spisor S-92). The releases below are the JSON builds.
 
 ### Released
