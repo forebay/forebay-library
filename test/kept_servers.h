@@ -13,6 +13,9 @@
  * A host's record of who served each model last, over a file: opened and read as at a host's start, kept as after a request.
  */
 
+/** The time a record is kept at. */
+static double kept_servers_now = 1000000000.0;
+
 static const forebay_routing_definition *kept_servers_routing(void) {
     return forebay_routing_definition_of();
 }
@@ -23,6 +26,7 @@ static void keep_servers_in(forebay_servers *servers, const char *file, char *un
     forebay_keep_servers_answer answer = SPISOR_INIT(forebay_keep_servers_answer);
     argument.servers = servers;
     argument.record_file = file;
+    argument.now = kept_servers_now;
     if (kept_servers_routing()->keep_servers(NULL, &argument, &answer, NULL) != SPISOR_OK) {
         support_fail("keep_servers", "it was refused");
     }

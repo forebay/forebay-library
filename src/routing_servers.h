@@ -10,10 +10,16 @@
  * last read. Only keep_servers touches the file.
  */
 
-/** Adds to `call`, as `servedBefore`, who served the model last, unless nobody is known; 0 when memory runs out. */
+/**
+ * Adds to `call`, as `servedBefore`, who served the model last, unless nobody is known, and as `isRecordUnread` that the file was never
+ * read; 0 when memory runs out.
+ */
 int routing_servers_tell(forebay_servers *servers, const char *model, cJSON *call);
 
-/** Takes in what a step learned; 0, the record as it was, when memory runs out. */
+/**
+ * Takes in what a step learned, unless that step did not know what the file says and one that did was here before; 0, the record as it
+ * was, when memory runs out.
+ */
 int routing_servers_learn(forebay_servers *servers, const forebay_server *learned);
 
 spisor_status routing_servers_open(void *context, forebay_servers **opened, spisor_refusal *refusal);

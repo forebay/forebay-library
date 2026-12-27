@@ -25,7 +25,10 @@ typedef struct store_document_kind {
     const char *member;
 } store_document_kind;
 
-/** The file's document to delete, or an empty one, *is_damaged telling whether there is a file, which is unreadable or cut short. */
+/**
+ * The file's document to delete, or an empty one, *is_damaged telling whether there is a file, which is cut short. One that cannot be
+ * opened is UNUSABLE and has none, so that nobody writes over what they could not see.
+ */
 store_document_status store_document_read(const char *path, const store_document_kind *kind, cJSON **document, int *is_damaged);
 
 /** The document of a file that is to be changed, with its lock, which is tried for a tenth of a second; both are the caller's to free. */

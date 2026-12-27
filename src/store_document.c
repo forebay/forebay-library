@@ -18,12 +18,31 @@ static cJSON *empty_document(const store_document_kind *kind) {
     return document;
 }
 
+/** The file's bytes in *bytes, freed, NULL for a file that is missing. */
+static store_document_status read_bytes(const char *path, uint8_t **bytes, size_t *length) {
+    spisor_file_presence presence = spisor_probe_file(path);
+    spisor_read_outcome outcome = SPISOR_READ_DONE;
+    if (presence == SPISOR_FILE_MISSING) {
+        return STORE_DOCUMENT_READY;
+    }
+    *bytes = presence == SPISOR_FILE_PRESENT ? spisor_read_file_reporting(path, length, &outcome) : NULL;
+    if (*bytes != NULL) {
+        return STORE_DOCUMENT_READY;
+    }
+    return presence == SPISOR_FILE_OUT_OF_MEMORY || outcome == SPISOR_READ_OUT_OF_MEMORY ? STORE_DOCUMENT_OUT_OF_MEMORY
+                                                                                         : STORE_DOCUMENT_UNUSABLE;
+}
+
 store_document_status store_document_read(const char *path, const store_document_kind *kind, cJSON **document, int *is_damaged) {
-    spisor_json_file_state state = SPISOR_JSON_FILE_UNREADABLE;
-    cJSON *read = spisor_read_json_file(path, &state);
+    spisor_json_file_state state = SPISOR_JSON_FILE_ABSENT;
+    uint8_t *bytes = NULL;
+    size_t length = 0;
+    store_document_status status = read_bytes(path, &bytes, &length);
+    cJSON *read = bytes == NULL ? NULL : spisor_parse_json_text(bytes, length, &state);
     const cJSON *format = cJSON_GetObjectItemCaseSensitive(read, "format");
-    if (state == SPISOR_JSON_FILE_OUT_OF_MEMORY) {
-        return STORE_DOCUMENT_OUT_OF_MEMORY;
+    spisor_memory_release(bytes);
+    if (status != STORE_DOCUMENT_READY || state == SPISOR_JSON_FILE_OUT_OF_MEMORY) {
+        return status != STORE_DOCUMENT_READY ? status : STORE_DOCUMENT_OUT_OF_MEMORY;
     }
     if (cJSON_IsNumber(format) && format->valuedouble != kind->format) {
         cJSON_Delete(read);

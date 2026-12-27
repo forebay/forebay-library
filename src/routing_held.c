@@ -29,7 +29,9 @@ void routing_held_recall(step_walk *walk) {
 }
 
 static cJSON *learned_json(const step_walk *walk, const cJSON *report) {
-    cJSON *learned = routing_server_json(routing_walk_provider(walk, walk->index), text_of(report, "plugin"));
+    const forebay_server server = {walk->requested, routing_walk_provider(walk, walk->index), text_of(report, "plugin"),
+                                   cJSON_GetObjectItemCaseSensitive(report, "now")->valuedouble, walk->is_record_unread ? 1u : 0u};
+    cJSON *learned = routing_server_json(&server);
     if (learned != NULL && cJSON_AddStringToObject(learned, "model", walk->requested) == NULL) {
         cJSON_Delete(learned);
         return NULL;

@@ -612,7 +612,7 @@ static void every_failure_of_the_own_login(allocation_failure_mode mode) {
 static char *served_by_beta(void) {
     char *folder = support_scratch();
     char *file = support_join(folder, "served.json");
-    support_write(file, "{\"format\":1,\"served\":{\"alpha-large\":{\"provider\":\"beta\",\"plugin\":\"beta-login\"}}}");
+    support_write(file, "{\"format\":1,\"served\":{\"alpha-large\":{\"provider\":\"beta\",\"plugin\":\"beta-login\",\"at\":0}}}");
     free(folder);
     return file;
 }

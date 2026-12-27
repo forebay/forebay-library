@@ -195,7 +195,12 @@ static int fill_learned(const cJSON *learned, forebay_step_answer *answer) {
     }
     forebay_server *server = forebay_storage_array(&answer->storage, 1, sizeof *server);
     answer->learned = server;
-    return server != NULL && routing_read_text(&answer->storage, learned, "model", &server->model) &&
+    if (server == NULL) {
+        return 0;
+    }
+    server->at = routing_number(learned, "at");
+    server->is_unread = cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(learned, "isUnread")) ? 1u : 0u;
+    return routing_read_text(&answer->storage, learned, "model", &server->model) &&
            routing_read_text(&answer->storage, learned, "provider", &server->provider) &&
            routing_read_text(&answer->storage, learned, "plugin", &server->plugin);
 }

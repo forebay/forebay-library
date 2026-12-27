@@ -269,7 +269,7 @@ static void of_two_that_offer_an_id_the_one_that_served_it_answers(void) {
     char *file = served_by_alpha();
     char *none = new_file();
     char *gone = served_by_alpha();
-    support_write(gone, "{\"format\":1,\"served\":{\"my-large\":{\"provider\":\"gamma\"}}}");
+    support_write(gone, "{\"format\":1,\"served\":{\"my-large\":{\"provider\":\"gamma\",\"at\":0}}}");
     scenario both = {.file = file, .catalog = BOTH, PLAN(SERVING)};
     expect(&both, CALLS("alpha"), "the one that served it");
     both.slots = NAMED_LATE("late");
