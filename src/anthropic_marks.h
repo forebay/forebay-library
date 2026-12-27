@@ -7,7 +7,7 @@
  * @file
  * What tells the answers of a provider from those of the application's own service in one conversation: a signature of a
  * provider is written to the client behind a mark, which no signature of that service begins with, and taken off again on
- * its way back to a provider. A tool id that service would refuse goes the same way in a form it accepts.
+ * its way back to a provider. Thinking a provider did not sign gets the mark alone, and comes back with an empty signature. A tool id that service would refuse goes the same way in a form it accepts.
  */
 
 /** What a marked signature begins with. */
@@ -16,7 +16,10 @@
 /** Marks the blocks of a response about to be written; 0 when memory runs out. */
 int anthropic_mark_response(cJSON *response);
 
-/** Marks the block or signature in the data of a stream's frame about to be written; 0 when memory runs out. */
+/**
+ * Marks the tool call or signature in the data of a stream's frame about to be written; 0 when memory runs out. A block nobody
+ * signed (anthropic_unsigned.h) needs a frame of its own.
+ */
 int anthropic_mark_frame(cJSON *data);
 
 /**

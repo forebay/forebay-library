@@ -57,6 +57,7 @@ add_library(forebay_objects OBJECT
     src/anthropic_stop_reason.c
     src/anthropic_stream_decoder.c
     src/anthropic_stream_encoder.c
+    src/anthropic_unsigned.c
     src/anthropic_usage.c
     src/anthropic_wire_shapes.c
     src/body_read.c

@@ -99,8 +99,8 @@ static int is_told_line(const body_cuts *cuts, json_span text) {
 }
 
 /**
- * Whether the block is none of the own service's: thinking it did not sign, or a line for the user; 0 also with the cuts in
- * doubt.
+ * Whether the block was written by a proxy and is none of the own service's: thinking with our mark, or a line for the user;
+ * 0 also with the cuts in doubt.
  */
 static int is_foreign_block(body_cuts *cuts, json_span block) {
     static const char *const names[] = {"type", "signature", "data", "text"};
@@ -109,16 +109,13 @@ static int is_foreign_block(body_cuts *cuts, json_span block) {
     if (!is_kind(cuts, block, '{') || !read_members(cuts, &scan, names, 4, members)) {
         return 0;
     }
-    json_span signature = members[1];
     if (json_span_is(cuts->bytes, members[0], "text")) {
         return is_told_line(cuts, members[3]);
     }
     if (json_span_is(cuts->bytes, members[0], "redacted_thinking")) {
         return is_marked(cuts, members[2]);
     }
-    return json_span_is(cuts->bytes, members[0], "thinking") &&
-           (!is_there(signature) || is_kind(cuts, signature, 'n') || json_span_is(cuts->bytes, signature, "") ||
-            is_marked(cuts, signature));
+    return json_span_is(cuts->bytes, members[0], "thinking") && is_marked(cuts, members[1]);
 }
 
 /** Whether an element of a list is to be taken out whole; it may add cuts inside one that stays. */
