@@ -30,6 +30,12 @@
 #define KEY_TOLD_AS(model, end) \
     "{\"type\":\"text\",\"text\":\"forebay: The key for " model " was refused, so another one answers until you change it." end "\"}"
 #define KEY_TOLD KEY_TOLD_AS("groq/fast", "\\n\\n")
+#define CHANGED_TOLD_AS(end)                                                                                                     \
+    "{\"type\":\"text\",\"text\":\"forebay: The provider of a model changed: beta answers fast-1.5 now, which alpha answered before. " \
+    "Put the model in a slot of the model map to keep it at one." end "\"}"
+#define UNSURE_TOLD_AS(end)                                                                                                      \
+    "{\"type\":\"text\",\"text\":\"forebay: Another provider may offer this model too, as one has not said which it serves: alpha "  \
+    "answers fast-1.5, and asking for alpha:fast-1.5 keeps it there." end "\"}"
 #define WINDOW_TOLD \
     "{\"type\":\"text\",\"text\":\"forebay: This window was opened without your Claude login. Open a new one to use it; until then groq/fast answers.\\n\\n\"}"
 #define STRANGER_TOLD \
@@ -82,6 +88,8 @@ static void foreign_thinking_goes_and_every_other_byte_stays(void) {
     expect_cut(BODY(USER "," ASSISTANT(TOLD_AS("run app.exe login.", "") "," SAID) "," USER), BODY(USER "," ASSISTANT(SAID) "," USER),
                "the line with another way to sign in, its end taken off by the client");
     expect_cut(BODY(USER "," ASSISTANT(KEY_TOLD "," SAID) "," USER), BODY(USER "," ASSISTANT(SAID) "," USER), "the line of a refused key");
+    expect_cut(BODY(USER "," ASSISTANT(CHANGED_TOLD_AS("\\n\\n") "," SAID) "," USER), BODY(USER "," ASSISTANT(SAID) "," USER), "the line of another provider");
+    expect_cut(BODY(USER "," ASSISTANT(UNSURE_TOLD_AS("\\n\\n") "," SAID) "," USER), BODY(USER "," ASSISTANT(SAID) "," USER), "the line of an unsure provider");
     expect_cut(BODY(USER "," ASSISTANT(WINDOW_TOLD "," SAID) "," USER), BODY(USER "," ASSISTANT(SAID) "," USER), "the line of a window without the login");
     expect_cut(BODY(USER "," ASSISTANT(STRANGER_TOLD "," SAID) "," USER), BODY(USER "," ASSISTANT(SAID) "," USER), "the line of a program turned away");
     expect_cut(BODY(USER "," ASSISTANT(MARKED "," MARKED_DATA "," UNSIGNED "," SAID "," EMPTY "," MARKED) "," USER),
@@ -173,13 +181,13 @@ static void a_deep_or_a_large_body_is_read_through(void) {
     free(large);
 }
 
-/** Expects the conversation a provider is handed to hold as many messages as `expected`, of which the first of the assistant has `blocks`. */
-static void expect_handed_on(const char *body, size_t expected, size_t blocks, const char *label) {
+/** expect_handed_on for the request of a client that says whether its conversation may also go to the own service. */
+static void expect_handed_on_as(uint32_t is_shared, const char *body, size_t expected, size_t blocks, const char *label) {
     forebay_anthropic_body_argument argument = SPISOR_INIT(forebay_anthropic_body_argument);
     forebay_anthropic_request_answer read = SPISOR_INIT(forebay_anthropic_request_answer);
     argument.bytes = (const uint8_t *)body;
     argument.length = strlen(body);
-    argument.shares_conversation = 1;
+    argument.shares_conversation = is_shared;
     if (anthropic()->decode_request(NULL, &argument, &read, NULL) != SPISOR_OK || read.request == NULL) {
         support_fail(label, "not read");
     } else {
@@ -195,11 +203,24 @@ static void expect_handed_on(const char *body, size_t expected, size_t blocks, c
     anthropic()->release_request(NULL, &read);
 }
 
+/** Expects the conversation a provider is handed to hold as many messages as `expected`, of which the first of the assistant has `blocks`. */
+static void expect_handed_on(const char *body, size_t expected, size_t blocks, const char *label) {
+    expect_handed_on_as(1, body, expected, blocks, label);
+}
+
+static void the_line_reaches_no_provider_of_a_conversation_that_is_not_shared(void) {
+    expect_handed_on_as(0, BODY(USER "," ASSISTANT(CHANGED_TOLD_AS("\\n\\n") "," SAID) "," USER), 3, 1, "the line before an answer");
+    expect_handed_on_as(0, BODY(USER "," ASSISTANT(UNSURE_TOLD_AS("\\n\\n")) "," USER), 2, 0, "the line alone");
+    expect_handed_on_as(0, BODY(USER "," ASSISTANT(SIGNED "," SAID) "," USER), 3, 2, "a thinking block and no line");
+}
+
 static void a_provider_is_handed_no_message_the_cut_emptied(void) {
     expect_handed_on(BODY(USER "," ASSISTANT(TOLD) "," USER), 2, 0, "the line alone, its answer broken off");
     expect_handed_on(BODY(USER "," ASSISTANT(TOLD) "," ASSISTANT(SIGNED) "," USER "," ASSISTANT(SAID)), 3, 1, "two in a row, the service's thinking alone");
     expect_handed_on(BODY(USER "," ASSISTANT(TOLD "," SAID) "," USER), 3, 1, "the line before an answer");
     expect_handed_on(BODY(USER "," ASSISTANT(KEY_TOLD "," SAID) "," USER), 3, 1, "the line of a refused key before an answer");
+    expect_handed_on(BODY(USER "," ASSISTANT(CHANGED_TOLD_AS("\\n\\n") "," SAID) "," USER), 3, 1, "the line of another provider before an answer");
+    expect_handed_on(BODY(USER "," ASSISTANT(UNSURE_TOLD_AS("\\n\\n") "," SAID) "," USER), 3, 1, "the line of an unsure provider before an answer");
     expect_handed_on(BODY(USER "," ASSISTANT("") "," USER), 3, 0, "one the client sent empty");
 }
 
@@ -213,6 +234,8 @@ static void an_answer_that_only_begins_as_the_line_stays(void) {
         BODY(USER "," ASSISTANT(TOLD_AS("type /login", "")) "," USER),
         BODY(USER "," ASSISTANT(KEY_TOLD_AS("groq/fast", " That is what forebay writes.")) "," USER),
         BODY(USER "," ASSISTANT(KEY_TOLD_AS("", "")) "," USER),
+        BODY(USER "," ASSISTANT(CHANGED_TOLD_AS(" That is what forebay writes.")) "," USER),
+        BODY(USER "," ASSISTANT(UNSURE_TOLD_AS(" That is what forebay writes.")) "," USER),
         BODY(USER "," ASSISTANT("{\"type\":\"text\",\"text\":\"forebay: The key for groq/fast was refused\"}") "," USER),
     };
     for (size_t index = 0; index < sizeof BODIES / sizeof *BODIES; index++) {
@@ -343,6 +366,7 @@ int main(void) {
     a_body_not_read_for_sure_stays_whole();
     a_deep_or_a_large_body_is_read_through();
     a_provider_is_handed_no_message_the_cut_emptied();
+    the_line_reaches_no_provider_of_a_conversation_that_is_not_shared();
     an_answer_that_only_begins_as_the_line_stays();
     a_providers_answer_goes_out_marked_and_comes_back_as_it_was();
     a_stream_is_marked_as_a_whole_answer_is();

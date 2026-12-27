@@ -6,65 +6,13 @@
 #include "spisor/file.h"
 #include "spisor/json_file.h"
 #include "spisor/json_write.h"
+#include "store_file.h"
 
 #define FORMAT_MEMBER "format"
 #define STORE_FORMAT 1
 
-#define LOCK_SUFFIX ".lock"
-
-static char *with_suffix(const char *path, const char *suffix) {
-    size_t path_length = strlen(path);
-    char *joined = spisor_memory_allocate(path_length + strlen(suffix) + 1);
-    if (joined != NULL) {
-        memcpy(joined, path, path_length);
-        strcpy(joined + path_length, suffix);
-    }
-    return joined;
-}
-
-/** The folder holding path, or NULL when path names a file in the current folder or the root. */
-static char *folder_of(const char *path) {
-    const char *separator = NULL;
-    for (const char *cursor = path; *cursor != '\0'; cursor++) {
-        if (*cursor == '/' || *cursor == '\\') {
-            separator = cursor;
-        }
-    }
-    if (separator == NULL || separator == path) {
-        return NULL;
-    }
-    size_t length = (size_t)(separator - path);
-    char *folder = spisor_memory_allocate(length + 1);
-    if (folder != NULL) {
-        memcpy(folder, path, length);
-        folder[length] = '\0';
-    }
-    return folder;
-}
-
-/** READY when the folder holding path exists or was made, OUT_OF_MEMORY, or `refused` when it cannot be made. */
-static accounts_store_status ensure_folder_of(const char *path, accounts_store_status refused) {
-    char *folder = folder_of(path);
-    spisor_file_presence presence = folder == NULL ? SPISOR_FILE_PRESENT : spisor_probe_file(folder);
-    spisor_status made = SPISOR_OK;
-    if (presence == SPISOR_FILE_MISSING || presence == SPISOR_FILE_UNKNOWN) {
-        made = spisor_make_directories(folder);
-    }
-    spisor_memory_release(folder);
-    if (presence == SPISOR_FILE_OUT_OF_MEMORY || made == SPISOR_OUT_OF_MEMORY) {
-        return ACCOUNTS_STORE_OUT_OF_MEMORY;
-    }
-    return made == SPISOR_OK ? ACCOUNTS_STORE_READY : refused;
-}
-
-static accounts_store_status lock_beside(const char *path, spisor_lock **guard) {
-    char *lock_path = with_suffix(path, LOCK_SUFFIX);
-    spisor_status status = lock_path == NULL ? SPISOR_OUT_OF_MEMORY : spisor_lock_file(lock_path, guard);
-    spisor_memory_release(lock_path);
-    if (status == SPISOR_OUT_OF_MEMORY) {
-        return ACCOUNTS_STORE_OUT_OF_MEMORY;
-    }
-    return status == SPISOR_OK ? ACCOUNTS_STORE_READY : ACCOUNTS_STORE_UNLOCKABLE;
+static accounts_store_status status_of(spisor_status status, accounts_store_status refused) {
+    return status == SPISOR_OK ? ACCOUNTS_STORE_READY : status == SPISOR_OUT_OF_MEMORY ? ACCOUNTS_STORE_OUT_OF_MEMORY : refused;
 }
 
 static int ensure_array(cJSON *document, const char *name) {
@@ -147,17 +95,12 @@ static accounts_store_status load(accounts_store *store) {
     return status;
 }
 
-static accounts_store_status take_lock(accounts_store *store) {
-    accounts_store_status status = ensure_folder_of(store->path, ACCOUNTS_STORE_UNLOCKABLE);
-    return status == ACCOUNTS_STORE_READY ? lock_beside(store->path, &store->guard) : status;
-}
-
 accounts_store_status accounts_store_open(const char *path, int locked, accounts_store *store) {
     memset(store, 0, sizeof(*store));
-    store->path = with_suffix(path, "");
+    store->path = spisor_memory_duplicate_text(path);
     accounts_store_status status = store->path == NULL ? ACCOUNTS_STORE_OUT_OF_MEMORY : ACCOUNTS_STORE_READY;
     if (status == ACCOUNTS_STORE_READY && locked) {
-        status = take_lock(store);
+        status = status_of(store_file_lock(store->path, &store->guard), ACCOUNTS_STORE_UNLOCKABLE);
     }
     if (status == ACCOUNTS_STORE_READY) {
         status = load(store);
@@ -173,11 +116,9 @@ accounts_store_status accounts_store_save(const accounts_store *store) {
     if (text == NULL) {
         return ACCOUNTS_STORE_OUT_OF_MEMORY;
     }
-    accounts_store_status status = ensure_folder_of(store->path, ACCOUNTS_STORE_UNWRITABLE);
+    accounts_store_status status = status_of(store_file_make_folder(store->path), ACCOUNTS_STORE_UNWRITABLE);
     if (status == ACCOUNTS_STORE_READY) {
-        spisor_status written = spisor_replace_file(store->path, (const uint8_t *)text, strlen(text));
-        status = written == SPISOR_OK ? ACCOUNTS_STORE_READY
-                 : written == SPISOR_OUT_OF_MEMORY ? ACCOUNTS_STORE_OUT_OF_MEMORY : ACCOUNTS_STORE_UNWRITABLE;
+        status = status_of(spisor_replace_file(store->path, (const uint8_t *)text, strlen(text)), ACCOUNTS_STORE_UNWRITABLE);
     }
     spisor_memory_release(text);
     return status;

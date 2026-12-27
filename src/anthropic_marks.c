@@ -159,16 +159,17 @@ static cJSON *first_block_of(const cJSON *message) {
     return cJSON_IsArray(content) ? content->child : NULL;
 }
 
-static int take_marks_off_message(const cJSON *message) {
+static int take_marks_off_message(const cJSON *message, int is_shared) {
     cJSON *content = cJSON_GetObjectItemCaseSensitive(message, "content");
     cJSON *block = first_block_of(message);
     while (block != NULL) {
         cJSON *next = block->next;
-        const char *seal = seal_of(block);
+        const char *seal = is_shared ? seal_of(block) : NULL;
         if (is_told_line(message, block) || (seal != NULL && is_sealed_by_own(block, seal))) {
             cJSON_Delete(cJSON_DetachItemViaPointer(content, block));
-        } else if ((seal != NULL && !take_mark_off(block, seal)) || (is_of_type(block, "tool_use") && !take_id_back(block, "id")) ||
-                   (is_of_type(block, "tool_result") && !take_id_back(block, "tool_use_id"))) {
+        } else if (is_shared && ((seal != NULL && !take_mark_off(block, seal)) ||
+                                 (is_of_type(block, "tool_use") && !take_id_back(block, "id")) ||
+                                 (is_of_type(block, "tool_result") && !take_id_back(block, "tool_use_id")))) {
             return 0;
         }
         block = next;
@@ -176,13 +177,13 @@ static int take_marks_off_message(const cJSON *message) {
     return 1;
 }
 
-int anthropic_take_marks_off(cJSON *request) {
+int anthropic_take_marks_off(cJSON *request, int is_shared) {
     cJSON *messages = cJSON_GetObjectItemCaseSensitive(request, "messages");
     cJSON *message = cJSON_IsArray(messages) ? messages->child : NULL;
     while (message != NULL) {
         cJSON *next = message->next;
         int had_blocks = first_block_of(message) != NULL;
-        if (!take_marks_off_message(message)) {
+        if (!take_marks_off_message(message, is_shared)) {
             return 0;
         }
         if (had_blocks && first_block_of(message) == NULL) {

@@ -84,6 +84,7 @@ void routing_walk_discard(step_walk *walk) {
     cJSON_Delete(walk->log);
     cJSON_Delete(walk->notices);
     cJSON_Delete(walk->asked);
+    cJSON_Delete(walk->recalled);
 }
 
 const char *routing_walk_asked_for(const step_walk *walk) {
@@ -186,7 +187,9 @@ int routing_walk_read(const cJSON *json, step_walk *walk) {
     walk->requested = cJSON_GetObjectItemCaseSensitive(json, "requested")->valuestring;
     walk->chain = cJSON_GetObjectItemCaseSensitive(json, "chain");
     walk->index = (int)cJSON_GetObjectItemCaseSensitive(json, "index")->valuedouble;
-    walk->served_before = cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(json, "servedBefore"));
+    walk->served_before = cJSON_GetObjectItemCaseSensitive(json, "servedBefore");
+    walk->is_plain = cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(json, "isPlain"));
+    walk->is_server_kept = cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(json, "isServerKept"));
     walk->is_own_model = cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(json, "isOwnModel"));
     walk->is_count = cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(json, "isCount"));
     walk->is_refreshed = cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(json, "isRefreshed"));

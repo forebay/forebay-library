@@ -6,7 +6,7 @@
 /**
  * @file
  * What the host tells of the providers a session was to run, as a step carries it: {unknown?, unknownFix?, planned: [{id, serving,
- * awaited, next, off, reason}]} (forebay_session_plan), NULL while the step did not ask for it.
+ * awaited, next, off, unwanted, reason}]} (forebay_session_plan), NULL while the step did not ask for it.
  */
 
 /** Whether the plan is known and holds no provider of this session, those enabled for the next one left out. */
