@@ -14,6 +14,7 @@
 
 #define STEP_SHAPE SPISOR_SHAPE_THROUGH(forebay_step_argument, report)
 #define STEP_OPERATION_SHAPE SPISOR_SHAPE_THROUGH(forebay_step_argument, operation)
+#define STEP_SERVERS_AWAITED_SHAPE SPISOR_SHAPE_THROUGH(forebay_step_argument, servers_awaited)
 #define STEP_SERVERS_SHAPE SPISOR_SHAPE_THROUGH(forebay_step_argument, servers)
 #define STEP_SESSION_SHAPE SPISOR_SHAPE_THROUGH(forebay_step_argument, session)
 #define STEP_OWN_SERVICE_SHAPE SPISOR_SHAPE_THROUGH(forebay_step_argument, own_service)
@@ -40,7 +41,7 @@ struct forebay_walk {
 static uint32_t step_kind_of(const char *kind) {
     static const char *const kinds[] = {"passThrough", "refreshModels", "callProvider",  "reply",
                                         "endStream",   "done",          "estimateTokens", "answerHere", "askSession",
-                                        "callOwnService", "answerOwnService", "listAccounts", "wait"};
+                                        "callOwnService", "answerOwnService", "listAccounts", "wait", "readServers"};
     for (uint32_t index = 0; kind != NULL && index < sizeof kinds / sizeof kinds[0]; index++) {
         if (strcmp(kinds[index], kind) == 0) {
             return FOREBAY_STEP_PASS_THROUGH + index;
@@ -235,7 +236,10 @@ static forebay_servers *servers_of(const forebay_step_argument *argument) {
 /** Adds who served the model asked for last, when that is known; 0 when memory runs out. */
 static int add_server(cJSON *call, const forebay_step_argument *argument) {
     forebay_servers *servers = servers_of(argument);
-    return servers == NULL || argument->model == NULL || routing_servers_tell(servers, argument->model, call);
+    int is_awaited = spisor_has_shape(argument->size, STEP_SERVERS_AWAITED_SHAPE) && argument->servers_awaited != 0;
+    return servers == NULL || argument->model == NULL ||
+           (routing_servers_tell(servers, argument->model, call) &&
+            (!is_awaited || cJSON_AddTrueToObject(call, "isRecordAwaited") != NULL));
 }
 
 /** The session's providers as the host tells them, NULL when it was not asked and for an argument ending before them. */

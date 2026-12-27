@@ -657,6 +657,12 @@ static void every_failure_of_the_one_of_two(allocation_failure_mode mode) {
     free(file);
     every_failure_of_step(&asked, FOREBAY_STEP_CALL_PROVIDER, "first step, two offer the model and one served it", mode);
     routing_definition()->release_servers(NULL, asked.servers);
+    asked.servers = NULL;
+    if (routing_definition()->servers_open(NULL, &asked.servers, NULL) != SPISOR_OK) {
+        support_fail("a record that was not read", "it was refused");
+    }
+    every_failure_of_step(&asked, FOREBAY_STEP_READ_SERVERS, "first step, two offer the model and the record was not read", mode);
+    routing_definition()->release_servers(NULL, asked.servers);
 }
 
 /** Has the record know what the step learns, so that no later one makes it grow. */

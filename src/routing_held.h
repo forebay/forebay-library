@@ -14,8 +14,8 @@
 void routing_held_recall(step_walk *walk);
 
 /**
- * The step's answer with, as `learned`, that the entry last called answered ({model, provider, plugin?, at, isUnread?}), `report` naming its plugin,
- * unless a slot or a full id chose it; NULL, the answer freed, when memory runs out.
+ * The step's answer with, as `learned`, that the entry last called answered ({model, provider, plugin?, at, isUnread?}), `report`
+ * naming its plugin, unless a slot or a full id chose it; NULL, the answer freed, when memory runs out.
  */
 cJSON *routing_held_learned(const step_walk *walk, const cJSON *report, cJSON *answer);
 
@@ -33,6 +33,12 @@ int routing_held_is_missing(const step_walk *walk, const routing_session *sessio
 
 /** Whether the plan holds it, neither switched off nor unwanted by now, or cannot be told. */
 int routing_held_is_planned(const step_walk *walk, const routing_session *session);
+
+/**
+ * Whether the provider that served the model last may be one that does not run, for a chain whose first is the only one to offer it: the
+ * plan holds one more than run, or cannot be told, or one may still answer.
+ */
+int routing_held_may_be_missing(const routing_session *session);
 
 /** The reply to a prompt while such a provider is held to, naming it and the one that offers the id too; NULL when memory runs out. */
 cJSON *routing_held_step(const step_walk *walk, const routing_session *session);

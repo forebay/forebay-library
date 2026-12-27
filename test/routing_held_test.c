@@ -129,6 +129,7 @@ static forebay_walk *step_over(const scenario *asked, const forebay_walk *walk, 
     argument.pick_model = "/pick";
     argument.takes_model_id = asked->takes_model_id;
     argument.servers = servers_from(asked->file);
+    argument.servers_awaited = 1;
     argument.session = asked->is_unasked ? NULL : &plan;
     argument.refreshed = report == NULL;
     argument.walk = walk;
