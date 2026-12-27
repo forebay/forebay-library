@@ -65,6 +65,9 @@ typedef struct step_walk {
 /** Gives the walk an empty log and empty notices; answers 0 when memory runs out, the walk still to discard. */
 int routing_walk_start(step_walk *walk);
 
+/** Whether the model asked for is the entry's, by its own id or its full one. */
+int routing_walk_is_asked_for(const step_walk *walk, int index);
+
 /** Appends a {level, message} line to the walk's log; answers 0 when memory runs out. */
 int routing_walk_log(step_walk *walk, const char *level, const char *format, ...);
 

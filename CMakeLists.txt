@@ -116,6 +116,7 @@ add_library(forebay_objects OBJECT
     src/routing_failure.c
     src/routing_headers.c
     src/routing_limits.c
+    src/model_id.c
     src/routing_model_entries.c
     src/routing_served_entries.c
     src/routing_model_map.c

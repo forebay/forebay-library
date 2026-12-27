@@ -1,0 +1,36 @@
+{
+  "source": "spisor S-378: a provider that left is replaced by none",
+  "function": "resolve",
+  "argument": {
+    "profile": {
+      "defaultContext": 200000,
+      "defaultOutput": 64000,
+      "upstream": "http://127.0.0.1:1",
+      "tierSourceProvider": "ok",
+      "tierOrder": [
+        "large"
+      ],
+      "tierFallback": [
+        "large"
+      ],
+      "tierRegex": "^acme-([a-z]+)-\\d",
+      "envPrefix": "ACME",
+      "nativeModelPattern": "^acme-"
+    },
+    "map": {},
+    "models": {
+      "beta": {
+        "models": {
+          "x": {
+            "name": "x"
+          }
+        }
+      }
+    },
+    "requestedModel": "alpha:x"
+  },
+  "result": {
+    "chain": [],
+    "notices": []
+  }
+}

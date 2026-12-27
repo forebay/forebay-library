@@ -254,6 +254,8 @@ static const forebay_catalog_provider catalog[] = {{"alpha", alpha_models, 1, 0,
                                                    {"beta", beta_models, 1, 0, NULL, 0, NULL}};
 static const forebay_catalog_provider others[] = {{"alpha", beta_models, 1, 0, NULL, 0, NULL},
                                                   {"beta", alpha_models, 1, 0, NULL, 0, NULL}};
+static const forebay_catalog_provider shared[] = {{"alpha", alpha_models, 1, 0, NULL, 0, NULL},
+                                                  {"beta", alpha_models, 1, 0, NULL, 0, NULL}};
 static const forebay_routing_profile profile = {sizeof(forebay_routing_profile), NULL, NULL, 0, NULL, 0, NULL, "^acme-",
                                                 NULL, 0, 0};
 
@@ -459,11 +461,18 @@ static void every_failure_of_the_steps_of_the_gone(allocation_failure_mode mode)
     listed.slots = gone_slots;
     forebay_step_argument unlisted = listed;
     unlisted.model = "other-1";
+    forebay_step_argument of_two = first_step();
+    of_two.slot_count = 0;
+    of_two.catalog = shared;
+    of_two.model = "alpha-large";
     forebay_step_argument bare = mapped;
     bare.slot_count = 0;
     every_failure_of_step(&mapped, FOREBAY_STEP_REPLY, "first step, a mapped model's providers gone", mode);
     every_failure_of_step(&listed, FOREBAY_STEP_REPLY, "first step, a listed model's provider gone", mode);
     every_failure_of_step(&unlisted, FOREBAY_STEP_REPLY, "first step, a model no gone provider listed", mode);
+    every_failure_of_step(&of_two, FOREBAY_STEP_REPLY, "first step, a model two providers offer", mode);
+    of_two.model = "beta:alpha-large";
+    every_failure_of_step(&of_two, FOREBAY_STEP_CALL_PROVIDER, "first step, a full id", mode);
     every_failure_of_step(&bare, FOREBAY_STEP_PASS_THROUGH, "first step, a bare session", mode);
     bare.session = NULL;
     every_failure_of_step(&bare, FOREBAY_STEP_ASK_SESSION, "first step, a session not asked for", mode);

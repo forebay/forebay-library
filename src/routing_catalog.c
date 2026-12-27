@@ -4,6 +4,7 @@
 
 #include "answer_storage.h"
 #include "definition_support.h"
+#include "model_id.h"
 #include "routing_arguments.h"
 #include "routing_catalog_state.h"
 #include "routing_limits.h"
@@ -135,6 +136,10 @@ static spisor_status check_answered(const forebay_catalog_event_argument *event,
     }
     if (event->failed && event->message == NULL) {
         return forebay_refuse_member(refusal, "message", "the failure's text, for a failed answer");
+    }
+    if (!event->failed && event->models != NULL && event->models->provider != NULL &&
+        !model_id_is_provider_name(event->models->provider)) {
+        return forebay_refuse_member(refusal, "the provider's name", "one without : and /, which part it from its model in an id");
     }
     if (!event->failed && (event->models == NULL || !routing_is_catalog(event->models, 1))) {
         return forebay_refuse_member(refusal, "models", "a complete catalog provider, for an answer that did not fail");
@@ -306,7 +311,7 @@ spisor_status routing_catalog_read(void *context, const forebay_catalog_read_arg
     if (argument == NULL || !spisor_has_shape(argument->size, READ_SHAPE) ||
         !SPISOR_IS_EMPTY_COUNTED_ANSWER(answer, READ_ANSWER_SHAPE,
                                         answer->implementation_count | answer->provider_count | answer->slot_count |
-                                            answer->entry_count | served_held(answer))) {
+                                            answer->entry_count | answer->entry_source_count | served_held(answer))) {
         return spisor_refuse_shape(refusal, "routing's catalog_read");
     }
     if (argument->catalog == NULL) {

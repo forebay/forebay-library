@@ -1,0 +1,74 @@
+{
+  "source": "spisor S-378: a slot of the user that holds the model says which",
+  "function": "resolve",
+  "argument": {
+    "profile": {
+      "defaultContext": 200000,
+      "defaultOutput": 64000,
+      "upstream": "http://127.0.0.1:1",
+      "tierSourceProvider": "ok",
+      "tierOrder": [
+        "large"
+      ],
+      "tierFallback": [
+        "large"
+      ],
+      "tierRegex": "^acme-([a-z]+)-\\d",
+      "envPrefix": "ACME",
+      "nativeModelPattern": "^acme-"
+    },
+    "map": {
+      "large": [
+        {
+          "provider": "beta",
+          "model": "x",
+          "name": "x",
+          "derived": false
+        },
+        {
+          "provider": "alpha",
+          "model": "y",
+          "name": "y",
+          "derived": false
+        }
+      ]
+    },
+    "models": {
+      "alpha": {
+        "models": {
+          "x": {
+            "name": "x"
+          },
+          "y": {
+            "name": "y"
+          }
+        }
+      },
+      "beta": {
+        "models": {
+          "x": {
+            "name": "x"
+          }
+        }
+      }
+    },
+    "requestedModel": "x"
+  },
+  "result": {
+    "chain": [
+      {
+        "provider": "beta",
+        "model": "x",
+        "name": "x",
+        "derived": false
+      },
+      {
+        "provider": "alpha",
+        "model": "y",
+        "name": "y",
+        "derived": false
+      }
+    ],
+    "notices": []
+  }
+}

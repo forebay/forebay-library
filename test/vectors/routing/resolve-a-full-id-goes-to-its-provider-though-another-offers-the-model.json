@@ -1,0 +1,50 @@
+{
+  "source": "spisor S-378: a full id names its provider",
+  "function": "resolve",
+  "argument": {
+    "profile": {
+      "defaultContext": 200000,
+      "defaultOutput": 64000,
+      "upstream": "http://127.0.0.1:1",
+      "tierSourceProvider": "ok",
+      "tierOrder": [
+        "large"
+      ],
+      "tierFallback": [
+        "large"
+      ],
+      "tierRegex": "^acme-([a-z]+)-\\d",
+      "envPrefix": "ACME",
+      "nativeModelPattern": "^acme-"
+    },
+    "map": {},
+    "models": {
+      "alpha": {
+        "models": {
+          "x": {
+            "name": "x"
+          }
+        }
+      },
+      "beta": {
+        "models": {
+          "x": {
+            "name": "x"
+          }
+        }
+      }
+    },
+    "requestedModel": "beta:x"
+  },
+  "result": {
+    "chain": [
+      {
+        "provider": "beta",
+        "model": "x",
+        "name": "x",
+        "derived": false
+      }
+    ],
+    "notices": []
+  }
+}

@@ -1,0 +1,49 @@
+{
+  "source": "spisor S-378: a model whose id is what a full id of another provider's model reads as is listed under its own full id",
+  "function": "modelEntries",
+  "argument": {
+    "profile": {
+      "defaultContext": 200000,
+      "defaultOutput": 64000,
+      "tierSourceProvider": "none",
+      "tierOrder": [],
+      "tierFallback": []
+    },
+    "models": {
+      "small": {
+        "models": {
+          "7b": {}
+        }
+      },
+      "many": {
+        "models": {
+          "small:7b": {},
+          "small:8b": {}
+        }
+      }
+    }
+  },
+  "result": {
+    "entries": [
+      {
+        "id": "7b",
+        "name": "7b",
+        "context": 200000,
+        "output": 64000
+      },
+      {
+        "id": "many:small:7b",
+        "name": "small:7b (many)",
+        "context": 200000,
+        "output": 64000,
+        "of": "many/small:7b"
+      },
+      {
+        "id": "small:8b",
+        "name": "small:8b",
+        "context": 200000,
+        "output": 64000
+      }
+    ]
+  }
+}

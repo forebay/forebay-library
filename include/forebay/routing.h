@@ -47,7 +47,8 @@ typedef struct forebay_slot {
 
 /**
  * One provider's models in catalog order, and its ranking of model ids, best first, when `has_ranking` is 1; without
- * one its catalog order ranks them. `default_model` is the id the provider names its default, NULL for none.
+ * one its catalog order ranks them. `default_model` is the id the provider names its default, NULL for none. `provider` holds
+ * no `:` and no `/`, since a full id is `<provider>:<model>`.
  */
 typedef struct forebay_catalog_provider {
     const char *provider;
@@ -136,7 +137,9 @@ typedef struct forebay_model_map_answer {
  * tier in `tier_order` or `tier_fallback`, is one the
  * application asks by itself: the filled slot whose name it contains whatever the case serves it, the longest name first, else
  * `default`. Any other was picked by the user: that model itself, with the targets behind it in the first slot of theirs that
- * holds it, and an empty chain once nobody offers it and no slot holds it.
+ * holds it, and an empty chain once nobody offers it and no slot holds it. A full id, `<provider>:<model>`, is always such a
+ * pick and means that provider's model alone, also once it left. An id that means the models of two providers, and that no slot
+ * of the user's holds, answers an empty chain, and `step` then refuses it naming the ids to pick from.
  * First shape ends at `requested_model`.
  */
 typedef struct forebay_resolve_argument {
@@ -181,15 +184,26 @@ typedef struct forebay_model_entries_argument {
     size_t catalog_count;
 } forebay_model_entries_argument;
 
+/** Whose model an entry is: the provider's name and the id it serves the model by. */
+typedef struct forebay_model_source {
+    const char *provider;
+    const char *model;
+} forebay_model_source;
+
 /**
- * Every model id the catalog serves, once, in catalog order, each with `name` the catalog's, or the id when the catalog
- * names none, and each limit the model's, else the profile's default, present when its `has_` flag is 1. First shape
- * ends at `storage`.
+ * Every model the catalog serves, in catalog order, each once for a provider's name, with `id` what the application asks
+ * for it by, and `entry_sources` whose model it is at the same index. The id is the model's own while one provider offers
+ * it. Once a second does, each is listed under its full id, `<provider>:<model>`, and named `<name> (<provider>)`, and so is
+ * a model whose own id reads as the full id of another. `resolve` and `step` understand a full id whether it is listed or not.
+ * `name` is the catalog's, or the model's id when the catalog names none, and each limit the model's, else the profile's
+ * default, present when its `has_` flag is 1. First shape ends at `storage`.
  */
 typedef struct forebay_model_entries_answer {
     uint32_t size;
     const forebay_catalog_model *entries;
     size_t entry_count;
+    const forebay_model_source *entry_sources;
+    size_t entry_source_count;
     void *storage;
 } forebay_model_entries_answer;
 
@@ -710,7 +724,7 @@ typedef struct forebay_catalog_read_argument {
  * latest event, `$routing.ahead`, empty, while the round a changed map started is open and the map names a model that a
  * provider has not listed so far, as one added a moment ago, `$routing.unchosen` while the user has chosen no model, empty, or
  * with one assignment whose `model` says why that cannot be told for sure, and `$routing.unreadable` while no map could be derived, its one assignment's `model` saying why; and the
- * entries `model_entries` lists over those providers. `served_entries` are those entries, in that order, for an application
+ * entries `model_entries` lists over those providers, with `entry_sources` as it answers them. `served_entries` are those entries, in that order, for an application
  * that counts with the limits it is told of the model it asks for: each limit is the smallest of the providers' models the
  * map sends that id to. One nobody stated, or 0, counts as the profile's default, and as unknown where that is 0 or absent;
  * one of a provider that left as it last stated it, and one its provider is there without offering for nothing. First shape ends at `storage`.
@@ -725,6 +739,8 @@ typedef struct forebay_catalog_read_answer {
     size_t slot_count;
     const forebay_catalog_model *entries;
     size_t entry_count;
+    const forebay_model_source *entry_sources;
+    size_t entry_source_count;
     void *storage;
     const forebay_catalog_model *served_entries;
     size_t served_entry_count;
@@ -964,8 +980,7 @@ typedef struct forebay_routing_definition {
     void (*release_failure_answer)(void *context, forebay_failure_answer *answer);
     void (*release_refusal)(void *context, spisor_refusal *refusal);
     /**
-     * Every model id the catalog serves, once as the first provider offers it, each with its name and limits filled
-     * as forebay_model_entries_answer says; a profile short of `default_output` gives no defaults.
+     * Every model the catalog serves, each with its id, name and limits as forebay_model_entries_answer says; a profile short of `default_output` gives no defaults.
      */
     spisor_status (*model_entries)(void *context, const forebay_model_entries_argument *argument,
                                    forebay_model_entries_answer *answer, spisor_refusal *refusal);
@@ -986,7 +1001,7 @@ typedef struct forebay_routing_definition {
      * answer. The model map is derived over the answers kept, in the round's order, as a round starts and at each
      * answer the latest round keeps, so a read never waits for it. A change always starts a new round:
      * a READ, a NO_MODEL or a period whose ordered list differs from the one the latest round asked, a reordering
-     * included, since `model_entries` lists a model as the first provider offers it, asks a new round whether or not
+     * included, since of two implementations of one provider's name the first tells of a model both offer, asks a new round whether or not
      * one is open, and an open round it supersedes has its timer cleared and its requests wait for the new one.
      * Otherwise a READ waits while a round is open and reads now when none is; a period and a MODEL_GONE ask again unless a round is
      * open; and a NO_MODEL waits while a round is open, reads now while the latest round began less than `limits`'

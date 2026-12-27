@@ -214,6 +214,37 @@ static forebay_catalog *opened_catalog(const char *label) {
     return catalog;
 }
 
+/** A full id is the provider's name, a colon and its model, so a name holding either sign would read as another's. */
+static void refuses_a_provider_whose_name_would_not_stand_in_an_id(void) {
+    const forebay_routing_definition *routing = routing_definition();
+    static const char *const NAMES[] = {"al:pha", "al/pha"};
+    static const char *const OFFERED[] = {"layer"};
+    for (size_t index = 0; index < sizeof NAMES / sizeof *NAMES; index++) {
+        spisor_refusal refusal = SPISOR_INIT(spisor_refusal);
+        forebay_catalog_event_argument event = SPISOR_INIT(forebay_catalog_event_argument);
+        forebay_catalog_event_answer answer = SPISOR_INIT(forebay_catalog_event_answer);
+        const forebay_catalog_provider named = {.provider = NAMES[index]};
+        event.catalog = opened_catalog(NAMES[index]);
+        event.kind = FOREBAY_CATALOG_READ;
+        event.implementations = OFFERED;
+        event.implementation_count = 1;
+        if (routing->catalog_event(NULL, &event, &answer, &refusal) != SPISOR_OK) {
+            support_fail(NAMES[index], "the round did not open");
+        }
+        routing->release_catalog_event_answer(NULL, &answer);
+        event.kind = FOREBAY_CATALOG_ANSWERED;
+        event.round = 1;
+        event.implementation = OFFERED[0];
+        event.models = &named;
+        spisor_status status = routing->catalog_event(NULL, &event, &answer, &refusal);
+        if (refusal.detail == NULL || strstr(refusal.detail, "name") == NULL) {
+            support_fail(NAMES[index], "the refusal does not speak of the name");
+        }
+        expect_malformed(status, &refusal, NAMES[index]);
+        routing->release_catalog(NULL, event.catalog);
+    }
+}
+
 static void refuses_malformed_catalog_events(void) {
     const forebay_routing_definition *routing = routing_definition();
     spisor_refusal refusal = SPISOR_INIT(spisor_refusal);
@@ -303,6 +334,7 @@ int main(void) {
     refuses_malformed_model_entries();
     refuses_malformed_catalog_calls();
     refuses_malformed_catalog_events();
+    refuses_a_provider_whose_name_would_not_stand_in_an_id();
     a_profile_short_of_its_defaults_fills_no_default();
     a_limits_answer_short_of_the_reply_kind_gets_every_limit_but_it();
     printf("routing_test: %d vectors\n", vectors);
