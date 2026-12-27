@@ -11,14 +11,14 @@
  */
 
 /** What a marked signature begins with. */
-#define ANTHROPIC_SIGNATURE_MARK "forebay:"
+#define OWN_SIGNATURE_MARK "forebay:"
 
 /** Marks the blocks of a response about to be written; 0 when memory runs out. */
 int anthropic_mark_response(cJSON *response);
 
 /**
  * Marks the tool call in the data of a stream's frame about to be written, and its signature when a mark `is_due`
- * (anthropic_unsigned.h), so that the parts of one signature joined hold one mark; 0 when memory runs out. A block nobody signed
+ * (unsigned_thinking.h), so that the parts of one signature joined hold one mark; 0 when memory runs out. A block nobody signed
  * needs a frame of its own.
  */
 int anthropic_mark_frame(cJSON *data, int is_due);

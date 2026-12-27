@@ -4,7 +4,7 @@
 #include "anthropic_encode.h"
 #include "anthropic_marks.h"
 #include "anthropic_operations.h"
-#include "anthropic_unsigned.h"
+#include "unsigned_thinking.h"
 #include "ir_check.h"
 #include "definition_support.h"
 #include "spisor/allocation.h"
@@ -17,7 +17,7 @@
 
 /** A stream being written, which keeps between events what of its thinking has no signature yet. */
 struct forebay_anthropic_stream_encoder {
-    anthropic_unsigned blocks;
+    unsigned_thinking blocks;
 };
 
 spisor_status anthropic_stream_encoder_open(void *context, forebay_anthropic_stream_encoder **encoder,
@@ -58,7 +58,7 @@ static int append_mark(byte_buffer *text, uint64_t block) {
     forebay_ir_event signature = {0};
     signature.kind = FOREBAY_IR_EVENT_THINKING_SIGNATURE;
     signature.index = block;
-    signature.signature = ANTHROPIC_SIGNATURE_MARK;
+    signature.signature = OWN_SIGNATURE_MARK;
     cJSON *data = anthropic_encode_stream_event(&writer, &signature);
     int appended = writer.status == SPISOR_OK && append_frame(text, data);
     cJSON_Delete(data);
@@ -66,14 +66,14 @@ static int append_mark(byte_buffer *text, uint64_t block) {
 }
 
 /** Writes every event's frame into `text`; OK, MALFORMED with the writer's problem, or OUT_OF_MEMORY. */
-static spisor_status write_frames(const forebay_anthropic_stream_encode_argument *argument, anthropic_unsigned *blocks,
+static spisor_status write_frames(const forebay_anthropic_stream_encode_argument *argument, unsigned_thinking *blocks,
                                   byte_buffer *text, ir_problem *problem) {
     int is_shared = is_shared_stream(argument);
     for (size_t index = 0; index < argument->event_count; index++) {
         if (!ir_is_known_event(&argument->events[index])) {
             continue;
         }
-        int is_due = is_shared && anthropic_unsigned_mark_is_due(blocks, &argument->events[index]);
+        int is_due = is_shared && unsigned_thinking_mark_is_due(blocks, &argument->events[index]);
         if (is_due && argument->events[index].kind == FOREBAY_IR_EVENT_CONTENT_BLOCK_STOP &&
             !append_mark(text, argument->events[index].index)) {
             return SPISOR_OUT_OF_MEMORY;
@@ -106,7 +106,7 @@ static int fill_body(const byte_buffer *text, forebay_anthropic_body_answer *ans
 }
 
 /** Keeps what the call noted of the stream's blocks once its text is handed out, so one that failed changes nothing. */
-static void settle_blocks(forebay_anthropic_stream_encoder *encoder, anthropic_unsigned *noted, int is_kept) {
+static void settle_blocks(forebay_anthropic_stream_encoder *encoder, unsigned_thinking *noted, int is_kept) {
     if (is_kept) {
         spisor_memory_release(encoder->blocks.indexes);
         encoder->blocks = *noted;
@@ -128,9 +128,9 @@ static spisor_status encode_events(const forebay_anthropic_stream_encode_argumen
     ir_problem problem;
     spisor_status status = ir_check_events(argument->events, argument->event_count, &problem);
     byte_buffer text = {NULL, 0, 0};
-    anthropic_unsigned blocks = {NULL, 0};
+    unsigned_thinking blocks = {NULL, 0};
     if (status == SPISOR_OK && is_shared_stream(argument) &&
-        !anthropic_unsigned_copy(&argument->encoder->blocks, argument->event_count, &blocks)) {
+        !unsigned_thinking_copy(&argument->encoder->blocks, argument->event_count, &blocks)) {
         status = SPISOR_OUT_OF_MEMORY;
     }
     if (status == SPISOR_OK) {

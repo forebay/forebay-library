@@ -72,7 +72,7 @@ static cJSON *indexed_frame(wire_writer *writer, const char *type, const forebay
     return data;
 }
 
-static cJSON *encode_content_block_start(wire_writer *writer, const forebay_ir_event *event) {
+static cJSON *encode_block_start(wire_writer *writer, const forebay_ir_event *event) {
     cJSON *data = indexed_frame(writer, "content_block_start", event);
     wire_set(writer, data, "content_block", content_block_of(writer, event));
     return data;
@@ -120,7 +120,7 @@ cJSON *anthropic_encode_stream_event(wire_writer *writer, const forebay_ir_event
     case FOREBAY_IR_EVENT_MESSAGE_START:
         return encode_message_start(writer, event);
     case FOREBAY_IR_EVENT_CONTENT_BLOCK_START:
-        return encode_content_block_start(writer, event);
+        return encode_block_start(writer, event);
     case FOREBAY_IR_EVENT_TEXT_DELTA:
         return encode_delta(writer, event, "text_delta", "text", event->text);
     case FOREBAY_IR_EVENT_THINKING_DELTA:

@@ -1,5 +1,5 @@
-#ifndef ANTHROPIC_UNSIGNED_H
-#define ANTHROPIC_UNSIGNED_H
+#ifndef UNSIGNED_THINKING_H
+#define UNSIGNED_THINKING_H
 
 #include <stddef.h>
 #include <stdint.h>
@@ -13,18 +13,18 @@
  */
 
 /** The blocks by their index in the answer, all zero for none; release `indexes`. */
-typedef struct anthropic_unsigned {
+typedef struct unsigned_thinking {
     uint64_t *indexes;
     size_t count;
-} anthropic_unsigned;
+} unsigned_thinking;
 
 /** Copies the blocks with room for as many more as there are events to note; 0 when memory runs out. */
-int anthropic_unsigned_copy(const anthropic_unsigned *from, size_t event_count, anthropic_unsigned *copy);
+int unsigned_thinking_copy(const unsigned_thinking *from, size_t event_count, unsigned_thinking *copy);
 
 /**
  * Notes what the event does to a block; answers whether the block's mark is due with it: at the first part of its signature, at
  * its end when nobody signed it, or at its start when it arrives whole.
  */
-int anthropic_unsigned_mark_is_due(anthropic_unsigned *blocks, const forebay_ir_event *event);
+int unsigned_thinking_mark_is_due(unsigned_thinking *blocks, const forebay_ir_event *event);
 
 #endif
