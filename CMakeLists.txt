@@ -140,6 +140,7 @@ add_library(forebay_objects OBJECT
     src/routing_unsure.c
     src/routing_held.c
     src/routing_server_record.c
+    src/store_document.c
     src/store_file.c
     src/routing_upstream.c
     src/routing_vendor_reason.c

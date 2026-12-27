@@ -24,17 +24,16 @@ static const char *text_of(const cJSON *object, const char *name) {
 }
 
 /** What a use of the file came to: 0 when memory ran out, a warning in the log when the file could not be used. */
-static int is_told(step_walk *walk, routing_server_status status, const char *consequence) {
-    const char *wrong = status == ROUTING_SERVER_LOCKED ? "is locked by another program" : "cannot be used";
-    return status == ROUTING_SERVER_READY || (status != ROUTING_SERVER_OUT_OF_MEMORY &&
-                                              routing_walk_log(walk, "warn", "the file %s %s, so %s", walk->served_file, wrong, consequence));
+static int is_told(step_walk *walk, store_document_status status, const char *consequence) {
+    return status == STORE_DOCUMENT_READY || (status != STORE_DOCUMENT_OUT_OF_MEMORY &&
+                                              routing_walk_log(walk, "warn", "the file %s %s, so %s", walk->served_file, store_document_problem(status), consequence));
 }
 
 int routing_held_recall(step_walk *walk) {
     if (walk->served_file == NULL || walk->recalled != NULL) {
         return 1;
     }
-    routing_server_status status = routing_server_read(walk->served_file, walk->requested, &walk->recalled);
+    store_document_status status = routing_server_read(walk->served_file, walk->requested, &walk->recalled);
     walk->served_before = walk->recalled;
     return is_told(walk, status, "it is not known which provider served a model before");
 }
