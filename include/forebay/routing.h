@@ -433,6 +433,11 @@ typedef struct forebay_step_argument {
      * of models, also when `size` ends before it.
      */
     const char *pick_model;
+    /**
+     * 1 when the user may name a model by an id the application's own list does not hold, as by typing it: only then a text names a
+     * full id that is not listed as a way out. 0 when `size` ends before it.
+     */
+    uint32_t takes_model_id;
 } forebay_step_argument;
 
 /** What the caller does next. Append-only: a published value keeps its number. */
@@ -504,7 +509,7 @@ typedef enum forebay_notice_kind {
     FOREBAY_NOTICE_LOGIN_MISSING = 8,
     /**
      * A provider answers a model asked for by its own id while another, which failed or is silent, has not said whether it offers
-     * the model too: the text names who answers and the full id that keeps it there.
+     * the model too: the text names who answers and, where `takes_model_id` is set, the full id that keeps it there.
      */
     FOREBAY_NOTICE_PROVIDER_UNSURE = 9
 } forebay_notice_kind;

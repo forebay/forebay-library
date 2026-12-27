@@ -17,6 +17,7 @@
 #define STEP_SESSION_SHAPE SPISOR_SHAPE_THROUGH(forebay_step_argument, session)
 #define STEP_OWN_SERVICE_SHAPE SPISOR_SHAPE_THROUGH(forebay_step_argument, own_service)
 #define STEP_PICK_MODEL_SHAPE SPISOR_SHAPE_THROUGH(forebay_step_argument, pick_model)
+#define STEP_TAKES_MODEL_ID_SHAPE SPISOR_SHAPE_THROUGH(forebay_step_argument, takes_model_id)
 #define PLAN_SHAPE SPISOR_SHAPE_THROUGH(forebay_session_plan, unknown_fix)
 #define STEP_ANSWER_SHAPE SPISOR_SHAPE_THROUGH(forebay_step_answer, storage)
 #define STEP_OUTPUT_SHAPE SPISOR_SHAPE_THROUGH(forebay_step_answer, output)
@@ -289,7 +290,9 @@ static int add_map(cJSON *call, const forebay_step_argument *argument) {
 
 static int add_pick(cJSON *call, const forebay_step_argument *argument) {
     int is_named = spisor_has_shape(argument->size, STEP_PICK_MODEL_SHAPE) && argument->pick_model != NULL;
-    return !is_named || cJSON_AddStringToObject(call, "pickModel", argument->pick_model) != NULL;
+    int takes_id = spisor_has_shape(argument->size, STEP_TAKES_MODEL_ID_SHAPE) && argument->takes_model_id != 0;
+    return (!is_named || cJSON_AddStringToObject(call, "pickModel", argument->pick_model) != NULL) &&
+           (!takes_id || cJSON_AddTrueToObject(call, "takesModelId") != NULL);
 }
 
 static cJSON *first_step_json(const forebay_step_argument *argument) {
