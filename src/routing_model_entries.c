@@ -1,6 +1,5 @@
 #include "routing_model_entries.h"
 
-#include <stdio.h>
 #include <string.h>
 
 #include "answer_storage.h"
@@ -49,19 +48,6 @@ static int is_entered(const forebay_model_source *sources, size_t count, const c
     return 0;
 }
 
-/** Copies what is offered as `<first><between><second><after>` into the answer's storage; 0 when memory runs out. */
-static int store_joined(void **storage, const char *first, const char *between, const char *second, const char *after,
-                        const char **stored) {
-    size_t size = strlen(first) + strlen(between) + strlen(second) + strlen(after) + 1;
-    char *text = forebay_storage_allocate(storage, size);
-    if (text == NULL) {
-        return 0;
-    }
-    snprintf(text, size, "%s%s%s%s", first, between, second, after);
-    *stored = text;
-    return 1;
-}
-
 static int fill_entry(void **storage, forebay_catalog_model *entry, const forebay_catalog_model *model,
                       const forebay_routing_profile *profile) {
     int has_defaults = spisor_has_shape(profile->size, PROFILE_DEFAULTS_SHAPE);
@@ -84,8 +70,8 @@ static int fill_ids(void **storage, forebay_catalog_model *entries, const foreba
         forebay_catalog_model *entry = &entries[index];
         entry->id = source->model;
         if (model_id_needs_full(sources, count, index) &&
-            (!store_joined(storage, source->provider, ":", source->model, "", &entry->id) ||
-             !store_joined(storage, entry->name, " (", source->provider, ")", &entry->name))) {
+            (!forebay_storage_joined(storage, (const char *[]){source->provider, ":", source->model, NULL}, &entry->id) ||
+             !forebay_storage_joined(storage, (const char *[]){entry->name, " (", source->provider, ")", NULL}, &entry->name))) {
             return 0;
         }
     }
