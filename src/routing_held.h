@@ -1,0 +1,31 @@
+#ifndef ROUTING_HELD_H
+#define ROUTING_HELD_H
+
+#include "routing_session.h"
+#include "routing_step_walk.h"
+
+/**
+ * @file
+ * A model asked for by its own id stays with the provider that served it last, which routing_server_record.h keeps: while the
+ * session may still have that one, no other provider that offers the same id is sent the prompt.
+ */
+
+/** Has the walk know who served the model it asks for last, saying in the log when that cannot be told; 0 when memory runs out. */
+int routing_held_recall(step_walk *walk);
+
+/** Notes that the entry last called answered, `report` naming its plugin, unless a slot or a full id chose it; 0 when memory runs out. */
+int routing_held_keep(step_walk *walk, const cJSON *report);
+
+/** The provider that served the model last, NULL for nobody known and for the one that is the chain's first. */
+const char *routing_held_before(const step_walk *walk);
+
+/** Whether that provider is none of those that run, so that only the plan tells whether the session has it. */
+int routing_held_is_missing(const step_walk *walk, const routing_session *session);
+
+/** Whether the plan holds it, neither switched off nor unwanted by now, or cannot be told. */
+int routing_held_is_planned(const step_walk *walk, const routing_session *session);
+
+/** The reply to a prompt while such a provider is held to, naming it and the one that offers the id too; NULL when memory runs out. */
+cJSON *routing_held_step(const step_walk *walk, const routing_session *session);
+
+#endif

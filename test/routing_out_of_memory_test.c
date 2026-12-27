@@ -265,10 +265,10 @@ static const forebay_catalog_provider shared[] = {{"alpha", alpha_models, 1, 0, 
 static const forebay_routing_profile profile = {sizeof(forebay_routing_profile), NULL, NULL, 0, NULL, 0, NULL, "^acme-",
                                                 NULL, 0, 0};
 
-static const forebay_planned_provider planned[] = {{"far", 0, 1, 0, 0, "it is starting"},
-                                                   {"near", 0, 0, 0, 0, "it ended"},
-                                                   {"new", 0, 0, 1, 0, "enabled at noon"}};
-static const forebay_planned_provider off[] = {{"far", 0, 0, 0, 1, "it is switched off"}};
+static const forebay_planned_provider planned[] = {{"far", 0, 1, 0, 0, 0, "it is starting"},
+                                                   {"near", 0, 0, 0, 0, 0, "it ended"},
+                                                   {"new", 0, 0, 1, 0, 0, "enabled at noon"}};
+static const forebay_planned_provider off[] = {{"far", 0, 0, 0, 1, 0, "it is switched off"}};
 static const forebay_session_plan switched_off = {sizeof(forebay_session_plan), off, 1, NULL, NULL};
 static const forebay_session_plan no_provider = {sizeof(forebay_session_plan), NULL, 0, NULL, NULL};
 static const forebay_session_plan awaiting = {sizeof(forebay_session_plan), planned, 3, NULL, NULL};
@@ -607,6 +607,42 @@ static void every_failure_of_the_own_login(allocation_failure_mode mode) {
     every_failure_of_step(&asked, FOREBAY_STEP_REPLY, "first step, no login for the own login", mode);
 }
 
+/** A file saying that beta, the plugin beta-login, served alpha-large last. */
+static char *served_by_beta(void) {
+    char *folder = support_scratch();
+    char *file = support_join(folder, "served.json");
+    support_write(file, "{\"format\":1,\"served\":{\"alpha-large\":{\"provider\":\"beta\",\"plugin\":\"beta-login\"}}}");
+    free(folder);
+    return file;
+}
+
+/** A model whose provider is not running, or not told of, while another offers it. */
+static void every_failure_of_a_hold(allocation_failure_mode mode) {
+    static const forebay_planned_provider stopped[] = {{"beta-login", 0, 0, 0, 0, 0, "it stopped"}};
+    static const forebay_planned_provider serving[] = {{"beta", 1, 0, 0, 0, 0, "it runs"}};
+    static const char *const alpha_alone[] = {"alpha"};
+    char *file = served_by_beta();
+    forebay_session_plan plan = SPISOR_INIT(forebay_session_plan);
+    forebay_step_argument held = first_step();
+    held.slot_count = 0;
+    held.model = "alpha-large";
+    held.providers = alpha_alone;
+    held.provider_count = 1;
+    held.served_file = file;
+    held.session = &plan;
+    plan.providers = stopped;
+    plan.provider_count = 1;
+    every_failure_of_step(&held, FOREBAY_STEP_REPLY, "first step, who served the model is down", mode);
+    plan.providers = serving;
+    every_failure_of_step(&held, FOREBAY_STEP_REPLY, "first step, who served the model is not there yet", mode);
+    plan.provider_count = 0;
+    plan.unknown = "its file is cut short";
+    every_failure_of_step(&held, FOREBAY_STEP_REPLY, "first step, it cannot be told who runs", mode);
+    support_write(file, "{\"format\":2}");
+    every_failure_of_step(&held, FOREBAY_STEP_CALL_PROVIDER, "first step, a file of a newer format", mode);
+    free(file);
+}
+
 /** A model another provider served before, asked for and answered, which tells of the change. */
 static void every_failure_of_a_change(allocation_failure_mode mode) {
     const forebay_routing_definition *routing = routing_definition();
@@ -614,14 +650,19 @@ static void every_failure_of_a_change(allocation_failure_mode mode) {
     forebay_step_answer answer = SPISOR_INIT(forebay_step_answer);
     moved.slot_count = 0;
     moved.model = "alpha-large";
-    moved.served_by = "beta";
+    char *file = served_by_beta();
+    moved.served_file = file;
     every_failure_of_step(&moved, FOREBAY_STEP_CALL_PROVIDER, "first step, a model another provider served", mode);
     if (routing->step(NULL, &moved, &answer, NULL) != SPISOR_OK || answer.walk == NULL) {
         support_fail("a change", "the first step answered no walk");
         return;
     }
-    every_failure_of_a_report(answer.walk, FOREBAY_REPORT_RESPONSE, NULL, FOREBAY_STEP_DONE,
-                              "later step, a model another provider served", mode);
+    forebay_report report = report_of(FOREBAY_REPORT_RESPONSE, NULL);
+    forebay_step_argument answered = later_step(answer.walk, &report);
+    report.plugin = "alpha-login";
+    answered.served_file = file;
+    every_failure_of_step(&answered, FOREBAY_STEP_DONE, "later step, a model another provider served", mode);
+    free(file);
     routing->release_walk(NULL, answer.walk);
     routing->release_step_answer(NULL, &answer);
 }
@@ -662,6 +703,7 @@ static void every_failure_of_the_steps(allocation_failure_mode mode) {
     unnamed.model = NULL;
     every_failure_of_step(&first, FOREBAY_STEP_CALL_PROVIDER, "first step", mode);
     every_failure_of_a_change(mode);
+    every_failure_of_a_hold(mode);
     every_failure_of_the_own_login(mode);
     every_failure_of_step(&unnamed, FOREBAY_STEP_REFRESH_MODELS, "first step naming no model", mode);
     every_failure_of_the_steps_of_the_gone(mode);

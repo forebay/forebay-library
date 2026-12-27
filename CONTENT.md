@@ -149,7 +149,8 @@ or a model that went keeps its own answer. The user is told nothing of a switch 
 the account of whoever answers then; the log names both accounts, and for every request the one that served. A step also answers the `notices` an
 application may show its user, each its kind, the model the request asked for and one plain sentence: `healed`
 as the first step's resolve lists it, `fallback` when an entry after the first served,
-`provider_changed` when another provider serves a model the user mapped to none than did before, and `rate_limited`
+`provider_changed` when another provider serves a model the user mapped to none than did before, with the step that calls the
+only provider there is, else once one answered, and `rate_limited`
 when the request is refused as rate limited. A step answering refresh models raises no resolve
 notice, since the refresh may find the model offered; `healed` says that the default stands in for a slot nobody set, and is not
 raised when the model serving is the one the request names.
@@ -249,9 +250,15 @@ answered or left, whatever model of another has that very id: such a model is li
 of the application's own is served by a slot, a provider in a slot or in the session's plan counts too, for which the step asks
 the plan, and while one has not answered, any name with a colon may be that one's and is refused. A provider's name holds no `:`,
 which ends it in a full id, and no `/`, which parts the ids of applications: an answer that names one so is refused.
-**A model asked for by its own id can move to another provider** once the one that offered it left and another came. The host
-hands a step the provider that last answered the model as `served_by`, and the step says so, in the log and as the notice
-`provider_changed`; a slot in the model map or the full id keeps it at one.
+**A model asked for by its own id stays with the provider that served it**, across every restart. The host names a file of its
+own in `served_file`, and the step keeps in it which provider answered each such id last, with the `plugin` a report names, by
+which the session's plan knows a provider that has not told its name yet. While that provider is down, starting or silent and
+another offers the id, the prompt is refused naming both; a retry can help only while it may still come. It does not hold the id
+once the user switched it off or removed it, which the plan says (`is_switched_off`, `is_unwanted`, or no entry), nor once it
+answered without the model. Then the next provider serves, and the step says so in the log and as the notice
+`provider_changed`. A slot in the model map or the full id names a provider itself, so neither is held, and a count of tokens is
+estimated in place of a refusal. A file that cannot be read holds nothing, which the log says, and a damaged one is replaced with
+the next answer.
 So a host waits for no round before a first step, which says when it must. What a step reads this from are slots `catalog_read` answers after
 the map's, which serve no request: `$routing.gone` (the models of each provider that left, until one of its name answers
 again), `$routing.unanswered`, whose one assignment says `asking` while an open round asks
@@ -334,6 +341,7 @@ body's), `content_type` and `headers`. A JSON body is `application/json`; a stre
 `text/event-stream` reply with `cache-control: no-cache`; an encoded response and a listing are 200, and a lookup 200
 or 404. An answer short of `header_count` gets the bytes alone.
 
+**A line the host wrote for the user before an answer is no model's word**, so `decode_request` takes it off every request.
 **One conversation may go to the application's own service and to other providers.** That service refuses a thinking block it
 did not sign, so with `shares_conversation` set a provider's signatures go out marked (`forebay:`) and its tool ids in letters
 that service takes, `decode_request` takes both back and leaves out the thinking the service signed, and

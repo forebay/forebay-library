@@ -9,6 +9,9 @@
  * out only where the application lists it or takes one it does not list.
  */
 
+/** The full id of the first entry as a way out that another one follows, empty where the application takes none; to free. */
+char *routing_way_by_full_id(const step_walk *walk);
+
 /** The reply to a plain id while another provider may still answer that it offers the model too; NULL when memory runs out. */
 cJSON *routing_unsure_step(const step_walk *walk);
 

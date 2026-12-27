@@ -188,8 +188,9 @@ static cJSON *walk_json(const step_walk *walk) {
         !service_add(json, "asked", cJSON_Duplicate(walk->asked, 1)) ||
         (walk->gone != NULL && !service_add(json, "gone", cJSON_Duplicate(walk->gone, 1))) ||
         (walk->failure != NULL && cJSON_AddStringToObject(json, "failure", walk->failure) == NULL) ||
-        (walk->served_before != NULL &&
-         cJSON_AddStringToObject(json, "servedBefore", walk->served_before) == NULL) ||
+        (walk->served_before != NULL && !service_add(json, "servedBefore", cJSON_Duplicate(walk->served_before, 1))) ||
+        cJSON_AddBoolToObject(json, "isPlain", walk->is_plain) == NULL ||
+        cJSON_AddBoolToObject(json, "isServerKept", walk->is_server_kept) == NULL ||
         !add_accounts(json, walk) ||
         (walk->limited_headers != NULL && !service_add(json, "limited", limited_json(walk->limited_headers, walk->limited_reset_at)))) {
         cJSON_Delete(json);

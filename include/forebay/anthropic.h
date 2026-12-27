@@ -36,8 +36,8 @@ extern "C" {
  * A body to read: `bytes` of `length`, which may be NULL only when `length` is 0. `headers` are the client's headers
  * `decode_request` forwards, a later pair with a name already given replacing the earlier one, names compared ignoring
  * case; `decode_response` ignores them. `shares_conversation` is 1 for the request of a client whose conversation may also go
- * to the application's own service, which `decode_request` then reads as own_service_body says. First shape ends at
- * `length`.
+ * to the application's own service, which `decode_request` then reads as own_service_body says; the lines the host wrote for
+ * the user before an answer it takes off any request. First shape ends at `length`.
  */
 typedef struct forebay_anthropic_body_argument {
     uint32_t size;

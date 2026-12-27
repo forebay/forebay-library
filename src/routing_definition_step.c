@@ -13,7 +13,7 @@
 
 #define STEP_SHAPE SPISOR_SHAPE_THROUGH(forebay_step_argument, report)
 #define STEP_OPERATION_SHAPE SPISOR_SHAPE_THROUGH(forebay_step_argument, operation)
-#define STEP_SERVED_BY_SHAPE SPISOR_SHAPE_THROUGH(forebay_step_argument, served_by)
+#define STEP_SERVED_FILE_SHAPE SPISOR_SHAPE_THROUGH(forebay_step_argument, served_file)
 #define STEP_SESSION_SHAPE SPISOR_SHAPE_THROUGH(forebay_step_argument, session)
 #define STEP_OWN_SERVICE_SHAPE SPISOR_SHAPE_THROUGH(forebay_step_argument, own_service)
 #define STEP_PICK_MODEL_SHAPE SPISOR_SHAPE_THROUGH(forebay_step_argument, pick_model)
@@ -27,6 +27,7 @@
 #define STEP_WAIT_SHAPE SPISOR_SHAPE_THROUGH(forebay_step_answer, wait_milliseconds)
 #define REPORT_SHAPE SPISOR_SHAPE_THROUGH(forebay_report, now)
 #define REPORT_ACCOUNTS_SHAPE SPISOR_SHAPE_THROUGH(forebay_report, account_count)
+#define REPORT_PLUGIN_SHAPE SPISOR_SHAPE_THROUGH(forebay_report, plugin)
 
 #define REFUSED_REQUEST 403
 
@@ -203,9 +204,10 @@ static uint32_t operation_of(const forebay_step_argument *argument) {
     return is_unnamed ? FOREBAY_OPERATION_MESSAGE : argument->operation;
 }
 
-/** The provider the host noted, NULL for none and for an argument whose size ends before it. */
-static const char *served_by_of(const forebay_step_argument *argument) {
-    return spisor_has_shape(argument->size, STEP_SERVED_BY_SHAPE) ? argument->served_by : NULL;
+/** Adds the file the steps keep who served a model in, when the host named one; 0 when memory runs out. */
+static int add_served_file(cJSON *call, const forebay_step_argument *argument) {
+    const char *path = spisor_has_shape(argument->size, STEP_SERVED_FILE_SHAPE) ? argument->served_file : NULL;
+    return path == NULL || cJSON_AddStringToObject(call, "servedFile", path) != NULL;
 }
 
 /** The session's providers as the host tells them, NULL when it was not asked and for an argument ending before them. */
@@ -231,6 +233,7 @@ static cJSON *planned_json(const forebay_planned_provider *provider) {
         cJSON_AddBoolToObject(json, "awaited", provider->is_awaited != 0) == NULL ||
         cJSON_AddBoolToObject(json, "next", provider->is_next_session != 0) == NULL ||
         cJSON_AddBoolToObject(json, "off", provider->is_switched_off != 0) == NULL ||
+        cJSON_AddBoolToObject(json, "unwanted", provider->is_unwanted != 0) == NULL ||
         cJSON_AddStringToObject(json, "reason", provider->reason) == NULL) {
         cJSON_Delete(json);
         return NULL;
@@ -257,13 +260,11 @@ static cJSON *plan_json(const forebay_session_plan *plan) {
 
 static cJSON *request_json(const forebay_step_argument *argument) {
     static const char *const operations[] = {"message", "countTokens", "otherPrompt", "answeredHere"};
-    const char *served_by = served_by_of(argument);
     cJSON *request = cJSON_CreateObject();
     if (request == NULL ||
         cJSON_AddStringToObject(request, "operation",
                                 operations[operation_of(argument) - FOREBAY_OPERATION_MESSAGE]) == NULL ||
         (argument->model != NULL && cJSON_AddStringToObject(request, "model", argument->model) == NULL) ||
-        (served_by != NULL && cJSON_AddStringToObject(request, "servedBy", served_by) == NULL) ||
         (argument->pass_through && cJSON_AddTrueToObject(request, "passThrough") == NULL)) {
         cJSON_Delete(request);
         return NULL;
@@ -304,7 +305,7 @@ static cJSON *first_step_json(const forebay_step_argument *argument) {
         !routing_add_json(call, "request", request_json(argument)) ||
         !routing_add_json(call, "refreshed", cJSON_CreateBool(argument->refreshed != 0)) ||
         (plan != NULL && !routing_add_json(call, "session", plan_json(plan))) || !add_own_service(call, argument) ||
-        !add_pick(call, argument) || !routing_add_json(call, "wording", wording_json(argument))) {
+        !add_pick(call, argument) || !add_served_file(call, argument) || !routing_add_json(call, "wording", wording_json(argument))) {
         cJSON_Delete(call);
         return NULL;
     }
@@ -360,6 +361,11 @@ static int add_accounts(cJSON *json, const forebay_report *report) {
             (report->kind != FOREBAY_REPORT_ACCOUNTS || routing_add_json(json, "accounts", accounts_json(report))));
 }
 
+static int add_plugin(cJSON *json, const forebay_report *report) {
+    return !spisor_has_shape(report->size, REPORT_PLUGIN_SHAPE) || report->plugin == NULL ||
+           cJSON_AddStringToObject(json, "plugin", report->plugin) != NULL;
+}
+
 static cJSON *report_json(const forebay_report *report) {
     static const char *const kinds[] = {"response", "streamed", "streamFailed", "thrown", "failure", "unasked", "accounts", "waited"};
     cJSON *json = cJSON_CreateObject();
@@ -370,7 +376,7 @@ static cJSON *report_json(const forebay_report *report) {
         !routing_add_json(json, "headers", routing_pairs_json(report->headers, report->header_count)) ||
         (report->has_retry_after &&
          cJSON_AddNumberToObject(json, "retryAfterMilliseconds", report->retry_after_milliseconds) == NULL) ||
-        cJSON_AddNumberToObject(json, "now", report->now) == NULL || !add_accounts(json, report)) {
+        cJSON_AddNumberToObject(json, "now", report->now) == NULL || !add_accounts(json, report) || !add_plugin(json, report)) {
         cJSON_Delete(json);
         return NULL;
     }
@@ -383,7 +389,7 @@ static cJSON *later_step_json(const forebay_step_argument *argument) {
     if (call == NULL || !routing_add_json(call, "walk", cJSON_CreateObjectReference(argument->walk->tree->child)) ||
         !routing_add_json(call, "providers", routing_texts_json(argument->providers, argument->provider_count)) ||
         (argument->report != NULL && !routing_add_json(call, "report", report_json(argument->report))) ||
-        !add_map(call, argument) || !add_own_service(call, argument) || !add_pick(call, argument)) {
+        !add_map(call, argument) || !add_own_service(call, argument) || !add_pick(call, argument) || !add_served_file(call, argument)) {
         cJSON_Delete(call);
         return NULL;
     }

@@ -6,6 +6,7 @@
 #include <string.h>
 
 #include "model_id.h"
+#include "routing_held.h"
 #include "routing_next_account.h"
 #include "routing_outcome.h"
 #include "routing_own_service.h"
@@ -156,10 +157,32 @@ static int announce_missing_login(step_walk *walk) {
                                routing_own_login_name(walk->own), routing_walk_model(walk, walk->index));
 }
 
+/**
+ * Tells that the chain's first entry answers a model another provider served before, once.
+ *
+ * @implNote A model goes to the one provider that offers it, so once that one left and another came, a conversation goes on
+ * at another vendor.
+ */
+static int announce_change(step_walk *walk) {
+    const char *now = routing_walk_provider(walk, 0);
+    const char *before = routing_held_before(walk);
+    int is_told = before == NULL ||
+                  (routing_walk_log(walk, "info", "%s serves %s, which %s served before", now, routing_walk_asked_for(walk), before) &&
+                   routing_walk_notice(walk, "provider_changed", TOLD_CHANGED_START "%s answers %s now, which %s answered before." TOLD_CHANGED_END,
+                                       now, routing_walk_asked_for(walk), before));
+    walk->served_before = NULL;
+    return is_told;
+}
+
+/** Whether the entry about to be called is the only one that can answer, so that whose answer it will be is known before. */
+static int is_answer_foreseen(const step_walk *walk) {
+    return cJSON_GetArraySize(walk->chain) == 1;
+}
+
 static cJSON *call_entry(step_walk *walk, int index) {
     walk->index = index;
     routing_walk_leave_accounts(walk);
-    if (!routing_walk_note_asked(walk, index) ||
+    if (!routing_walk_note_asked(walk, index) || (is_answer_foreseen(walk) && !announce_change(walk)) ||
         (walk->lacks_login && !walk->is_count && !announce_missing_login(walk))) {
         return NULL;
     }
@@ -224,25 +247,6 @@ static int announce_fallback(step_walk *walk) {
     return announced;
 }
 
-/**
- * Tells that the chain's first entry answered a model another provider served before.
- *
- * @implNote A model goes to the one provider that offers it, so once that one left and another came, a conversation goes on
- * at another vendor. Told once it answered, since one that is asked may still fall through.
- */
-static int announce_change(step_walk *walk) {
-    const char *now = routing_walk_provider(walk, 0);
-    if (walk->served_before == NULL || routing_walk_is_own(walk, 0) || strcmp(walk->served_before, now) == 0) {
-        return 1;
-    }
-    return routing_walk_log(walk, "info", "%s served %s, which %s served before", now, routing_walk_asked_for(walk),
-                            walk->served_before) &&
-           routing_walk_notice(walk, "provider_changed",
-                               "%s served %s, which %s served before: map the model to one of them in "
-                               "routing.modelMap to keep it there.",
-                               now, routing_walk_asked_for(walk), walk->served_before);
-}
-
 /** Logs which account answered, as nothing else tells the user whose limit a request used up. */
 static int log_account(step_walk *walk, const cJSON *report) {
     const char *account = routing_reported_account(report);
@@ -252,7 +256,8 @@ static int log_account(step_walk *walk, const cJSON *report) {
 
 /** @implNote A fallback serving is always logged: the user asked for one model and is answered by another. */
 static cJSON *served(step_walk *walk, const cJSON *report, cJSON *step) {
-    if (!(walk->index > 0 ? announce_fallback(walk) : announce_change(walk)) || !log_account(walk, report)) {
+    if (!(walk->index > 0 ? announce_fallback(walk) : announce_change(walk)) || !log_account(walk, report) ||
+        !routing_held_keep(walk, report)) {
         cJSON_Delete(step);
         return NULL;
     }
@@ -664,6 +669,11 @@ static int take_outputs(cJSON *chain, const service_call *call, int maps_own_log
                                       cJSON_GetObjectItemCaseSensitive(call->argument, "profile"), maps_own_login);
 }
 
+/** Whether the resolution goes to a provider that merely offers the model, which no slot of the user's holds. */
+static int is_offered(const cJSON *resolution) {
+    return cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(resolution, "isOffered"));
+}
+
 static int holds_target(const cJSON *chain, const cJSON *target) {
     const cJSON *entry = NULL;
     cJSON_ArrayForEach(entry, chain) {
@@ -728,7 +738,7 @@ static int keep_what_was_asked(step_walk *walk, cJSON *resolution) {
 /**
  * Has the walk go on along the chain the map holds now, `*followed` keeping it: what the user took out of the map while a
  * target was asked gets nothing any more, and what they put in may be asked. A chain that is still the same is left as it is,
- * and so is that of an id another provider has come to offer too since the request began.
+ * and so is that of an id another provider has come to offer since the request began, beside the one asked or after it left.
  */
 static spisor_status follow_map(step_walk *walk, const service_call *call, cJSON **followed, service_reply *reply) {
     spisor_status status = SPISOR_OK;
@@ -741,12 +751,12 @@ static spisor_status follow_map(step_walk *walk, const service_call *call, cJSON
     if (resolution == NULL) {
         return status;
     }
-    if (cJSON_HasObjectItem(resolution, "either")) {
+    walk->is_picked = cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(resolution, "isPicked"));
+    if (cJSON_HasObjectItem(resolution, "either") || (walk->is_plain && is_offered(resolution))) {
         cJSON_Delete(resolution);
         return SPISOR_OK;
     }
     cJSON *chain = cJSON_GetObjectItemCaseSensitive(resolution, "chain");
-    walk->is_picked = cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(resolution, "isPicked"));
     if (!is_same_chain(walk->chain, chain)) {
         walk->is_taken_out = !holds_target(chain, cJSON_GetArrayItem(walk->chain, walk->index));
         *followed = take_outputs(chain, call, routing_session_maps_own_login(&session)) ? chain_after_the_asked(walk, chain) : NULL;
@@ -818,6 +828,7 @@ static spisor_status continue_walk(const service_call *call, const cJSON *provid
     walk.models = cJSON_GetObjectItemCaseSensitive(call->argument, "models");
     walk.pick_model = cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(call->argument, "pickModel"));
     walk.takes_model_id = cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(call->argument, "takesModelId"));
+    walk.served_file = cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(call->argument, "servedFile"));
     if (!routing_walk_start(&walk) || !routing_walk_read(handed_back, &walk)) {
         status = service_out_of_memory(reply);
     } else {
@@ -895,7 +906,7 @@ static int is_any_unlisted(const step_walk *walk, const cJSON *providers) {
 
 /** Whether a slot of the user's names the chain, not a provider that merely offers the model. */
 static int is_users_choice(const step_walk *walk, const cJSON *resolution) {
-    return routing_is_mapped(walk->chain) && !cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(resolution, "isOffered"));
+    return routing_is_mapped(walk->chain) && !is_offered(resolution);
 }
 
 /**
@@ -992,16 +1003,9 @@ static cJSON *unserved(step_walk *walk, const routing_session *session, const cJ
     return answer;
 }
 
-/** Has the walk remember who served the model before, unless the user mapped it. */
-static void remember_served_before(step_walk *walk, const cJSON *resolution, const service_call *call) {
-    const cJSON *request = cJSON_GetObjectItemCaseSensitive(call->argument, "request");
-    walk->served_before =
-        is_users_choice(walk, resolution) ? NULL : cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(request, "servedBy"));
-}
-
 /** Whether a model no slot holds was picked by its own id, which another provider may offer too. */
 static int is_plain_pick(const step_walk *walk, const cJSON *resolution) {
-    if (!cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(resolution, "isOffered"))) {
+    if (!is_offered(resolution)) {
         return 0;
     }
     const forebay_model_source first = {routing_walk_provider(walk, 0), routing_walk_model(walk, 0)};
@@ -1030,8 +1034,9 @@ static cJSON *walk_over(step_walk *walk, const cJSON *resolution, const routing_
     if (either != NULL && (walk->is_refreshed || !session->is_map_ahead)) {
         return refuse_logged(walk, routing_either_step(walk, either, resolution, cJSON_GetObjectItemCaseSensitive(call->argument, "wording")));
     }
-    int is_plain = is_plain_pick(walk, resolution);
-    if (is_refresh_due(walk, session, is_users_choice(walk, resolution), is_plain)) {
+    walk->is_plain = is_plain_pick(walk, resolution);
+    walk->is_server_kept = walk->is_plain || !(is_offered(resolution) || is_users_choice(walk, resolution));
+    if (is_refresh_due(walk, session, is_users_choice(walk, resolution), walk->is_plain)) {
         return routing_answer_of(walk, routing_kind_step("refreshModels"), 0);
     }
     if (is_anybody_there(walk, session)) {
@@ -1039,11 +1044,21 @@ static cJSON *walk_over(step_walk *walk, const cJSON *resolution, const routing_
         if (walk->is_count) {
             return routing_holds_own_login(walk->chain) ? next_entry(walk, session->providers, 0) : estimated(walk);
         }
-        if (is_plain && (session->is_asking || session->is_late)) {
+        if (walk->is_server_kept && !routing_held_recall(walk)) {
+            return NULL;
+        }
+        if (walk->is_plain && routing_held_is_missing(walk, session)) {
+            if (session->plan == NULL) {
+                return routing_answer_of(walk, routing_kind_step("askSession"), 0);
+            }
+            if (routing_held_is_planned(walk, session)) {
+                return refuse_logged(walk, routing_held_step(walk, session));
+            }
+        }
+        if (walk->is_plain && (session->is_asking || session->is_late)) {
             return refuse_logged(walk, routing_unsure_step(walk));
         }
-        remember_served_before(walk, resolution, call);
-        if (is_plain && session->is_unanswered && !routing_raise_unsure(walk)) {
+        if (walk->is_plain && session->is_unanswered && !routing_raise_unsure(walk)) {
             return NULL;
         }
         return raise_resolve_notices(walk, notices) ? next_entry(walk, session->providers, 0) : NULL;
@@ -1313,6 +1328,7 @@ static spisor_status start_walk(const service_call *call, const cJSON *providers
     walk.models = cJSON_GetObjectItemCaseSensitive(call->argument, "models");
     walk.pick_model = cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(call->argument, "pickModel"));
     walk.takes_model_id = cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(call->argument, "takesModelId"));
+    walk.served_file = cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(call->argument, "servedFile"));
     if (!routing_walk_start(&walk)) {
         status = service_out_of_memory(reply);
     } else if (is_left_to_own(call, &session)) {

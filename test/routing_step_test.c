@@ -19,6 +19,8 @@ static const char *settings_file = SETTINGS_FILE;
 /** With what a scenario's application has another model picked, NULL for its own list. */
 static const char *pick_model = NULL;
 static uint32_t takes_model_id = 0;
+/** Where a scenario's steps keep who served a model, NULL for nowhere; its folder and name live until the next one. */
+static char *served_file = NULL;
 #define TWO_ENTRIES                                                                                        \
     "{\"large\":[{\"provider\":\"alpha\",\"model\":\"alpha-large\",\"name\":\"Alpha Large\",\"derived\":false}," \
     "{\"provider\":\"beta\",\"model\":\"beta-large\",\"name\":\"Beta Large\",\"derived\":false}]}"
@@ -211,7 +213,8 @@ static const forebay_session_plan *session_of(const cJSON *request) {
     size_t index = 0;
     cJSON_ArrayForEach(item, planned) {
         providers[index++] = (forebay_planned_provider){item->string, is_flagged(item, "serving"), is_flagged(item, "awaited"),
-                                                        is_flagged(item, "next"), is_flagged(item, "off"), routing_text_of(item, "reason")};
+                                                        is_flagged(item, "next"), is_flagged(item, "off"), is_flagged(item, "unwanted"),
+                                                        routing_text_of(item, "reason")};
     }
     plan->providers = providers;
     plan->provider_count = count;
@@ -246,6 +249,22 @@ static cJSON *offered_as_mapped(const char *catalog, const cJSON *map, const cJS
     return offered;
 }
 
+/** Has the scenario's file say that the request's `servedBy` answered its model last, or has it none. */
+static void keep_server_of(const cJSON *request) {
+    const char *provider = routing_text_of(request, "servedBy");
+    char text[256];
+    free(served_file);
+    served_file = NULL;
+    if (provider == NULL) {
+        return;
+    }
+    char *folder = support_scratch();
+    served_file = support_join(folder, "served.json");
+    free(folder);
+    snprintf(text, sizeof text, "{\"format\":1,\"served\":{\"%s\":{\"provider\":\"%s\"}}}", routing_text_of(request, "model"), provider);
+    support_write(served_file, text);
+}
+
 static step_result first_step_over(const char *profile, const char *map, const char *catalog, const char *providers,
                                    const char *request, int refreshed) {
     standing_profile = profile;
@@ -264,7 +283,8 @@ static step_result first_step_over(const char *profile, const char *map, const c
     argument.model = routing_text_of(request_json, "model");
     argument.pass_through = cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(request_json, "passThrough")) ? 1u : 0u;
     argument.operation = operation_named(routing_text_of(request_json, "operation"));
-    argument.served_by = routing_text_of(request_json, "servedBy");
+    keep_server_of(request_json);
+    argument.served_file = served_file;
     argument.session = session_of(request_json);
     argument.refreshed = (uint32_t)refreshed;
     argument.interface_command = INTERFACE_COMMAND;
@@ -347,6 +367,7 @@ static step_result reported_step(const forebay_walk *walk, const char *providers
     argument.catalog = routing_catalog_of(catalog_json, &argument.catalog_count);
     argument.walk = walk;
     argument.refreshed = report == NULL;
+    argument.served_file = served_file;
     argument.pick_model = pick_model;
     argument.takes_model_id = takes_model_id;
     if (report != NULL) {
@@ -799,14 +820,14 @@ static void expect_served_untold(step_result *first, const char *label) {
 static void a_model_that_moves_to_another_provider_is_told_of(void) {
     const char *label = "a_model_that_moves_to_another_provider_is_told_of";
     static const char MOVED[] =
-        "[{\"kind\":\"provider_changed\",\"model\":\"alpha-large\",\"text\":\"alpha served alpha-large, which beta "
-        "served before: map the model to one of them in routing.modelMap to keep it there.\"}]";
-    static const char LOG[] = "[{\"level\":\"info\",\"message\":\"alpha served alpha-large, which beta served before\"}]";
+        "[{\"kind\":\"provider_changed\",\"model\":\"alpha-large\",\"text\":\"forebay: The provider of a model changed: alpha "
+        "answers alpha-large now, which beta answered before. Put the model in a slot of the model map to keep it at one.\"}]";
+    static const char LOG[] = "[{\"level\":\"info\",\"message\":\"alpha serves alpha-large, which beta served before\"}]";
     static const char FROM_BETA[] = "{\"model\":\"alpha-large\",\"servedBy\":\"beta\"}";
     step_result moved = first_step_over("{}", "{}", ALPHA_OFFERS, BOTH_RUNNING, FROM_BETA, 0);
-    forebay_walk *walk = expect_step(&moved, CALLS_ALPHA("alpha-large"), "[]", 1, label);
+    forebay_walk *walk = expect_noticed_step(&moved, CALLS_ALPHA("alpha-large"), LOG, MOVED, 1, label);
     step_result answered = reported_step(walk, BOTH_RUNNING, "{\"kind\":\"response\"}");
-    release_walk(expect_noticed_step(&answered, "{\"kind\":\"done\"}", LOG, MOVED, 0, label));
+    release_walk(expect_step(&answered, "{\"kind\":\"done\"}", "[]", 0, label));
     release_walk(walk);
     step_result kept = first_step_over("{}", "{}", ALPHA_OFFERS, BOTH_RUNNING,
                                        "{\"model\":\"alpha-large\",\"servedBy\":\"alpha\"}", 0);
@@ -1787,14 +1808,15 @@ static void a_count_of_a_plain_id_is_estimated_while_another_provider_is_asked(v
     }
 }
 
+#define UNSURE_START "forebay: Another provider may offer this model too, as one has not said which it serves: "
+
 /** One provider that is broken blocks no plain id, but the user is told whose answer they get. */
 static void a_plain_id_is_served_past_a_silent_or_failed_provider_and_says_by_whom(void) {
     static const char *const MAPS[] = {"{" UNANSWERED "}", "{" UNANSWERED_YET("silent") "}"};
     static const char *const TEXTS[] = {
-        "[{\"kind\":\"provider_unsure\",\"model\":\"alpha-large\",\"text\":\"alpha answers alpha-large, though a provider has not "
-        "said which models it serves.\"}]",
-        "[{\"kind\":\"provider_unsure\",\"model\":\"alpha-large\",\"text\":\"alpha answers alpha-large, though a provider has not "
-        "said which models it serves: ask for alpha:alpha-large to keep it at alpha.\"}]"};
+        "[{\"kind\":\"provider_unsure\",\"model\":\"alpha-large\",\"text\":\"" UNSURE_START "alpha answers alpha-large.\"}]",
+        "[{\"kind\":\"provider_unsure\",\"model\":\"alpha-large\",\"text\":\"" UNSURE_START "alpha answers alpha-large, and asking for "
+        "alpha:alpha-large keeps it there.\"}]"};
     for (size_t index = 0; index < 2 * sizeof MAPS / sizeof *MAPS; index++) {
         const char *map = MAPS[index / 2];
         takes_model_id = index % 2;

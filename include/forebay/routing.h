@@ -265,6 +265,8 @@ typedef enum forebay_report_kind {
  * refused request, whose reason the body gives; a provider whose vendor says otherwise answers the status that is meant.
  * First shape ends at `now`. A failure names the provider's `account` it happened on, NULL when the provider named none, and a
  * report of accounts carries the `accounts` in the order the user has them asked, none for a provider that could not list them.
+ * `plugin` is what a forebay_planned_provider calls the provider that was called while it has not told its name, NULL for no
+ * such id.
  */
 typedef struct forebay_report {
     uint32_t size;
@@ -281,6 +283,7 @@ typedef struct forebay_report {
     const char *account;
     const forebay_provider_account *accounts;
     size_t account_count;
+    const char *plugin;
 } forebay_report;
 
 /** What a request asks for, as a route answered it. Append-only: a published value keeps its number. */
@@ -297,7 +300,8 @@ typedef enum forebay_operation {
 /**
  * One provider the session was to run, as the host that runs it tells: its `id`, whether it is serving, whether it is
  * not yet but may be without anybody doing something, whether it was enabled only after the session began, which runs it
- * from the next one on, whether the user switched it off although it runs, so that nothing new is sent to it, and
+ * from the next one on, whether the user switched it off although it runs, so that nothing new is sent to it, `is_unwanted`
+ * whether the user has it switched off or removed by now, whatever became of it, so that no model waits for it, and
  * `reason`, one line for the user on how it stands. Appended to by no later version.
  */
 typedef struct forebay_planned_provider {
@@ -306,6 +310,7 @@ typedef struct forebay_planned_provider {
     uint32_t is_awaited;
     uint32_t is_next_session;
     uint32_t is_switched_off;
+    uint32_t is_unwanted;
     const char *reason;
 } forebay_planned_provider;
 
@@ -420,10 +425,12 @@ typedef struct forebay_step_argument {
     /** A forebay_operation, or 0. */
     uint32_t operation;
     /**
-     * The provider that last answered a request for `model` in this session, as the host noted it from its reports of a
-     * response or a stream, NULL for none. An argument whose size ends before it names none.
+     * The file, in a folder of the host's own that outlives a session, in which the steps keep the provider that last answered each
+     * model asked for by an id no slot holds and that names no provider; made with its folder when it is missing, and named at
+     * every step. While that provider is in `session` but not among `providers`, and not switched off, a message for the model is
+     * refused naming both and not sent to another that offers the same id. NULL to keep nothing, also when `size` ends before it.
      */
-    const char *served_by;
+    const char *served_file;
     /** The session's providers as they stand now, NULL while they were not asked for; also NULL when `size` ends before it. */
     const forebay_session_plan *session;
     /** NULL for a host that cannot send to the application's own service; also NULL when `size` ends before it. */
@@ -493,7 +500,11 @@ typedef enum forebay_notice_kind {
     FOREBAY_NOTICE_HEALED = 2,
     FOREBAY_NOTICE_FALLBACK = 3,
     FOREBAY_NOTICE_RATE_LIMITED = 4,
-    /** The first entry answered a model the user mapped to none and another provider served before, as `served_by` says. */
+    /**
+     * A model the user mapped to none goes to another provider than the one that served it before, as `served_file` says: told with
+     * the step that calls the one provider there is, else once the first entry answered. A host may write it before that answer as
+     * it does FOREBAY_NOTICE_LOGIN_REFUSED.
+     */
     FOREBAY_NOTICE_PROVIDER_CHANGED = 5,
     /**
      * The application's own service refuses the user's login, so another entry answers. A host may write its text as a
@@ -509,7 +520,8 @@ typedef enum forebay_notice_kind {
     FOREBAY_NOTICE_LOGIN_MISSING = 8,
     /**
      * A provider answers a model asked for by its own id while another, which failed or is silent, has not said whether it offers
-     * the model too: the text names who answers and, where `takes_model_id` is set, the full id that keeps it there.
+     * the model too: the text names who answers and, where `takes_model_id` is set, the full id that keeps it there. A host may
+     * write it as the ones above.
      */
     FOREBAY_NOTICE_PROVIDER_UNSURE = 9
 } forebay_notice_kind;

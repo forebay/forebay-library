@@ -622,7 +622,7 @@ static const forebay_slot NOTHING[1] = {{"$routing.unchosen", NULL, 0}};
 static const forebay_slot NOTHING_BESIDE_OFFERS[3] = {{"large", &DERIVED, 1}, {"default", &DERIVED, 1}, {"$routing.unchosen", NULL, 0}};
 static const forebay_slot IN_DOUBT[2] = {{"large", &DERIVED, 1}, {"$routing.unchosen", &WHY, 1}};
 static const forebay_slot UNREADABLE[1] = {{"$routing.unreadable", &WHY, 1}};
-static const forebay_planned_provider PLANNED_BETA = {"beta", 0, 1, 0, 0, "it is starting"};
+static const forebay_planned_provider PLANNED_BETA = {"beta", 0, 1, 0, 0, 0, "it is starting"};
 
 static forebay_session_plan beta_is_starting(void) {
     forebay_session_plan plan = SPISOR_INIT(forebay_session_plan);
@@ -788,7 +788,7 @@ static void a_choice_that_cannot_be_read_is_no_missing_one(void) {
     const char *doubted = "reply 503 of 2|nothing was sent: /settings.json cannot be read. The interface, which host-cli ui opens, shows it "
                           "too; then send the prompt again";
     forebay_session_plan starting = beta_is_starting();
-    static const forebay_planned_provider NEXT_BETA = {"beta", 0, 0, 1, 0, "it was enabled since"};
+    static const forebay_planned_provider NEXT_BETA = {"beta", 0, 0, 1, 0, 0, "it was enabled since"};
     forebay_session_plan enabled_since = starting;
     enabled_since.providers = &NEXT_BETA;
     const uint32_t operations[] = {FOREBAY_OPERATION_MESSAGE, FOREBAY_OPERATION_COUNT_TOKENS, FOREBAY_OPERATION_OTHER_PROMPT};

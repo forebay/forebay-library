@@ -250,12 +250,14 @@ static void print_routing_layouts(void) {
     FIELD(forebay_report, account);
     FIELD(forebay_report, accounts);
     FIELD(forebay_report, account_count);
+    FIELD(forebay_report, plugin);
     SIZE(forebay_report);
     FIELD(forebay_planned_provider, id);
     FIELD(forebay_planned_provider, is_serving);
     FIELD(forebay_planned_provider, is_awaited);
     FIELD(forebay_planned_provider, is_next_session);
     FIELD(forebay_planned_provider, is_switched_off);
+    FIELD(forebay_planned_provider, is_unwanted);
     FIELD(forebay_planned_provider, reason);
     SIZE(forebay_planned_provider);
     FIELD(forebay_session_plan, size);
@@ -297,7 +299,7 @@ static void print_routing_layouts(void) {
     FIELD(forebay_step_argument, settings_file);
     FIELD(forebay_step_argument, report);
     FIELD(forebay_step_argument, operation);
-    FIELD(forebay_step_argument, served_by);
+    FIELD(forebay_step_argument, served_file);
     FIELD(forebay_step_argument, session);
     FIELD(forebay_step_argument, own_service);
     FIELD(forebay_step_argument, pick_model);
