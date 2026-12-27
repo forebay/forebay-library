@@ -5,6 +5,7 @@
 #include "forebay/gemini.h"
 #include "forebay/ir.h"
 #include "forebay/openai.h"
+#include "forebay/pages.h"
 #include "forebay/connector.h"
 #include "forebay/responses.h"
 #include "forebay/routing.h"
@@ -1122,8 +1123,59 @@ static void print_provider_layouts(void) {
     SIZE(forebay_provider_account);
 }
 
+static void print_pages_layouts(void) {
+    FIELD(forebay_pages_choice, size);
+    FIELD(forebay_pages_choice, question);
+    FIELD(forebay_pages_choice, id);
+    FIELD(forebay_pages_choice, name);
+    FIELD(forebay_pages_choice, provider);
+    FIELD(forebay_pages_choice, model);
+    SIZE(forebay_pages_choice);
+    FIELD(forebay_pages_model, id);
+    FIELD(forebay_pages_model, name);
+    FIELD(forebay_pages_model, model);
+    SIZE(forebay_pages_model);
+    FIELD(forebay_pages_provider, name);
+    FIELD(forebay_pages_provider, has_said);
+    FIELD(forebay_pages_provider, models);
+    FIELD(forebay_pages_provider, model_count);
+    SIZE(forebay_pages_provider);
+    FIELD(forebay_pages_offers_answer, size);
+    FIELD(forebay_pages_offers_answer, is_read);
+    FIELD(forebay_pages_offers_answer, providers);
+    FIELD(forebay_pages_offers_answer, provider_count);
+    FIELD(forebay_pages_offers_answer, storage);
+    SIZE(forebay_pages_offers_answer);
+    FIELD(forebay_pages_chooser, size);
+    FIELD(forebay_pages_chooser, context);
+    FIELD(forebay_pages_chooser, chosen);
+    FIELD(forebay_pages_chooser, changed);
+    SIZE(forebay_pages_chooser);
+    FIELD(forebay_pages_open_argument, size);
+    FIELD(forebay_pages_open_argument, writer);
+    FIELD(forebay_pages_open_argument, prefix);
+    FIELD(forebay_pages_open_argument, environment);
+    FIELD(forebay_pages_open_argument, environment_count);
+    FIELD(forebay_pages_open_argument, host_id);
+    FIELD(forebay_pages_open_argument, plugin_pages);
+    FIELD(forebay_pages_open_argument, chooser);
+    FIELD(forebay_pages_open_argument, ui);
+    FIELD(forebay_pages_open_argument, processes);
+    FIELD(forebay_pages_open_argument, places);
+    SIZE(forebay_pages_open_argument);
+    FIELD(forebay_pages_definition, size);
+    FIELD(forebay_pages_definition, context);
+    FIELD(forebay_pages_definition, open);
+    FIELD(forebay_pages_definition, close);
+    FIELD(forebay_pages_definition, release_refusal);
+    FIELD(forebay_pages_definition, offers);
+    FIELD(forebay_pages_definition, release_offers_answer);
+    SIZE(forebay_pages_definition);
+}
+
 int main(void) {
     print_accounts_layouts();
+    print_pages_layouts();
     print_routing_layouts();
     print_ir_layouts();
     print_anthropic_layouts();
