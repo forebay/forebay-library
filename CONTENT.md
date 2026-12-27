@@ -91,6 +91,8 @@ model map a slot per tier and the default, each served by `forebay_assignment`s 
 | `step` | the next thing a proxy plugin does for one request, the log lines to write, and the walk to hand back with the report of what happened |
 | `pass_through` | the target (the request path appended to the upstream's origin and path, trailing slashes dropped) and the request headers without the hop-by-hop set, `host` and `content-length`, and without an `authorization` equal to the placeholder, then `host` set (with the port only when the upstream names one). `authorization`, `cookie` and the key headers the argument names are answered apart, as `secret_headers`, for the sender to keep out of every log and error text. No length is answered, since the sender sets it from the bytes it sends, and `sends_body` is 0 for a GET or a HEAD, whose body is left out because it means nothing to a server; a relative, non-http(s) or userinfo-carrying upstream, and a path not starting with `/`, are refused |
 | `reply_headers` | the reply headers without the hop-by-hop set, and for a rewritten body also without `content-encoding` and `content-length` |
+| `keep_headers` | which headers of a reply, of those the caller names, a record file keeps, with the time the reply came; see below |
+| `kept_headers` | what such a file tells, for a page: every kept header with its value, its time and whether it is a number, other JSON or unreadable, that nothing is known, or that the file cannot be read |
 | `arrival` | refuse (with a 403 `proxyError` reply) when an `origin` header is present, whatever its value, or `host`, ignoring case, is neither `127.0.0.1:<port>` nor `localhost:<port>`; else health (200, `text/plain`, `ok`) for the path `/health` without its query; else, when the host hands a `secret`, refuse the same way unless it is the first part of the path, compared in constant time; else route, with the `path` left without the secret. No answer names the secret or a path that was refused |
 | `limits` | the largest request body, the 413 `proxyError` reply for a larger one (its kind, status and message), the wait for providers' models at a start or a request finding no model (a host reads it from `catalog`'s ask), the least time between that request's asks (`catalog`'s alone, never a host's), and the interval of the periodic refresh |
 | `port` | the port and the loopback address for an integer 1 to 65535; else a refusal that the setting is no port, or, given a listen failure, that the port cannot be listened on |
@@ -262,6 +264,15 @@ answered without the model. Then the next provider serves, and the step says so 
 estimated in place of a refusal. A file that cannot be read holds nothing, which the log says, and a damaged one is replaced with
 the next answer. The file is locked only to change what it says, and for a tenth of a second at most: while another program keeps
 the lock, the answer goes on, and the log says that it was not kept.
+**A caller that names headers has them kept for a page to show**, such as what a service tells of a login's limits. `keep_headers` keeps
+those alone, never a credential, and asks nobody for anything: what no reply told is not known. It is its own operation, marked
+blocking, because it waits for the disk and `reply_headers` runs where a reply waits; a caller hands the reply on meanwhile, and what
+could not be written is a sentence for its log. The file is written when a value changed or a time is a minute old, as a whole and
+under its lock, and an older reply never replaces a newer one. **It holds the figures of one login and cannot say whose**: a door, one
+running caller, is told by a text it drew at random, and a login by how many followed each other at that door. The first figures of
+another login or another door replace the whole record; a good reply without any does so only on another login of the same door, since
+a door that began since cannot know which login the record is of. With two doors on two logins the record is the one's that answered last.
+
 So a host waits for no round before a first step, which says when it must. What a step reads this from are slots `catalog_read` answers after
 the map's, which serve no request: `$routing.gone` (the models of each provider that left, until one of its name answers
 again), `$routing.unanswered`, whose one assignment says `asking` while an open round asks
