@@ -96,6 +96,28 @@ add_library(forebay_objects OBJECT
     src/openai_stream_decoder.c
     src/openai_stream_encoder.c
     src/openai_tables.c
+    src/pages/accounts.c
+    src/pages/action.c
+    src/pages/add.c
+    src/pages/clock.c
+    src/pages/declared.c
+    src/pages/flow.c
+    src/pages/flow_given.c
+    src/pages/job.c
+    src/pages/jobs.c
+    src/pages/offering.c
+    src/pages/offers.c
+    src/pages/open.c
+    src/pages/page.c
+    src/pages/pick_model.c
+    src/pages/provider.c
+    src/pages/providers.c
+    src/pages/reading.c
+    src/pages/sheet.c
+    src/pages/standing.c
+    src/pages/state.c
+    src/pages/teller.c
+    src/pages/thread.c
     src/responses_decode_response.c
     src/responses_decode_stream.c
     src/responses_definition.c
@@ -174,6 +196,8 @@ spisor_strict_warnings(forebay_library)
 
 file(GLOB forebay_described_headers CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/include/forebay/*.h)
 list(SORT forebay_described_headers)
+# The pages nest contracts of other libraries, which no other service's description knows.
+list(FILTER forebay_described_headers EXCLUDE REGEX "/pages[.]h$")
 
 # forebay_contract(<id> <the word its C names carry> <weivel_contract's origin of the table>...)
 function(forebay_contract id word)
@@ -187,6 +211,14 @@ foreach(format IN ITEMS anthropic openai responses gemini)
     forebay_contract(${format} ${format} ANSWERED_BY forebay_${format}_definition_of)
 endforeach()
 forebay_contract(forebay.connector connector PROVIDED_BY_PLUGINS)
+set(forebay_spisor_headers ${spisor_library_SOURCE_DIR}/include)
+weivel_contract(forebay_library forebay.pages.0 DEFINITION forebay_pages_definition
+    ANSWERED_BY forebay_pages_definition_of
+    HEADERS ${forebay_spisor_headers}/spisor/status.h
+    ${forebay_spisor_headers}/runtime/environment.h ${forebay_spisor_headers}/terminal/pages.h
+    ${CMAKE_CURRENT_SOURCE_DIR}/include/forebay/pages.h
+    TEXT_OF ${spisor_library_SOURCE_DIR}/runtime/recorded.contracts ${forebay_spisor_headers}/terminal/pages.contracts
+    STATUS spisor_status REFUSAL spisor_refusal VALUE spisor_value TREE spisor_value_tree)
 weivel_carry_contracts(forebay_library FUNCTION forebay_contracts
     EXPORT FOREBAY_DEFINITION_API INCLUDE include/forebay/definition.h)
 target_link_libraries(forebay_library PRIVATE weivel_standard)

@@ -9,7 +9,8 @@
     { "id": "anthropic", "revision": 1, "kind": "definition" },
     { "id": "openai", "revision": 1, "kind": "definition" },
     { "id": "responses", "revision": 1, "kind": "definition" },
-    { "id": "gemini", "revision": 1, "kind": "definition" }
+    { "id": "gemini", "revision": 1, "kind": "definition" },
+    { "id": "forebay.pages.0", "revision": 1, "hostOnly": true, "kind": "definition" }
   ],
   "contracts": [
     { "capability": "forebay.connector", "revision": 1 }
