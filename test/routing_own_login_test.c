@@ -124,7 +124,7 @@ static forebay_own_service own_service_of(const scenario *asked) {
     own.refused_at = asked->refused_at;
     own.is_refused_login = asked->is_refused_login;
     own.sign_in = "type /login";
-    own.login = "Claude login";
+    own.login = "Acme login";
     return own;
 }
 
@@ -589,7 +589,7 @@ static void a_login_taken_out_of_the_map_is_told_of_no_more(void) {
 }
 
 static void a_window_opened_without_the_login_is_told_who_answers(void) {
-    const char *line = "forebay: This window was opened without your Claude login. Open a new one to use it; until then beta-large answers.";
+    const char *line = "forebay: This window was opened without your Acme login. Open a new one to use it; until then beta-large answers.";
     scenario asked = asking(OWN_FIRST, 2);
     asked.login = &PLACEHOLDER;
     told answer = step_of(&asked, 1, NULL, NULL);
@@ -687,7 +687,7 @@ static void with_nothing_chosen_a_provider_gets_nothing_a_window_asks_it_by_name
     scenario asked = asking(NULL, 0);
     asked.model = "beta-large";
     expect_in_every_session(asked,
-                            "reply 503 of 2|no model is chosen, so your Claude login answers, and beta-large is none of its models: pick one of "
+                            "reply 503 of 2|no model is chosen, so your Acme login answers, and beta-large is none of its models: pick one of "
                             "them in the application's own list, then send the prompt again",
                             "a provider's model");
 }
@@ -714,7 +714,7 @@ static void a_full_id_that_reads_like_the_logins_models_is_not_sent_to_it(void) 
     argument.session = &NO_PLAN;
     argument.own_service = &own;
     told answer = step_with(&argument);
-    expect_text(answer.step, "reply 503 of 2|no model is chosen, so your Claude login answers, and acme-login:large-9 is none of its models: "
+    expect_text(answer.step, "reply 503 of 2|no model is chosen, so your Acme login answers, and acme-login:large-9 is none of its models: "
                 "pick one of them in the application's own list, then send the prompt again", "a full id");
 }
 
@@ -744,7 +744,7 @@ static void a_tiers_name_is_no_pick_while_it_is_no_slot(void) {
     argument.session = &NO_PLAN;
     argument.own_service = &own;
     told answer = step_with(&argument);
-    expect_text(answer.step, "reply 503 of 2|no model is chosen, so your Claude login answers, and swift is none of its models: open a new "
+    expect_text(answer.step, "reply 503 of 2|no model is chosen, so your Acme login answers, and swift is none of its models: open a new "
                              "window, or choose a model in routing.modelMap of /settings.json, then send the prompt again", "nothing chosen");
     argument.slots = &own_default;
     answer = step_with(&argument);
@@ -753,7 +753,7 @@ static void a_tiers_name_is_no_pick_while_it_is_no_slot(void) {
 }
 
 static void with_nothing_chosen_and_no_login_nothing_is_sent(void) {
-    const char *refused = "reply 503 of 2|no model is chosen, and this window was opened without your Claude login: choose a model in "
+    const char *refused = "reply 503 of 2|no model is chosen, and this window was opened without your Acme login: choose a model in "
                           "routing.modelMap of /settings.json, then send the prompt again, or sign in and open a new window";
     static const char *const OWN_ONES[1] = {OWN_MODEL};
     scenario asked = asking(NULL, 0);

@@ -124,7 +124,7 @@ static void refuses_a_request_to_pass_through_without_its_method(void) {
     forebay_pass_through_argument pass = SPISOR_INIT(forebay_pass_through_argument);
     forebay_pass_through_answer passed = SPISOR_INIT(forebay_pass_through_answer);
     pass.upstream = "https://api.example.test";
-    pass.url = "/v1/messages";
+    pass.url = "/v1/files";
     pass.placeholder_authorization = "Bearer placeholder";
     expect_malformed(routing_definition()->pass_through(NULL, &pass, &passed, &refusal), &refusal,
                      "a request to pass through without its method");

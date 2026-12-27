@@ -3,7 +3,7 @@
   "function": "passThrough",
   "argument": {
     "upstream": "https://api.example.test",
-    "url": "/v1/messages",
+    "url": "/v1/files",
     "headers": {
       "Content-Length": "12",
       "accept": "*/*"
@@ -13,7 +13,7 @@
     "placeholderKeyHeaders": []
   },
   "result": {
-    "target": "https://api.example.test/v1/messages",
+    "target": "https://api.example.test/v1/files",
     "headers": {
       "accept": "*/*",
       "host": "api.example.test"
