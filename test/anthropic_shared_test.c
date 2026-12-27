@@ -34,8 +34,8 @@
     "{\"type\":\"text\",\"text\":\"forebay: The provider of a model changed: beta answers fast-1.5 now, which alpha answered before. " \
     "Put the model in a slot of the model map to keep it at one." end "\"}"
 #define UNSURE_TOLD_AS(end)                                                                                                      \
-    "{\"type\":\"text\",\"text\":\"forebay: Another provider may offer this model too, as one has not said which it serves: alpha "  \
-    "answers fast-1.5, and asking for alpha:fast-1.5 keeps it there." end "\"}"
+    "{\"type\":\"text\",\"text\":\"forebay: Another provider may offer this model too: alpha answers fast-1.5, and asking for "       \
+    "alpha:fast-1.5 keeps it there. One provider has not said which models it serves." end "\"}"
 #define WINDOW_TOLD \
     "{\"type\":\"text\",\"text\":\"forebay: This window was opened without your Claude login. Open a new one to use it; until then groq/fast answers.\\n\\n\"}"
 #define STRANGER_TOLD \

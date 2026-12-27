@@ -2,6 +2,7 @@
 
 #include <string.h>
 
+#include "model_id.h"
 #include "routing_plan.h"
 #include "routing_server_record.h"
 #include "routing_step_answer.h"
@@ -24,13 +25,13 @@ static const char *text_of(const cJSON *object, const char *name) {
 
 /** What a use of the file came to: 0 when memory ran out, a warning in the log when the file could not be used. */
 static int is_told(step_walk *walk, routing_server_status status, const char *consequence) {
-    return status == ROUTING_SERVER_READY ||
-           (status == ROUTING_SERVER_UNUSABLE &&
-            routing_walk_log(walk, "warn", "the file %s cannot be used, so %s", walk->served_file, consequence));
+    const char *wrong = status == ROUTING_SERVER_LOCKED ? "is locked by another program" : "cannot be used";
+    return status == ROUTING_SERVER_READY || (status != ROUTING_SERVER_OUT_OF_MEMORY &&
+                                              routing_walk_log(walk, "warn", "the file %s %s, so %s", walk->served_file, wrong, consequence));
 }
 
 int routing_held_recall(step_walk *walk) {
-    if (walk->served_file == NULL) {
+    if (walk->served_file == NULL || walk->recalled != NULL) {
         return 1;
     }
     routing_server_status status = routing_server_read(walk->served_file, walk->requested, &walk->recalled);
@@ -51,6 +52,26 @@ const char *routing_held_before(const step_walk *walk) {
     const char *before = text_of(walk->served_before, "provider");
     int is_moved = before != NULL && !routing_walk_is_own(walk, 0) && strcmp(before, routing_walk_provider(walk, 0)) != 0;
     return is_moved ? before : NULL;
+}
+
+int routing_held_is_first(const step_walk *walk) {
+    const char *before = text_of(walk->served_before, "provider");
+    return before != NULL && strcmp(before, routing_walk_provider(walk, 0)) == 0;
+}
+
+const char *routing_held_among(const step_walk *walk, const cJSON *ids, const cJSON *providers) {
+    const char *before = text_of(walk->served_before, "provider");
+    const cJSON *id = NULL;
+    if (before == NULL || !routing_is_listed(providers, before)) {
+        return NULL;
+    }
+    const forebay_model_source server = {before, walk->requested};
+    cJSON_ArrayForEach(id, ids) {
+        if (model_id_is_full(id->valuestring, &server)) {
+            return id->valuestring;
+        }
+    }
+    return NULL;
 }
 
 int routing_held_is_missing(const step_walk *walk, const routing_session *session) {

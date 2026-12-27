@@ -643,6 +643,21 @@ static void every_failure_of_a_hold(allocation_failure_mode mode) {
     free(file);
 }
 
+/** A model two providers offer, which goes to the one that served it last. */
+static void every_failure_of_the_one_of_two(allocation_failure_mode mode) {
+    static const forebay_catalog_model twice_offered = {"alpha-large", "Alpha Large", 0, 0, 0, 0, 0, NULL, 0};
+    static const forebay_catalog_provider both[] = {{"alpha", &twice_offered, 1, 0, NULL, 0, NULL}, {"beta", &twice_offered, 1, 0, NULL, 0, NULL}};
+    char *file = served_by_beta();
+    forebay_step_argument asked = first_step();
+    asked.slot_count = 0;
+    asked.model = "alpha-large";
+    asked.catalog = both;
+    asked.catalog_count = 2;
+    asked.served_file = file;
+    every_failure_of_step(&asked, FOREBAY_STEP_CALL_PROVIDER, "first step, two offer the model and one served it", mode);
+    free(file);
+}
+
 /** A model another provider served before, asked for and answered, which tells of the change. */
 static void every_failure_of_a_change(allocation_failure_mode mode) {
     const forebay_routing_definition *routing = routing_definition();
@@ -702,6 +717,7 @@ static void every_failure_of_the_steps(allocation_failure_mode mode) {
     spisor_refusal refusal = SPISOR_INIT(spisor_refusal);
     unnamed.model = NULL;
     every_failure_of_step(&first, FOREBAY_STEP_CALL_PROVIDER, "first step", mode);
+    every_failure_of_the_one_of_two(mode);
     every_failure_of_a_change(mode);
     every_failure_of_a_hold(mode);
     every_failure_of_the_own_login(mode);

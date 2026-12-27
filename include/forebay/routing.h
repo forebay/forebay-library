@@ -141,7 +141,8 @@ typedef struct forebay_model_map_answer {
  * pick and means that provider's model alone, with the targets the user put behind it, whatever other model or name of the
  * application's reads the same: an id is one when what stands before its first colon names a provider that answered, left or
  * stands in a slot, or may name one that has not answered. An own id that two providers offer and no slot holds, or that two
- * slots hold at different providers, answers an empty chain, and `step` then refuses it naming the ids to pick from.
+ * slots hold at different providers, answers an empty chain: of two that offer it `step` then asks the one that served it last, and
+ * without such a one, or for two slots, it refuses it naming the ids to pick from.
  * First shape ends at `requested_model`.
  */
 typedef struct forebay_resolve_argument {
@@ -427,8 +428,9 @@ typedef struct forebay_step_argument {
     /**
      * The file, in a folder of the host's own that outlives a session, in which the steps keep the provider that last answered each
      * model asked for by an id no slot holds and that names no provider; made with its folder when it is missing, and named at
-     * every step. While that provider is in `session` but not among `providers`, and not switched off, a message for the model is
-     * refused naming both and not sent to another that offers the same id. NULL to keep nothing, also when `size` ends before it.
+     * every step. Of several providers that offer the model that one is asked while it is among `providers`. While it is in `session`
+     * alone, and not switched off, a message for the model is refused naming both and not sent to the one that offers the same id.
+     * NULL to keep nothing, also when `size` ends before it.
      */
     const char *served_file;
     /** The session's providers as they stand now, NULL while they were not asked for; also NULL when `size` ends before it. */

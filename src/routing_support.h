@@ -118,6 +118,13 @@ int routing_is_port(const cJSON *value);
 /** The printf formatting of format, as a new string, or NULL when memory runs out. */
 char *routing_formatted(const char *format, ...);
 
+/**
+ * The text on one line, each control character a blank, as every sentence for the user goes out; NULL when memory runs out.
+ *
+ * @implNote The names in it are a provider's and a model's own, and one with a line break would end the line it stands in.
+ */
+char *routing_on_one_line(const char *text);
+
 /** routing_formatted over a va_list, which it leaves for the caller to end. */
 char *routing_formatted_list(const char *format, va_list values);
 

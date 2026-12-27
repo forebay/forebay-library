@@ -233,17 +233,19 @@ for over a minute without a word. One whose provider has not answered yet does n
 and one asked for by its full id. A slot nobody set waits for the open round, since the answer may bring the model asked for
 itself; what then stands in is told with its provider's name, also where its model is the one asked for.
 **A plain id no slot holds is never sent while another provider may still answer** that it offers the model too: after one wait
-the prompt is refused until each such provider has answered, failed or is silent. The refusal names the full id that is sure only
+the prompt is refused until each such provider has answered, failed or is silent, unless the one that offers it served it last,
+which answers it whoever else does. The refusal names the full id that is sure only
 where the host says in `takes_model_id` that the application takes an id its own list does not hold; elsewhere it says to try again.
 A count of such an id is estimated meanwhile, as it goes to nobody. Past one
 that failed or is silent the prompt is served, and the notice `provider_unsure` and the log say by whom, so one broken provider
 does not block every plain id.
 **A model two providers offer is listed for each under its full id**, `<provider>:<model>`, and named `<name> (<provider>)`; one
 that a single provider offers keeps its own id. A model's own id that two providers offer goes by the user's slots when one
-holds it; else no provider is asked, and the refusal names the ids to pick from, since the first in order may be a vendor the
-user never chose. So it is where two slots hold it at different providers, but not where one slot has the second behind the
-first. A stored own id thus stops working on the day a second provider offers the model, until the user picks one or puts it in
-a slot. A slot names a model by its provider and its own id, never by the full one.
+holds it; else the running one of them that served it last answers, as `served_file` says. Without such a record no provider is
+asked, and the refusal names the ids to pick from, since the first in order may be a vendor the user never chose. So it is where
+two slots hold it at different providers, but not where one slot has the second behind the first. A stored own id thus stops
+working on the day a second provider offers the model only where no answer to it was kept, or while the one that served it does
+not run. A slot names a model by its provider and its own id, never by the full one.
 **A full id always means its provider**, whether it is listed or not and whoever comes or leaves; only what the user put behind
 that very model in a slot answers in its place. An id is a full one when what stands before its first colon names a provider that
 answered or left, whatever model of another has that very id: such a model is listed under its own full id alone. Before a name
@@ -258,7 +260,8 @@ once the user switched it off or removed it, which the plan says (`is_switched_o
 answered without the model. Then the next provider serves, and the step says so in the log and as the notice
 `provider_changed`. A slot in the model map or the full id names a provider itself, so neither is held, and a count of tokens is
 estimated in place of a refusal. A file that cannot be read holds nothing, which the log says, and a damaged one is replaced with
-the next answer.
+the next answer. The file is locked only to change what it says, and for a tenth of a second at most: while another program keeps
+the lock, the answer goes on, and the log says that it was not kept.
 So a host waits for no round before a first step, which says when it must. What a step reads this from are slots `catalog_read` answers after
 the map's, which serve no request: `$routing.gone` (the models of each provider that left, until one of its name answers
 again), `$routing.unanswered`, whose one assignment says `asking` while an open round asks
@@ -342,6 +345,9 @@ body's), `content_type` and `headers`. A JSON body is `application/json`; a stre
 or 404. An answer short of `header_count` gets the bytes alone.
 
 **A line the host wrote for the user before an answer is no model's word**, so `decode_request` takes it off every request.
+It is known by how it begins and ends (`src/told_line.h`), whatever the provider and the model in it are called, and a control
+character in a name becomes a blank in it, as in a refusal. A block of an assistant that is on one line and begins and ends as one of
+these lines is taken for it, so a model that quotes one as a block of its own is not heard.
 **One conversation may go to the application's own service and to other providers.** That service refuses a thinking block it
 did not sign, so with `shares_conversation` set a provider's signatures go out marked (`forebay:`) and its tool ids in letters
 that service takes, `decode_request` takes both back and leaves out the thinking the service signed, and

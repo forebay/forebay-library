@@ -37,7 +37,7 @@ int routing_raise_unsure(step_walk *walk) {
     int is_raised = way_out != NULL &&
                     routing_walk_log(walk, "info", "%s serves %s, though a provider has not said which models it serves", provider,
                                      walk->requested) &&
-                    routing_walk_notice(walk, "provider_unsure", TOLD_UNSURE_START "%s answers %s%s" TOLD_UNSURE_END, provider,
+                    routing_walk_notice(walk, "provider_unsure", TOLD_UNSURE_START "%s answers %s%s." TOLD_UNSURE_END, provider,
                                         walk->requested, way_out);
     spisor_memory_release(way_out);
     return is_raised;

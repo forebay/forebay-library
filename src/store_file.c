@@ -1,11 +1,23 @@
+#if !defined(_WIN32)
+#define _DEFAULT_SOURCE
+#endif
+
 #include "store_file.h"
 
 #include <string.h>
+
+#if defined(_WIN32)
+#include <windows.h>
+#else
+#include <time.h>
+#endif
 
 #include "spisor/allocation.h"
 #include "spisor/file.h"
 
 #define LOCK_SUFFIX ".lock"
+#define LOCK_ATTEMPTS 6
+#define LOCK_PAUSE_MILLISECONDS 20
 
 /** The folder holding path, or NULL when path names a file in the current folder or the root. */
 static char *folder_of(const char *path) {
@@ -48,12 +60,40 @@ static char *lock_path_of(const char *path) {
     return joined;
 }
 
-spisor_status store_file_lock(const char *path, spisor_lock **guard) {
+static void pause_for(unsigned milliseconds) {
+#if defined(_WIN32)
+    Sleep(milliseconds);
+#else
+    const struct timespec pause = {0, (long)milliseconds * 1000000L};
+    nanosleep(&pause, NULL);
+#endif
+}
+
+static spisor_status try_for_a_while(const char *lock_path, spisor_lock **guard) {
+    spisor_status status = spisor_try_lock_file(lock_path, guard);
+    for (int attempt = 1; status == SPISOR_NONE && attempt < LOCK_ATTEMPTS; attempt++) {
+        pause_for(LOCK_PAUSE_MILLISECONDS);
+        status = spisor_try_lock_file(lock_path, guard);
+    }
+    return status;
+}
+
+typedef spisor_status (*lock_taker)(const char *lock_path, spisor_lock **guard);
+
+static spisor_status lock_by(lock_taker take, const char *path, spisor_lock **guard) {
     spisor_status status = store_file_make_folder(path);
     char *lock_path = status == SPISOR_OK ? lock_path_of(path) : NULL;
     if (status == SPISOR_OK) {
-        status = lock_path == NULL ? SPISOR_OUT_OF_MEMORY : spisor_lock_file(lock_path, guard);
+        status = lock_path == NULL ? SPISOR_OUT_OF_MEMORY : take(lock_path, guard);
     }
     spisor_memory_release(lock_path);
     return status;
+}
+
+spisor_status store_file_lock(const char *path, spisor_lock **guard) {
+    return lock_by(spisor_lock_file, path, guard);
+}
+
+spisor_status store_file_lock_soon(const char *path, spisor_lock **guard) {
+    return lock_by(try_for_a_while, path, guard);
 }

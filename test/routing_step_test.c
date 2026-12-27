@@ -1808,15 +1808,16 @@ static void a_count_of_a_plain_id_is_estimated_while_another_provider_is_asked(v
     }
 }
 
-#define UNSURE_START "forebay: Another provider may offer this model too, as one has not said which it serves: "
+#define UNSURE_START "forebay: Another provider may offer this model too: "
+#define UNSURE_END " One provider has not said which models it serves."
 
 /** One provider that is broken blocks no plain id, but the user is told whose answer they get. */
 static void a_plain_id_is_served_past_a_silent_or_failed_provider_and_says_by_whom(void) {
     static const char *const MAPS[] = {"{" UNANSWERED "}", "{" UNANSWERED_YET("silent") "}"};
     static const char *const TEXTS[] = {
-        "[{\"kind\":\"provider_unsure\",\"model\":\"alpha-large\",\"text\":\"" UNSURE_START "alpha answers alpha-large.\"}]",
+        "[{\"kind\":\"provider_unsure\",\"model\":\"alpha-large\",\"text\":\"" UNSURE_START "alpha answers alpha-large." UNSURE_END "\"}]",
         "[{\"kind\":\"provider_unsure\",\"model\":\"alpha-large\",\"text\":\"" UNSURE_START "alpha answers alpha-large, and asking for "
-        "alpha:alpha-large keeps it there.\"}]"};
+        "alpha:alpha-large keeps it there." UNSURE_END "\"}]"};
     for (size_t index = 0; index < 2 * sizeof MAPS / sizeof *MAPS; index++) {
         const char *map = MAPS[index / 2];
         takes_model_id = index % 2;
