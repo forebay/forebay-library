@@ -32,7 +32,7 @@ The rest is for people who work on this repository or build on it.
 ## What this is
 
 The forebay ecosystem's C library, `forebay-library`. `library.json` declares it in the weivel standard's
-format, `forebay-library` 0.7.0, with seven services, `forebay.flow.0`, `forebay.accounts`, `anthropic`, `openai`, `responses`, `gemini` and `forebay.pages.0`, each a
+format, `forebay-library` 0.8.0, with seven services, `forebay.flow.0`, `forebay.accounts`, `anthropic`, `openai`, `responses`, `gemini` and `forebay.pages.0`, each a
 definition, and names `forebay_contracts`, the exported function answering the text that describes them. The function that
 text names for each (`forebay_routing_definition_of`, `forebay_accounts_definition_of`, `forebay_anthropic_definition_of`,
 `forebay_openai_definition_of`, `forebay_responses_definition_of`, `forebay_gemini_definition_of`, `forebay_pages_definition_of`)
@@ -591,7 +591,7 @@ with its documents in `test/vectors/ir/`; nothing here validates against it.
 
 A `v*` tag runs `intisy/workflows`' `library.yml`, which builds `forebay_library-linux-x64.so` and
 `forebay_library-win32-x64.dll`, and publishes them with `library.json` and `SHA256SUMS` as a GitHub release.
-Publishing is halted, and that workflow cannot release the 0.7.0 declaration yet: it reads a top-level
+Publishing is halted, and that workflow cannot release the 0.8.0 declaration yet: it reads a top-level
 `binary` the weivel standard's format does not have (spisor S-92). The releases below are the JSON builds.
 
 ### Released
