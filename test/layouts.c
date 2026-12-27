@@ -459,6 +459,21 @@ static void print_routing_layouts(void) {
     FIELD(forebay_reply_headers_answer, header_count);
     FIELD(forebay_reply_headers_answer, storage);
     SIZE(forebay_reply_headers_answer);
+    FIELD(forebay_keep_headers_argument, size);
+    FIELD(forebay_keep_headers_argument, record_file);
+    FIELD(forebay_keep_headers_argument, names);
+    FIELD(forebay_keep_headers_argument, name_count);
+    FIELD(forebay_keep_headers_argument, headers);
+    FIELD(forebay_keep_headers_argument, header_count);
+    FIELD(forebay_keep_headers_argument, status);
+    FIELD(forebay_keep_headers_argument, now);
+    FIELD(forebay_keep_headers_argument, door);
+    FIELD(forebay_keep_headers_argument, login);
+    SIZE(forebay_keep_headers_argument);
+    FIELD(forebay_keep_headers_answer, size);
+    FIELD(forebay_keep_headers_answer, unkept);
+    FIELD(forebay_keep_headers_answer, storage);
+    SIZE(forebay_keep_headers_answer);
     FIELD(forebay_keep_servers_argument, size);
     FIELD(forebay_keep_servers_argument, servers);
     FIELD(forebay_keep_servers_argument, record_file);
@@ -469,6 +484,21 @@ static void print_routing_layouts(void) {
     FIELD(forebay_keep_servers_answer, is_read);
     FIELD(forebay_keep_servers_answer, storage);
     SIZE(forebay_keep_servers_answer);
+    FIELD(forebay_kept_headers_argument, size);
+    FIELD(forebay_kept_headers_argument, record_file);
+    SIZE(forebay_kept_headers_argument);
+    FIELD(forebay_kept_header, name);
+    FIELD(forebay_kept_header, text);
+    FIELD(forebay_kept_header, kept_at);
+    FIELD(forebay_kept_header, number);
+    FIELD(forebay_kept_header, form);
+    SIZE(forebay_kept_header);
+    FIELD(forebay_kept_headers_answer, size);
+    FIELD(forebay_kept_headers_answer, state);
+    FIELD(forebay_kept_headers_answer, headers);
+    FIELD(forebay_kept_headers_answer, header_count);
+    FIELD(forebay_kept_headers_answer, storage);
+    SIZE(forebay_kept_headers_answer);
     FIELD(forebay_arrival_argument, size);
     FIELD(forebay_arrival_argument, path);
     FIELD(forebay_arrival_argument, headers);
@@ -559,6 +589,10 @@ static void print_routing_layouts(void) {
     FIELD(forebay_routing_definition, keep_servers);
     FIELD(forebay_routing_definition, release_keep_servers_answer);
     FIELD(forebay_routing_definition, release_servers);
+    FIELD(forebay_routing_definition, keep_headers);
+    FIELD(forebay_routing_definition, kept_headers);
+    FIELD(forebay_routing_definition, release_keep_headers_answer);
+    FIELD(forebay_routing_definition, release_kept_headers_answer);
     SIZE(forebay_routing_definition);
 }
 
