@@ -7,6 +7,7 @@
 #include "routing_server_record.h"
 #include "routing_step_answer.h"
 #include "routing_unsure.h"
+#include "service_support.h"
 #include "spisor/allocation.h"
 
 #define SERVICE_UNAVAILABLE 503
@@ -23,28 +24,26 @@ static const char *text_of(const cJSON *object, const char *name) {
     return cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(object, name));
 }
 
-/** What a use of the file came to: 0 when memory ran out, a warning in the log when the file could not be used. */
-static int is_told(step_walk *walk, store_document_status status, const char *consequence) {
-    return status == STORE_DOCUMENT_READY || (status != STORE_DOCUMENT_OUT_OF_MEMORY &&
-                                              routing_walk_log(walk, "warn", "the file %s %s, so %s", walk->served_file, store_document_problem(status), consequence));
+void routing_held_recall(step_walk *walk) {
+    walk->served_before = walk->last_server;
 }
 
-int routing_held_recall(step_walk *walk) {
-    if (walk->served_file == NULL || walk->recalled != NULL) {
-        return 1;
+static cJSON *learned_json(const step_walk *walk, const cJSON *report) {
+    cJSON *learned = routing_server_json(routing_walk_provider(walk, walk->index), text_of(report, "plugin"));
+    if (learned != NULL && cJSON_AddStringToObject(learned, "model", walk->requested) == NULL) {
+        cJSON_Delete(learned);
+        return NULL;
     }
-    store_document_status status = routing_server_read(walk->served_file, walk->requested, &walk->recalled);
-    walk->served_before = walk->recalled;
-    return is_told(walk, status, "it is not known which provider served a model before");
+    return learned;
 }
 
-int routing_held_keep(step_walk *walk, const cJSON *report) {
-    if (walk->served_file == NULL || !walk->is_server_kept || routing_walk_is_own(walk, walk->index)) {
-        return 1;
+cJSON *routing_held_learned(const step_walk *walk, const cJSON *report, cJSON *answer) {
+    if (answer == NULL || !walk->is_server_kept || routing_walk_is_own(walk, walk->index) ||
+        service_add(answer, "learned", learned_json(walk, report))) {
+        return answer;
     }
-    return is_told(walk,
-                   routing_server_keep(walk->served_file, walk->requested, routing_walk_provider(walk, walk->index), text_of(report, "plugin")),
-                   "which provider served a model is not kept");
+    cJSON_Delete(answer);
+    return NULL;
 }
 
 const char *routing_held_before(const step_walk *walk) {

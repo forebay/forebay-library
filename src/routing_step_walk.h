@@ -6,9 +6,9 @@
 /**
  * One request's way along its chain: the model asked for, the chain, the entry last called, the last
  * failure that let the walk go on, and, once an entry was rate limited, the reset of the one
- * that answers again first (0 for none named) with its headers, `served_file` the file that keeps who served a model, NULL for
- * none, `served_before` who served this one before as it says ({provider, plugin?}), NULL for nobody and for a model the user mapped,
- * `recalled` the same where the walk owns it, `is_plain` whether a model no slot holds was picked by its own id, `is_server_kept`
+ * that answers again first (0 for none named) with its headers, `last_server` who served the model asked for
+ * last as the host's record says ({provider, plugin?}), NULL for nobody known, `served_before` the same once it counts, so NULL for a
+ * model the user mapped too, `is_plain` whether a model no slot holds was picked by its own id, `is_server_kept`
  * whether who answers is kept there, and the log lines and the notices this step adds. `own` is what the host tells
  * of the application's own service (routing_own_service.h), NULL for nothing, `models` what each provider offers now, `is_own_model` whether the model asked for
  * is one that service answers, `is_count` whether only the tokens are asked for, `rest_until`, unless 0, until when
@@ -33,8 +33,7 @@ typedef struct step_walk {
     char *failure;
     const cJSON *limited_headers;
     double limited_reset_at;
-    const char *served_file;
-    cJSON *recalled;
+    const cJSON *last_server;
     const cJSON *served_before;
     int is_plain;
     int is_server_kept;

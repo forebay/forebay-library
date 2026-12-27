@@ -2,6 +2,7 @@
 
 #include "forebay/anthropic.h"
 #include "forebay/routing.h"
+#include "kept_servers.h"
 #include "routing_blocks.h"
 #include "spisor/definition.h"
 
@@ -161,7 +162,7 @@ static void expect_told(const scenario *asked, const char *provider, const char 
     argument.model = asked->model;
     argument.interface_command = "host-cli ui";
     argument.takes_model_id = asked->takes_model_id;
-    argument.served_file = file;
+    argument.servers = servers_from(file);
     argument.session = &plan;
     argument.own_service = asked->own;
     argument.refreshed = 1;
@@ -180,6 +181,7 @@ static void expect_told(const scenario *asked, const char *provider, const char 
     routing()->release_walk(NULL, later.walk);
     routing()->release_step_answer(NULL, &answer);
     routing()->release_step_answer(NULL, &later);
+    routing()->release_servers(NULL, argument.servers);
     free(file);
 }
 

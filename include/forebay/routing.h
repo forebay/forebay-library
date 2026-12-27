@@ -360,6 +360,18 @@ typedef struct forebay_own_service {
 } forebay_own_service;
 
 /**
+ * Who served each model last, the library's from servers_open until release_servers. It may be used from any thread at once.
+ */
+typedef struct forebay_servers forebay_servers;
+
+/** The provider that answered `model` last, `plugin` what the report called its plugin, NULL for one it named none for. */
+typedef struct forebay_server {
+    const char *model;
+    const char *provider;
+    const char *plugin;
+} forebay_server;
+
+/**
  * A first step when `walk` is NULL, which reads everything up to `settings_file` and `operation`: `model` the model
  * asked for, NULL when the request names none, `pass_through` 1 to send it upstream undecoded whatever the session
  * holds, for a request that carries no prompt, `slots` as a catalog_read answered them, its `$routing.` ones among
@@ -426,13 +438,12 @@ typedef struct forebay_step_argument {
     /** A forebay_operation, or 0. */
     uint32_t operation;
     /**
-     * The file, in a folder of the host's own that outlives a session, in which the steps keep the provider that last answered each
-     * model asked for by an id no slot holds and that names no provider; made with its folder when it is missing, and named at
-     * every step. Of several providers that offer the model that one is asked while it is among `providers`. While it is in `session`
-     * alone, and not switched off, a message for the model is refused naming both and not sent to the one that offers the same id.
-     * NULL to keep nothing, also when `size` ends before it.
+     * Who last answered each model asked for by an id no slot holds and that names no provider, as `servers_open` answered it, handed
+     * to every step: a step reads it and adds what it learns, and touches no disk. Of several providers that offer the model that one is
+     * asked while it is among `providers`. While it is in `session` alone, and not switched off, a message for the model is refused
+     * naming both and not sent to the one that offers the same id. NULL to know nobody, also when `size` ends before it.
      */
-    const char *served_file;
+    forebay_servers *servers;
     /** The session's providers as they stand now, NULL while they were not asked for; also NULL when `size` ends before it. */
     const forebay_session_plan *session;
     /** NULL for a host that cannot send to the application's own service; also NULL when `size` ends before it. */
@@ -503,7 +514,7 @@ typedef enum forebay_notice_kind {
     FOREBAY_NOTICE_FALLBACK = 3,
     FOREBAY_NOTICE_RATE_LIMITED = 4,
     /**
-     * A model the user mapped to none goes to another provider than the one that served it before, as `served_file` says: told with
+     * A model the user mapped to none goes to another provider than the one that served it before, as `servers` says: told with
      * the step that calls the one provider there is, else once the first entry answered. A host may write it before that answer as
      * it does FOREBAY_NOTICE_LOGIN_REFUSED.
      */
@@ -594,6 +605,8 @@ typedef struct forebay_step_answer {
     const char *account;
     /** What wait asks for, 0 in every other step. */
     double wait_milliseconds;
+    /** What this step learned and put in the argument's `servers`, for `keep_servers` to write; NULL for nothing. */
+    const forebay_server *learned;
 } forebay_step_answer;
 
 /**
@@ -853,6 +866,20 @@ typedef struct forebay_reply_headers_answer {
     void *storage;
 } forebay_reply_headers_answer;
 
+/** The record to keep and its file, an absolute path in a folder that outlives a session. First shape ends at `record_file`. */
+typedef struct forebay_keep_servers_argument {
+    uint32_t size;
+    forebay_servers *servers;
+    const char *record_file;
+} forebay_keep_servers_argument;
+
+/** Why the file could not be read or written, a sentence for a log, NULL when nothing went wrong. First shape ends at `storage`. */
+typedef struct forebay_keep_servers_answer {
+    uint32_t size;
+    const char *unkept;
+    void *storage;
+} forebay_keep_servers_answer;
+
 /**
  * A request as it arrives at the proxy listening on `port`, from 1 to 65535. With `secret` the path has to begin with it as
  * its first part, which the address the proxy's own application was handed does; NULL asks for none. `earlier_secrets` are
@@ -1092,6 +1119,30 @@ typedef struct forebay_routing_definition {
                                 forebay_notice_due_answer *answer, spisor_refusal *refusal);
     /** Frees a ledger, NULL doing nothing; only after every notice_due using it has returned. */
     void (*release_notices)(void *context, forebay_notices *notices);
+    /**
+     * A new record of who served each model last that knows of nobody yet, for the steps of one running host.
+     *
+     * @param servers the consumer's empty handle, freed by `release_servers`. Required.
+     * @return OK; MALFORMED for a NULL `servers` or one already holding a record; OUT_OF_MEMORY.
+     */
+    spisor_status (*servers_open)(void *context, forebay_servers **servers, spisor_refusal *refusal);
+    /**
+     * Writes what steps learned since the last call into the record's file, made with its folder when it is missing, and takes in what the
+     * file says of every other model, as other hosts wrote it. A host calls it once before its first step and after each request. What was
+     * learned here goes before what the file says until it is written, so that what could not be written is tried again by the next call.
+     * The file is locked, by `<record_file>.lock` and for a tenth of a second at most, only to change what it says.
+     *
+     * Steps may run meanwhile, on any thread. A file another program holds keeps a call for seconds, so a caller makes one call at a time
+     * and lets no request wait for it but for the first. @blocking it waits for the disk.
+     *
+     * @return OK too when the file cannot be read or written, `unkept` then saying so and the record going on with what it knows;
+     * MALFORMED for no `servers` or no `record_file`; OUT_OF_MEMORY, nothing learned being lost.
+     */
+    spisor_status (*keep_servers)(void *context, const forebay_keep_servers_argument *argument,
+                                  forebay_keep_servers_answer *answer, spisor_refusal *refusal);
+    void (*release_keep_servers_answer)(void *context, forebay_keep_servers_answer *answer);
+    /** Frees a record, NULL doing nothing; only after every step and keep_servers using it has returned. */
+    void (*release_servers)(void *context, forebay_servers *servers);
 } forebay_routing_definition;
 
 /** The static forebay_routing_definition, living until the library is unloaded. */

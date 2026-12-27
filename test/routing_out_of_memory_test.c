@@ -3,6 +3,7 @@
 #include "allocation.h"
 #include "allocation_failure.h"
 #include "spisor/json_allocation.h"
+#include "kept_servers.h"
 #include "routing_call.h"
 
 /**
@@ -628,7 +629,8 @@ static void every_failure_of_a_hold(allocation_failure_mode mode) {
     held.model = "alpha-large";
     held.providers = alpha_alone;
     held.provider_count = 1;
-    held.served_file = file;
+    held.servers = servers_from(file);
+    free(file);
     held.session = &plan;
     plan.providers = stopped;
     plan.provider_count = 1;
@@ -638,9 +640,7 @@ static void every_failure_of_a_hold(allocation_failure_mode mode) {
     plan.provider_count = 0;
     plan.unknown = "its file is cut short";
     every_failure_of_step(&held, FOREBAY_STEP_REPLY, "first step, it cannot be told who runs", mode);
-    support_write(file, "{\"format\":2}");
-    every_failure_of_step(&held, FOREBAY_STEP_CALL_PROVIDER, "first step, a file of a newer format", mode);
-    free(file);
+    routing_definition()->release_servers(NULL, held.servers);
 }
 
 /** A model two providers offer, which goes to the one that served it last. */
@@ -653,9 +653,20 @@ static void every_failure_of_the_one_of_two(allocation_failure_mode mode) {
     asked.model = "alpha-large";
     asked.catalog = both;
     asked.catalog_count = 2;
-    asked.served_file = file;
-    every_failure_of_step(&asked, FOREBAY_STEP_CALL_PROVIDER, "first step, two offer the model and one served it", mode);
+    asked.servers = servers_from(file);
     free(file);
+    every_failure_of_step(&asked, FOREBAY_STEP_CALL_PROVIDER, "first step, two offer the model and one served it", mode);
+    routing_definition()->release_servers(NULL, asked.servers);
+}
+
+/** Has the record know what the step learns, so that no later one makes it grow. */
+static void learn_once(const forebay_step_argument *argument) {
+    forebay_step_answer answer = SPISOR_INIT(forebay_step_answer);
+    if (routing_definition()->step(NULL, argument, &answer, NULL) != SPISOR_OK || answer.learned == NULL) {
+        support_fail("a change", "the step learned nothing");
+    }
+    routing_definition()->release_walk(NULL, answer.walk);
+    routing_definition()->release_step_answer(NULL, &answer);
 }
 
 /** A model another provider served before, asked for and answered, which tells of the change. */
@@ -666,7 +677,8 @@ static void every_failure_of_a_change(allocation_failure_mode mode) {
     moved.slot_count = 0;
     moved.model = "alpha-large";
     char *file = served_by_beta();
-    moved.served_file = file;
+    moved.servers = servers_from(file);
+    free(file);
     every_failure_of_step(&moved, FOREBAY_STEP_CALL_PROVIDER, "first step, a model another provider served", mode);
     if (routing->step(NULL, &moved, &answer, NULL) != SPISOR_OK || answer.walk == NULL) {
         support_fail("a change", "the first step answered no walk");
@@ -675,9 +687,10 @@ static void every_failure_of_a_change(allocation_failure_mode mode) {
     forebay_report report = report_of(FOREBAY_REPORT_RESPONSE, NULL);
     forebay_step_argument answered = later_step(answer.walk, &report);
     report.plugin = "alpha-login";
-    answered.served_file = file;
+    answered.servers = moved.servers;
+    learn_once(&answered);
     every_failure_of_step(&answered, FOREBAY_STEP_DONE, "later step, a model another provider served", mode);
-    free(file);
+    routing->release_servers(NULL, moved.servers);
     routing->release_walk(NULL, answer.walk);
     routing->release_step_answer(NULL, &answer);
 }
