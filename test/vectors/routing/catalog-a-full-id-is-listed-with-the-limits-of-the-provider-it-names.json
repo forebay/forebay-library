@@ -1,0 +1,172 @@
+{
+  "source": "forebay: the limits of a model listed by its full id are those of the provider it names, not those a slot gives another provider's model whose own id reads the same",
+  "function": "catalog",
+  "argument": {
+    "open": {
+      "now": 0,
+      "profile": {
+        "defaultContext": 200000,
+        "defaultOutput": 64000,
+        "tierSourceProvider": "sample",
+        "tierOrder": [],
+        "tierFallback": []
+      },
+      "settings": {
+        "routing": {
+          "modelMap": {
+            "other": [
+              {
+                "provider": "beta",
+                "model": "alpha:shared"
+              },
+              {
+                "provider": "beta",
+                "model": "small"
+              }
+            ]
+          }
+        }
+      }
+    },
+    "events": [
+      {
+        "event": "read",
+        "now": 0,
+        "implementations": [
+          "a",
+          "b",
+          "c"
+        ]
+      },
+      {
+        "event": "answered",
+        "now": 10,
+        "round": 1,
+        "implementation": "a",
+        "models": {
+          "alpha": {
+            "models": {
+              "shared": {
+                "context": 1000000,
+                "output": 128000
+              }
+            }
+          }
+        }
+      },
+      {
+        "event": "answered",
+        "now": 20,
+        "round": 1,
+        "implementation": "b",
+        "models": {
+          "beta": {
+            "models": {
+              "alpha:shared": {
+                "context": 500000,
+                "output": 64000
+              },
+              "small": {
+                "context": 32000,
+                "output": 8000
+              }
+            }
+          }
+        }
+      },
+      {
+        "event": "answered",
+        "now": 30,
+        "round": 1,
+        "implementation": "c",
+        "models": {
+          "gamma": {
+            "models": {
+              "shared": {
+                "context": 400000,
+                "output": 32000
+              }
+            }
+          }
+        }
+      },
+      {
+        "event": "snapshot"
+      }
+    ]
+  },
+  "result": {
+    "open": [
+      {
+        "set": "period",
+        "round": 0,
+        "due": 3600000
+      }
+    ],
+    "events": [
+      {
+        "ask": {
+          "round": 1,
+          "implementations": [
+            "a",
+            "b",
+            "c"
+          ],
+          "budgetMilliseconds": 2000
+        },
+        "timers": [
+          {
+            "set": "roundClose",
+            "round": 1,
+            "due": 2000
+          }
+        ],
+        "wait": 1
+      },
+      {},
+      {},
+      {
+        "timers": [
+          {
+            "clear": "roundClose",
+            "round": 1
+          }
+        ],
+        "released": [
+          1
+        ]
+      },
+      {
+        "implementations": [
+          "a",
+          "b",
+          "c"
+        ],
+        "providers": [
+          "alpha",
+          "beta",
+          "gamma"
+        ],
+        "map": {
+          "other": [
+            "beta/alpha:shared",
+            "beta/small"
+          ],
+          "default": [
+            "beta/alpha:shared",
+            "beta/small"
+          ]
+        },
+        "entries": [
+          "alpha:shared",
+          "beta:alpha:shared",
+          "small",
+          "gamma:shared"
+        ],
+        "served": {
+          "beta:alpha:shared": "32000/8000"
+        }
+      }
+    ]
+  }
+}
