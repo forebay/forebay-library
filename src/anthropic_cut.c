@@ -87,9 +87,9 @@ static int read_members(body_cuts *cuts, json_scan *scan, const char *const *nam
 }
 
 static int is_marked(const body_cuts *cuts, json_span text) {
-    size_t length = strlen(ANTHROPIC_SIGNATURE_MARK);
+    size_t length = strlen(OWN_SIGNATURE_MARK);
     return is_kind(cuts, text, '"') && text.end - text.start > length + 1 &&
-           memcmp(cuts->bytes + text.start + 1, ANTHROPIC_SIGNATURE_MARK, length) == 0;
+           memcmp(cuts->bytes + text.start + 1, OWN_SIGNATURE_MARK, length) == 0;
 }
 
 /** Whether the text, its quotes included, is the line that tells the user something before a model's answer. */

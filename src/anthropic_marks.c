@@ -52,10 +52,10 @@ static char *joined(const char *start, const char *end) {
 static int mark_seal(cJSON *block, const char *name) {
     const char *text = text_of(block, name);
     if (text != NULL) {
-        return replace_text(block, name, joined(ANTHROPIC_SIGNATURE_MARK, text));
+        return replace_text(block, name, joined(OWN_SIGNATURE_MARK, text));
     }
     cJSON_DeleteItemFromObjectCaseSensitive(block, name);
-    return cJSON_AddStringToObject(block, name, ANTHROPIC_SIGNATURE_MARK) != NULL;
+    return cJSON_AddStringToObject(block, name, OWN_SIGNATURE_MARK) != NULL;
 }
 
 /** Whether the own service accepts the id as it is, and none of ours would be read out of it. */
@@ -146,13 +146,13 @@ static int take_id_back(cJSON *block, const char *name) {
 /** Whether the own service signed the block, which then has a signature without our mark. */
 static int is_sealed_by_own(const cJSON *block, const char *name) {
     const char *text = text_of(block, name);
-    return text != NULL && text[0] != '\0' && !begins_with(text, ANTHROPIC_SIGNATURE_MARK);
+    return text != NULL && text[0] != '\0' && !begins_with(text, OWN_SIGNATURE_MARK);
 }
 
 static int take_mark_off(cJSON *block, const char *name) {
     const char *text = text_of(block, name);
-    return !begins_with(text, ANTHROPIC_SIGNATURE_MARK) ||
-           replace_text(block, name, joined("", text + strlen(ANTHROPIC_SIGNATURE_MARK)));
+    return !begins_with(text, OWN_SIGNATURE_MARK) ||
+           replace_text(block, name, joined("", text + strlen(OWN_SIGNATURE_MARK)));
 }
 
 /** Whether the block is a line that told the user something before the answer of an assistant's message. */
