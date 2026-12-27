@@ -191,7 +191,12 @@ void sheet_go_to_plugin(sheet *sheet, const char *plugin) {
     move(sheet, (sheet_move){.kind = MOVE_PLUGIN, .page = page});
 }
 
-void sheet_choose(sheet *sheet, const char *question, const char *provider, const char *model) {
-    move(sheet, (sheet_move){.kind = MOVE_CHOOSE, .page = sheet_copy(sheet, question),
-                             .provider = sheet_copy(sheet, provider), .model = sheet_copy(sheet, model)});
+void sheet_choose(sheet *sheet, const forebay_pages_choice *choice) {
+    forebay_pages_choice copy = SPISOR_INIT(forebay_pages_choice);
+    copy.question = sheet_copy(sheet, choice->question);
+    copy.id = sheet_joined(sheet, choice->provider, ":", choice->model, NULL);
+    copy.name = sheet_copy(sheet, choice->name);
+    copy.provider = sheet_copy(sheet, choice->provider);
+    copy.model = sheet_copy(sheet, choice->model);
+    move(sheet, (sheet_move){.kind = MOVE_CHOOSE, .choice = copy});
 }

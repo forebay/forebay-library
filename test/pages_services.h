@@ -55,6 +55,7 @@ typedef struct stand_in_services {
     int cancel_count;
     int open_cancels;
     int chosen_count;
+    int offers_changes;
     char chosen[256];
     spisor_status chooser_status;
 } stand_in_services;
@@ -343,10 +344,17 @@ static inline void stand_in_release_reach(void *context, runtime_processes_reach
     (void)answer;
 }
 
-static inline spisor_status stand_in_chosen(void *context, const char *question, const char *provider, const char *model) {
+static inline spisor_status stand_in_offers_changed(void *context) {
+    (void)context;
+    services.offers_changes++;
+    return SPISOR_OK;
+}
+
+static inline spisor_status stand_in_chosen(void *context, const forebay_pages_choice *choice) {
     (void)context;
     services.chosen_count++;
-    snprintf(services.chosen, sizeof services.chosen, "%s %s %s", question, provider, model);
+    snprintf(services.chosen, sizeof services.chosen, "%s %s, %s, %s %s", choice->question, choice->id, choice->name,
+             choice->provider, choice->model);
     return services.chooser_status;
 }
 
@@ -362,7 +370,8 @@ static const runtime_processes_definition PROCESSES = {
     .request_cancel = stand_in_request_cancel, .release_cancel = stand_in_release_cancel,
     .action_reach = stand_in_action_reach, .release_reach_answer = stand_in_release_reach,
     .release_refusal = stand_in_release_refusal};
-static const forebay_pages_chooser CHOOSER = {(uint32_t)sizeof(forebay_pages_chooser), NULL, stand_in_chosen};
+static const forebay_pages_chooser CHOOSER = {(uint32_t)sizeof(forebay_pages_chooser), NULL, stand_in_chosen,
+                                              stand_in_offers_changed};
 static const pages_clock STAND_IN_CLOCK = {stand_in_now, stand_in_local};
 static const pages_threads STAND_IN_THREADS = {stand_in_start, stand_in_join, stand_in_start_after, stand_in_call_off};
 static const runtime_variable ENVIRONMENT[] = {{"ORCHARD", "north"}};

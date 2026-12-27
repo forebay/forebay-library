@@ -107,7 +107,9 @@ static int choose(void *context, const offer *offer) {
         return 1;
     }
     made->is_found = 1;
-    sheet_choose(made->sheet, made->question, offer->provider, offer->model);
+    const forebay_pages_choice picked = {.question = made->question, .name = offer->name, .provider = offer->provider,
+                                         .model = offer->model};
+    sheet_choose(made->sheet, &picked);
     return 0;
 }
 

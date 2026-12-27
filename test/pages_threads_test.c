@@ -194,7 +194,41 @@ static void one_that_ignores_being_stopped_is_waited_for(const runtime_processes
     close_pages_here();
 }
 
+static int offered_count;
+
+/** As a loader does: it asks what is on offer on whichever thread tells it of news. */
+static spisor_status ask_at_once(void *context) {
+    forebay_pages_offers_answer answer = SPISOR_INIT(forebay_pages_offers_answer);
+    int count = 0;
+    (void)context;
+    pages_definition()->offers(NULL, pages, &answer, NULL);
+    for (size_t index = 0; index < answer.provider_count; index++) {
+        count += (int)answer.providers[index].model_count;
+    }
+    pages_definition()->release_offers_answer(NULL, &answer);
+    set_flag(&offered_count, count);
+    return SPISOR_OK;
+}
+
+static void what_is_on_offer_is_asked_where_it_is_told(void) {
+    static forebay_pages_chooser asking;
+    two_connectors();
+    asking = CHOOSER;
+    asking.changed = ask_at_once;
+    terminal.writer.changed = changed_here;
+    forebay_pages_open_argument argument = open_argument(&terminal.writer);
+    argument.chooser = &asking;
+    pages_definition()->open(NULL, &argument, &pages, &terminal.program, NULL);
+    ask_at_once(NULL);
+    for (int waited = 0; waited < PATIENCE && read_flag(&offered_count) != 3; waited++) {
+        rest();
+    }
+    expect("all three models", read_flag(&offered_count) == 3);
+    close_pages_here();
+}
+
 int main(void) {
+    what_is_on_offer_is_asked_where_it_is_told();
     runtime_processes_definition processes = PROCESSES;
     processes.run_action = run_action_here;
     processes.open_cancel = open_cancel_here;

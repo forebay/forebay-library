@@ -16,6 +16,9 @@ typedef struct offer {
     double context;
 } offer;
 
+/** The name the models of a connector that listed them go by. */
+const char *offers_provider(const connector *of);
+
 /** Calls `each` with every model on offer, connector by connector, until it answers 0. */
 void offers_each(const pages_state *pages, int (*each)(void *context, const offer *offer), void *context);
 

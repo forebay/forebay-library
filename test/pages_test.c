@@ -152,7 +152,7 @@ static void a_pick_is_told_once(void) {
     settle();
     terminal.program->chosen(terminal.program->context, "reach/pick/main", "model/plum/stone-1", "enter");
     terminal.program->chosen(terminal.program->context, "reach/pick/main", "model/plum/stone-2", "enter");
-    expect("one answer", services.chosen_count == 1 && strcmp(services.chosen, "main plum-models stone-1") == 0);
+    expect("one answer", services.chosen_count == 1 && strcmp(services.chosen, "main plum-models:stone-1, Stone One, plum-models stone-1") == 0);
     terminal_follow(&terminal);
     expect("and the page is left", terminal.depth == 0);
     terminal_open(&terminal, "reach/pick/other");
@@ -164,7 +164,7 @@ static void a_pick_is_told_once(void) {
     terminal_open(&terminal, "reach/pick/main");
     terminal_enter(&terminal, "model/quince/mill/grain");
     expect("a choice that was not taken is said", terminal_shows(&terminal, "status That choice was not taken") &&
-                                                      strcmp(services.chosen, "main quince mill/grain") == 0);
+                                                      strcmp(services.chosen, "main quince:mill/grain, Grain, quince mill/grain") == 0);
     close_pages_here();
 }
 

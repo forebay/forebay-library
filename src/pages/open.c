@@ -2,15 +2,18 @@
 
 #include <string.h>
 
+#include "answer_storage.h"
 #include "definition_support.h"
 #include "pages/flow.h"
 #include "pages/jobs.h"
+#include "pages/offering.h"
 #include "pages/page.h"
 #include "pages/teller.h"
 #include "spisor/allocation.h"
 #include "spisor/definition.h"
 
 #define ASK_AGAIN_KEY "r"
+#define OFFERS_SHAPE SPISOR_SHAPE_THROUGH(forebay_pages_offers_answer, storage)
 
 struct forebay_pages_handle {
     pages_state state;
@@ -64,7 +67,7 @@ static int go_to_plugins(forebay_pages_handle *pages, const char *page) {
 
 static void choose(forebay_pages_handle *pages, const sheet_move *move) {
     const forebay_pages_chooser *chooser = pages->chooser;
-    if (chooser != NULL && chooser->chosen(chooser->context, move->page, move->provider, move->model) == SPISOR_OK) {
+    if (chooser != NULL && chooser->chosen(chooser->context, &move->choice) == SPISOR_OK) {
         pages->writer->back(pages->writer->context);
         return;
     }
@@ -254,6 +257,8 @@ static int fill(forebay_pages_handle *pages, const forebay_pages_open_argument *
     state->changed_context = (void *)argument->writer;
     pages->writer = argument->writer;
     pages->chooser = argument->chooser;
+    state->offers_changed = argument->chooser == NULL ? NULL : argument->chooser->changed;
+    state->offers_context = argument->chooser == NULL ? NULL : argument->chooser->context;
     pages->program = (terminal_program){(uint32_t)sizeof(terminal_program), pages, tell, chosen, filled, left, draw};
     pages->prefix = spisor_memory_duplicate_text(argument->prefix);
     state->host_id = spisor_memory_duplicate_text(argument->host_id);
@@ -287,7 +292,7 @@ static spisor_status check(const forebay_pages_open_argument *argument, spisor_r
     if (!forebay_is_text(argument->host_id)) {
         return forebay_refuse_member(refusal, "host_id", "is missing or empty");
     }
-    if (argument->chooser != NULL && !REACHES(argument->chooser, forebay_pages_chooser, chosen)) {
+    if (argument->chooser != NULL && !REACHES(argument->chooser, forebay_pages_chooser, changed)) {
         return forebay_refuse_member(refusal, "chooser", "is short of its first shape");
     }
     if (!REACHES(argument->ui, runtime_ui_definition, release_session_answer)) {
@@ -344,8 +349,36 @@ static void close_pages(void *context, forebay_pages_handle *pages) {
     }
 }
 
-static const forebay_pages_definition DEFINITION = {(uint32_t)sizeof(forebay_pages_definition), NULL, open_pages,
-                                                    close_pages, spisor_release_refusal};
+static void release_offers(void *context, forebay_pages_offers_answer *answer) {
+    (void)context;
+    if (answer != NULL && spisor_has_shape(answer->size, OFFERS_SHAPE)) {
+        forebay_storage_release(answer->storage);
+        SPISOR_CLEAR_ANSWER(answer, OFFERS_SHAPE);
+    }
+}
+
+static spisor_status answer_offers(void *context, forebay_pages_handle *pages, forebay_pages_offers_answer *answer,
+                                   spisor_refusal *refusal) {
+    if (!SPISOR_IS_EMPTY_COUNTED_ANSWER(answer, OFFERS_SHAPE, answer->provider_count)) {
+        return spisor_refuse_shape(refusal, "pages' offers");
+    }
+    if (pages == NULL) {
+        return forebay_refuse_member(refusal, "pages", "pages that open answered");
+    }
+    spisor_mutex_lock(&pages->state.mutex);
+    read_when_due(&pages->state);
+    int is_filled = offering_fill(&pages->state, answer);
+    spisor_mutex_unlock(&pages->state.mutex);
+    if (!is_filled) {
+        release_offers(context, answer);
+        return SPISOR_OUT_OF_MEMORY;
+    }
+    return SPISOR_OK;
+}
+
+static const forebay_pages_definition DEFINITION = {
+    (uint32_t)sizeof(forebay_pages_definition), NULL, open_pages, close_pages, spisor_release_refusal, answer_offers,
+    release_offers};
 
 const void *forebay_pages_definition_of(void) {
     return &DEFINITION;

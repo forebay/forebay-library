@@ -3,6 +3,8 @@
 
 #include <stddef.h>
 
+#include "forebay/pages.h"
+
 #include "cJSON.h"
 #include "terminal/pages.h"
 
@@ -72,13 +74,12 @@ typedef enum sheet_move_kind { MOVE_BACK, MOVE_GO, MOVE_PLUGIN, MOVE_CHOOSE } sh
 
 /**
  * Leaves the page, opens `page`, one of these pages or for MOVE_PLUGIN one of the plugins' own, or tells the program that
- * `model` of `provider` is the answer to the question `page` and then leaves.
+ * `choice` is the answer to its question and then leaves.
  */
 typedef struct sheet_move {
     sheet_move_kind kind;
     const char *page;
-    const char *provider;
-    const char *model;
+    forebay_pages_choice choice;
 } sheet_move;
 
 #define SHEET_MOVES 4
@@ -131,6 +132,7 @@ void sheet_back(sheet *sheet);
 void sheet_go(sheet *sheet, const char *page);
 /** The plugin's own page, or the list of plugins for NULL. */
 void sheet_go_to_plugin(sheet *sheet, const char *plugin);
-void sheet_choose(sheet *sheet, const char *question, const char *provider, const char *model);
+/** Copies what the choice holds, and gives it its full id. */
+void sheet_choose(sheet *sheet, const forebay_pages_choice *choice);
 
 #endif

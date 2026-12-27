@@ -22,6 +22,9 @@ void *forebay_storage_array(void **storage, size_t count, size_t size);
  */
 int forebay_storage_text(void **storage, const char *text, const char **copy);
 
+/** Stores the parts, ended by NULL, one behind the other; 0 when memory runs out. */
+int forebay_storage_joined(void **storage, const char *const *parts, const char **joined);
+
 /** Frees every block of a chain; NULL does nothing. */
 void forebay_storage_release(void *storage);
 

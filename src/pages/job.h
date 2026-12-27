@@ -19,6 +19,8 @@ typedef struct pages_job {
     int is_late;
     /** What sets `is_late`, NULL for a job that has none. */
     void *alarm;
+    /** Whether the job found other models on offer, so that the program is told once `mutex` is given back. */
+    int brings_offers;
     unsigned round;
     char *cache;
     char *state;

@@ -9,13 +9,17 @@ static double context_of(const cJSON *model) {
     return cJSON_IsNumber(context) && isfinite(context->valuedouble) && context->valuedouble >= 1 ? context->valuedouble : 0;
 }
 
+const char *offers_provider(const connector *of) {
+    const char *provider = declared_text(of->listing, "provider");
+    return provider == NULL ? of->id : provider;
+}
+
 static offer offer_of(const connector *of, const cJSON *model) {
     const char *name = declared_text(model, "name");
-    const char *provider = declared_text(of->listing, "provider");
     const char *item = declared_text(model, "item");
     offer made = {.of = of, .model = declared_text(model, "id"), .context = context_of(model)};
     made.name = name == NULL ? made.model : name;
-    made.provider = provider == NULL ? of->id : provider;
+    made.provider = offers_provider(of);
     made.item = item == NULL ? NULL : declared_item(of->listing, item);
     return made;
 }

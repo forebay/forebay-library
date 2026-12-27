@@ -61,6 +61,9 @@ typedef struct pages_state {
     /** Has the page seen told anew, from any thread. */
     void (*changed)(void *context);
     void *changed_context;
+    /** Tells the program that other models are on offer, from any thread; NULL for one that does not ask. */
+    spisor_status (*offers_changed)(void *context);
+    void *offers_context;
 
     spisor_mutex mutex;
     known known;

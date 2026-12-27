@@ -24,6 +24,22 @@ static void look_at_every_page(void) {
     terminal_enter(&terminal, "model/plum/stone-1");
 }
 
+/** An answer that could not be made is empty, and the same question is answered once there is memory. */
+static void ask_for_the_offers(void) {
+    forebay_pages_offers_answer answer = SPISOR_INIT(forebay_pages_offers_answer);
+    spisor_status status = pages_definition()->offers(NULL, pages, &answer, NULL);
+    if (status != SPISOR_OK && (status != SPISOR_OUT_OF_MEMORY || answer.providers != NULL || answer.storage != NULL)) {
+        support_failf("offers", "answered %d and left something", (int)status);
+    }
+    pages_definition()->release_offers_answer(NULL, &answer);
+}
+
+static void look_at_the_offers(void) {
+    ask_for_the_offers();
+    run_all_work();
+    ask_for_the_offers();
+}
+
 static void add_with_a_key(void) {
     services.reach = "https://kiln.example";
     services.answers[2] = (stand_in_answer){"quince", "add",
@@ -138,6 +154,7 @@ static void press_an_action(void) {
 
 int main(void) {
     walk_through(look_at_every_page, "every page");
+    walk_through(look_at_the_offers, "the offers");
     walk_through(add_with_a_key, "adding with a key");
     walk_through(fail_over_it, "a run that fails");
     press_an_action();

@@ -3,9 +3,11 @@
 #include <string.h>
 
 #include "definition_support.h"
+#include "model_id.h"
 #include "pages/declared.h"
 #include "pages/flow.h"
 #include "pages/job.h"
+#include "pages/offering.h"
 #include "pages/reading.h"
 #include "spisor/allocation.h"
 
@@ -18,6 +20,9 @@ static void work_and_tell(void *argument) {
     job->work(job);
     job_wipe_input(job);
     pages->changed(pages->changed_context);
+    if (job->brings_offers && pages->offers_changed != NULL) {
+        pages->offers_changed(pages->offers_context);
+    }
     spisor_mutex_lock(&pages->mutex);
     job->is_done = 1;
     spisor_mutex_unlock(&pages->mutex);
@@ -38,23 +43,35 @@ static int start(pages_job *job) {
     return 1;
 }
 
-static void take_listing(connector *asked, job_outcome *outcome) {
-    int is_listing = cJSON_IsArray(cJSON_GetObjectItemCaseSensitive(outcome->answer, "items"));
+static const char *fault_of_listing(const cJSON *listing) {
+    const char *provider = declared_text(listing, "provider");
+    if (!cJSON_IsArray(cJSON_GetObjectItemCaseSensitive(listing, "items"))) {
+        return "its answer lists nothing this page can read";
+    }
+    return provider == NULL || model_id_is_provider_name(provider)
+               ? NULL
+               : "its models go by a name with : or / in it, which no model's id can hold";
+}
+
+/** Takes what the connector listed, or why it did not; whether it offers other models than before. */
+static int take_listing(connector *asked, job_outcome *outcome) {
+    const char *fault = fault_of_listing(outcome->answer);
     spisor_memory_release(asked->failure);
     asked->failure = NULL;
-    if (is_listing) {
+    if (fault == NULL) {
+        int is_new = offering_is_new(asked->listing, outcome->answer);
         cJSON_Delete(asked->listing);
         asked->listing = outcome->answer;
         outcome->answer = NULL;
         asked->state = LISTING_ANSWERED;
-        return;
+        return is_new;
     }
     asked->state = LISTING_FAILED;
-    asked->failure = outcome->is_answered ? spisor_memory_duplicate_text("its answer lists nothing this page can read")
-                                          : outcome->failure;
+    asked->failure = outcome->is_answered ? spisor_memory_duplicate_text(fault) : outcome->failure;
     if (!outcome->is_answered) {
         outcome->failure = NULL;
     }
+    return 0;
 }
 
 static void work_on_listing(pages_job *job) {
@@ -66,7 +83,7 @@ static void work_on_listing(pages_job *job) {
     if (asked != NULL && asked->asking == job) {
         asked->asking = NULL;
         if (!outcome.is_stopped) {
-            take_listing(asked, &outcome);
+            job->brings_offers = take_listing(asked, &outcome);
         }
         if (asked->is_stale) {
             jobs_ask(pages, asked);
@@ -122,27 +139,29 @@ void jobs_ask(pages_state *pages, connector *asked) {
     asked->state = LISTING_FAILED;
 }
 
-static void take_known(pages_state *pages, known *read) {
+/** Whether other connectors are on than before. */
+static int take_known(pages_state *pages, known *read) {
     known before = pages->known;
+    int is_new = offering_has_other_connectors(&before, read);
     reading_keep_listings(&before, read);
     pages->known = *read;
     memset(read, 0, sizeof *read);
     known_free(&before);
+    return is_new;
 }
 
-/** What was known stays when the plugins could not be read, and is asked again all the same. */
-static void take_reading(pages_state *pages, known *read, char *failure, int is_read) {
+/** What was known stays when the plugins could not be read, and is asked again all the same. Answers as take_known. */
+static int take_reading(pages_state *pages, known *read, char *failure, int is_read) {
     spisor_memory_release(pages->read_failure);
     pages->read_failure = failure;
     pages->has_failed = !is_read;
     pages->is_reading = 0;
     pages->is_read = 1;
-    if (is_read) {
-        take_known(pages, read);
-    }
+    int is_new = is_read && take_known(pages, read);
     for (size_t index = 0; index < pages->known.count; index++) {
         jobs_ask(pages, &pages->known.connectors[index]);
     }
+    return is_new;
 }
 
 static void work_on_reading(pages_job *job) {
@@ -151,7 +170,7 @@ static void work_on_reading(pages_job *job) {
     char *failure = NULL;
     int is_read = reading_of(pages, &read, &failure);
     spisor_mutex_lock(&pages->mutex);
-    take_reading(pages, &read, failure, is_read);
+    job->brings_offers = take_reading(pages, &read, failure, is_read);
     spisor_mutex_unlock(&pages->mutex);
 }
 

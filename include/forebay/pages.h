@@ -41,18 +41,69 @@ extern "C" {
 /** One program's pages, from open until close. */
 typedef struct forebay_pages_handle forebay_pages_handle;
 
-/** What the program does with a picked model. First shape ends at `chosen`. */
+/**
+ * A model the user picked on the page `pick/<question>`. `id` is its full id, `<provider>:<model>`, which an application may
+ * keep, since `forebay.flow.0` takes it for this provider's model whoever else comes to offer one of that name; `name` is what
+ * a person is shown for it. `provider` and `model` are how a slot of the model map names it. First shape ends at `model`.
+ */
+typedef struct forebay_pages_choice {
+    uint32_t size;
+    const char *question;
+    const char *id;
+    const char *name;
+    const char *provider;
+    const char *model;
+} forebay_pages_choice;
+
+/** What the program does with a picked model, and with what is on offer. First shape ends at `changed`. */
 typedef struct forebay_pages_chooser {
     uint32_t size;
     void *context;
     /**
-     * The user picked `model` of `provider`, as a model map names both, on the page `pick/<question>`. Called for each
-     * pick until one is answered OK, on the thread that draws, and never once the page was left. It returns at once.
+     * The user picked the model. Called for each pick until one is answered OK, on the thread that draws, and never once
+     * the page was left. It returns at once, and what `choice` holds lives until then.
      *
      * @return OK, and the page is left; any other status, and the page stays, saying that the choice was not taken.
      */
-    spisor_status (*chosen)(void *context, const char *question, const char *provider, const char *model);
+    spisor_status (*chosen)(void *context, const forebay_pages_choice *choice);
+    /**
+     * What `offers` answers is not what it answered before. Called from any thread, never after `close` returned, with
+     * nothing held, so it may call `offers`, but it never calls `close`. NULL for a program that does not ask.
+     *
+     * @return OK; any other status is not acted on, since the next change is told all the same.
+     */
+    spisor_status (*changed)(void *context);
 } forebay_pages_chooser;
+
+/** One model on offer: its full id, what a person is shown for it, and the id its provider serves it by. */
+typedef struct forebay_pages_model {
+    const char *id;
+    const char *name;
+    const char *model;
+} forebay_pages_model;
+
+/**
+ * What goes by one name in the model map, and its models when `has_said` is 1. While a connector has not said what it offers,
+ * `has_said` is 0 and `name` is the connector's id, since the name its models go by comes with its answer.
+ */
+typedef struct forebay_pages_provider {
+    const char *name;
+    uint32_t has_said;
+    const forebay_pages_model *models;
+    size_t model_count;
+} forebay_pages_provider;
+
+/**
+ * What the connectors that are on offer. `is_read` is 0 until it is known which are on. A model that is not among these is gone
+ * only once `is_read` is 1 and every provider `has_said`. First shape ends at `storage`.
+ */
+typedef struct forebay_pages_offers_answer {
+    uint32_t size;
+    uint32_t is_read;
+    const forebay_pages_provider *providers;
+    size_t provider_count;
+    void *storage;
+} forebay_pages_offers_answer;
 
 /**
  * The `writer` the terminal's `open` answered; the `prefix` of these pages' names, which may be empty; the user's
@@ -76,7 +127,7 @@ typedef struct forebay_pages_open_argument {
 } forebay_pages_open_argument;
 
 /**
- * The pages service. First shape ends at `release_refusal`.
+ * The pages service. First shape ends at `release_offers_answer`.
  *
  * @revision 1
  */
@@ -97,6 +148,15 @@ typedef struct forebay_pages_definition {
      */
     void (*close)(void *context, forebay_pages_handle *pages);
     void (*release_refusal)(void *context, spisor_refusal *refusal);
+    /**
+     * What is on offer as it is known now, from any thread and at once: it waits for no connector. It begins to ask them when
+     * no page did yet, and `changed` tells when they answered. A connector that is asked anew or fails keeps what it said.
+     *
+     * @return OK; MALFORMED without pages or for an answer that is not empty; OUT_OF_MEMORY.
+     */
+    spisor_status (*offers)(void *context, forebay_pages_handle *pages, forebay_pages_offers_answer *answer,
+                            spisor_refusal *refusal);
+    void (*release_offers_answer)(void *context, forebay_pages_offers_answer *answer);
 } forebay_pages_definition;
 
 /** The static forebay_pages_definition, living until the library is unloaded. */

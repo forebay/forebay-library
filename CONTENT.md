@@ -463,13 +463,22 @@ actions through `processes.run_action`, in the shapes `spisor/library`'s CONTENT
 - **A plugin that is off or not installed** leads to the program's own page for it.
 - **The window of a model** is shown only where a listing's model states `context`, in tokens.
 
+**A picked model is told by its full id**, `<provider>:<model>`, its name, and how a slot of the model map names it. The full id is given
+also while one provider alone offers the model, so what an application keeps means the same when another comes or its own leaves.
+The pages show the name and the service, never that id.
+
+**A program asks `offers` what is on offer**, and is told by the chooser's `changed` when that is new, so it asks no connector
+itself. Before anything is known `offers` begins the reading the pages share. A connector that has not said stands in it by its own id, since the name its models go by comes
+with its answer: a chosen model that is missing is gone only once all have said. A listing whose `provider` holds `:` or `/` counts as a
+failed answer, since no id could name its models.
+
 **Secrets.** What is typed as one is handed to `run_action` alone, is told back to the terminal only as held, is taken out of whatever
 that action answers or fails with where it stands as it was typed, with or without the spaces around it, whatever its length, and
 is overwritten when the action ended and the page is left. One said shortened or encoded is not recognised, and what a connector
 says in a later listing is its own.
 
 `src/pages/sheet.h` is what a page is written to before the terminal is told, so no lock is held while another library is
-called. `pages_test` walks the pages on one thread with a stand-in terminal and services, `pages_threads_test` with real threads,
+called. `pages_test` walks the pages on one thread with a stand-in terminal and services, `pages_offers_test` asks what is on offer, `pages_threads_test` with real threads,
 and `pages_out_of_memory_test` fails each allocation in turn, those of the slow work too.
 
 ## Building and testing
