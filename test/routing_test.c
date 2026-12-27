@@ -119,6 +119,17 @@ static void refuses_malformed_failures_and_ports(void) {
     expect_malformed(routing->port(NULL, &port, &ported, &refusal), &refusal, "port without a value");
 }
 
+static void refuses_a_request_to_pass_through_without_its_method(void) {
+    spisor_refusal refusal = SPISOR_INIT(spisor_refusal);
+    forebay_pass_through_argument pass = SPISOR_INIT(forebay_pass_through_argument);
+    forebay_pass_through_answer passed = SPISOR_INIT(forebay_pass_through_answer);
+    pass.upstream = "https://api.example.test";
+    pass.url = "/v1/messages";
+    pass.placeholder_authorization = "Bearer placeholder";
+    expect_malformed(routing_definition()->pass_through(NULL, &pass, &passed, &refusal), &refusal,
+                     "a request to pass through without its method");
+}
+
 static void refuses_malformed_steps(void) {
     const forebay_routing_definition *routing = routing_definition();
     spisor_refusal refusal = SPISOR_INIT(spisor_refusal);
@@ -330,6 +341,7 @@ int main(void) {
     }
     refuses_malformed_tiers();
     refuses_malformed_failures_and_ports();
+    refuses_a_request_to_pass_through_without_its_method();
     refuses_malformed_steps();
     refuses_malformed_model_entries();
     refuses_malformed_catalog_calls();

@@ -4,7 +4,7 @@
     "upstream": "/v1",
     "url": "/messages?beta=1",
     "headers": {},
-    "bodyLength": 12,
+    "method": "POST",
     "placeholderAuthorization": "Bearer placeholder"
   },
   "result": {

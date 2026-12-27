@@ -428,7 +428,7 @@ static void print_routing_layouts(void) {
     FIELD(forebay_pass_through_argument, url);
     FIELD(forebay_pass_through_argument, headers);
     FIELD(forebay_pass_through_argument, header_count);
-    FIELD(forebay_pass_through_argument, body_length);
+    FIELD(forebay_pass_through_argument, method);
     FIELD(forebay_pass_through_argument, placeholder_authorization);
     FIELD(forebay_pass_through_argument, placeholder_key_headers);
     FIELD(forebay_pass_through_argument, placeholder_key_header_count);
@@ -437,6 +437,9 @@ static void print_routing_layouts(void) {
     FIELD(forebay_pass_through_answer, target);
     FIELD(forebay_pass_through_answer, headers);
     FIELD(forebay_pass_through_answer, header_count);
+    FIELD(forebay_pass_through_answer, secret_headers);
+    FIELD(forebay_pass_through_answer, secret_header_count);
+    FIELD(forebay_pass_through_answer, sends_body);
     FIELD(forebay_pass_through_answer, storage);
     SIZE(forebay_pass_through_answer);
     FIELD(forebay_reply_headers_argument, size);

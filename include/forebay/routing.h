@@ -798,8 +798,8 @@ typedef struct forebay_notice_due_answer {
 } forebay_notice_due_answer;
 
 /**
- * A request to send upstream undecoded, with the placeholder authorization a client sent. The placeholder never goes
- * upstream: an `authorization` header equal to `placeholder_authorization` exactly is dropped, and so is a header
+ * A request to send upstream undecoded, `method` as the client wrote it, with the placeholder authorization a client
+ * sent. The placeholder never goes upstream: an `authorization` header equal to `placeholder_authorization` exactly is dropped, and so is a header
  * named in `placeholder_key_headers` (compared ignoring case), the names the client's protocol carries a key in, equal
  * either to that whole value, as a client given the whole placeholder as its key sends it, or to the key it carries,
  * the text after a leading `Bearer ` (the scheme compared ignoring case), as a client given the bare key sends it. An
@@ -812,18 +812,28 @@ typedef struct forebay_pass_through_argument {
     const char *url;
     const forebay_pair *headers;
     size_t header_count;
-    uint64_t body_length;
+    const char *method;
     const char *placeholder_authorization;
     const char *const *placeholder_key_headers;
     size_t placeholder_key_header_count;
 } forebay_pass_through_argument;
 
-/** The upstream URL and the headers to send it. First shape ends at `storage`. */
+/**
+ * The upstream URL and the headers to send it. `secret_headers` are the ones that carry a credential: `authorization`, `cookie` and
+ * those named in `placeholder_key_headers`. `headers` holds none of them, so whoever sends the request can keep them out of every
+ * log and error text and from any other host. No `content-length` and no `transfer-encoding` is answered: the sender knows the bytes
+ * it sends and says their length itself. `sends_body` is 1 when the body goes with the request, and 0 for a GET or a HEAD, whose
+ * content means nothing to a server (RFC 9110, 9.3): it is then sent without the body the client gave it, and without a length.
+ * First shape ends at `storage`.
+ */
 typedef struct forebay_pass_through_answer {
     uint32_t size;
     const char *target;
     const forebay_pair *headers;
     size_t header_count;
+    const forebay_pair *secret_headers;
+    size_t secret_header_count;
+    uint32_t sends_body;
     void *storage;
 } forebay_pass_through_answer;
 

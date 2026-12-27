@@ -1,0 +1,24 @@
+{
+  "source": "the content of a HEAD means nothing (RFC 9110, 9.3.2), so it is not sent",
+  "function": "passThrough",
+  "argument": {
+    "upstream": "https://api.example.test",
+    "url": "/v1/messages",
+    "headers": {
+      "Transfer-Encoding": "chunked",
+      "accept": "*/*"
+    },
+    "method": "HEAD",
+    "placeholderAuthorization": "Bearer placeholder",
+    "placeholderKeyHeaders": []
+  },
+  "result": {
+    "target": "https://api.example.test/v1/messages",
+    "headers": {
+      "accept": "*/*",
+      "host": "api.example.test"
+    },
+    "secretHeaders": {},
+    "sendsBody": false
+  }
+}
