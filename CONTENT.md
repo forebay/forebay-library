@@ -262,7 +262,7 @@ by which the session's plan knows a provider that has not told its name yet, and
 writes what was learned into a file of the host's own and takes in what the file says: once before the first step, again when a
 step asks for it, and after each request, one call at a time. **A step asks for the file (`FOREBAY_STEP_READ_SERVERS`) only while it was never
 read and could change whom the model goes to**: several providers offer it and no slot decides, or one does and the session has another
-that does not run or was not heard of. The host says in `servers_awaited` that it waited, and how long is its own choice. **So a host knows what another one over the same file learned as soon as its first call after that has read
+that the user did not switch off, whoever runs. The host says in `servers_awaited` that it waited, and how long is its own choice. **So a host knows what another one over the same file learned as soon as its first call after that has read
 it**, with the prompt after the next one at the latest while it can read the file, and until then goes by what it knew. What it
 learned itself counts at once and before what the file says, until it is written. **Each choice carries the time of its answer, and the
 newer one stays**, whichever host writes last. A time may stand up to a minute too early, since the same provider is not written again

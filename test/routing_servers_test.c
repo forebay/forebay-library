@@ -1,3 +1,7 @@
+#if !defined(_WIN32)
+#define _POSIX_C_SOURCE 200809L
+#endif
+
 #include "support.h"
 
 #include "allocation_failure.h"
@@ -7,6 +11,11 @@
 #include "spisor/definition.h"
 #include "spisor/lock.h"
 #include "threads.h"
+
+#if !defined(_WIN32)
+#include <sys/stat.h>
+#include <unistd.h>
+#endif
 
 /**
  * @file
@@ -332,6 +341,45 @@ static void what_was_chosen_without_the_file_replaces_no_choice_in_it(void) {
     free(file);
 }
 
+#if !defined(_WIN32)
+
+/** `closed` is the file or its folder. */
+static void expect_kept_out(const char *file, const char *closed, const char *label) {
+    struct stat before;
+    forebay_servers *servers = NULL;
+    CHECK(stat(closed, &before) == 0 && chmod(closed, 0) == 0);
+    CHECK(routing()->servers_open(NULL, &servers, NULL) == SPISOR_OK);
+    CHECK(is_read_after_a_keep(servers, file) == 0);
+    forebay_step_answer first = chosen_alone(servers, NULL);
+    forebay_step_answer done = chosen_alone(servers, first.walk);
+    keep(servers, file);
+    expect_unkept(file, "cannot be used, so which provider served a model is not kept", label);
+    CHECK(is_read_after_a_keep(servers, file) == 0);
+    CHECK(chmod(closed, before.st_mode & 0777) == 0);
+    expect_said(file, "\"beta\"", label);
+    CHECK(is_read_after_a_keep(servers, file) == 1);
+    expect_said(file, "\"beta\"", label);
+    expect_asked(servers, "beta", label);
+    release(&done);
+    release(&first);
+    routing()->release_servers(NULL, servers);
+}
+
+/** Root opens every file, so it shows nothing here. */
+static void a_file_nobody_gave_the_rights_to_is_not_written_over(void) {
+    if (geteuid() == 0) {
+        return;
+    }
+    char *file = file_saying(SAYS("beta"));
+    char folder[1024];
+    snprintf(folder, sizeof folder, "%.*s", (int)(strrchr(file, '/') - file), file);
+    expect_kept_out(file, file, "a file without rights");
+    expect_kept_out(file, folder, "a folder without rights");
+    free(file);
+}
+
+#endif
+
 typedef struct keeper {
     forebay_servers *servers;
     const char *file;
@@ -449,6 +497,9 @@ int main(void) {
     the_newer_choice_stays_whichever_is_written_last();
     what_was_chosen_without_the_file_replaces_no_choice_in_it();
     what_was_chosen_without_the_file_replaces_nothing_learned_with_it();
+#if !defined(_WIN32)
+    a_file_nobody_gave_the_rights_to_is_not_written_over();
+#endif
     steps_run_while_the_record_is_kept();
     what_is_missing_is_refused();
     in_every_failure_mode(nothing_is_lost_out_of_memory);

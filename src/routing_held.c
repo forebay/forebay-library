@@ -97,7 +97,7 @@ static const cJSON *planned_one(const step_walk *walk, const cJSON *plan) {
     return NULL;
 }
 
-/** @implNote A plan names a provider by its plugin while it has not told its name, so those that serve are counted, not compared. */
+/** @implNote A plan names a provider by its plugin while it has not told its name, so a second one is not looked for among those that run. */
 int routing_held_may_be_missing(const routing_session *session) {
     const cJSON *planned = NULL;
     int wanted = 0;
@@ -107,7 +107,7 @@ int routing_held_may_be_missing(const routing_session *session) {
         wanted += is_wanted;
         is_any_down |= is_wanted && !is_true(planned, "serving");
     }
-    return is_any_down || wanted > cJSON_GetArraySize(session->providers) || text_of(session->plan, "unknown") != NULL ||
+    return is_any_down || wanted > 1 || text_of(session->plan, "unknown") != NULL ||
            session->is_asking || session->is_late;
 }
 
