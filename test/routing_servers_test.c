@@ -16,7 +16,10 @@
 
 #define MODEL "my-large"
 #define TURNS 200
-#define SAYS(provider) "{\"format\":1,\"served\":{\"my-large\":{\"provider\":\"" provider "\"},\"other\":{\"provider\":\"gamma\"}}}"
+#define NOON 1000000000.0
+#define SAYS_AT(provider, at) \
+    "{\"format\":1,\"served\":{\"my-large\":{\"provider\":\"" provider "\",\"at\":" at "},\"other\":{\"provider\":\"gamma\",\"at\":7}}}"
+#define SAYS(provider) SAYS_AT(provider, "7")
 
 #define CHECK(condition)                                                 \
     do {                                                                 \
@@ -27,6 +30,10 @@
 
 static char told[1024];
 static char unkept[1024];
+/** When an answer comes. */
+static double answered_at = NOON;
+/** How many of alpha and beta offer the model. */
+static size_t offering = 2;
 
 static const forebay_routing_definition *routing(void) {
     return forebay_routing_definition_of();
@@ -43,10 +50,10 @@ static forebay_step_answer step_with(forebay_servers *servers, const forebay_wal
     forebay_step_answer answer = SPISOR_INIT(forebay_step_answer);
     profile.native_model_pattern = "^acme-";
     argument.providers = providers;
-    argument.provider_count = 2;
+    argument.provider_count = offering;
     argument.profile = &profile;
     argument.catalog = catalog;
-    argument.catalog_count = 2;
+    argument.catalog_count = offering;
     argument.model = MODEL;
     argument.interface_command = "host-cli ui";
     argument.session = &plan;
@@ -84,6 +91,7 @@ static void answered_by_the_known(forebay_servers *servers, const char *expected
     forebay_report report = SPISOR_INIT(forebay_report);
     forebay_step_answer first = step_with(servers, NULL, NULL);
     report.kind = FOREBAY_REPORT_RESPONSE;
+    report.now = answered_at;
     if (first.walk == NULL) {
         support_fail(label, "nobody was asked");
         return;
@@ -205,6 +213,125 @@ static void a_file_that_cannot_be_read_at_the_start_is_an_empty_record(void) {
     free(file);
 }
 
+static void expect_after_a_keep(const char *text, double at, const char *expected, const char *label) {
+    char *file = file_saying(SAYS("alpha"));
+    forebay_servers *servers = servers_from(file);
+    answered_at = at;
+    answered_by_the_known(servers, "alpha", label);
+    support_write(file, text);
+    keep(servers, file);
+    expect_unkept(file, NULL, label);
+    expect_said(file, expected, label);
+    expect_asked(servers, strncmp(expected, "beta", 4) == 0 ? "beta" : "alpha", label);
+    answered_at = NOON;
+    routing()->release_servers(NULL, servers);
+    free(file);
+}
+
+/** The record is kept at noon, which is 1000000000. */
+static void the_newer_choice_stays_whichever_is_written_last(void) {
+    expect_after_a_keep(SAYS_AT("beta", "999999001"), NOON - 1000, "beta\",", "another host's newer choice");
+    expect_after_a_keep(SAYS_AT("beta", "999998999"), NOON - 1000, "alpha", "another host's older choice");
+    expect_after_a_keep(SAYS_AT("beta", "1000600000"), NOON, "beta", "ten minutes ahead");
+    expect_after_a_keep(SAYS_AT("beta", "1000600001"), NOON, "alpha", "ahead by a clock that was set back");
+    expect_after_a_keep(SAYS_AT("alpha", "1000600001"), NOON, "1000000000", "its own provider at a time that is unknown");
+    expect_after_a_keep(SAYS_AT("beta", "7"), NOON + 5000000, "1000000000", "learned before the clock was set back");
+    expect_after_a_keep(SAYS_AT("alpha", "999940001"), NOON, "999940001", "less than a minute old");
+    expect_after_a_keep(SAYS_AT("alpha", "999940000"), NOON, "1000000000", "a minute old");
+    expect_after_a_keep("", NOON, "alpha", "an empty file");
+    expect_after_a_keep("{\"format\":1,\"served\":{\"my-large\":{\"provider\":\"beta\"}}}", NOON, "alpha", "a choice without a time");
+}
+
+static uint32_t is_read_after_a_keep(forebay_servers *servers, const char *file) {
+    forebay_keep_servers_argument argument = SPISOR_INIT(forebay_keep_servers_argument);
+    forebay_keep_servers_answer answer = SPISOR_INIT(forebay_keep_servers_answer);
+    argument.servers = servers;
+    argument.record_file = file;
+    argument.now = NOON;
+    CHECK(routing()->keep_servers(NULL, &argument, &answer, NULL) == SPISOR_OK);
+    uint32_t is_read = answer.is_read;
+    routing()->release_keep_servers_answer(NULL, &answer);
+    return is_read;
+}
+
+/** One provider alone offers the model, so it is chosen without a record too. */
+static forebay_step_answer chosen_alone(forebay_servers *servers, const forebay_walk *walk) {
+    forebay_report report = SPISOR_INIT(forebay_report);
+    report.kind = FOREBAY_REPORT_RESPONSE;
+    report.now = NOON;
+    offering = 1;
+    forebay_step_answer answer = step_with(servers, walk, walk == NULL ? NULL : &report);
+    offering = 2;
+    return answer;
+}
+
+/** A folder stands in the file's place, which cannot be read, until `is_before_the_answer` or after it. */
+static void expect_a_choice_not_read_to_stay(const char *text, int is_before_the_answer, const char *expected, const char *label) {
+    char *file = support_scratch();
+    char *other = file_saying(text);
+    forebay_servers *servers = NULL;
+    CHECK(routing()->servers_open(NULL, &servers, NULL) == SPISOR_OK);
+    CHECK(is_read_after_a_keep(servers, file) == 0);
+    forebay_step_answer first = chosen_alone(servers, NULL);
+    if (is_before_the_answer) {
+        CHECK(is_read_after_a_keep(servers, other) == 1);
+    }
+    forebay_step_answer done = chosen_alone(servers, first.walk);
+    if (done.learned == NULL || !done.learned->is_unread || strcmp(done.learned->provider, "alpha") != 0) {
+        support_fail(label, "it was not learned as chosen without the file");
+    }
+    if (is_before_the_answer) {
+        expect_asked(servers, strstr(expected, "beta") != NULL ? "beta" : "alpha", label);
+    }
+    if (!is_before_the_answer) {
+        CHECK(is_read_after_a_keep(servers, file) == 0);
+        keep(servers, file);
+        expect_unkept(file, "cannot be used, so which provider served a model is not kept", label);
+    }
+    CHECK(is_read_after_a_keep(servers, other) == 1);
+    expect_said(other, expected, label);
+    expect_asked(servers, strstr(expected, "beta") != NULL ? "beta" : "alpha", label);
+    release(&done);
+    release(&first);
+    routing()->release_servers(NULL, servers);
+    free(other);
+    free(file);
+}
+
+static void what_was_chosen_without_the_file_replaces_nothing_learned_with_it(void) {
+    static const char LABEL[] = "a choice without the file after one with it";
+    char *file = support_scratch();
+    char *other = file_saying(SAYS("beta"));
+    forebay_servers *servers = NULL;
+    CHECK(routing()->servers_open(NULL, &servers, NULL) == SPISOR_OK);
+    CHECK(is_read_after_a_keep(servers, file) == 0);
+    forebay_step_answer first = chosen_alone(servers, NULL);
+    CHECK(is_read_after_a_keep(servers, other) == 1);
+    answered_by_the_known(servers, "beta", LABEL);
+    forebay_step_answer done = chosen_alone(servers, first.walk);
+    keep(servers, other);
+    expect_said(other, "1000000000", LABEL);
+    release(&done);
+    release(&first);
+    routing()->release_servers(NULL, servers);
+    free(other);
+    free(file);
+}
+
+static void what_was_chosen_without_the_file_replaces_no_choice_in_it(void) {
+    static const char NOTHING[] = "{\"format\":1,\"served\":{}}";
+    for (int is_before = 0; is_before < 2; is_before++) {
+        expect_a_choice_not_read_to_stay(SAYS("beta"), is_before, "beta", "another choice in the file");
+        expect_a_choice_not_read_to_stay(NOTHING, is_before, "\"alpha\"", "no choice in the file");
+    }
+    forebay_servers *servers = NULL;
+    char *file = file_saying(NULL);
+    CHECK(routing()->servers_open(NULL, &servers, NULL) == SPISOR_OK);
+    CHECK(is_read_after_a_keep(servers, file) == 1);
+    routing()->release_servers(NULL, servers);
+    free(file);
+}
+
 typedef struct keeper {
     forebay_servers *servers;
     const char *file;
@@ -248,6 +375,7 @@ static void what_is_missing_is_refused(void) {
     CHECK(routing()->keep_servers(NULL, &argument, &answer, NULL) == SPISOR_MALFORMED);
     argument.servers = NULL;
     argument.record_file = "served.json";
+    argument.now = NOON;
     CHECK(routing()->keep_servers(NULL, &argument, &answer, NULL) == SPISOR_MALFORMED);
     routing()->release_servers(NULL, servers);
     routing()->release_servers(NULL, NULL);
@@ -264,6 +392,7 @@ static int fail_keep_once(const char *file, allocation_failure_mode mode, uint64
     support_write(file, SAYS("beta"));
     argument.servers = servers;
     argument.record_file = file;
+    argument.now = NOON;
     start_empty(&answer, sizeof answer);
     fail_allocation(mode, attempt);
     spisor_status status = empty_unless_answered(routing()->keep_servers(NULL, &argument, &answer, NULL), &answer, sizeof answer);
@@ -317,6 +446,9 @@ int main(void) {
     a_host_learns_of_another_ones_with_its_next_keep_and_never_loses_its_own();
     what_cannot_be_written_stands_and_is_tried_again();
     a_file_that_cannot_be_read_at_the_start_is_an_empty_record();
+    the_newer_choice_stays_whichever_is_written_last();
+    what_was_chosen_without_the_file_replaces_no_choice_in_it();
+    what_was_chosen_without_the_file_replaces_nothing_learned_with_it();
     steps_run_while_the_record_is_kept();
     what_is_missing_is_refused();
     in_every_failure_mode(nothing_is_lost_out_of_memory);

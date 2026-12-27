@@ -262,7 +262,7 @@ static void keep_server_of(const cJSON *request) {
     char *folder = support_scratch();
     char *file = support_join(folder, "served.json");
     free(folder);
-    snprintf(text, sizeof text, "{\"format\":1,\"served\":{\"%s\":{\"provider\":\"%s\"}}}", routing_text_of(request, "model"), provider);
+    snprintf(text, sizeof text, "{\"format\":1,\"served\":{\"%s\":{\"provider\":\"%s\",\"at\":0}}}", routing_text_of(request, "model"), provider);
     support_write(file, text);
     servers = servers_from(file);
     free(file);

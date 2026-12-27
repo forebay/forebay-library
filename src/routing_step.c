@@ -1351,6 +1351,7 @@ static spisor_status start_walk(const service_call *call, const cJSON *providers
     walk.pick_model = cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(call->argument, "pickModel"));
     walk.takes_model_id = cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(call->argument, "takesModelId"));
     walk.last_server = cJSON_GetObjectItemCaseSensitive(call->argument, "servedBefore");
+    walk.is_record_unread = cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(call->argument, "isRecordUnread"));
     if (!routing_walk_start(&walk)) {
         status = service_out_of_memory(reply);
     } else if (is_left_to_own(call, &session)) {

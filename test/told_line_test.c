@@ -131,6 +131,7 @@ static char *served_by(const char *provider, const char *model) {
     cJSON *document = cJSON_Parse("{\"format\":1,\"served\":{}}");
     cJSON *entry = cJSON_AddObjectToObject(cJSON_GetObjectItem(document, "served"), model);
     cJSON_AddStringToObject(entry, "provider", provider);
+    cJSON_AddNumberToObject(entry, "at", 0);
     char *text = cJSON_PrintUnformatted(document);
     support_write(file, text);
     cJSON_free(text);

@@ -287,6 +287,8 @@ static void print_routing_layouts(void) {
     FIELD(forebay_server, model);
     FIELD(forebay_server, provider);
     FIELD(forebay_server, plugin);
+    FIELD(forebay_server, at);
+    FIELD(forebay_server, is_unread);
     SIZE(forebay_server);
     FIELD(forebay_step_argument, size);
     FIELD(forebay_step_argument, providers);
@@ -475,9 +477,11 @@ static void print_routing_layouts(void) {
     FIELD(forebay_keep_servers_argument, size);
     FIELD(forebay_keep_servers_argument, servers);
     FIELD(forebay_keep_servers_argument, record_file);
+    FIELD(forebay_keep_servers_argument, now);
     SIZE(forebay_keep_servers_argument);
     FIELD(forebay_keep_servers_answer, size);
     FIELD(forebay_keep_servers_answer, unkept);
+    FIELD(forebay_keep_servers_answer, is_read);
     FIELD(forebay_keep_servers_answer, storage);
     SIZE(forebay_keep_servers_answer);
     FIELD(forebay_kept_headers_argument, size);

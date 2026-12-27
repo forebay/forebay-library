@@ -259,18 +259,21 @@ which ends it in a full id, and no `/`, which parts the ids of applications: an 
 and hands it to every step in `servers`: a step reads there which provider answered each such id last, with the `plugin` a report names,
 by which the session's plan knows a provider that has not told its name yet, and adds what it learns, which its answer tells in
 `learned`. A step touches no disk, since it runs where every request waits. `keep_servers`, an operation of its own marked blocking,
-writes what was learned into a file of the host's own and takes in what the file says: once before the first step, and after each
-request, one call at a time. **So a host knows what another one over the same file learned as soon as its first call after that has read
+writes what was learned into a file of the host's own and takes in what the file says: once before the first step, again before a step
+while the file was never read (`is_read`), and after each request, one call at a time. **So a host knows what another one over the same file learned as soon as its first call after that has read
 it**, with the prompt after the next one at the latest while it can read the file, and until then goes by what it knew. What it
-learned itself counts at once and before what the file says, until it is written; of two hosts the one whose answer is written last
-says who served a model. While that provider is down, starting or silent and
+learned itself counts at once and before what the file says, until it is written. **Each choice carries the time of its answer, and the
+newer one stays**, whichever host writes last. A time may stand up to a minute too early, since the same provider is not written again
+within one, and one more than ten minutes ahead of the clock counts as unknown. While that provider is down, starting or silent and
 another offers the id, the prompt is refused naming both; a retry can help only while it may still come. It does not hold the id
 once the user switched it off or removed it, which the plan says (`is_switched_off`, `is_unwanted`, or no entry), nor once it
 answered without the model. Then the next provider serves, and the step says so in the log and as the notice
 `provider_changed`. A slot in the model map or the full id names a provider itself, so neither is held, and a count of tokens is
-estimated in place of a refusal. A file that cannot be read at the start is an empty
-record, and later leaves the record as it was; the answer of `keep_servers` says so for the log, and a damaged file is replaced with the
-next answer. The file is locked only to change what it says, and for a tenth of a second at most: what could not be written is tried
+estimated in place of a refusal. A file that cannot be opened is never
+written over. At the start it leaves the record empty and later as it was; the answer of `keep_servers` says so for the log. A step that
+ran before the file could be read marks what it chose (`is_unread`), and that never replaces a choice in the file. A damaged file is
+replaced with the next answer. A record may be released while a call still keeps it: the call goes on and frees it when it ends, so a host that stops waits for no disk.
+The file is locked only to change what it says, and for a tenth of a second at most: what could not be written is tried
 again by the next call.
 **A caller that names headers has them kept for a page to show**, such as what a service tells of a login's limits. `keep_headers` keeps
 those alone, never a credential, and asks nobody for anything: what no reply told is not known. It is its own operation, marked

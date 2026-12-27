@@ -262,7 +262,7 @@ typedef enum forebay_report_kind {
 /**
  * How an entry went and what it carries: `after_bytes` 1 when a stream failed after bytes went out, `message` (NULL for
  * none) for a throw, a failed stream or an entry not asked, and the upstream `status`, 0 for none or an HTTP status from 100 to 599, and
- * `headers` at `now` for a failure, whose `message` is its body as the provider answered it. A 401 is a refused key and a 403 a
+ * `headers` for a failure at `now`, milliseconds since 1970, which an answer names too as the time its provider served the model, whose `message` is its body as the provider answered it. A 401 is a refused key and a 403 a
  * refused request, whose reason the body gives; a provider whose vendor says otherwise answers the status that is meant.
  * First shape ends at `now`. A failure names the provider's `account` it happened on, NULL when the provider named none, and a
  * report of accounts carries the `accounts` in the order the user has them asked, none for a provider that could not list them.
@@ -364,11 +364,17 @@ typedef struct forebay_own_service {
  */
 typedef struct forebay_servers forebay_servers;
 
-/** The provider that answered `model` last, `plugin` what the report called its plugin, NULL for one it named none for. */
+/**
+ * The provider that answered `model` last, `plugin` what the report called its plugin, NULL for one it named none for, and `at` the
+ * report's `now`. `is_unread` is 1 when the step that chose it had a record whose file was never read, so that a choice in the file
+ * goes before it.
+ */
 typedef struct forebay_server {
     const char *model;
     const char *provider;
     const char *plugin;
+    double at;
+    uint32_t is_unread;
 } forebay_server;
 
 /**
@@ -893,17 +899,25 @@ typedef struct forebay_keep_headers_answer {
     void *storage;
 } forebay_keep_headers_answer;
 
-/** The record to keep and its file, an absolute path in a folder that outlives a session. First shape ends at `record_file`. */
+/**
+ * The record to keep, its file, an absolute path in a folder that outlives a session, and `now` in milliseconds since 1970. First shape
+ * ends at `now`.
+ */
 typedef struct forebay_keep_servers_argument {
     uint32_t size;
     forebay_servers *servers;
     const char *record_file;
+    double now;
 } forebay_keep_servers_argument;
 
-/** Why the file could not be read or written, a sentence for a log, NULL when nothing went wrong. First shape ends at `storage`. */
+/**
+ * `unkept` is why the file could not be read or written, a sentence for a log, NULL when nothing went wrong, and `is_read` 1 once this call
+ * or one before it could read the file, a missing one too: until then the record is empty. First shape ends at `storage`.
+ */
 typedef struct forebay_keep_servers_answer {
     uint32_t size;
     const char *unkept;
+    uint32_t is_read;
     void *storage;
 } forebay_keep_servers_answer;
 
@@ -1229,20 +1243,26 @@ typedef struct forebay_routing_definition {
     spisor_status (*servers_open)(void *context, forebay_servers **servers, spisor_refusal *refusal);
     /**
      * Writes what steps learned since the last call into the record's file, made with its folder when it is missing, and takes in what the
-     * file says of every other model, as other hosts wrote it. A host calls it once before its first step and after each request. What was
-     * learned here goes before what the file says until it is written, so that what could not be written is tried again by the next call.
+     * file says of every other model, as other hosts wrote it. A host calls it once before its first step, again before a
+     * step while `is_read` is 0, and after each request. What was learned here goes before what the file says until it is written, so that
+     * what could not be written is tried again by the next call. The newer of two choices stays, whichever is written last; a time in the
+     * file may be a minute too early, and one more than ten minutes ahead of `now`, left by a clock that was set back, counts as unknown.
+     * What a step chose before the file could be read never replaces a choice in it.
      * The file is locked, by `<record_file>.lock` and for a tenth of a second at most, only to change what it says.
      *
      * Steps may run meanwhile, on any thread. A file another program holds keeps a call for seconds, so a caller makes one call at a time
-     * and lets no request wait for it but for the first. @blocking it waits for the disk.
+     * and lets no request wait for it for long. @blocking it waits for the disk.
      *
      * @return OK too when the file cannot be read or written, `unkept` then saying so and the record going on with what it knows;
-     * MALFORMED for no `servers` or no `record_file`; OUT_OF_MEMORY, nothing learned being lost.
+     * MALFORMED for no `servers`, no `record_file` or a `now` that is no exact number; OUT_OF_MEMORY, nothing learned being lost.
      */
     spisor_status (*keep_servers)(void *context, const forebay_keep_servers_argument *argument,
                                   forebay_keep_servers_answer *answer, spisor_refusal *refusal);
     void (*release_keep_servers_answer)(void *context, forebay_keep_servers_answer *answer);
-    /** Frees a record, NULL doing nothing; only after every step and keep_servers using it has returned. */
+    /**
+     * Frees a record, NULL doing nothing; only after every step using it has returned. A keep_servers that already runs goes on, still
+     * writes what it can, and frees the record when it ends, so a host that stops need not wait for its disk.
+     */
     void (*release_servers)(void *context, forebay_servers *servers);
 } forebay_routing_definition;
 

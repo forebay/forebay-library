@@ -189,6 +189,7 @@ int routing_walk_read(const cJSON *json, step_walk *walk) {
     walk->chain = cJSON_GetObjectItemCaseSensitive(json, "chain");
     walk->index = (int)cJSON_GetObjectItemCaseSensitive(json, "index")->valuedouble;
     walk->served_before = cJSON_GetObjectItemCaseSensitive(json, "servedBefore");
+    walk->is_record_unread = cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(json, "isRecordUnread"));
     walk->is_plain = cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(json, "isPlain"));
     walk->is_server_kept = cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(json, "isServerKept"));
     walk->is_own_model = cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(json, "isOwnModel"));

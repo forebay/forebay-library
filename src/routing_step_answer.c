@@ -192,6 +192,7 @@ static cJSON *walk_json(const step_walk *walk) {
         (walk->gone != NULL && !service_add(json, "gone", cJSON_Duplicate(walk->gone, 1))) ||
         (walk->failure != NULL && cJSON_AddStringToObject(json, "failure", walk->failure) == NULL) ||
         (walk->served_before != NULL && !service_add(json, "servedBefore", cJSON_Duplicate(walk->served_before, 1))) ||
+        cJSON_AddBoolToObject(json, "isRecordUnread", walk->is_record_unread) == NULL ||
         cJSON_AddBoolToObject(json, "isPlain", walk->is_plain) == NULL ||
         cJSON_AddBoolToObject(json, "isServerKept", walk->is_server_kept) == NULL ||
         !add_accounts(json, walk) ||
