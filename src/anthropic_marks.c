@@ -95,10 +95,8 @@ static int mark_block(cJSON *block) {
     return seal == NULL ? mark_call(block) : mark_seal(block, seal);
 }
 
-/** @implNote An empty signature stays, since the mark of a block nobody signed is written as the block ends. */
-static int mark_signature(cJSON *delta) {
-    const char *signature = text_of(delta, "signature");
-    return signature == NULL || signature[0] == '\0' || mark_seal(delta, "signature");
+static int mark_start(cJSON *block, int is_due) {
+    return is_due ? mark_block(block) : mark_call(block);
 }
 
 int anthropic_mark_response(cJSON *response) {
@@ -111,10 +109,10 @@ int anthropic_mark_response(cJSON *response) {
     return 1;
 }
 
-int anthropic_mark_frame(cJSON *data) {
+int anthropic_mark_frame(cJSON *data, int is_due) {
     cJSON *delta = cJSON_GetObjectItemCaseSensitive(data, "delta");
-    return is_of_type(data, "content_block_start") ? mark_call(cJSON_GetObjectItemCaseSensitive(data, "content_block"))
-                                                   : !is_of_type(delta, "signature_delta") || mark_signature(delta);
+    return is_of_type(data, "content_block_start") ? mark_start(cJSON_GetObjectItemCaseSensitive(data, "content_block"), is_due)
+                                                   : !is_due || !is_of_type(delta, "signature_delta") || mark_seal(delta, "signature");
 }
 
 static int hex_value(char digit) {

@@ -21,7 +21,10 @@ typedef struct anthropic_unsigned {
 /** Copies the blocks with room for as many more as there are events to note; 0 when memory runs out. */
 int anthropic_unsigned_copy(const anthropic_unsigned *from, size_t event_count, anthropic_unsigned *copy);
 
-/** Notes what the event does to a block; answers whether it ends one that nobody signed. */
-int anthropic_unsigned_ends(anthropic_unsigned *blocks, const forebay_ir_event *event);
+/**
+ * Notes what the event does to a block; answers whether the block's mark is due with it: at the first part of its signature, at
+ * its end when nobody signed it, or at its start when it arrives whole.
+ */
+int anthropic_unsigned_mark_is_due(anthropic_unsigned *blocks, const forebay_ir_event *event);
 
 #endif

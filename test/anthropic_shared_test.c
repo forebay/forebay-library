@@ -290,7 +290,7 @@ static void a_providers_answer_goes_out_marked_and_comes_back_as_it_was(void) {
 }
 
 static void a_stream_is_marked_as_a_whole_answer_is(void) {
-    forebay_ir_event events[2] = {{0}, {0}};
+    forebay_ir_event events[3] = {{0}, {0}, {0}};
     forebay_anthropic_stream_encoder *encoder = NULL;
     forebay_anthropic_stream_encode_argument argument = SPISOR_INIT(forebay_anthropic_stream_encode_argument);
     forebay_anthropic_body_answer answer = SPISOR_INIT(forebay_anthropic_body_answer);
@@ -298,12 +298,16 @@ static void a_stream_is_marked_as_a_whole_answer_is(void) {
     events[0].block_kind = FOREBAY_IR_BLOCK_TOOL_USE;
     events[0].tool_use_id = "a:0";
     events[0].tool_name = "n";
-    events[1].kind = FOREBAY_IR_EVENT_THINKING_SIGNATURE;
-    events[1].signature = "c2ln";
+    events[1].kind = FOREBAY_IR_EVENT_CONTENT_BLOCK_START;
+    events[1].block_kind = FOREBAY_IR_BLOCK_THINKING;
+    events[1].index = 1;
+    events[2].kind = FOREBAY_IR_EVENT_THINKING_SIGNATURE;
+    events[2].index = 1;
+    events[2].signature = "c2ln";
     CHECK(anthropic()->stream_encoder_open(NULL, &encoder, NULL) == SPISOR_OK);
     argument.encoder = encoder;
     argument.events = events;
-    argument.event_count = 2;
+    argument.event_count = 3;
     argument.shares_conversation = 1;
     CHECK(anthropic()->stream_encode(NULL, &argument, &answer, NULL) == SPISOR_OK);
     const char *text = (const char *)answer.bytes;
@@ -434,6 +438,107 @@ static void a_streams_unsigned_thinking_is_marked_as_it_ends(void) {
     }
 }
 
+/** The texts of every signature frame joined, as an application does that adds each to the last. */
+static void join_signatures(const char *frames, char *joined, size_t room) {
+    static const char START[] = "\"signature_delta\",\"signature\":\"";
+    joined[0] = '\0';
+    for (const char *at = strstr(frames, START); at != NULL; at = strstr(at, START)) {
+        at += strlen(START);
+        size_t length = strlen(joined);
+        snprintf(joined + length, room - length, "%.*s", (int)strcspn(at, "\""), at);
+    }
+}
+
+/** A signature in parts is one signature with one mark, however the parts fall on calls. */
+static void a_signature_in_parts_comes_back_as_the_provider_sent_it(void) {
+    const forebay_ir_event events[] = {event_at(FOREBAY_IR_EVENT_CONTENT_BLOCK_START, 0), signature_at(0, ""), signature_at(0, "ab"),
+                                       signature_at(0, "cd"), signature_at(0, "ef"), event_at(FOREBAY_IR_EVENT_CONTENT_BLOCK_STOP, 0)};
+    for (size_t step = 1; step <= 6; step += 5) {
+        char frames[4096] = "";
+        char joined[256];
+        char body[1024];
+        forebay_anthropic_stream_encoder *encoder = NULL;
+        CHECK(anthropic()->stream_encoder_open(NULL, &encoder, NULL) == SPISOR_OK);
+        for (size_t index = 0; index < 6; index += step) {
+            forebay_anthropic_stream_encode_argument argument = SPISOR_INIT(forebay_anthropic_stream_encode_argument);
+            forebay_anthropic_body_answer answer = SPISOR_INIT(forebay_anthropic_body_answer);
+            argument.encoder = encoder;
+            argument.events = &events[index];
+            argument.event_count = step;
+            argument.shares_conversation = 1;
+            CHECK(anthropic()->stream_encode(NULL, &argument, &answer, NULL) == SPISOR_OK);
+            strcat(frames, answer.bytes == NULL ? "" : (const char *)answer.bytes);
+            anthropic()->release_body(NULL, &answer);
+        }
+        anthropic()->release_stream_encoder(NULL, encoder);
+        join_signatures(frames, joined, sizeof joined);
+        snprintf(body, sizeof body, BODY(USER "," ASSISTANT("{\"type\":\"thinking\",\"thinking\":\"other\",\"signature\":\"%s\"}," SAID) "," USER), joined);
+        expect_cut(body, BODY(USER "," ASSISTANT(SAID) "," USER), "a signature in parts");
+        forebay_anthropic_body_argument asked = SPISOR_INIT(forebay_anthropic_body_argument);
+        forebay_anthropic_request_answer read = SPISOR_INIT(forebay_anthropic_request_answer);
+        asked.bytes = (const uint8_t *)body;
+        asked.length = strlen(body);
+        asked.shares_conversation = 1;
+        CHECK(anthropic()->decode_request(NULL, &asked, &read, NULL) == SPISOR_OK && read.request != NULL);
+        const char *signature = read.request->messages[1].content[0].signature;
+        if (signature == NULL || strcmp(signature, "abcdef") != 0) {
+            support_failf("a signature in parts", "joined to %s, handed back as %s", joined, signature == NULL ? "(none)" : signature);
+        }
+        anthropic()->release_request(NULL, &read);
+    }
+}
+
+/** Thinking of either kind may arrive whole, as a block this library does not know, and then has its mark at once. */
+static void thinking_that_arrives_whole_is_marked_at_its_start(void) {
+    static const struct {
+        const char *type;
+        const char *seal;
+        const char *text;
+        const char *expected;
+    } WHOLE[] = {{"redacted_thinking", "data", "c2ln", "{\"type\":\"redacted_thinking\",\"data\":\"forebay:c2ln\"}"},
+                 {"thinking", "signature", "c2ln", "{\"type\":\"thinking\",\"signature\":\"forebay:c2ln\"}"},
+                 {"thinking", "signature", "", "{\"type\":\"thinking\",\"signature\":\"forebay:\"}"},
+                 {"other", "data", "c2ln", "{\"type\":\"other\",\"data\":\"c2ln\"}"}};
+    for (size_t index = 0; index < sizeof WHOLE / sizeof *WHOLE; index++) {
+        spisor_entry members[2] = {{0}, {0}};
+        spisor_value raw = {0};
+        forebay_ir_block block = {0};
+        members[0].key = "type";
+        members[0].key_length = 4;
+        members[0].value.kind = SPISOR_VALUE_TEXT;
+        members[0].value.text = WHOLE[index].type;
+        members[0].value.length = strlen(WHOLE[index].type);
+        members[1].key = WHOLE[index].seal;
+        members[1].key_length = strlen(WHOLE[index].seal);
+        members[1].value.kind = SPISOR_VALUE_TEXT;
+        members[1].value.text = WHOLE[index].text;
+        members[1].value.length = strlen(WHOLE[index].text);
+        raw.kind = SPISOR_VALUE_RECORD;
+        raw.entries = members;
+        raw.count = 2;
+        block.kind = FOREBAY_IR_BLOCK_UNKNOWN;
+        block.raw = &raw;
+        forebay_ir_event events[] = {event_at(FOREBAY_IR_EVENT_CONTENT_BLOCK_START, 0), event_at(FOREBAY_IR_EVENT_CONTENT_BLOCK_STOP, 0)};
+        events[0].block_kind = FOREBAY_IR_BLOCK_UNKNOWN;
+        events[0].block = &block;
+        forebay_anthropic_stream_encoder *encoder = NULL;
+        forebay_anthropic_stream_encode_argument argument = SPISOR_INIT(forebay_anthropic_stream_encode_argument);
+        forebay_anthropic_body_answer answer = SPISOR_INIT(forebay_anthropic_body_answer);
+        CHECK(anthropic()->stream_encoder_open(NULL, &encoder, NULL) == SPISOR_OK);
+        argument.encoder = encoder;
+        argument.events = events;
+        argument.event_count = 2;
+        argument.shares_conversation = 1;
+        CHECK(anthropic()->stream_encode(NULL, &argument, &answer, NULL) == SPISOR_OK);
+        const char *frames = answer.bytes == NULL ? "" : (const char *)answer.bytes;
+        if (strstr(frames, WHOLE[index].expected) == NULL || strstr(frames, "signature_delta") != NULL) {
+            support_failf("thinking that arrives whole", "\n  expected %s\n  got      %s", WHOLE[index].expected, frames);
+        }
+        anthropic()->release_body(NULL, &answer);
+        anthropic()->release_stream_encoder(NULL, encoder);
+    }
+}
+
 /** Every allocation of a call fails in turn: nothing is written and nothing noted, so the same call then ends as it would have. */
 static void a_mark_without_memory_is_written_by_the_next_call(void) {
     const forebay_ir_event start = event_at(FOREBAY_IR_EVENT_CONTENT_BLOCK_START, 0);
@@ -528,6 +633,8 @@ int main(void) {
     a_stream_is_marked_as_a_whole_answer_is();
     a_providers_unsigned_thinking_goes_out_marked();
     a_streams_unsigned_thinking_is_marked_as_it_ends();
+    a_signature_in_parts_comes_back_as_the_provider_sent_it();
+    thinking_that_arrives_whole_is_marked_at_its_start();
     a_mark_without_memory_is_written_by_the_next_call();
     a_prompt_names_its_models();
     a_cut_without_memory_says_so();

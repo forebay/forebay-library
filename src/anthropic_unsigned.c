@@ -24,13 +24,15 @@ static int take_out(anthropic_unsigned *blocks, uint64_t block) {
     return 0;
 }
 
-int anthropic_unsigned_ends(anthropic_unsigned *blocks, const forebay_ir_event *event) {
-    int is_thinking = event->kind == FOREBAY_IR_EVENT_CONTENT_BLOCK_START && event->block_kind == FOREBAY_IR_BLOCK_THINKING;
+int anthropic_unsigned_mark_is_due(anthropic_unsigned *blocks, const forebay_ir_event *event) {
+    int is_start = event->kind == FOREBAY_IR_EVENT_CONTENT_BLOCK_START;
+    int is_thinking = is_start && event->block_kind == FOREBAY_IR_BLOCK_THINKING;
+    int is_whole = is_start && event->block_kind == FOREBAY_IR_BLOCK_UNKNOWN;
     int is_signature = event->kind == FOREBAY_IR_EVENT_THINKING_SIGNATURE && event->signature != NULL && event->signature[0] != '\0';
     int is_end = event->kind == FOREBAY_IR_EVENT_CONTENT_BLOCK_STOP;
-    int was_unsigned = (is_thinking || is_signature || is_end) && take_out(blocks, event->index);
+    int was_unsigned = (is_start || is_signature || is_end) && take_out(blocks, event->index);
     if (is_thinking) {
         blocks->indexes[blocks->count++] = event->index;
     }
-    return is_end && was_unsigned;
+    return is_whole || (!is_start && was_unsigned);
 }

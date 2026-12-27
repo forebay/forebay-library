@@ -73,12 +73,14 @@ static spisor_status write_frames(const forebay_anthropic_stream_encode_argument
         if (!ir_is_known_event(&argument->events[index])) {
             continue;
         }
-        if (is_shared && anthropic_unsigned_ends(blocks, &argument->events[index]) && !append_mark(text, argument->events[index].index)) {
+        int is_due = is_shared && anthropic_unsigned_mark_is_due(blocks, &argument->events[index]);
+        if (is_due && argument->events[index].kind == FOREBAY_IR_EVENT_CONTENT_BLOCK_STOP &&
+            !append_mark(text, argument->events[index].index)) {
             return SPISOR_OUT_OF_MEMORY;
         }
         wire_writer writer = {SPISOR_OK, NULL};
         cJSON *data = anthropic_encode_stream_event(&writer, &argument->events[index]);
-        int appended = writer.status == SPISOR_OK && (!is_shared || anthropic_mark_frame(data)) && append_frame(text, data);
+        int appended = writer.status == SPISOR_OK && (!is_shared || anthropic_mark_frame(data, is_due)) && append_frame(text, data);
         cJSON_Delete(data);
         if (writer.status == SPISOR_MALFORMED) {
             wire_writer_problem(&writer, problem);
