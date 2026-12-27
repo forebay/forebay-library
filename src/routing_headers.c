@@ -126,21 +126,39 @@ static void drop_what_the_proxy_replaces(cJSON *headers, const placeholder_crede
     }
 }
 
-static cJSON *forwarded_headers(const cJSON *headers, const placeholder_credential *placeholder, const char *host,
-                                double body_length) {
+static cJSON *forwarded_headers(const cJSON *headers, const placeholder_credential *placeholder, const char *host) {
     cJSON *forwarded = routing_end_to_end_headers(headers, 0);
     if (forwarded == NULL) {
         return NULL;
     }
     drop_what_the_proxy_replaces(forwarded, placeholder);
-    char length[32];
-    snprintf(length, sizeof(length), "%.0f", body_length);
-    if (cJSON_AddStringToObject(forwarded, "host", host) == NULL ||
-        cJSON_AddStringToObject(forwarded, "content-length", length) == NULL) {
+    if (cJSON_AddStringToObject(forwarded, "host", host) == NULL) {
         cJSON_Delete(forwarded);
         return NULL;
     }
     return forwarded;
+}
+
+static int carries_credential(const char *name, const cJSON *key_headers) {
+    return ascii_equals_ignoring_case(name, "authorization") || ascii_equals_ignoring_case(name, "cookie") ||
+           is_key_header(name, key_headers);
+}
+
+static cJSON *take_secret_headers(cJSON *headers, const cJSON *key_headers) {
+    cJSON *secret = cJSON_CreateObject();
+    cJSON *entry = secret == NULL ? NULL : headers->child;
+    while (entry != NULL) {
+        cJSON *next = entry->next;
+        if (carries_credential(entry->string, key_headers)) {
+            cJSON_AddItemToArray(secret, cJSON_DetachItemViaPointer(headers, entry));
+        }
+        entry = next;
+    }
+    return secret;
+}
+
+static int sends_body(const char *method) {
+    return strcmp(method, "GET") != 0 && strcmp(method, "HEAD") != 0;
 }
 
 static char *join_target(const char *base, const char *url) {
@@ -153,15 +171,35 @@ static char *join_target(const char *base, const char *url) {
     return target;
 }
 
-static cJSON *pass_through_answer(const routing_upstream *parts, const cJSON *url, const cJSON *headers,
-                                  const placeholder_credential *placeholder, double body_length) {
-    cJSON *result = cJSON_CreateObject();
-    char *target = join_target(parts->base, url->valuestring);
-    cJSON *forwarded = forwarded_headers(headers, placeholder, parts->host, body_length);
-    if (result == NULL || target == NULL || forwarded == NULL ||
-        cJSON_AddStringToObject(result, "target", target) == NULL ||
-        !cJSON_AddItemToObject(result, "headers", forwarded)) {
+typedef struct pass_through_arguments {
+    const cJSON *upstream;
+    const cJSON *url;
+    const cJSON *headers;
+    const cJSON *method;
+    placeholder_credential placeholder;
+} pass_through_arguments;
+
+/** Adds both kinds of headers to the result, which owns each once it is added; 0 when memory runs out. */
+static int add_headers(cJSON *result, const pass_through_arguments *arguments, const char *host) {
+    cJSON *forwarded = forwarded_headers(arguments->headers, &arguments->placeholder, host);
+    if (forwarded == NULL || !cJSON_AddItemToObject(result, "headers", forwarded)) {
         cJSON_Delete(forwarded);
+        return 0;
+    }
+    cJSON *secret = take_secret_headers(forwarded, arguments->placeholder.key_headers);
+    if (secret == NULL || !cJSON_AddItemToObject(result, "secretHeaders", secret)) {
+        cJSON_Delete(secret);
+        return 0;
+    }
+    return 1;
+}
+
+static cJSON *pass_through_answer(const routing_upstream *parts, const pass_through_arguments *arguments) {
+    cJSON *result = cJSON_CreateObject();
+    char *target = join_target(parts->base, arguments->url->valuestring);
+    if (result == NULL || target == NULL || cJSON_AddStringToObject(result, "target", target) == NULL ||
+        cJSON_AddBoolToObject(result, "sendsBody", sends_body(arguments->method->valuestring)) == NULL ||
+        !add_headers(result, arguments, parts->host)) {
         cJSON_Delete(result);
         result = NULL;
     }
@@ -169,20 +207,12 @@ static cJSON *pass_through_answer(const routing_upstream *parts, const cJSON *ur
     return result;
 }
 
-typedef struct pass_through_arguments {
-    const cJSON *upstream;
-    const cJSON *url;
-    const cJSON *headers;
-    const cJSON *body_length;
-    placeholder_credential placeholder;
-} pass_through_arguments;
-
 static pass_through_arguments read_pass_through_arguments(const cJSON *argument) {
     pass_through_arguments read = {
         cJSON_GetObjectItemCaseSensitive(argument, "upstream"),
         cJSON_GetObjectItemCaseSensitive(argument, "url"),
         cJSON_GetObjectItemCaseSensitive(argument, "headers"),
-        cJSON_GetObjectItemCaseSensitive(argument, "bodyLength"),
+        cJSON_GetObjectItemCaseSensitive(argument, "method"),
         {cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(argument, "placeholderAuthorization")),
          cJSON_GetObjectItemCaseSensitive(argument, "placeholderKeyHeaders")},
     };
@@ -205,9 +235,7 @@ static spisor_status answer_pass_through(const pass_through_arguments *arguments
     if (!routing_read_upstream(arguments->upstream->valuestring, &parts, reply, &status)) {
         return status;
     }
-    status = service_answer(pass_through_answer(&parts, arguments->url, arguments->headers, &arguments->placeholder,
-                                                arguments->body_length->valuedouble),
-                            reply);
+    status = service_answer(pass_through_answer(&parts, arguments), reply);
     routing_free_upstream(&parts);
     return status;
 }

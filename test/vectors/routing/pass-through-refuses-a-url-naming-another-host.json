@@ -3,8 +3,10 @@
   "argument": {
     "upstream": "https://api.example.com",
     "url": "@evil.com/x",
-    "headers": {"authorization": "Bearer real"},
-    "bodyLength": 0,
+    "headers": {
+      "authorization": "Bearer real"
+    },
+    "method": "POST",
     "placeholderAuthorization": "Bearer placeholder"
   },
   "result": {

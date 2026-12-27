@@ -229,9 +229,12 @@ static spisor_status limits(void *context, forebay_limits_answer *answer, spisor
 
 static int fill_pass_through(const cJSON *result, void *filled) {
     forebay_pass_through_answer *answer = filled;
+    answer->sends_body = cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(result, "sendsBody")) ? 1u : 0u;
     return routing_read_text(&answer->storage, result, "target", &answer->target) &&
            routing_read_pairs(&answer->storage, cJSON_GetObjectItemCaseSensitive(result, "headers"), &answer->headers,
-                              &answer->header_count);
+                              &answer->header_count) &&
+           routing_read_pairs(&answer->storage, cJSON_GetObjectItemCaseSensitive(result, "secretHeaders"),
+                              &answer->secret_headers, &answer->secret_header_count);
 }
 
 static int names_key_headers(const forebay_pass_through_argument *argument) {
@@ -242,12 +245,13 @@ static spisor_status pass_through(void *context, const forebay_pass_through_argu
                                   forebay_pass_through_answer *answer, spisor_refusal *refusal) {
     (void)context;
     if (argument == NULL || !spisor_has_shape(argument->size, PASS_THROUGH_SHAPE) ||
-        !SPISOR_IS_EMPTY_COUNTED_ANSWER(answer, PASS_THROUGH_ANSWER_SHAPE, answer->header_count)) {
+        !SPISOR_IS_EMPTY_COUNTED_ANSWER(answer, PASS_THROUGH_ANSWER_SHAPE,
+                                        answer->header_count | answer->secret_header_count)) {
         return spisor_refuse_shape(refusal, "routing's pass_through");
     }
-    if (argument->upstream == NULL || argument->url == NULL || argument->placeholder_authorization == NULL ||
-        !routing_are_pairs(argument->headers, argument->header_count)) {
-        return forebay_refuse_member(refusal, "upstream, url, the headers or placeholder_authorization",
+    if (argument->upstream == NULL || argument->url == NULL || argument->method == NULL ||
+        argument->placeholder_authorization == NULL || !routing_are_pairs(argument->headers, argument->header_count)) {
+        return forebay_refuse_member(refusal, "upstream, url, method, the headers or placeholder_authorization",
                                      "complete, with every text set");
     }
     const char *const *key_headers = names_key_headers(argument) ? argument->placeholder_key_headers : NULL;
@@ -256,10 +260,10 @@ static spisor_status pass_through(void *context, const forebay_pass_through_argu
         return forebay_refuse_member(refusal, "placeholder_key_headers", "header names, every one set");
     }
     static const char *const names[] = {
-        "upstream", "url", "headers", "bodyLength", "placeholderAuthorization", "placeholderKeyHeaders"};
+        "upstream", "url", "headers", "method", "placeholderAuthorization", "placeholderKeyHeaders"};
     cJSON *items[] = {cJSON_CreateString(argument->upstream), cJSON_CreateString(argument->url),
                       routing_pairs_json(argument->headers, argument->header_count),
-                      cJSON_CreateNumber((double)argument->body_length),
+                      cJSON_CreateString(argument->method),
                       cJSON_CreateString(argument->placeholder_authorization),
                       routing_texts_json(key_headers, key_header_count)};
     return routing_decide(routing_pass_through_call, object_of(6, names, items), fill_pass_through, answer,

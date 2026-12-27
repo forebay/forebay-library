@@ -4,14 +4,15 @@
     "upstream": "HTTPS://API.Example.COM/v1",
     "url": "/messages",
     "headers": {},
-    "bodyLength": 3,
+    "method": "POST",
     "placeholderAuthorization": "Bearer placeholder"
   },
   "result": {
     "target": "https://api.example.com/v1/messages",
     "headers": {
-      "host": "api.example.com",
-      "content-length": "3"
-    }
+      "host": "api.example.com"
+    },
+    "secretHeaders": {},
+    "sendsBody": true
   }
 }
