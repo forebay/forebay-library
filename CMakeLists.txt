@@ -105,6 +105,7 @@ add_library(forebay_objects OBJECT
     src/pages/flow_given.c
     src/pages/job.c
     src/pages/jobs.c
+    src/pages/kept.c
     src/pages/offering.c
     src/pages/offers.c
     src/pages/open.c
