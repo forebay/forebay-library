@@ -69,6 +69,46 @@ static void fail_over_it(void) {
     step();
 }
 
+static void leave_the_page(void) {
+    terminal_escape(&terminal);
+}
+
+/** What a left action came to is said by this page, by the next one, or by the pages opened next. */
+static void leave_an_action(void) {
+    services.answers[2] = (stand_in_answer){"quince", "set-key", NULL, "refused " TYPED_KEY};
+    terminal_open(&terminal, "reach/provider/quince/mill");
+    step();
+    services.meanwhile = leave_the_page;
+    terminal_enter(&terminal, "action/set-key");
+    terminal_fill(&terminal, "key", TYPED_KEY);
+    terminal_enter(&terminal, "send");
+    run_all_work();
+    terminal_press(&terminal, "", "x");
+    terminal_press(&terminal, "", "x");
+    step();
+    if (services.last_action[0] != '\0' && strstr(terminal.everything, "status Set a new key: ") == NULL &&
+        strstr(terminal.everything, "status Memory ran out") == NULL) {
+        support_fail("a left action", "nothing is said of it");
+    }
+}
+
+static void close_over_an_action(void) {
+    services.stopped_as = "stopped with " TYPED_KEY;
+    leave_an_action();
+    terminal_enter(&terminal, "action/set-key");
+    terminal_fill(&terminal, "key", TYPED_KEY);
+    services.meanwhile = leave_the_page;
+    terminal_enter(&terminal, "send");
+    run_all_work();
+    pages_definition()->close(NULL, pages);
+    pages = NULL;
+    terminal.depth = 0;
+    if (open_pages_here() == SPISOR_OK) {
+        terminal_open(&terminal, "reach/providers");
+        step();
+    }
+}
+
 /** One walk with the `point`th allocation failing, 0 for none; whether that many were made. */
 static int walk_failing_at(walk walked, uint64_t point, const char *label) {
     two_connectors();
@@ -157,6 +197,8 @@ int main(void) {
     walk_through(look_at_the_offers, "the offers");
     walk_through(add_with_a_key, "adding with a key");
     walk_through(fail_over_it, "a run that fails");
+    walk_through(leave_an_action, "an action that was left");
+    walk_through(close_over_an_action, "closing before it was said");
     press_an_action();
     printf("%d cases, %d failures\n", support_case_count, support_failures);
     return support_failures == 0 ? 0 : 1;

@@ -9,9 +9,18 @@
 #include "pages/job.h"
 #include "pages/offering.h"
 #include "pages/reading.h"
+#include "pages/untold.h"
 #include "spisor/allocation.h"
 
 #define LATE_MILLISECONDS 10000
+
+static void forget_left(pages_job *job) {
+    spisor_mutex_lock(&job->pages->mutex);
+    pages_flow *left = job->left;
+    job->left = NULL;
+    spisor_mutex_unlock(&job->pages->mutex);
+    flow_free(left);
+}
 
 /** @implNote Done only once `changed` returned, so a job is never joined, on the pages' thread, while it waits for them. */
 static void work_and_tell(void *argument) {
@@ -19,6 +28,7 @@ static void work_and_tell(void *argument) {
     pages_state *pages = job->pages;
     job->work(job);
     job_wipe_input(job);
+    forget_left(job);
     pages->changed(pages->changed_context);
     if (job->brings_offers && pages->offers_changed != NULL) {
         pages->offers_changed(pages->offers_context);
@@ -169,6 +179,9 @@ static void work_on_reading(pages_job *job) {
     known read = {0};
     char *failure = NULL;
     int is_read = reading_of(pages, &read, &failure);
+    if (is_read) {
+        untold_take(pages, read.state);
+    }
     spisor_mutex_lock(&pages->mutex);
     job->brings_offers = take_reading(pages, &read, failure, is_read);
     spisor_mutex_unlock(&pages->mutex);
@@ -196,13 +209,11 @@ static void work_on_run(pages_job *job) {
     if (changed != NULL && !pages->is_ending) {
         jobs_ask(pages, changed);
     }
-    if (outcome.is_stopped && (pages->flow == NULL || is_waited_for(job))) {
-        flow_stopped(pages);
-    } else if (pages->flow == NULL && outcome.is_answered && !cJSON_HasObjectItem(outcome.answer, "ask")) {
-        state_notice(pages, state_joined("It was done already when it was to be stopped.", NULL), ROLE_WARNING);
-    } else if (is_waited_for(job) && outcome.is_answered) {
+    if (job->left != NULL || pages->is_ending) {
+        untold_add(pages, job->left != NULL ? job->left : pages->flow, &outcome);
+    } else if (outcome.is_answered) {
         flow_answered(pages, outcome.answer);
-    } else if (is_waited_for(job)) {
+    } else {
         flow_failed(pages, outcome.failure);
     }
     spisor_mutex_unlock(&pages->mutex);
@@ -293,10 +304,17 @@ static pages_job *job_of_round(pages_state *pages, unsigned round) {
     return job;
 }
 
-void jobs_stop(pages_state *pages, unsigned round) {
+void jobs_leave_flow(pages_state *pages) {
     spisor_mutex_lock(&pages->mutex);
-    pages_job *job = job_of_round(pages, round);
+    pages_flow *flow = pages->flow;
+    pages_job *job = flow != NULL && flow->phase == FLOW_RUNNING ? job_of_round(pages, flow->round) : NULL;
+    pages->flow = NULL;
+    if (job != NULL) {
+        job->left = flow;
+        flow = NULL;
+    }
     spisor_mutex_unlock(&pages->mutex);
+    flow_free(flow);
     if (job != NULL) {
         request_stop(job);
     }

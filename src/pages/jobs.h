@@ -24,8 +24,8 @@ int jobs_run(pages_state *pages);
 /** Stops the asking of every connector that is late; it is asked anew once that ended. `mutex` not held. */
 void jobs_stop_late(pages_state *pages);
 
-/** Stops the action the flow of that round runs; `mutex` not held. */
-void jobs_stop(pages_state *pages, unsigned round);
+/** The page of the flow was left: frees the flow, once what it runs is stopped and has ended. `mutex` not held. */
+void jobs_leave_flow(pages_state *pages);
 
 /** Gives back what the jobs that are done held; `mutex` not held. */
 void jobs_collect(pages_state *pages);
