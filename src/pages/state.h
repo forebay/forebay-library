@@ -86,6 +86,10 @@ typedef struct pages_state {
     int has_unnamed_untold;
     /** Whether a page has said it. */
     int is_untold_told;
+    /** What the run waited for last came to, as long as no page was drawn with it; NULL beside a set flag when memory ran out. */
+    char *undrawn;
+    sheet_role undrawn_role;
+    int has_undrawn;
     /** Whether what earlier pages kept was taken in; only the reading of the plugins asks. */
     int is_untold_taken;
     /** Whether memory ran out over what the user last did, which is then said in place of a notice. */

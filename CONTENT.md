@@ -501,7 +501,7 @@ actions through `processes.run_action`, in the shapes `spisor/library`'s CONTENT
 - **An action** runs from one page: its question, its form, what its connector asks back, and what it would change of what the
   plugin may reach, each question standing on No. Leaving the page stops it. What came of it then, stopped, failed, refused or
   done all the same, is said beneath the page seen next, in the words of `run_action`, which name what it could not take back.
-  What no page said before the pages were closed is kept in `<state>/forebay/untold/<host id>.json` for the pages opened next.
+  What no page was drawn with before the pages were closed is kept in `<state>/forebay/untold/<host id>.json` for the pages opened next.
 - **A plugin that is off or not installed** leads to the program's own page for it.
 - **The window of a model** is shown only where a listing's model states `context`, in tokens.
 

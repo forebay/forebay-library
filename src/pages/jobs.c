@@ -211,10 +211,13 @@ static void work_on_run(pages_job *job) {
     }
     if (job->left != NULL || pages->is_ending) {
         untold_add(pages, job->left != NULL ? job->left : pages->flow, &outcome);
-    } else if (outcome.is_answered) {
-        flow_answered(pages, outcome.answer);
     } else {
-        flow_failed(pages, outcome.failure);
+        untold_await_drawing(pages, pages->flow, &outcome);
+        if (outcome.is_answered) {
+            flow_answered(pages, outcome.answer);
+        } else {
+            flow_failed(pages, outcome.failure);
+        }
     }
     spisor_mutex_unlock(&pages->mutex);
     job_outcome_free(&outcome);
@@ -309,6 +312,9 @@ void jobs_leave_flow(pages_state *pages) {
     pages_flow *flow = pages->flow;
     pages_job *job = flow != NULL && flow->phase == FLOW_RUNNING ? job_of_round(pages, flow->round) : NULL;
     pages->flow = NULL;
+    if (flow != NULL && flow->phase != FLOW_OVER) {
+        untold_add_undrawn(pages);
+    }
     if (job != NULL) {
         job->left = flow;
         flow = NULL;
