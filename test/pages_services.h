@@ -53,6 +53,8 @@ typedef struct stand_in_services {
     void (*meanwhile)(void);
     /** What a run says that is stopped while it runs, NULL for one that finishes all the same. */
     const char *stopped_as;
+    /** Called once while the next listing runs, NULL for nothing. */
+    void (*while_listing)(void);
     int run_count;
     int reach_count;
     int session_count;
@@ -305,6 +307,11 @@ static inline spisor_status stand_in_run_action(void *context, const runtime_pro
         void (*meanwhile)(void) = services.meanwhile;
         services.meanwhile = NULL;
         meanwhile();
+    }
+    if (services.while_listing != NULL && strcmp(argument->input, "{}") == 0) {
+        void (*while_listing)(void) = services.while_listing;
+        services.while_listing = NULL;
+        while_listing();
     }
     if (services.stopped_as != NULL && argument->cancel != NULL && argument->cancel->is_requested) {
         answer->cancelled = 1;

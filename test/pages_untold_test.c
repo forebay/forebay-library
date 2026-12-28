@@ -9,7 +9,8 @@
 
 #define AT " (2026-12-23 12:00). "
 #define NOT_SHOWN \
-    "What was said then was not shown, so if a setting was to be changed for it, look into the settings of its plugin.\n"
+    "What was said then was not shown, so look whether something it started still runs, and if a setting was to be changed for it, " \
+    "into the settings of its plugin.\n"
 #define UNNAMED "Memory ran out over what an action came to. Look at what its plugin shows before you run it again."
 
 static int is_kept(const char *text) {
@@ -196,6 +197,41 @@ static void the_oldest_go_when_there_are_too_many(void) {
     free(kept);
 }
 
+#define RUNS_ON "something it started may still run; look for it and end it yourself"
+
+/** What a run leaves behind is told of a listing too, which nobody looks at the end of. */
+static void what_a_listing_says_beside_its_items_is_said(void) {
+    static const char *const ANSWERS[] = {"{\"said\":\"Done. But " RUNS_ON "\",\"items\":[]}", "\"Done. But " RUNS_ON "\"",
+                                          "{\"ask\":{\"input\":\"key\",\"say\":\"Done. But " RUNS_ON "\"}}"};
+    for (size_t index = 0; index < sizeof ANSWERS / sizeof *ANSWERS; index++) {
+        two_connectors();
+        services.answers[0].result = ANSWERS[index];
+        open_again();
+        expect("beneath the list", terminal_shows(&terminal, "status Plum: Done. But " RUNS_ON "\n"));
+        terminal_press(&terminal, "", "x");
+        terminal_tell(&terminal);
+        expect("once", !terminal_shows(&terminal, RUNS_ON));
+        close_pages_here();
+    }
+}
+
+static void ask_again_once_it_is_late(void) {
+    let_time_pass();
+    terminal_press(&terminal, "", "r");
+}
+
+static void what_a_listing_that_was_stopped_left_is_said(void) {
+    two_connectors();
+    terminal_begin(&terminal);
+    open_pages_here();
+    services.while_listing = ask_again_once_it_is_late;
+    services.stopped_as = CANCELLED ". But " RUNS_ON;
+    terminal_open(&terminal, "reach/providers");
+    settle();
+    expect("beneath the list", terminal_shows(&terminal, "status Plum: " CANCELLED ". But " RUNS_ON));
+    close_pages_here();
+}
+
 static void nothing_is_kept_for_a_host_that_was_removed(void) {
     end_undrawn("{}", NULL);
     remove(registration_file);
@@ -226,6 +262,8 @@ int main(void) {
     a_file_that_is_no_file_of_ours_stays();
     a_damaged_file_is_written_anew();
     the_oldest_go_when_there_are_too_many();
+    what_a_listing_says_beside_its_items_is_said();
+    what_a_listing_that_was_stopped_left_is_said();
     nothing_is_kept_for_a_host_that_was_removed();
 #if !defined(_WIN32)
     only_the_user_may_read_what_is_kept();

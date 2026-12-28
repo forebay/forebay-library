@@ -269,6 +269,7 @@ int main(void) {
     close_pages_here();
     expect("the end stops what still runs", stopped_count == 2 && !read_flag(&is_plum_running));
     expect("and gives every cancel back", services.open_cancels == 0);
+    expect("a listing that closing stopped is no news", spisor_probe_file(kept_file) == SPISOR_FILE_MISSING);
     what_closing_stops_is_said_by_the_pages_opened_next(&processes);
     one_that_hangs_is_stopped_and_asked_again(&processes);
     one_that_ignores_being_stopped_is_waited_for(&processes);

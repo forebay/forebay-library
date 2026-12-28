@@ -17,6 +17,12 @@
 /** Adds what the run of `flow`, which nobody waits for any more, came to. */
 void untold_add(pages_state *pages, const pages_flow *flow, const job_outcome *outcome);
 
+/**
+ * Adds what the listing of the plugin called `name` says beside its items, which no page shows: something it started may still
+ * run. A listing that failed says it on the plugin's row, and one that closing the pages stops is no news.
+ */
+void untold_add_listing(pages_state *pages, const pages_job *job, const char *name, const job_outcome *outcome);
+
 /** Notes what the run of `flow` came to, which its page is about to show, until a page was drawn. */
 void untold_await_drawing(pages_state *pages, const pages_flow *flow, const job_outcome *outcome);
 
