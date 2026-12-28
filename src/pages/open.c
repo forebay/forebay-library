@@ -6,6 +6,7 @@
 #include "definition_support.h"
 #include "pages/flow.h"
 #include "pages/jobs.h"
+#include "pages/kept.h"
 #include "pages/offering.h"
 #include "pages/page.h"
 #include "pages/teller.h"
@@ -115,11 +116,12 @@ static void read_when_due(pages_state *state) {
     }
 }
 
-static void tell_notice(const pages_state *state, sheet *sheet) {
-    if (state->is_short) {
-        sheet_status(sheet, "Memory ran out, so that was not done. Close something else, then try again.", ROLE_DANGER);
-    } else if (state->notice != NULL) {
-        sheet_status(sheet, state->notice, state->notice_role);
+#define SHORT_NOTICE "Memory ran out, so that was not done. Close something else, then try again."
+
+static void tell_notice(pages_state *state, sheet *sheet) {
+    const char *notice = state->is_short ? SHORT_NOTICE : state->notice;
+    if (!kept_tell(state, sheet, notice) && notice != NULL) {
+        sheet_status(sheet, notice, state->is_short ? ROLE_DANGER : state->notice_role);
     }
 }
 
@@ -155,6 +157,7 @@ static spisor_status chosen(void *context, const char *page, const char *row, co
     const int asks_again = strcmp(key, ASK_AGAIN_KEY) == 0 && found.kind != &ACTION_PAGE;
     spisor_mutex_lock(&pages->state.mutex);
     state_clear_notice(&pages->state);
+    kept_drop_told(&pages->state);
     if (asks_again) {
         jobs_read(&pages->state);
     } else if (strcmp(key, "enter") == 0) {
@@ -220,6 +223,7 @@ static void free_pages(forebay_pages_handle *pages) {
     known_free(&state->known);
     flow_free(state->flow);
     state_clear_notice(state);
+    kept_free(state);
     spisor_memory_release(state->environment);
     spisor_memory_release(state->read_failure);
     spisor_memory_release(state->question);

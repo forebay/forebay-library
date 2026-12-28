@@ -329,6 +329,60 @@ static void an_action_that_was_too_quick_to_stop(void) {
     close_pages_here();
 }
 
+#define KEPT "what it added to the setting services stays there, since it is locked; take it out of that setting yourself"
+#define LEFT_BEHIND " left something behind: " KEPT "."
+
+static void what_a_failed_run_left_is_said(void) {
+    begin_adding(TYPED_KEY);
+    services.kept = KEPT;
+    answer_adding(NULL, "no such model");
+    expect("why it failed and what stayed", terminal_shows(&terminal, "status no such model\n") &&
+                                                terminal_shows(&terminal, "status Quince" LEFT_BEHIND "\n"));
+    answer_adding("{}", NULL);
+    expect("said once", !terminal_shows(&terminal, "left something behind"));
+    close_pages_here();
+    begin_adding(TYPED_KEY);
+    services.kept = KEPT;
+    answer_adding("{}", NULL);
+    expect("a sentence of its own", terminal_shows(&terminal, "status Kiln: done. Quince" LEFT_BEHIND "\n"));
+    close_pages_here();
+}
+
+static void what_a_finished_run_left_is_said_without_the_key(void) {
+    begin_adding(" " TYPED_KEY " ");
+    services.kept = "the entry " TYPED_KEY " stays; take it out yourself";
+    answer_adding("{\"said\":\"Saved.\"}", NULL);
+    expect("beside what it came to", terminal_shows(&terminal, "status Kiln: done. Saved. Quince left something behind: "
+                                                               "the entry <key> stays; take it out yourself.\n"));
+    expect("the key is nowhere", strstr(terminal.everything, TYPED_KEY) == NULL);
+    close_pages_here();
+}
+
+static void what_a_run_left_while_it_was_stopped_is_said(void) {
+    begin_adding(TYPED_KEY);
+    services.kept = "the entry " TYPED_KEY " stays; take it out yourself";
+    services.meanwhile = leave_the_page;
+    answer_adding("{}", NULL);
+    expect("on the page beneath", strcmp(terminal_top(&terminal), "reach/add") == 0 &&
+                                      terminal_shows(&terminal, "status Stopped before it finished. Quince left something "
+                                                                "behind: the entry <key> stays; take it out yourself.\n"));
+    expect("the key is nowhere", strstr(terminal.everything, TYPED_KEY) == NULL);
+    close_pages_here();
+}
+
+static void what_a_run_left_waits_until_a_page_said_it(void) {
+    begin("reach/provider/plum/ben");
+    settle();
+    services.answers[2] = (stand_in_answer){"plum", "pause", "{}", NULL};
+    services.kept = KEPT;
+    terminal_enter(&terminal, "action/pause");
+    run_all_work();
+    terminal.program->chosen(terminal.program->context, terminal_top(&terminal), "", "enter");
+    terminal_tell(&terminal);
+    expect("a key pressed before it was seen", terminal_shows(&terminal, "status Plum" LEFT_BEHIND));
+    close_pages_here();
+}
+
 static void a_page_opened_first_says_what_is_wrong(void) {
     begin("reach/provider/plum/ada");
     services.session_refusal = "the settings are damaged";
@@ -463,6 +517,10 @@ int main(void) {
     a_key_is_found_as_plugins_change_it();
     a_key_goes_with_the_run_it_was_for();
     an_action_that_was_too_quick_to_stop();
+    what_a_failed_run_left_is_said();
+    what_a_finished_run_left_is_said_without_the_key();
+    what_a_run_left_while_it_was_stopped_is_said();
+    what_a_run_left_waits_until_a_page_said_it();
     a_page_opened_first_says_what_is_wrong();
     a_form_says_what_is_empty();
     an_action_asks_one_thing_more();
