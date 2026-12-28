@@ -500,16 +500,20 @@ actions through `processes.run_action`, in the shapes `spisor/library`'s CONTENT
   long, and when picking a model always, with the service. A list names a limit in short, `until 13:30` or `until Sun 09:05`.
 - **An action** runs from one page: its question, its form, what its connector asks back, and what it would change of what the
   plugin may reach, each question standing on No. Leaving the page stops it. What came of it then, stopped, failed, refused or
-  done all the same, is said beneath the page seen next, in the words of `run_action`, which name what it could not take back and that something it started may
-  still run. What a listing says beside its items, or when it was stopped to be asked again, is said there too, by its plugin's name.
-- **What no page said before the pages were closed** is said by the next ones of that host only as far as these pages know it
-  themselves: which action of which plugin, how it ended and when, that its words were not shown, and to look whether something
-  it started still runs, and into the plugin's settings if one was to be changed for it. That is kept in `<state>/hosts/<host id>/forebay/untold.json`, among the host's own files,
-  so it goes when the host is removed, and nothing is written for a host that is not registered. On POSIX only the user may read
-  it. An entry leaves the file once a page was drawn with it: a program that dies before, and a file that cannot be written, have it
-  told again. One that cannot be written when the pages are closed is lost. A file of more than 8 KB, or one a newer version wrote, is left
-  alone and unread, and what these pages would keep is lost while it is there. The oldest entries go before a file of ours grows so
-  large. A listing that closing the pages stops is not kept.
+  done all the same, is said beneath the page seen next, in the words of `run_action`, which name what it could not take back and
+  that something it started may still run. It stands there until a key is pressed, and what comes meanwhile is said behind it.
+- **What a listing says beside its items** is said there too, by its plugin's name, when its last answer said something else: that
+  something it started may still run stands behind the plugin's own words, and nothing in the answer of `run_action` tells the two
+  apart. A listing that was stopped to be asked again says nothing, so what it may have left running is not said either.
+- **What no page said of an action before the pages were closed** is said by the next ones of that host only as far as these pages
+  know it themselves: which action of which plugin, how it ended and when. Where it said something, they say that its words were
+  not shown, and to look into the plugin's settings if one was to be changed for it, and unless it was refused whether something it
+  started still runs. That is kept in `<state>/hosts/<host id>/forebay/untold.json`, among the host's own files, so it goes when the
+  host is removed, and nothing is written for a host that is not registered. On POSIX only the user may read it. An entry leaves
+  the file once a page was drawn with it: a program that dies before, and a file that cannot be written, have it told again. One
+  that cannot be written when the pages are closed is lost. A file of more than 8 KB, or one a newer version wrote, is left alone
+  and unread, and what these pages would keep is lost while it is there. The oldest entries go before a file of ours grows so large.
+  Nothing is kept of a listing.
 - **A plugin that is off or not installed** leads to the program's own page for it.
 - **The window of a model** is shown only where a listing's model states `context`, in tokens.
 

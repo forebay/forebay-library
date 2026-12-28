@@ -11,6 +11,8 @@
 #define NOT_SHOWN \
     "What was said then was not shown, so look whether something it started still runs, and if a setting was to be changed for it, " \
     "into the settings of its plugin.\n"
+#define NEVER_RAN \
+    "What was said then was not shown, so if a setting was to be changed for it, look into the settings of its plugin.\n"
 #define UNNAMED "Memory ran out over what an action came to. Look at what its plugin shows before you run it again."
 
 static int is_kept(const char *text) {
@@ -88,7 +90,7 @@ static void a_refused_run_is_said_to_be_refused(void) {
     terminal_enter(&terminal, "send");
     run_all_work();
     close_and_open();
-    expect("refused", terminal_shows(&terminal, "status Add a service of Quince was refused" AT NOT_SHOWN));
+    expect("refused", terminal_shows(&terminal, "status Add a service of Quince was refused" AT NEVER_RAN));
     close_pages_here();
 }
 
@@ -104,7 +106,7 @@ static void a_page_that_goes_back_at_once_has_said_nothing(void) {
     end_undrawn("{}", NULL);
     terminal.program->tell(terminal.program->context, terminal_top(&terminal));
     close_and_open();
-    expect("said by the next", terminal_shows(&terminal, "status Add a service of Quince was done" AT));
+    expect("said by the next", terminal_shows(&terminal, "status Add a service of Quince was done (2026-12-23 12:00).\n"));
     close_pages_here();
 }
 
@@ -199,20 +201,128 @@ static void the_oldest_go_when_there_are_too_many(void) {
 
 #define RUNS_ON "something it started may still run; look for it and end it yourself"
 
-/** What a run leaves behind is told of a listing too, which nobody looks at the end of. */
+#define PLUM_RUNS_ON "{\"said\":\"Done. But " RUNS_ON "\",\"items\":[]}"
+#define QUINCE_RUNS_ON "{\"said\":\"Listed. But " RUNS_ON "\",\"items\":[]}"
+
+/** Tells the page after each piece of work, as a user sees it who presses nothing. */
+static void settle_in_steps(void) {
+    while (waiting_work() > 0) {
+        run_next_work();
+        terminal_tell(&terminal);
+    }
+}
+
+static void open_in_steps(void) {
+    terminal_begin(&terminal);
+    open_pages_here();
+    terminal_open(&terminal, "reach/providers");
+    settle_in_steps();
+}
+
+static void press_nothing_special(void) {
+    terminal_press(&terminal, "", "x");
+    terminal_tell(&terminal);
+}
+
 static void what_a_listing_says_beside_its_items_is_said(void) {
-    static const char *const ANSWERS[] = {"{\"said\":\"Done. But " RUNS_ON "\",\"items\":[]}", "\"Done. But " RUNS_ON "\"",
+    static const char *const ANSWERS[] = {PLUM_RUNS_ON, "\"Done. But " RUNS_ON "\"",
                                           "{\"ask\":{\"input\":\"key\",\"say\":\"Done. But " RUNS_ON "\"}}"};
     for (size_t index = 0; index < sizeof ANSWERS / sizeof *ANSWERS; index++) {
         two_connectors();
         services.answers[0].result = ANSWERS[index];
         open_again();
         expect("beneath the list", terminal_shows(&terminal, "status Plum: Done. But " RUNS_ON "\n"));
-        terminal_press(&terminal, "", "x");
-        terminal_tell(&terminal);
+        press_nothing_special();
         expect("once", !terminal_shows(&terminal, RUNS_ON));
         close_pages_here();
     }
+}
+
+static void only_a_key_takes_away_what_was_said(void) {
+    two_connectors();
+    services.answers[0].result = PLUM_RUNS_ON;
+    services.answers[1].result = QUINCE_RUNS_ON;
+    open_in_steps();
+    expect("both listings", terminal_shows(&terminal, "status Plum: Done. But " RUNS_ON ". Quince: Listed. But " RUNS_ON "\n"));
+    press_nothing_special();
+    expect("until a key", !terminal_shows(&terminal, "status"));
+    close_pages_here();
+    end_undrawn(NULL, "no such model");
+    close_at_once();
+    services.answers[0].result = PLUM_RUNS_ON;
+    open_in_steps();
+    expect("a run of before beside a listing", terminal_shows(&terminal, "status Add a service of Quince failed" AT) &&
+                                                   terminal_shows(&terminal, "Plum: Done. But " RUNS_ON));
+    close_pages_here();
+}
+
+static void a_left_action_is_said_beside_the_listing_after_it(void) {
+    begin_adding(TYPED_KEY);
+    services.meanwhile = leave_the_page;
+    services.stopped_as = CANCELLED;
+    services.answers[1].result = QUINCE_RUNS_ON;
+    services.answers[2] = (stand_in_answer){"quince", "add", "{}", NULL};
+    terminal_enter(&terminal, "send");
+    settle_in_steps();
+    expect("both", terminal_shows(&terminal, "status Kiln: " CANCELLED ". Quince: Listed. But " RUNS_ON "\n"));
+    close_pages_here();
+}
+
+static void what_no_page_showed_outlasts_a_key(void) {
+    two_connectors();
+    services.answers[0].result = PLUM_RUNS_ON;
+    services.answers[1].result = QUINCE_RUNS_ON;
+    terminal_begin(&terminal);
+    open_pages_here();
+    terminal_open(&terminal, "reach/providers");
+    run_next_work();
+    run_next_work();
+    terminal_tell(&terminal);
+    run_all_work();
+    press_nothing_special();
+    expect("only the one that was shown is gone",
+           terminal_shows(&terminal, "But " RUNS_ON "\n") && !terminal_shows(&terminal, "But " RUNS_ON ". "));
+    close_pages_here();
+}
+
+static void press_again(void) {
+    terminal_press(&terminal, "", "r");
+    settle();
+}
+
+static void a_listing_that_says_the_same_again_is_no_news(void) {
+    two_connectors();
+    services.answers[0].result = "{\"said\":\"2 accounts\",\"items\":[]}";
+    open_again();
+    press_again();
+    expect("the same", !terminal_shows(&terminal, "2 accounts"));
+    services.answers[0].result = "{\"said\":\"3 accounts\",\"items\":[]}";
+    press_again();
+    expect("another", terminal_shows(&terminal, "status Plum: 3 accounts\n"));
+    services.answers[0].result = "{\"items\":[]}";
+    press_again();
+    services.answers[0].result = "{\"said\":\"3 accounts\",\"items\":[]}";
+    press_again();
+    expect("one that came back", terminal_shows(&terminal, "status Plum: 3 accounts\n"));
+    close_pages_here();
+}
+
+/** Asks again as a user who types ahead, before a page was drawn. */
+static void list_unseen(const char *answer) {
+    services.answers[0].result = answer;
+    terminal.program->chosen(terminal.program->context, "reach/providers", "", "r");
+    run_all_work();
+}
+
+static void the_same_line_stands_once(void) {
+    two_connectors();
+    open_again();
+    list_unseen(PLUM_RUNS_ON);
+    list_unseen("{\"items\":[]}");
+    list_unseen(PLUM_RUNS_ON);
+    terminal_tell(&terminal);
+    expect("once", terminal_shows(&terminal, "status Plum: Done. But " RUNS_ON "\n"));
+    close_pages_here();
 }
 
 static void ask_again_once_it_is_late(void) {
@@ -220,15 +330,33 @@ static void ask_again_once_it_is_late(void) {
     terminal_press(&terminal, "", "r");
 }
 
-static void what_a_listing_that_was_stopped_left_is_said(void) {
+static void a_listing_that_was_stopped_to_be_asked_again_is_no_news(void) {
     two_connectors();
     terminal_begin(&terminal);
     open_pages_here();
     services.while_listing = ask_again_once_it_is_late;
-    services.stopped_as = CANCELLED ". But " RUNS_ON;
+    services.stopped_as = CANCELLED;
     terminal_open(&terminal, "reach/providers");
     settle();
-    expect("beneath the list", terminal_shows(&terminal, "status Plum: " CANCELLED ". But " RUNS_ON));
+    expect("nothing is said", !terminal_shows(&terminal, "status"));
+    close_pages_here();
+}
+
+static void no_listing_is_kept(void) {
+    two_connectors();
+    services.answers[0].result = PLUM_RUNS_ON;
+    terminal_begin(&terminal);
+    open_pages_here();
+    terminal_open(&terminal, "reach/providers");
+    run_all_work();
+    close_at_once();
+    expect("nothing is kept", spisor_probe_file(kept_file) == SPISOR_FILE_MISSING);
+}
+
+static void a_run_without_a_word_has_nothing_to_look_for(void) {
+    end_undrawn("{}", NULL);
+    close_and_open();
+    expect("how it ended is all", terminal_shows(&terminal, "status Add a service of Quince was done (2026-12-23 12:00).\n"));
     close_pages_here();
 }
 
@@ -263,7 +391,14 @@ int main(void) {
     a_damaged_file_is_written_anew();
     the_oldest_go_when_there_are_too_many();
     what_a_listing_says_beside_its_items_is_said();
-    what_a_listing_that_was_stopped_left_is_said();
+    only_a_key_takes_away_what_was_said();
+    a_left_action_is_said_beside_the_listing_after_it();
+    what_no_page_showed_outlasts_a_key();
+    a_listing_that_says_the_same_again_is_no_news();
+    the_same_line_stands_once();
+    a_listing_that_was_stopped_to_be_asked_again_is_no_news();
+    no_listing_is_kept();
+    a_run_without_a_word_has_nothing_to_look_for();
     nothing_is_kept_for_a_host_that_was_removed();
 #if !defined(_WIN32)
     only_the_user_may_read_what_is_kept();

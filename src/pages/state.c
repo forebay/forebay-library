@@ -35,6 +35,7 @@ void known_free(known *known) {
         cJSON_Delete(each->manifest);
         cJSON_Delete(each->listing);
         spisor_memory_release(each->failure);
+        spisor_memory_release(each->said);
     }
     spisor_memory_release(known->connectors);
     cJSON_Delete(known->offered);

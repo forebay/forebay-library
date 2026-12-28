@@ -18,10 +18,11 @@
 void untold_add(pages_state *pages, const pages_flow *flow, const job_outcome *outcome);
 
 /**
- * Adds what the listing of the plugin called `name` says beside its items, which no page shows: something it started may still
- * run. A listing that failed says it on the plugin's row, and one that closing the pages stops is no news.
+ * Adds what a listing that answered says beside its items, when its last answer said something else: that something it started
+ * may still run stands behind the plugin's own words there, and nothing in the answer tells the two apart. One that failed says
+ * it on the plugin's row, one that was stopped is no news, and none is kept when the pages are closed.
  */
-void untold_add_listing(pages_state *pages, const pages_job *job, const char *name, const job_outcome *outcome);
+void untold_add_listing(pages_state *pages, connector *asked, const job_outcome *outcome);
 
 /** Notes what the run of `flow` came to, which its page is about to show, until a page was drawn. */
 void untold_await_drawing(pages_state *pages, const pages_flow *flow, const job_outcome *outcome);
@@ -35,7 +36,7 @@ void untold_note_drawn(pages_state *pages, const sheet *sheet);
 /** Says it beneath the page, behind `notice`, NULL for none; whether there was anything. */
 int untold_tell(pages_state *pages, sheet *sheet, const char *notice, sheet_role role);
 
-/** Drops what a page has said. */
+/** Drops what a page has said, which only a key of the user does. */
 void untold_drop_told(pages_state *pages);
 
 /** Takes in how the runs of earlier pages ended, once for these pages, named as `read` names them. The file keeps them. */

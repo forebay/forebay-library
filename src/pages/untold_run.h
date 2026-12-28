@@ -6,6 +6,9 @@
 
 /** @file How a run ended as these pages know it themselves, without a word of its plugin: an entry of pages/untold_file.h. */
 
+/** What an answer or the question in it says, NULL for nothing. */
+const char *untold_said_in(const cJSON *answer);
+
 /** The words where no run can be named. */
 #define UNTOLD_UNNAMED "Memory ran out over what an action came to. Look at what its plugin shows before you run it again."
 

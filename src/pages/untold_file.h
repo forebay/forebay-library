@@ -6,8 +6,8 @@
 /**
  * @file
  * How runs ended that no page was drawn with before the pages were closed: `<state>/hosts/<host id>/forebay/untold.json`,
- * `{format, untold: {<key>: {plugin, action, ended, at}}}`, among the host's own files, which go when the host is removed.
- * `plugin` and `action` are ids, `ended` a word of these pages and `at` milliseconds since the Unix epoch. An entry without a
+ * `{format, untold: {<key>: {plugin, action, ended, isWordless?, at}}}`, among the host's own files, which go when the host is removed.
+ * `plugin` and `action` are ids, `ended` a word of these pages, `isWordless` set where nothing was said, and `at` milliseconds since the Unix epoch. An entry without a
  * `plugin` stands for runs that memory did not reach to name.
  *
  * No text a plugin or `run_action` made is ever in it, since a secret in there may be shortened, broken over lines or one the
