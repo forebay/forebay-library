@@ -77,6 +77,12 @@ static inline spisor_status stand_in_hand_over(void *context) {
     return SPISOR_REFUSED;
 }
 
+static inline spisor_status stand_in_await_key(void *context, const char *words) {
+    (void)context;
+    (void)words;
+    return SPISOR_REFUSED;
+}
+
 static inline spisor_status say_text(void *context, const char *kind, const char *text) {
     char line[2000];
     snprintf(line, sizeof line, "%s%s\n", kind, or_none(text));
@@ -177,7 +183,8 @@ static inline spisor_status stand_in_stand(void *context, const char *id) {
 static inline void terminal_begin(stand_in_terminal *terminal) {
     memset(terminal, 0, sizeof *terminal);
     terminal->writer = (terminal_writer){(uint32_t)sizeof(terminal_writer), terminal, stand_in_changed, stand_in_go,
-                                         stand_in_back, stand_in_hand_over, stand_in_title, stand_in_text, stand_in_heading,
+                                         stand_in_back, stand_in_hand_over, stand_in_await_key, stand_in_title,
+                                         stand_in_text, stand_in_heading,
                                          stand_in_column, stand_in_row, stand_in_bar, stand_in_field, stand_in_area,
                                          stand_in_put, stand_in_tab, stand_in_search, stand_in_status, stand_in_key,
                                          stand_in_stand};
