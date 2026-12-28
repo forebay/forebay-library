@@ -6,6 +6,7 @@
 
 #include "pages_orchard.h"
 #include "allocation.h"
+#include "spisor/json_allocation.h"
 #include "support.h"
 
 typedef void (*walk)(void);
@@ -92,6 +93,9 @@ static void leave_an_action(void) {
     }
 }
 
+/** How many openings told of a run that memory did not reach to name. */
+static int unnamed_count;
+
 static void close_over_an_action(void) {
     services.stopped_as = "stopped with " TYPED_KEY;
     leave_an_action();
@@ -106,6 +110,7 @@ static void close_over_an_action(void) {
     if (open_pages_here() == SPISOR_OK) {
         terminal_open(&terminal, "reach/providers");
         step();
+        unnamed_count += terminal_shows(&terminal, "status Memory ran out over what an action came to.");
     }
 }
 
@@ -193,12 +198,16 @@ static void press_an_action(void) {
 }
 
 int main(void) {
+    spisor_json_use_library_allocator();
     walk_through(look_at_every_page, "every page");
     walk_through(look_at_the_offers, "the offers");
     walk_through(add_with_a_key, "adding with a key");
     walk_through(fail_over_it, "a run that fails");
     walk_through(leave_an_action, "an action that was left");
     walk_through(close_over_an_action, "closing before it was said");
+    if (unnamed_count == 0) {
+        support_fail("closing before it was said", "no run without a name is told of");
+    }
     press_an_action();
     printf("%d cases, %d failures\n", support_case_count, support_failures);
     return support_failures == 0 ? 0 : 1;

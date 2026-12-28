@@ -90,8 +90,16 @@ typedef struct pages_state {
     char *undrawn;
     sheet_role undrawn_role;
     int has_undrawn;
+    /** How the runs in `untold` ended, for the file of pages/untold_file.h, and whether one could not be written down. */
+    cJSON *untold_runs;
+    int has_unnamed_run;
+    /** The same of the run in `undrawn`, NULL when memory ran out. */
+    cJSON *undrawn_run;
     /** Whether what earlier pages kept was taken in; only the reading of the plugins asks. */
     int is_untold_taken;
+    /** The entries of the file that were taken in and still stand in it, NULL for none, and whether a page has said them. */
+    cJSON *untold_kept;
+    int is_kept_told;
     /** Whether memory ran out over what the user last did, which is then said in place of a notice. */
     int is_short;
     /** Whether the user went to the plugins' own pages, where a connector is switched on, off or installed. */

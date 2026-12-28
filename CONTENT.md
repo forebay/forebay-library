@@ -512,7 +512,13 @@ actions through `processes.run_action`, in the shapes `spisor/library`'s CONTENT
 - **An action** runs from one page: its question, its form, what its connector asks back, and what it would change of what the
   plugin may reach, each question standing on No. Leaving the page stops it. What came of it then, stopped, failed, refused or
   done all the same, is said beneath the page seen next, in the words of `run_action`, which name what it could not take back.
-  What no page was drawn with before the pages were closed is kept in `<state>/forebay/untold/<host id>.json` for the pages opened next.
+- **What no page said before the pages were closed** is said by the next ones of that host only as far as these pages know it
+  themselves: which action of which plugin, how it ended and when, that its words were not shown, and to look into the plugin's
+  settings if one was to be changed for it. That is kept in `<state>/hosts/<host id>/forebay/untold.json`, among the host's own files,
+  so it goes when the host is removed, and nothing is written for a host that is not registered. On POSIX only the user may read
+  it. An entry leaves the file once a page was drawn with it: a program that dies before, and a file that cannot be written, have it
+  told again. One that cannot be written when the pages are closed is lost. A file of more than 8 KB is left alone and unread, and
+  the oldest entries go before it grows so large.
 - **A plugin that is off or not installed** leads to the program's own page for it.
 - **The window of a model** is shown only where a listing's model states `context`, in tokens.
 
@@ -527,11 +533,13 @@ failed answer, since no id could name its models.
 
 **Secrets.** What is typed as one is handed to `run_action` alone, is told back to the terminal only as held, is taken out of whatever
 that action answers or fails with where it stands as it was typed, with or without the spaces around it, whatever its length, and
-is overwritten when the action ended and the page is left. One said shortened or encoded is not recognised, and what a connector
-says in a later listing is its own.
+is overwritten when the action ended and the page is left. One said shortened, in another case, broken over lines or encoded is not
+recognised, nor one the plugin made itself, so these pages never write a text of a plugin or of `run_action` to disk. What a connector says
+in a later listing is its own.
 
 `src/pages/sheet.h` is what a page is written to before the terminal is told, so no lock is held while another library is
 called. `pages_test` walks the pages on one thread with a stand-in terminal and services, `pages_offers_test` asks what is on offer, `pages_threads_test` with real threads,
+`pages_untold_test` closes and opens them again,
 and `pages_out_of_memory_test` fails each allocation in turn, those of the slow work too.
 
 ## Building and testing

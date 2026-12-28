@@ -135,6 +135,7 @@ static spisor_status tell(void *context, const char *page) {
         return SPISOR_MALFORMED;
     }
     jobs_collect(&pages->state);
+    untold_let_go(&pages->state);
     spisor_mutex_lock(&pages->state.mutex);
     read_when_due(&pages->state);
     found.kind->tell(&pages->state, &sheet, found.rest);
@@ -157,6 +158,7 @@ static spisor_status chosen(void *context, const char *page, const char *row, co
         return SPISOR_MALFORMED;
     }
     const int asks_again = strcmp(key, ASK_AGAIN_KEY) == 0 && found.kind != &ACTION_PAGE;
+    untold_let_go(&pages->state);
     spisor_mutex_lock(&pages->state.mutex);
     if (pages->state.notice != NULL) {
         untold_add_undrawn(&pages->state);

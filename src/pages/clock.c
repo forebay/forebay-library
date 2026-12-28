@@ -80,3 +80,12 @@ const char *pages_until_in_short(sheet *sheet, const pages_clock *clock, double 
     }
     return end.days < 7 ? sheet_joined(sheet, WEEK_DAYS[end.week_day], " ", end.time, NULL) : sheet_copy(sheet, end.date);
 }
+
+void pages_moment(char *text, const pages_clock *clock, double at) {
+    struct tm shown;
+    text[0] = '\0';
+    if (isfinite(at) && at > 0 && at <= LAST_MOMENT && clock->local((time_t)(at / 1000), &shown)) {
+        snprintf(text, PAGES_MOMENT_SIZE, "%04d-%02d-%02d %02d:%02d", (shown.tm_year + 1900) % 10000, (shown.tm_mon + 1) % 100,
+                 shown.tm_mday % 100, shown.tm_hour % 24, shown.tm_min % 60);
+    }
+}
