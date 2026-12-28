@@ -32,6 +32,8 @@ typedef struct connector {
     cJSON *listing;
     /** Why it did not answer, NULL when memory ran out over it. */
     char *failure;
+    /** What its last answer said beside the items, NULL for nothing, so that only another text is news. */
+    char *said;
 } connector;
 
 typedef struct known {
@@ -47,6 +49,7 @@ typedef struct known {
 
 struct pages_flow;
 struct pages_job;
+struct untold_news;
 
 typedef struct pages_state {
     const runtime_ui_definition *ui;
@@ -79,27 +82,16 @@ typedef struct pages_state {
     /** What was done last, said beneath the page seen next; NULL for nothing. */
     char *notice;
     sheet_role notice_role;
-    /** What came of runs nobody waited for any more (pages/untold.h), NULL for nothing, which no notice replaces. */
-    char *untold;
-    sheet_role untold_role;
-    /** Whether there is more of it that memory did not reach to say. */
-    int has_unnamed_untold;
-    /** Whether a page has said it. */
-    int is_untold_told;
+    /** What came of runs that no page showed (pages/untold.h), NULL for nothing, which no notice replaces. */
+    struct untold_news *untold;
+    /** Whether there is more of it that memory did not reach to say, and whether a page has said that. */
+    int has_lost_untold;
+    int is_lost_told;
     /** What the run waited for last came to, as long as no page was drawn with it; NULL beside a set flag when memory ran out. */
-    char *undrawn;
-    sheet_role undrawn_role;
+    struct untold_news *undrawn;
     int has_undrawn;
-    /** How the runs in `untold` ended, for the file of pages/untold_file.h, and whether one could not be written down. */
-    cJSON *untold_runs;
-    int has_unnamed_run;
-    /** The same of the run in `undrawn`, NULL when memory ran out. */
-    cJSON *undrawn_run;
     /** Whether what earlier pages kept was taken in; only the reading of the plugins asks. */
     int is_untold_taken;
-    /** The entries of the file that were taken in and still stand in it, NULL for none, and whether a page has said them. */
-    cJSON *untold_kept;
-    int is_kept_told;
     /** Whether memory ran out over what the user last did, which is then said in place of a notice. */
     int is_short;
     /** Whether the user went to the plugins' own pages, where a connector is switched on, off or installed. */

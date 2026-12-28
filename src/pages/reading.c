@@ -133,6 +133,8 @@ void reading_keep_listings(known *from, known *to) {
             now->failure = before->failure;
             before->listing = NULL;
             before->failure = NULL;
+            now->said = before->said;
+            before->said = NULL;
         }
     }
 }

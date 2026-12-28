@@ -3,11 +3,13 @@
 #include <string.h>
 
 #include "pages/declared.h"
+#include "pages/flow.h"
 #include "spisor/allocation.h"
 
-#define NOT_SHOWN \
-    "What was said then was not shown, so look whether something it started still runs, and if a setting was to be changed for it, " \
-    "into the settings of its plugin."
+#define NOT_SHOWN " What was said then was not shown, so "
+#define NEVER_RAN "if a setting was to be changed for it, look into the settings of its plugin."
+#define HAS_RUN \
+    "look whether something it started still runs, and if a setting was to be changed for it, into the settings of its plugin."
 
 typedef struct run_ending {
     const char *name;
@@ -35,6 +37,15 @@ static const run_ending *ending_of(const job_outcome *outcome) {
                                                : ENDED_REFUSED];
 }
 
+const char *untold_said_in(const cJSON *answer) {
+    const cJSON *ask = cJSON_GetObjectItemCaseSensitive(answer, "ask");
+    return ask == NULL ? flow_said(answer) : declared_text(ask, "say");
+}
+
+static int is_wordless(const job_outcome *outcome) {
+    return outcome->is_answered ? untold_said_in(outcome->answer) == NULL : outcome->is_stopped && !outcome->is_run;
+}
+
 static const run_ending *ending_named(const char *name) {
     for (int index = 0; name != NULL && index < ENDING_COUNT; index++) {
         if (strcmp(ENDINGS[index].name, name) == 0) {
@@ -57,7 +68,8 @@ cJSON *untold_run_of(const pages_state *pages, const char *plugin, const char *a
     cJSON *run = untold_run_unnamed(pages);
     if (cJSON_AddStringToObject(run, "plugin", plugin) == NULL ||
         cJSON_AddStringToObject(run, "action", action) == NULL ||
-        cJSON_AddStringToObject(run, "ended", ending_of(outcome)->name) == NULL) {
+        cJSON_AddStringToObject(run, "ended", ending_of(outcome)->name) == NULL ||
+        (is_wordless(outcome) && cJSON_AddTrueToObject(run, "isWordless") == NULL)) {
         cJSON_Delete(run);
         return NULL;
     }
@@ -73,7 +85,7 @@ static const cJSON *manifest_of(const known *read, const char *plugin) {
     return NULL;
 }
 
-/** `<action> of <plugin> failed (2026-12-31 09:05).` behind `before`; NULL when memory runs out. */
+/** ` <action> of <plugin> failed (2026-12-31 09:05).` behind `before`; NULL when memory runs out. */
 static char *with_run(const char *before, const cJSON *run, const known *read, const pages_clock *clock) {
     const char *plugin = declared_text(run, "plugin");
     const char *id = declared_text(run, "action");
@@ -81,10 +93,10 @@ static char *with_run(const char *before, const cJSON *run, const known *read, c
     const cJSON *action = id == NULL ? NULL : declared_action(manifest, id);
     char moment[PAGES_MOMENT_SIZE];
     pages_moment(moment, clock, cJSON_GetNumberValue(cJSON_GetObjectItemCaseSensitive(run, "at")));
-    return state_joined(before, action != NULL ? declared_label(action) : id != NULL ? id : "An action", " of ",
+    return state_joined(before, " ", action != NULL ? declared_label(action) : id != NULL ? id : "An action", " of ",
                         manifest != NULL ? declared_name(manifest) : plugin,
                         ending_named(declared_text(run, "ended"))->said, moment[0] == '\0' ? "" : " (", moment,
-                        moment[0] == '\0' ? ". " : "). ", NULL);
+                        moment[0] == '\0' ? "." : ").", NULL);
 }
 
 /** The text of the runs that have a name, an empty one for none; NULL when memory runs out. */
@@ -112,16 +124,32 @@ static int has_unnamed(const cJSON *runs) {
     return 0;
 }
 
+/** What the user is to look for after the runs with a name, by what the gravest of them may have left. */
+static const char *to_look_for(const cJSON *runs) {
+    const char *look = NULL;
+    const cJSON *run = NULL;
+    cJSON_ArrayForEach(run, runs) {
+        if (declared_text(run, "plugin") == NULL || declared_is_set(run, "isWordless")) {
+            continue;
+        }
+        if (ending_named(declared_text(run, "ended")) != &ENDINGS[ENDED_REFUSED]) {
+            return HAS_RUN;
+        }
+        look = NEVER_RAN;
+    }
+    return look;
+}
+
 char *untold_runs_said(const cJSON *runs, const known *read, const pages_clock *clock, sheet_role *role) {
     int is_unnamed = has_unnamed(runs);
+    const char *look = to_look_for(runs);
     *role = is_unnamed ? ROLE_DANGER : ROLE_WARNING;
     char *named = named_runs(runs, read, clock, role);
     if (named == NULL) {
         return NULL;
     }
-    const char *how_to_go_on = named[0] == '\0' ? "" : NOT_SHOWN;
-    char *said = state_joined(is_unnamed ? UNTOLD_UNNAMED : "", is_unnamed && named[0] != '\0' ? " " : "", named,
-                              how_to_go_on, NULL);
+    char *said = state_joined(is_unnamed ? UNTOLD_UNNAMED : "", is_unnamed || named[0] == '\0' ? named : named + 1,
+                              look == NULL ? "" : NOT_SHOWN, look == NULL ? "" : look, NULL);
     spisor_memory_release(named);
     return said;
 }

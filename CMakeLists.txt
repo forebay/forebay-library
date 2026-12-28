@@ -120,6 +120,7 @@ add_library(forebay_objects OBJECT
     src/pages/thread.c
     src/pages/untold.c
     src/pages/untold_file.c
+    src/pages/untold_news.c
     src/pages/untold_run.c
     src/responses_decode_response.c
     src/responses_decode_stream.c

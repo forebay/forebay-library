@@ -90,7 +90,9 @@ static void work_on_listing(pages_job *job) {
     spisor_mutex_lock(&pages->mutex);
     connector *asked = state_connector(pages, job->plugin);
     job->has_ended = 1;
-    untold_add_listing(pages, job, asked == NULL ? job->plugin : declared_name(asked->manifest), &outcome);
+    if (asked != NULL) {
+        untold_add_listing(pages, asked, &outcome);
+    }
     if (asked != NULL && asked->asking == job) {
         asked->asking = NULL;
         if (!outcome.is_stopped) {

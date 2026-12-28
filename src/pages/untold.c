@@ -4,6 +4,7 @@
 
 #include "pages/declared.h"
 #include "pages/untold_file.h"
+#include "pages/untold_news.h"
 #include "pages/untold_run.h"
 #include "spisor/allocation.h"
 
@@ -14,46 +15,18 @@ static const char *between(const char *before) {
     return length == 0 ? "" : strchr(".!?", before[length - 1]) != NULL ? " " : ". ";
 }
 
-/** The text behind the one before it, NULL for none; NULL when memory runs out. */
-static char *behind(const char *before, const char *text) {
-    return state_joined(before == NULL ? "" : before, between(before), text, NULL);
-}
-
 static sheet_role graver(sheet_role one, sheet_role other) {
     return one == ROLE_DANGER || other == ROLE_DANGER ? ROLE_DANGER : ROLE_WARNING;
 }
 
-/** Adds the text, NULL as memory running out leaves it; 0 when it could not be. */
-static int add_text(pages_state *pages, const char *text, sheet_role role) {
-    untold_drop_told(pages);
-    char *whole = text == NULL ? NULL : behind(pages->untold, text);
-    if (whole == NULL) {
-        return 0;
+/** Adds the news, taken over, NULL as memory running out leaves it. */
+static void add(pages_state *pages, untold_news *news) {
+    if (news == NULL) {
+        pages->has_lost_untold = 1;
+        pages->is_lost_told = 0;
+        return;
     }
-    pages->untold_role = pages->untold == NULL ? role : graver(pages->untold_role, role);
-    spisor_memory_release(pages->untold);
-    pages->untold = whole;
-    return 1;
-}
-
-/** Adds the run, taken over, NULL as memory running out leaves it. */
-static void add_run(pages_state *pages, cJSON *run) {
-    if (pages->untold_runs == NULL) {
-        pages->untold_runs = cJSON_CreateArray();
-    }
-    if (run == NULL || !cJSON_AddItemToArray(pages->untold_runs, run)) {
-        cJSON_Delete(run);
-        pages->has_unnamed_run = 1;
-    }
-}
-
-/** Takes the text and the run over. */
-static void add(pages_state *pages, char *text, sheet_role role, cJSON *run) {
-    if (!add_text(pages, text, role)) {
-        pages->has_unnamed_untold = 1;
-    }
-    spisor_memory_release(text);
-    add_run(pages, run);
+    untold_news_add(&pages->untold, news);
 }
 
 /** What the plugin said, `before` it naming the action; NULL when memory runs out. */
@@ -64,8 +37,15 @@ static char *said_by(const pages_flow *flow, const char *opening, const char *be
     return text;
 }
 
-static cJSON *run_of(const pages_state *pages, const pages_flow *flow, const job_outcome *outcome) {
-    return untold_run_of(pages, flow->plugin, flow->action->string, outcome);
+/** The news of a run that closing the pages keeps, `text` taken over; NULL when memory runs out. */
+static untold_news *news_of(const pages_state *pages, const pages_flow *flow, const job_outcome *outcome, char *text,
+                            sheet_role role) {
+    untold_news *news = untold_news_new(text, role, flow->plugin);
+    if (news != NULL) {
+        news->is_to_keep = 1;
+        news->run = untold_run_of(pages, flow->plugin, flow->action->string, outcome);
+    }
+    return news;
 }
 
 typedef struct words {
@@ -74,16 +54,10 @@ typedef struct words {
     sheet_role role;
 } words;
 
-/** What an answer or the question in it says, NULL for nothing. */
-static const char *said_in(const cJSON *answer) {
-    const cJSON *ask = cJSON_GetObjectItemCaseSensitive(answer, "ask");
-    return ask == NULL ? flow_said(answer) : declared_text(ask, "say");
-}
-
 /** 0 for an answer that leaves nothing to say. */
 static int words_of_answer(const pages_flow *flow, const cJSON *answer, const char *opening, words *made) {
     const cJSON *ask = cJSON_GetObjectItemCaseSensitive(answer, "ask");
-    const char *said = said_in(answer);
+    const char *said = untold_said_in(answer);
     if (ask != NULL) {
         *made = (words){said == NULL ? NULL : said_by(flow, "", " was left with a question: ", said), ROLE_WARNING};
         return said != NULL;
@@ -107,27 +81,33 @@ void untold_add(pages_state *pages, const pages_flow *flow, const job_outcome *o
     words made = {NULL, ROLE_WARNING};
     if (outcome->is_stopped && !outcome->is_run) {
         if (!pages->is_ending) {
-            add(pages, state_joined("Stopped before it finished.", NULL), ROLE_WARNING, run_of(pages, flow, outcome));
+            add(pages, news_of(pages, flow, outcome, state_joined("Stopped before it finished.", NULL), ROLE_WARNING));
         }
     } else if (words_of(flow, outcome, "It was done already when it was to be stopped. ", &made)) {
-        add(pages, made.text, made.role, run_of(pages, flow, outcome));
+        add(pages, news_of(pages, flow, outcome, made.text, made.role));
     }
 }
 
-void untold_add_listing(pages_state *pages, const pages_job *job, const char *name, const job_outcome *outcome) {
-    const char *said = outcome->is_answered                           ? said_in(outcome->answer)
-                       : outcome->is_stopped && !pages->is_ending ? outcome->failure
-                                                                      : NULL;
-    if (said != NULL) {
-        add(pages, state_joined(name, ": ", said, NULL), ROLE_WARNING, untold_run_of(pages, job->plugin, job->action, outcome));
+/** Whether it says something else than its last answer did, which is remembered. */
+static int says_something_new(connector *asked, const char *said) {
+    int is_new = said != NULL && (asked->said == NULL || strcmp(asked->said, said) != 0);
+    if (is_new || said == NULL) {
+        spisor_memory_release(asked->said);
+        asked->said = said == NULL ? NULL : spisor_memory_duplicate_text(said);
+    }
+    return is_new;
+}
+
+void untold_add_listing(pages_state *pages, connector *asked, const job_outcome *outcome) {
+    const char *said = outcome->is_answered ? untold_said_in(outcome->answer) : NULL;
+    if (outcome->is_answered && says_something_new(asked, said)) {
+        add(pages, untold_news_new(state_joined(declared_name(asked->manifest), ": ", said, NULL), ROLE_WARNING, asked->id));
     }
 }
 
 static void forget_undrawn(pages_state *pages) {
-    spisor_memory_release(pages->undrawn);
+    untold_news_free(pages->undrawn);
     pages->undrawn = NULL;
-    cJSON_Delete(pages->undrawn_run);
-    pages->undrawn_run = NULL;
     pages->has_undrawn = 0;
 }
 
@@ -135,67 +115,61 @@ void untold_await_drawing(pages_state *pages, const pages_flow *flow, const job_
     words made = {NULL, ROLE_WARNING};
     untold_add_undrawn(pages);
     pages->has_undrawn = words_of(flow, outcome, "", &made);
-    pages->undrawn = made.text;
-    pages->undrawn_role = made.role;
-    pages->undrawn_run = pages->has_undrawn ? run_of(pages, flow, outcome) : NULL;
+    pages->undrawn = pages->has_undrawn ? news_of(pages, flow, outcome, made.text, made.role) : NULL;
 }
 
 void untold_add_undrawn(pages_state *pages) {
     if (pages->has_undrawn) {
-        char *text = pages->undrawn;
-        cJSON *run = pages->undrawn_run;
+        add(pages, pages->undrawn);
         pages->undrawn = NULL;
-        pages->undrawn_run = NULL;
         pages->has_undrawn = 0;
-        add(pages, text, pages->undrawn_role, run);
     }
 }
 
 void untold_note_drawn(pages_state *pages, const sheet *sheet) {
     if (!sheet->failed && sheet->move_count == 0) {
-        pages->is_untold_told = pages->untold != NULL || pages->has_unnamed_untold;
-        pages->is_kept_told = pages->is_kept_told || pages->untold_kept != NULL;
+        for (untold_news *news = pages->untold; news != NULL; news = news->next) {
+            news->is_told = 1;
+        }
+        pages->is_lost_told = 1;
         forget_undrawn(pages);
     }
 }
 
+static const char *with(sheet *sheet, const char *before, const char *text) {
+    return before == NULL ? text : sheet_joined(sheet, before, between(before), text, NULL);
+}
+
 int untold_tell(pages_state *pages, sheet *sheet, const char *notice, sheet_role role) {
-    const char *parts[] = {notice, pages->untold, pages->has_unnamed_untold ? UNTOLD_UNNAMED : NULL};
-    const char *whole = NULL;
-    if (pages->untold == NULL && !pages->has_unnamed_untold) {
+    const char *whole = notice;
+    sheet_role gravest = notice == NULL ? ROLE_WARNING : role;
+    if (pages->untold == NULL && !pages->has_lost_untold) {
         return 0;
     }
-    for (size_t index = 0; index < sizeof parts / sizeof *parts; index++) {
-        if (parts[index] != NULL) {
-            whole = whole == NULL ? parts[index] : sheet_joined(sheet, whole, between(whole), parts[index], NULL);
-        }
+    for (const untold_news *news = pages->untold; news != NULL; news = news->next) {
+        whole = with(sheet, whole, news->text);
+        gravest = graver(gravest, news->role);
     }
-    sheet_role own = pages->has_unnamed_untold ? ROLE_DANGER : pages->untold_role;
-    sheet_status(sheet, whole, notice == NULL ? own : graver(role, own));
+    if (pages->has_lost_untold) {
+        whole = with(sheet, whole, UNTOLD_UNNAMED);
+        gravest = ROLE_DANGER;
+    }
+    sheet_status(sheet, whole, gravest);
     return 1;
 }
 
-static void forget_untold(pages_state *pages) {
-    spisor_memory_release(pages->untold);
-    pages->untold = NULL;
-    pages->has_unnamed_untold = 0;
-    pages->is_untold_told = 0;
-    cJSON_Delete(pages->untold_runs);
-    pages->untold_runs = NULL;
-    pages->has_unnamed_run = 0;
-}
-
 void untold_drop_told(pages_state *pages) {
-    if (pages->is_untold_told) {
-        forget_untold(pages);
-    }
+    untold_news_drop_told(&pages->untold);
+    pages->has_lost_untold = pages->has_lost_untold && !pages->is_lost_told;
 }
 
 void untold_free(pages_state *pages) {
-    forget_untold(pages);
+    while (pages->untold != NULL) {
+        untold_news *news = pages->untold;
+        pages->untold = news->next;
+        untold_news_free(news);
+    }
     forget_undrawn(pages);
-    cJSON_Delete(pages->untold_kept);
-    pages->untold_kept = NULL;
 }
 
 /** Whether the entries are told by the next page, or there are none; 0 when memory ran out, which leaves them for later. */
@@ -205,18 +179,17 @@ static int take_in(pages_state *pages, cJSON *kept, const known *read) {
         cJSON_Delete(kept);
         return kept != NULL;
     }
-    char *text = untold_runs_said(kept, read, &pages->clock, &role);
-    spisor_mutex_lock(&pages->mutex);
-    int is_added = add_text(pages, text, role);
-    if (is_added) {
-        pages->untold_kept = kept;
-    }
-    spisor_mutex_unlock(&pages->mutex);
-    spisor_memory_release(text);
-    if (!is_added) {
+    untold_news *news = untold_news_new(untold_runs_said(kept, read, &pages->clock, &role), ROLE_WARNING, NULL);
+    if (news == NULL) {
         cJSON_Delete(kept);
+        return 0;
     }
-    return is_added;
+    news->role = role;
+    news->kept = kept;
+    spisor_mutex_lock(&pages->mutex);
+    untold_news_add(&pages->untold, news);
+    spisor_mutex_unlock(&pages->mutex);
+    return 1;
 }
 
 void untold_take(pages_state *pages, const known *read) {
@@ -225,32 +198,54 @@ void untold_take(pages_state *pages, const known *read) {
     }
 }
 
+/** The entries of the file that a page has said, taken from their news; NULL for none. */
+static cJSON *told_entries(pages_state *pages) {
+    for (untold_news *news = pages->untold; news != NULL; news = news->next) {
+        if (news->is_told && news->kept != NULL) {
+            cJSON *kept = news->kept;
+            news->kept = NULL;
+            return kept;
+        }
+    }
+    return NULL;
+}
+
 void untold_let_go(pages_state *pages) {
     spisor_mutex_lock(&pages->mutex);
-    cJSON *told = pages->is_kept_told ? pages->untold_kept : NULL;
+    cJSON *told = told_entries(pages);
     char *state = told == NULL ? NULL : state_joined(pages->known.state, NULL);
-    if (state != NULL) {
-        pages->untold_kept = NULL;
-        pages->is_kept_told = 0;
-    }
     spisor_mutex_unlock(&pages->mutex);
     if (state != NULL) {
         untold_file_change(state, pages->host_id, NULL, told);
-        cJSON_Delete(told);
-        spisor_memory_release(state);
     }
+    cJSON_Delete(told);
+    spisor_memory_release(state);
+}
+
+/** The entries of all that no page has said, one without a name standing for those memory did not reach to name. */
+static cJSON *entries_to_keep(pages_state *pages) {
+    cJSON *entries = cJSON_CreateArray();
+    int is_one_lost = pages->has_lost_untold && !pages->is_lost_told;
+    for (untold_news *news = pages->untold; news != NULL; news = news->next) {
+        if (news->is_to_keep && !news->is_told) {
+            int is_added = news->run != NULL && cJSON_AddItemToArray(entries, news->run);
+            news->run = is_added ? NULL : news->run;
+            is_one_lost = is_one_lost || !is_added;
+        }
+    }
+    cJSON *unnamed = is_one_lost ? untold_run_unnamed(pages) : NULL;
+    if (!cJSON_AddItemToArray(entries, unnamed)) {
+        cJSON_Delete(unnamed);
+    }
+    return entries;
 }
 
 void untold_keep(pages_state *pages) {
     untold_let_go(pages);
     untold_add_undrawn(pages);
-    if (pages->is_untold_told || pages->known.state == NULL) {
-        return;
+    cJSON *entries = pages->known.state == NULL ? NULL : entries_to_keep(pages);
+    if (cJSON_GetArraySize(entries) > 0) {
+        untold_file_change(pages->known.state, pages->host_id, entries, NULL);
     }
-    if (pages->has_unnamed_run) {
-        add_run(pages, untold_run_unnamed(pages));
-    }
-    if (cJSON_GetArraySize(pages->untold_runs) > 0) {
-        untold_file_change(pages->known.state, pages->host_id, pages->untold_runs, NULL);
-    }
+    cJSON_Delete(entries);
 }
