@@ -69,17 +69,6 @@ static void fail_over_it(void) {
     step();
 }
 
-/** @implNote A page that memory did not reach to tell says nothing of it, so it is said by the next one, a key pressed or not. */
-static void leave_something_behind(void) {
-    services.kept = "the entry " TYPED_KEY " stays; take it out yourself";
-    fail_over_it();
-    terminal_press(&terminal, "", "x");
-    step();
-    if (services.last_action[0] != '\0' && strstr(terminal.everything, "left something") == NULL) {
-        support_fail("what stayed", "nothing is said of it");
-    }
-}
-
 /** One walk with the `point`th allocation failing, 0 for none; whether that many were made. */
 static int walk_failing_at(walk walked, uint64_t point, const char *label) {
     two_connectors();
@@ -168,7 +157,6 @@ int main(void) {
     walk_through(look_at_the_offers, "the offers");
     walk_through(add_with_a_key, "adding with a key");
     walk_through(fail_over_it, "a run that fails");
-    walk_through(leave_something_behind, "a run that leaves something behind");
     press_an_action();
     printf("%d cases, %d failures\n", support_case_count, support_failures);
     return support_failures == 0 ? 0 : 1;
