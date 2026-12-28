@@ -13,4 +13,7 @@ spisor_status store_file_lock(const char *path, spisor_lock **guard);
 /** store_file_lock that waits a tenth of a second at most: SPISOR_NONE while another holder keeps it. */
 spisor_status store_file_lock_soon(const char *path, spisor_lock **guard);
 
+/** Whether path is a plain file, or a link to one, of at most `largest` bytes; 0 also when that cannot be told. */
+int store_file_is_small(const char *path, unsigned long largest);
+
 #endif

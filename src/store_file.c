@@ -9,6 +9,7 @@
 #if defined(_WIN32)
 #include <windows.h>
 #else
+#include <sys/stat.h>
 #include <time.h>
 #endif
 
@@ -97,3 +98,38 @@ spisor_status store_file_lock(const char *path, spisor_lock **guard) {
 spisor_status store_file_lock_soon(const char *path, spisor_lock **guard) {
     return lock_by(try_for_a_while, path, guard);
 }
+
+#if defined(_WIN32)
+#define LONG_PATH_PREFIX L"\\\\?\\"
+#define LONG_PATH_PREFIX_LENGTH 4
+
+/** The UTF-8 path for the wide calls, freed, a full one in the form that may be longer than MAX_PATH; NULL when it cannot be. */
+static wchar_t *wide_path_of(const char *path) {
+    int length = MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, path, -1, NULL, 0);
+    size_t prefix = path[0] != '\0' && path[1] == ':' ? LONG_PATH_PREFIX_LENGTH : 0;
+    wchar_t *wide = length == 0 ? NULL : spisor_memory_allocate(((size_t)length + prefix) * sizeof *wide);
+    if (wide == NULL) {
+        return NULL;
+    }
+    memcpy(wide, LONG_PATH_PREFIX, prefix * sizeof *wide);
+    MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, path, -1, wide + prefix, length);
+    for (wchar_t *cursor = wide + prefix; *cursor != L'\0'; cursor++) {
+        *cursor = *cursor == L'/' ? L'\\' : *cursor;
+    }
+    return wide;
+}
+
+int store_file_is_small(const char *path, unsigned long largest) {
+    wchar_t *wide = wide_path_of(path);
+    WIN32_FILE_ATTRIBUTE_DATA found = {0};
+    int is_found = wide != NULL && GetFileAttributesExW(wide, GetFileExInfoStandard, &found);
+    spisor_memory_release(wide);
+    return is_found && (found.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) == 0 && found.nFileSizeHigh == 0 &&
+           found.nFileSizeLow <= largest;
+}
+#else
+int store_file_is_small(const char *path, unsigned long largest) {
+    struct stat found;
+    return stat(path, &found) == 0 && S_ISREG(found.st_mode) && (unsigned long long)found.st_size <= largest;
+}
+#endif

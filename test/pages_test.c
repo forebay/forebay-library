@@ -3,29 +3,8 @@
 #endif
 
 #include "pages/job.h"
-#include "pages_orchard.h"
+#include "pages_adding.h"
 #include "support.h"
-
-static void expect(const char *label, int holds) {
-    support_case_count++;
-    if (!holds) {
-        support_failf(label, "the page is\n%s", terminal.page);
-    }
-}
-
-static void begin(const char *page) {
-    two_connectors();
-    if (open_pages_here() != SPISOR_OK) {
-        support_fail("open", "refused");
-        exit(1);
-    }
-    terminal_open(&terminal, page);
-}
-
-static void settle(void) {
-    run_all_work();
-    terminal_tell(&terminal);
-}
 
 static void a_late_connector_is_asked_while_the_page_stands(void) {
     begin("reach/providers");
@@ -246,19 +225,6 @@ static void a_key_is_never_shown(void) {
     close_pages_here();
 }
 
-static void begin_adding(const char *key) {
-    begin("reach/add");
-    settle();
-    terminal_enter(&terminal, "ready/quince/add/kiln");
-    terminal_fill(&terminal, "key", key);
-}
-
-static void answer_adding(const char *result, const char *failure) {
-    services.answers[2] = (stand_in_answer){"quince", "add", result, failure};
-    terminal_enter(&terminal, "send");
-    settle();
-}
-
 #define ASKS_FOR_MODELS "{\"ask\":{\"input\":\"models\",\"say\":\"Which\""
 #define ONE_CHOICE ",\"choices\":[{\"value\":\"clay\",\"label\":\"Clay\",\"marked\":true}]}}"
 
@@ -314,10 +280,6 @@ static void a_key_goes_with_the_run_it_was_for(void) {
     close_pages_here();
 }
 
-static void leave_the_page(void) {
-    terminal_escape(&terminal);
-}
-
 static void an_action_that_was_too_quick_to_stop(void) {
     begin("reach/provider/plum/ben");
     settle();
@@ -329,16 +291,7 @@ static void an_action_that_was_too_quick_to_stop(void) {
     close_pages_here();
 }
 
-#define CANCELLED "the action was cancelled before it finished"
 #define STAYS "what it added stays there, since it is locked; take it out yourself"
-
-/** Sends the key Kiln takes and leaves the page while it is tried, which then comes to what is given. */
-static void leave_adding(const char *result, const char *failure, const char *stopped_as) {
-    begin_adding(TYPED_KEY);
-    services.meanwhile = leave_the_page;
-    services.stopped_as = stopped_as;
-    answer_adding(result, failure);
-}
 
 static void expect_beneath(const char *label, const char *said) {
     expect(label, strcmp(terminal_top(&terminal), "reach/add") == 0 && terminal_shows(&terminal, said));
@@ -385,82 +338,6 @@ static void what_is_said_of_a_left_action_waits_for_a_page(void) {
     terminal.program->chosen(terminal.program->context, "reach/add", "", "enter");
     terminal_tell(&terminal);
     expect("and once only", !terminal_shows(&terminal, CANCELLED));
-    close_pages_here();
-}
-
-static void close_at_once(void) {
-    pages_definition()->close(NULL, pages);
-    pages = NULL;
-}
-
-static void open_again(void) {
-    terminal_begin(&terminal);
-    services.stopped_as = NULL;
-    if (open_pages_here() != SPISOR_OK) {
-        support_fail("open", "refused");
-        exit(1);
-    }
-    terminal_open(&terminal, "reach/providers");
-    settle();
-}
-
-static void what_no_page_said_is_said_by_the_pages_opened_next(void) {
-    begin_adding(TYPED_KEY);
-    services.meanwhile = leave_the_page;
-    services.stopped_as = CANCELLED ". But the entry " TYPED_KEY " stays";
-    terminal_enter(&terminal, "send");
-    run_all_work();
-    close_at_once();
-    open_again();
-    expect("said by the next", terminal_shows(&terminal, "status Kiln: " CANCELLED ". But the entry <key> stays\n"));
-    close_at_once();
-    open_again();
-    expect("and by no further one", !terminal_shows(&terminal, "Kiln"));
-    close_pages_here();
-}
-
-/** Runs what adds Kiln to its end, which no page is told of any more. */
-static void end_undrawn(const char *result, const char *failure) {
-    begin_adding(TYPED_KEY);
-    services.answers[2] = (stand_in_answer){"quince", "add", result, failure};
-    terminal_enter(&terminal, "send");
-    run_all_work();
-}
-
-static void what_was_not_drawn_is_said_by_the_pages_opened_next(void) {
-    static const struct {
-        const char *result;
-        const char *failure;
-        const char *said;
-    } CASES[] = {{"{\"said\":\"Done. But " TYPED_KEY " stays\"}", NULL, "status Kiln: Done. But <key> stays\n"},
-                 {"{}", NULL, "status Kiln: done\n"},
-                 {NULL, "refused " TYPED_KEY, "status Kiln: refused <key>\n"},
-                 {"{\"ask\":{\"input\":\"models\",\"say\":\"Which. But it stays\"}}", NULL,
-                  "status Kiln was left with a question: Which. But it stays\n"}};
-    for (size_t index = 0; index < sizeof CASES / sizeof *CASES; index++) {
-        end_undrawn(CASES[index].result, CASES[index].failure);
-        close_at_once();
-        open_again();
-        expect(CASES[index].said, terminal_shows(&terminal, CASES[index].said));
-        close_pages_here();
-    }
-}
-
-static void what_was_drawn_is_not_said_again(void) {
-    end_undrawn(NULL, "no such model");
-    terminal_tell(&terminal);
-    close_at_once();
-    open_again();
-    expect("a problem that was seen", !terminal_shows(&terminal, "no such model"));
-    close_pages_here();
-}
-
-static void a_page_that_goes_back_at_once_has_said_nothing(void) {
-    end_undrawn("{}", NULL);
-    terminal.program->tell(terminal.program->context, terminal_top(&terminal));
-    close_at_once();
-    open_again();
-    expect("said by the next", terminal_shows(&terminal, "status Kiln: done\n"));
     close_pages_here();
 }
 
@@ -615,10 +492,6 @@ int main(void) {
     a_refusal_after_its_page_was_left_is_said();
     an_answer_that_is_a_text_is_said();
     what_is_said_of_a_left_action_waits_for_a_page();
-    what_no_page_said_is_said_by_the_pages_opened_next();
-    what_was_not_drawn_is_said_by_the_pages_opened_next();
-    what_was_drawn_is_not_said_again();
-    a_page_that_goes_back_at_once_has_said_nothing();
     what_was_not_drawn_is_said_once_its_page_is_left();
     a_page_opened_first_says_what_is_wrong();
     a_form_says_what_is_empty();

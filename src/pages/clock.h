@@ -22,4 +22,9 @@ const char *pages_until(sheet *sheet, const pages_clock *clock, double until);
 /** The same in at most 10 letters, for a narrow column: `15:40`, `Sun 09:05` within six days, else `2026-12-31`. */
 const char *pages_until_in_short(sheet *sheet, const pages_clock *clock, double until);
 
+#define PAGES_MOMENT_SIZE 32
+
+/** A moment as `2026-12-31 09:05` in a text of PAGES_MOMENT_SIZE, empty for what is no time. */
+void pages_moment(char *text, const pages_clock *clock, double at);
+
 #endif
