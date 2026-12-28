@@ -3,7 +3,6 @@
 #include <string.h>
 
 #include "definition_support.h"
-#include "pages/kept.h"
 #include "pages/reading.h"
 #include "spisor/allocation.h"
 #include "spisor/definition.h"
@@ -32,7 +31,6 @@ void job_free(pages_job *job) {
     spisor_memory_release(job->state);
     spisor_memory_release(job->plugin);
     spisor_memory_release(job->action);
-    cJSON_Delete(job->declared);
     spisor_memory_release(job->approved);
     spisor_memory_release(job);
 }
@@ -78,10 +76,8 @@ pages_job *job_of_action(pages_state *pages, void (*work)(pages_job *job), const
     job->state = spisor_memory_duplicate_text(pages->known.state);
     job->plugin = spisor_memory_duplicate_text(plugin);
     job->action = spisor_memory_duplicate_text(action->string);
-    job->declared = cJSON_Duplicate(action, 1);
     job->input = input_text(input);
-    if (job->cache == NULL || job->state == NULL || job->plugin == NULL || job->action == NULL || job->declared == NULL ||
-        job->input == NULL) {
+    if (job->cache == NULL || job->state == NULL || job->plugin == NULL || job->action == NULL || job->input == NULL) {
         job_free(job);
         return NULL;
     }
@@ -145,9 +141,6 @@ job_outcome job_run(pages_job *job) {
     spisor_status status = processes->run_action(processes->context, &argument, &answer, &refusal);
     if (status == SPISOR_OK) {
         take_run(&outcome, &answer);
-        if (answer.kept != NULL) {
-            kept_note(job, answer.kept);
-        }
     } else if (status != SPISOR_OUT_OF_MEMORY) {
         outcome.failure = reading_refusal(&refusal);
     }

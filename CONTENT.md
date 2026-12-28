@@ -499,8 +499,7 @@ actions through `processes.run_action`, in the shapes `spisor/library`'s CONTENT
 - **What a narrow window may cut** is said beneath the page as well, while the cursor is on the row: how it stands when that is
   long, and when picking a model always, with the service. A list names a limit in short, `until 13:30` or `until Sun 09:05`.
 - **An action** runs from one page: its question, its form, what its connector asks back, and what it would change of what the
-  plugin may reach, each question standing on No. Leaving the page stops it. What a run added to its plugin's settings and could
-  not take back is said beneath the page seen next, with what to do about it, also when the run was stopped.
+  plugin may reach, each question standing on No. Leaving the page stops it.
 - **A plugin that is off or not installed** leads to the program's own page for it.
 - **The window of a model** is shown only where a listing's model states `context`, in tokens.
 
