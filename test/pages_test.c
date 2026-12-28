@@ -329,6 +329,96 @@ static void an_action_that_was_too_quick_to_stop(void) {
     close_pages_here();
 }
 
+#define CANCELLED "the action was cancelled before it finished"
+#define STAYS "what it added stays there, since it is locked; take it out yourself"
+
+/** Sends the key Kiln takes and leaves the page while it is tried, which then comes to what is given. */
+static void leave_adding(const char *result, const char *failure, const char *stopped_as) {
+    begin_adding(TYPED_KEY);
+    services.meanwhile = leave_the_page;
+    services.stopped_as = stopped_as;
+    answer_adding(result, failure);
+}
+
+static void expect_beneath(const char *label, const char *said) {
+    expect(label, strcmp(terminal_top(&terminal), "reach/add") == 0 && terminal_shows(&terminal, said));
+    expect("the key is nowhere", strstr(terminal.everything, TYPED_KEY) == NULL);
+    close_pages_here();
+}
+
+static void what_a_left_action_came_to_is_said(void) {
+    leave_adding("{}", NULL, CANCELLED ". But " STAYS);
+    expect_beneath("stopped", "status Kiln: " CANCELLED ". But " STAYS "\n");
+    leave_adding(NULL, "refused " TYPED_KEY, NULL);
+    expect_beneath("failed", "status Kiln: refused <key>\n");
+    leave_adding("{\"said\":\"Saved " TYPED_KEY ". But " STAYS "\"}", NULL, NULL);
+    expect_beneath("done", "status It was done already when it was to be stopped. Kiln: Saved <key>. But " STAYS "\n");
+    leave_adding("{\"ask\":{\"input\":\"models\",\"say\":\"Which. But " STAYS "\"}}", NULL, NULL);
+    expect_beneath("asking on", "status Kiln was left with a question: Which. But " STAYS "\n");
+}
+
+static void a_refusal_after_its_page_was_left_is_said(void) {
+    begin_adding(TYPED_KEY);
+    services.meanwhile = leave_the_page;
+    services.answers[2] = (stand_in_answer){NULL, NULL, NULL, NULL};
+    terminal_enter(&terminal, "send");
+    settle();
+    expect_beneath("refused", "status Kiln: there is no such action\n");
+}
+
+static void an_answer_that_is_a_text_is_said(void) {
+    begin_adding(TYPED_KEY);
+    answer_adding("\"Saved. But " STAYS "\"", NULL);
+    expect_beneath("a text", "status Kiln: done. Saved. But " STAYS "\n");
+}
+
+static void what_is_said_of_a_left_action_waits_for_a_page(void) {
+    begin_adding(TYPED_KEY);
+    services.meanwhile = leave_the_page;
+    services.stopped_as = CANCELLED;
+    services.answers[2] = (stand_in_answer){"quince", "add", "{}", NULL};
+    terminal_enter(&terminal, "send");
+    run_all_work();
+    terminal.program->chosen(terminal.program->context, "reach/add", "", "enter");
+    terminal_tell(&terminal);
+    expect("a key pressed before it was seen", terminal_shows(&terminal, "status Kiln: " CANCELLED "\n"));
+    terminal.program->chosen(terminal.program->context, "reach/add", "", "enter");
+    terminal_tell(&terminal);
+    expect("and once only", !terminal_shows(&terminal, CANCELLED));
+    close_pages_here();
+}
+
+static void close_at_once(void) {
+    pages_definition()->close(NULL, pages);
+    pages = NULL;
+}
+
+static void open_again(void) {
+    terminal_begin(&terminal);
+    services.stopped_as = NULL;
+    if (open_pages_here() != SPISOR_OK) {
+        support_fail("open", "refused");
+        exit(1);
+    }
+    terminal_open(&terminal, "reach/providers");
+    settle();
+}
+
+static void what_no_page_said_is_said_by_the_pages_opened_next(void) {
+    begin_adding(TYPED_KEY);
+    services.meanwhile = leave_the_page;
+    services.stopped_as = CANCELLED ". But the entry " TYPED_KEY " stays";
+    terminal_enter(&terminal, "send");
+    run_all_work();
+    close_at_once();
+    open_again();
+    expect("said by the next", terminal_shows(&terminal, "status Kiln: " CANCELLED ". But the entry <key> stays\n"));
+    close_at_once();
+    open_again();
+    expect("and by no further one", !terminal_shows(&terminal, "Kiln"));
+    close_pages_here();
+}
+
 static void a_page_opened_first_says_what_is_wrong(void) {
     begin("reach/provider/plum/ada");
     services.session_refusal = "the settings are damaged";
@@ -463,6 +553,11 @@ int main(void) {
     a_key_is_found_as_plugins_change_it();
     a_key_goes_with_the_run_it_was_for();
     an_action_that_was_too_quick_to_stop();
+    what_a_left_action_came_to_is_said();
+    a_refusal_after_its_page_was_left_is_said();
+    an_answer_that_is_a_text_is_said();
+    what_is_said_of_a_left_action_waits_for_a_page();
+    what_no_page_said_is_said_by_the_pages_opened_next();
     a_page_opened_first_says_what_is_wrong();
     a_form_says_what_is_empty();
     an_action_asks_one_thing_more();

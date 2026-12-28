@@ -16,6 +16,7 @@
 #include "pages/open.h"
 #include "spisor/json_value.h"
 #include "spisor/value.h"
+#include "support.h"
 
 #define STAND_IN_WORK 32
 #define NOON 1798027200000.0
@@ -49,6 +50,8 @@ typedef struct stand_in_services {
     char last_environment[128];
     /** Called once inside the next run of an action with an input, NULL for none. */
     void (*meanwhile)(void);
+    /** What a run says that is stopped while it runs, NULL for one that finishes all the same. */
+    const char *stopped_as;
     int run_count;
     int reach_count;
     int session_count;
@@ -63,6 +66,7 @@ typedef struct stand_in_services {
 static stand_in_services services;
 static queued_work work[STAND_IN_WORK];
 static double now_told = NOON;
+static char state_folder[1200];
 
 static inline double stand_in_now(void) {
     return now_told;
@@ -227,7 +231,7 @@ static inline spisor_status stand_in_resolve(void *context, const runtime_places
     (void)argument;
     (void)refusal;
     answer->home = "/orchard";
-    answer->state = "/orchard/state";
+    answer->state = state_folder;
     answer->cache = "/orchard/cache";
     return SPISOR_OK;
 }
@@ -300,6 +304,11 @@ static inline spisor_status stand_in_run_action(void *context, const runtime_pro
         void (*meanwhile)(void) = services.meanwhile;
         services.meanwhile = NULL;
         meanwhile();
+    }
+    if (services.stopped_as != NULL && argument->cancel != NULL && argument->cancel->is_requested) {
+        answer->cancelled = 1;
+        answer->failure = services.stopped_as;
+        return SPISOR_OK;
     }
     if (given == NULL) {
         return spisor_refuse(refusal, "there is no such action", NULL);
@@ -376,7 +385,16 @@ static const pages_clock STAND_IN_CLOCK = {stand_in_now, stand_in_local};
 static const pages_threads STAND_IN_THREADS = {stand_in_start, stand_in_join, stand_in_start_after, stand_in_call_off};
 static const runtime_variable ENVIRONMENT[] = {{"ORCHARD", "north"}};
 
+/** A state folder of this run of the tests, in which earlier pages kept nothing. */
+static inline void begin_state(void) {
+    char kept[1400];
+    snprintf(state_folder, sizeof state_folder, "%s/pages-%ld", LIBRARY_SCRATCH_PATH, (long)support_process_id());
+    snprintf(kept, sizeof kept, "%s/forebay/untold/orchard-loader.json", state_folder);
+    remove(kept);
+}
+
 static inline void services_begin(void) {
+    begin_state();
     memset(&services, 0, sizeof services);
     memset(work, 0, sizeof work);
     memset(alarms, 0, sizeof alarms);

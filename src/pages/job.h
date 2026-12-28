@@ -29,12 +29,16 @@ typedef struct pages_job {
     /** A JSON object's text, secrets among it; NULL once the job has run. */
     char *input;
     char *approved;
+    /** The flow it runs for once its page was left, whose secrets are looked for in what it comes to; NULL before. */
+    struct pages_flow *left;
 } pages_job;
 
 /** What an action's run came to: `answer`, NULL for none, or `failure`, NULL when memory ran out. */
 typedef struct job_outcome {
     int is_answered;
     int is_stopped;
+    /** Whether it ran, so that a stopped one without a `failure` lost it. */
+    int is_run;
     cJSON *answer;
     char *failure;
 } job_outcome;
