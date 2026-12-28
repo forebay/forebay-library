@@ -6,7 +6,8 @@
 #include "spisor/allocation.h"
 
 #define NOT_SHOWN \
-    "What was said then was not shown, so if a setting was to be changed for it, look into the settings of its plugin."
+    "What was said then was not shown, so look whether something it started still runs, and if a setting was to be changed for it, " \
+    "into the settings of its plugin."
 
 typedef struct run_ending {
     const char *name;
@@ -52,10 +53,10 @@ cJSON *untold_run_unnamed(const pages_state *pages) {
     return run;
 }
 
-cJSON *untold_run_of(const pages_state *pages, const pages_flow *flow, const job_outcome *outcome) {
+cJSON *untold_run_of(const pages_state *pages, const char *plugin, const char *action, const job_outcome *outcome) {
     cJSON *run = untold_run_unnamed(pages);
-    if (cJSON_AddStringToObject(run, "plugin", flow->plugin) == NULL ||
-        cJSON_AddStringToObject(run, "action", flow->action->string) == NULL ||
+    if (cJSON_AddStringToObject(run, "plugin", plugin) == NULL ||
+        cJSON_AddStringToObject(run, "action", action) == NULL ||
         cJSON_AddStringToObject(run, "ended", ending_of(outcome)->name) == NULL) {
         cJSON_Delete(run);
         return NULL;
