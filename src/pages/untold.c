@@ -64,16 +64,26 @@ static char *said_by(const pages_flow *flow, const char *opening, const char *be
     return text;
 }
 
+static cJSON *run_of(const pages_state *pages, const pages_flow *flow, const job_outcome *outcome) {
+    return untold_run_of(pages, flow->plugin, flow->action->string, outcome);
+}
+
 typedef struct words {
     /** NULL when memory ran out. */
     char *text;
     sheet_role role;
 } words;
 
+/** What an answer or the question in it says, NULL for nothing. */
+static const char *said_in(const cJSON *answer) {
+    const cJSON *ask = cJSON_GetObjectItemCaseSensitive(answer, "ask");
+    return ask == NULL ? flow_said(answer) : declared_text(ask, "say");
+}
+
 /** 0 for an answer that leaves nothing to say. */
 static int words_of_answer(const pages_flow *flow, const cJSON *answer, const char *opening, words *made) {
     const cJSON *ask = cJSON_GetObjectItemCaseSensitive(answer, "ask");
-    const char *said = ask == NULL ? flow_said(answer) : declared_text(ask, "say");
+    const char *said = said_in(answer);
     if (ask != NULL) {
         *made = (words){said == NULL ? NULL : said_by(flow, "", " was left with a question: ", said), ROLE_WARNING};
         return said != NULL;
@@ -97,10 +107,19 @@ void untold_add(pages_state *pages, const pages_flow *flow, const job_outcome *o
     words made = {NULL, ROLE_WARNING};
     if (outcome->is_stopped && !outcome->is_run) {
         if (!pages->is_ending) {
-            add(pages, state_joined("Stopped before it finished.", NULL), ROLE_WARNING, untold_run_of(pages, flow, outcome));
+            add(pages, state_joined("Stopped before it finished.", NULL), ROLE_WARNING, run_of(pages, flow, outcome));
         }
     } else if (words_of(flow, outcome, "It was done already when it was to be stopped. ", &made)) {
-        add(pages, made.text, made.role, untold_run_of(pages, flow, outcome));
+        add(pages, made.text, made.role, run_of(pages, flow, outcome));
+    }
+}
+
+void untold_add_listing(pages_state *pages, const pages_job *job, const char *name, const job_outcome *outcome) {
+    const char *said = outcome->is_answered                           ? said_in(outcome->answer)
+                       : outcome->is_stopped && !pages->is_ending ? outcome->failure
+                                                                      : NULL;
+    if (said != NULL) {
+        add(pages, state_joined(name, ": ", said, NULL), ROLE_WARNING, untold_run_of(pages, job->plugin, job->action, outcome));
     }
 }
 
@@ -118,7 +137,7 @@ void untold_await_drawing(pages_state *pages, const pages_flow *flow, const job_
     pages->has_undrawn = words_of(flow, outcome, "", &made);
     pages->undrawn = made.text;
     pages->undrawn_role = made.role;
-    pages->undrawn_run = pages->has_undrawn ? untold_run_of(pages, flow, outcome) : NULL;
+    pages->undrawn_run = pages->has_undrawn ? run_of(pages, flow, outcome) : NULL;
 }
 
 void untold_add_undrawn(pages_state *pages) {

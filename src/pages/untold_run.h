@@ -1,7 +1,6 @@
 #ifndef FOREBAY_PAGES_UNTOLD_RUN_H
 #define FOREBAY_PAGES_UNTOLD_RUN_H
 
-#include "pages/flow.h"
 #include "pages/job.h"
 #include "pages/sheet.h"
 
@@ -11,7 +10,7 @@
 #define UNTOLD_UNNAMED "Memory ran out over what an action came to. Look at what its plugin shows before you run it again."
 
 /** NULL when memory runs out. */
-cJSON *untold_run_of(const pages_state *pages, const pages_flow *flow, const job_outcome *outcome);
+cJSON *untold_run_of(const pages_state *pages, const char *plugin, const char *action, const job_outcome *outcome);
 
 /** An entry for runs that cannot be named; NULL when memory runs out. */
 cJSON *untold_run_unnamed(const pages_state *pages);
