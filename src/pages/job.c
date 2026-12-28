@@ -3,6 +3,7 @@
 #include <string.h>
 
 #include "definition_support.h"
+#include "pages/flow.h"
 #include "pages/reading.h"
 #include "spisor/allocation.h"
 #include "spisor/definition.h"
@@ -27,6 +28,7 @@ void job_free(pages_job *job) {
         job->pages->processes->release_cancel(job->pages->processes->context, job->cancel);
     }
     job_wipe_input(job);
+    flow_free(job->left);
     spisor_memory_release(job->cache);
     spisor_memory_release(job->state);
     spisor_memory_release(job->plugin);
@@ -120,6 +122,7 @@ static int open_cancel(pages_job *job, int *is_stopped) {
 }
 
 static void take_run(job_outcome *outcome, const runtime_processes_run_action_answer *run) {
+    outcome->is_run = 1;
     outcome->is_stopped = run->cancelled != 0;
     if (run->failure != NULL) {
         outcome->failure = spisor_memory_duplicate_text(run->failure);
