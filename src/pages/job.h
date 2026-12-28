@@ -26,8 +26,6 @@ typedef struct pages_job {
     char *state;
     char *plugin;
     char *action;
-    /** The action as its plugin declares it, NULL for a job that runs none. */
-    cJSON *declared;
     /** A JSON object's text, secrets among it; NULL once the job has run. */
     char *input;
     char *approved;

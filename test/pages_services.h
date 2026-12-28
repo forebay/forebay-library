@@ -49,8 +49,6 @@ typedef struct stand_in_services {
     char last_environment[128];
     /** Called once inside the next run of an action with an input, NULL for none. */
     void (*meanwhile)(void);
-    /** What the next run of an action with an input could not take back, NULL for nothing; one left meanwhile is cancelled. */
-    const char *kept;
     int run_count;
     int reach_count;
     int session_count;
@@ -302,15 +300,6 @@ static inline spisor_status stand_in_run_action(void *context, const runtime_pro
         void (*meanwhile)(void) = services.meanwhile;
         services.meanwhile = NULL;
         meanwhile();
-    }
-    if (services.kept != NULL && strcmp(argument->input, "{}") != 0) {
-        answer->kept = services.kept;
-        services.kept = NULL;
-        if (argument->cancel != NULL && argument->cancel->is_requested) {
-            answer->cancelled = 1;
-            answer->failure = "it was cancelled";
-            return SPISOR_OK;
-        }
     }
     if (given == NULL) {
         return spisor_refuse(refusal, "there is no such action", NULL);
