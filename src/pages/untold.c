@@ -47,26 +47,73 @@ static char *said_by(const pages_flow *flow, const char *opening, const char *be
     return text;
 }
 
-static void add_answer(pages_state *pages, const pages_flow *flow, const cJSON *answer) {
+typedef struct words {
+    /** NULL when memory ran out. */
+    char *text;
+    sheet_role role;
+} words;
+
+/** 0 for an answer that leaves nothing to say. */
+static int words_of_answer(const pages_flow *flow, const cJSON *answer, const char *opening, words *made) {
     const cJSON *ask = cJSON_GetObjectItemCaseSensitive(answer, "ask");
-    const char *said = flow_said(answer);
-    if (ask == NULL) {
-        add(pages, said == NULL ? state_joined("It was done already when it was to be stopped.", NULL)
-                                : said_by(flow, "It was done already when it was to be stopped. ", ": ", said), ROLE_WARNING);
-    } else if (declared_text(ask, "say") != NULL) {
-        add(pages, said_by(flow, "", " was left with a question: ", declared_text(ask, "say")), ROLE_WARNING);
+    const char *said = ask == NULL ? flow_said(answer) : declared_text(ask, "say");
+    if (ask != NULL) {
+        *made = (words){said == NULL ? NULL : said_by(flow, "", " was left with a question: ", said), ROLE_WARNING};
+        return said != NULL;
     }
+    *made = (words){said == NULL ? state_joined(opening, flow_called(flow), ": done", NULL) : said_by(flow, opening, ": ", said),
+                    ROLE_WARNING};
+    return 1;
+}
+
+static int words_of(const pages_flow *flow, const job_outcome *outcome, const char *opening, words *made) {
+    if (outcome->is_answered) {
+        return words_of_answer(flow, outcome->answer, opening, made);
+    }
+    int is_lost = outcome->failure == NULL;
+    *made = (words){said_by(flow, "", ": ", is_lost ? MEMORY_RAN_OUT : outcome->failure),
+                    outcome->is_stopped && !is_lost ? ROLE_WARNING : ROLE_DANGER};
+    return 1;
 }
 
 void untold_add(pages_state *pages, const pages_flow *flow, const job_outcome *outcome) {
-    if (outcome->is_answered) {
-        add_answer(pages, flow, outcome->answer);
-    } else if (outcome->failure != NULL) {
-        add(pages, said_by(flow, "", ": ", outcome->failure), outcome->is_stopped ? ROLE_WARNING : ROLE_DANGER);
-    } else if (outcome->is_run || !outcome->is_stopped) {
-        add(pages, said_by(flow, "", ": ", MEMORY_RAN_OUT), ROLE_DANGER);
-    } else if (!pages->is_ending) {
-        add(pages, state_joined("Stopped before it finished.", NULL), ROLE_WARNING);
+    words made = {NULL, ROLE_WARNING};
+    if (outcome->is_stopped && !outcome->is_run) {
+        if (!pages->is_ending) {
+            add(pages, state_joined("Stopped before it finished.", NULL), ROLE_WARNING);
+        }
+    } else if (words_of(flow, outcome, "It was done already when it was to be stopped. ", &made)) {
+        add(pages, made.text, made.role);
+    }
+}
+
+static void forget_undrawn(pages_state *pages) {
+    spisor_memory_release(pages->undrawn);
+    pages->undrawn = NULL;
+    pages->has_undrawn = 0;
+}
+
+void untold_await_drawing(pages_state *pages, const pages_flow *flow, const job_outcome *outcome) {
+    words made = {NULL, ROLE_WARNING};
+    untold_add_undrawn(pages);
+    pages->has_undrawn = words_of(flow, outcome, "", &made);
+    pages->undrawn = made.text;
+    pages->undrawn_role = made.role;
+}
+
+void untold_add_undrawn(pages_state *pages) {
+    if (pages->has_undrawn) {
+        char *text = pages->undrawn;
+        pages->undrawn = NULL;
+        pages->has_undrawn = 0;
+        add(pages, text, pages->undrawn_role);
+    }
+}
+
+void untold_note_drawn(pages_state *pages, const sheet *sheet) {
+    if (!sheet->failed && sheet->move_count == 0) {
+        pages->is_untold_told = pages->untold != NULL || pages->has_unnamed_untold;
+        forget_undrawn(pages);
     }
 }
 
@@ -83,21 +130,25 @@ int untold_tell(pages_state *pages, sheet *sheet, const char *notice, sheet_role
     }
     sheet_role own = pages->has_unnamed_untold ? ROLE_DANGER : pages->untold_role;
     sheet_status(sheet, whole, notice == NULL ? own : graver(role, own));
-    pages->is_untold_told = !sheet->failed;
     return 1;
 }
 
-void untold_drop_told(pages_state *pages) {
-    if (pages->is_untold_told) {
-        untold_free(pages);
-    }
-}
-
-void untold_free(pages_state *pages) {
+static void forget_untold(pages_state *pages) {
     spisor_memory_release(pages->untold);
     pages->untold = NULL;
     pages->has_unnamed_untold = 0;
     pages->is_untold_told = 0;
+}
+
+void untold_drop_told(pages_state *pages) {
+    if (pages->is_untold_told) {
+        forget_untold(pages);
+    }
+}
+
+void untold_free(pages_state *pages) {
+    forget_untold(pages);
+    forget_undrawn(pages);
 }
 
 static char *path_under(const pages_state *pages, const char *state) {
@@ -186,6 +237,7 @@ static void keep_in(const char *path, const char *text, sheet_role role) {
 }
 
 void untold_keep(pages_state *pages) {
+    untold_add_undrawn(pages);
     int is_named = pages->untold != NULL;
     if (pages->is_untold_told || pages->known.state == NULL || (!is_named && !pages->has_unnamed_untold)) {
         return;

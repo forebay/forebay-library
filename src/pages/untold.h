@@ -7,7 +7,8 @@
 
 /**
  * @file
- * What came of a run whose page was left or closed, said beneath the page seen next, whatever page that is. When the pages
+ * What came of a run that no page was drawn with, since its page was left or closed, said beneath the page seen next,
+ * whatever page that is. When the pages
  * are closed before, it is kept as `<state>/forebay/untold/<host id>.json` for the pages opened next. It holds what the page
  * would have said, so no secret.
  *
@@ -16,6 +17,15 @@
 
 /** Adds what the run of `flow`, which nobody waits for any more, came to. */
 void untold_add(pages_state *pages, const pages_flow *flow, const job_outcome *outcome);
+
+/** Notes what the run of `flow` came to, which its page is about to show, until a page was drawn. */
+void untold_await_drawing(pages_state *pages, const pages_flow *flow, const job_outcome *outcome);
+
+/** Adds what was noted and not drawn, since what would show it goes. */
+void untold_add_undrawn(pages_state *pages);
+
+/** Whether the page told with the sheet stays to be seen, so that what it says is told. */
+void untold_note_drawn(pages_state *pages, const sheet *sheet);
 
 /** Says it beneath the page, behind `notice`, NULL for none; whether there was anything. */
 int untold_tell(pages_state *pages, sheet *sheet, const char *notice, sheet_role role);

@@ -124,6 +124,7 @@ static void tell_notice(pages_state *state, sheet *sheet) {
     if (!untold_tell(state, sheet, notice, role) && notice != NULL) {
         sheet_status(sheet, notice, role);
     }
+    untold_note_drawn(state, sheet);
 }
 
 static spisor_status tell(void *context, const char *page) {
@@ -157,6 +158,9 @@ static spisor_status chosen(void *context, const char *page, const char *row, co
     }
     const int asks_again = strcmp(key, ASK_AGAIN_KEY) == 0 && found.kind != &ACTION_PAGE;
     spisor_mutex_lock(&pages->state.mutex);
+    if (pages->state.notice != NULL) {
+        untold_add_undrawn(&pages->state);
+    }
     state_clear_notice(&pages->state);
     untold_drop_told(&pages->state);
     if (asks_again) {

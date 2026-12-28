@@ -184,7 +184,7 @@ static void an_action_on_an_item(void) {
     run_next_work();
     terminal_tell(&terminal);
     expect("it got the item", strcmp(services.last_input, "{\"account\":\"ada\"}") == 0);
-    expect("what it said", strstr(terminal.everything, "status Remove the account: done. Signed out.") != NULL);
+    expect("what it said", strstr(terminal.everything, "status Remove the account: Signed out.") != NULL);
     settle();
     expect("the page of what is gone is left", terminal.depth == 0);
     close_pages_here();
@@ -241,7 +241,7 @@ static void a_key_is_never_shown(void) {
     settle();
     expect("the choices as they were given", strstr(services.last_input, "\"models\":[{\"id\":\"clay\"},\"ash\"]") != NULL);
     expect("agreed once is enough", services.reach_count == 3);
-    expect("done", strcmp(terminal_top(&terminal), "reach/add") == 0 && terminal_shows(&terminal, "Kiln: done. Saved <key>."));
+    expect("done", strcmp(terminal_top(&terminal), "reach/add") == 0 && terminal_shows(&terminal, "Kiln: Saved <key>."));
     expect("the key is nowhere", strstr(terminal.everything, TYPED_KEY) == NULL);
     close_pages_here();
 }
@@ -369,7 +369,7 @@ static void a_refusal_after_its_page_was_left_is_said(void) {
 static void an_answer_that_is_a_text_is_said(void) {
     begin_adding(TYPED_KEY);
     answer_adding("\"Saved. But " STAYS "\"", NULL);
-    expect_beneath("a text", "status Kiln: done. Saved. But " STAYS "\n");
+    expect_beneath("a text", "status Kiln: Saved. But " STAYS "\n");
 }
 
 static void what_is_said_of_a_left_action_waits_for_a_page(void) {
@@ -416,6 +416,64 @@ static void what_no_page_said_is_said_by_the_pages_opened_next(void) {
     close_at_once();
     open_again();
     expect("and by no further one", !terminal_shows(&terminal, "Kiln"));
+    close_pages_here();
+}
+
+/** Runs what adds Kiln to its end, which no page is told of any more. */
+static void end_undrawn(const char *result, const char *failure) {
+    begin_adding(TYPED_KEY);
+    services.answers[2] = (stand_in_answer){"quince", "add", result, failure};
+    terminal_enter(&terminal, "send");
+    run_all_work();
+}
+
+static void what_was_not_drawn_is_said_by_the_pages_opened_next(void) {
+    static const struct {
+        const char *result;
+        const char *failure;
+        const char *said;
+    } CASES[] = {{"{\"said\":\"Done. But " TYPED_KEY " stays\"}", NULL, "status Kiln: Done. But <key> stays\n"},
+                 {"{}", NULL, "status Kiln: done\n"},
+                 {NULL, "refused " TYPED_KEY, "status Kiln: refused <key>\n"},
+                 {"{\"ask\":{\"input\":\"models\",\"say\":\"Which. But it stays\"}}", NULL,
+                  "status Kiln was left with a question: Which. But it stays\n"}};
+    for (size_t index = 0; index < sizeof CASES / sizeof *CASES; index++) {
+        end_undrawn(CASES[index].result, CASES[index].failure);
+        close_at_once();
+        open_again();
+        expect(CASES[index].said, terminal_shows(&terminal, CASES[index].said));
+        close_pages_here();
+    }
+}
+
+static void what_was_drawn_is_not_said_again(void) {
+    end_undrawn(NULL, "no such model");
+    terminal_tell(&terminal);
+    close_at_once();
+    open_again();
+    expect("a problem that was seen", !terminal_shows(&terminal, "no such model"));
+    close_pages_here();
+}
+
+static void a_page_that_goes_back_at_once_has_said_nothing(void) {
+    end_undrawn("{}", NULL);
+    terminal.program->tell(terminal.program->context, terminal_top(&terminal));
+    close_at_once();
+    open_again();
+    expect("said by the next", terminal_shows(&terminal, "status Kiln: done\n"));
+    close_pages_here();
+}
+
+static void what_was_not_drawn_is_said_once_its_page_is_left(void) {
+    end_undrawn(NULL, "no such model");
+    terminal_escape(&terminal);
+    expect("on the page beneath", terminal_shows(&terminal, "status Kiln: no such model\n"));
+    close_pages_here();
+    end_undrawn("{\"said\":\"Saved.\"}", NULL);
+    terminal.program->chosen(terminal.program->context, terminal_top(&terminal), "", "enter");
+    terminal_tell(&terminal);
+    terminal_tell(&terminal);
+    expect("after a key too", terminal_shows(&terminal, "status Kiln: Saved.\n"));
     close_pages_here();
 }
 
@@ -558,6 +616,10 @@ int main(void) {
     an_answer_that_is_a_text_is_said();
     what_is_said_of_a_left_action_waits_for_a_page();
     what_no_page_said_is_said_by_the_pages_opened_next();
+    what_was_not_drawn_is_said_by_the_pages_opened_next();
+    what_was_drawn_is_not_said_again();
+    a_page_that_goes_back_at_once_has_said_nothing();
+    what_was_not_drawn_is_said_once_its_page_is_left();
     a_page_opened_first_says_what_is_wrong();
     a_form_says_what_is_empty();
     an_action_asks_one_thing_more();
