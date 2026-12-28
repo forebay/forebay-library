@@ -79,6 +79,15 @@ typedef struct pages_state {
     /** What was done last, said beneath the page seen next; NULL for nothing. */
     char *notice;
     sheet_role notice_role;
+    /** What came of runs nobody waited for any more (pages/untold.h), NULL for nothing, which no notice replaces. */
+    char *untold;
+    sheet_role untold_role;
+    /** Whether there is more of it that memory did not reach to say. */
+    int has_unnamed_untold;
+    /** Whether a page has said it. */
+    int is_untold_told;
+    /** Whether what earlier pages kept was taken in; only the reading of the plugins asks. */
+    int is_untold_taken;
     /** Whether memory ran out over what the user last did, which is then said in place of a notice. */
     int is_short;
     /** Whether the user went to the plugins' own pages, where a connector is switched on, off or installed. */

@@ -227,6 +227,23 @@ static void what_is_on_offer_is_asked_where_it_is_told(void) {
     close_pages_here();
 }
 
+static void what_closing_stops_is_said_by_the_pages_opened_next(const runtime_processes_definition *processes) {
+    begin(processes, "reach/provider/plum/ben");
+    set_flag(&is_plum_held, 0);
+    expect("the page", comes_to_show("> Pause"));
+    set_flag(&is_plum_held, 1);
+    services.answers[2] = (stand_in_answer){"plum", "pause", "{}", NULL};
+    terminal_enter(&terminal, "action/pause");
+    expect("an action runs again", comes_to_run());
+    pages_definition()->close(NULL, pages);
+    const forebay_pages_open_argument argument = open_argument(&terminal.writer);
+    terminal.depth = 0;
+    pages_definition()->open(NULL, &argument, &pages, &terminal.program, NULL);
+    terminal_open(&terminal, "reach/providers");
+    expect("its end is said", comes_to_show("status Pause: it was cancelled"));
+    close_pages_here();
+}
+
 int main(void) {
     what_is_on_offer_is_asked_where_it_is_told();
     runtime_processes_definition processes = PROCESSES;
@@ -247,11 +264,12 @@ int main(void) {
     terminal_enter(&terminal, "action/pause");
     expect("an action runs", comes_to_run() && terminal_shows(&terminal, "Running."));
     terminal_escape(&terminal);
-    expect("leaving its page stops it", comes_to_show("status Stopped before it finished.") && stopped_count == 1);
+    expect("leaving its page stops it", comes_to_show("status Pause: it was cancelled") && stopped_count == 1);
     expect("and its connector is asked again", comes_to_run());
     close_pages_here();
     expect("the end stops what still runs", stopped_count == 2 && !read_flag(&is_plum_running));
     expect("and gives every cancel back", services.open_cancels == 0);
+    what_closing_stops_is_said_by_the_pages_opened_next(&processes);
     one_that_hangs_is_stopped_and_asked_again(&processes);
     one_that_ignores_being_stopped_is_waited_for(&processes);
     printf("%d cases, %d failures\n", support_case_count, support_failures);

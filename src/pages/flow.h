@@ -114,12 +114,16 @@ cJSON *flow_input(const pages_flow *flow);
  */
 char *flow_without_secrets(const pages_flow *flow, const char *text);
 
+/** What the user knows the flow's action by. */
+const char *flow_called(const pages_flow *flow);
+
+/** What the action's answer says to the user, NULL for nothing. */
+const char *flow_said(const cJSON *answer);
+
 /** What a run of the flow ended with. */
 void flow_answered(pages_state *pages, const cJSON *answer);
 /** `why` NULL for memory that ran out. */
 void flow_failed(pages_state *pages, const char *why);
-/** Also for a flow its user left already, which is how most are stopped. */
-void flow_stopped(pages_state *pages);
 /** Takes `reach` over. */
 void flow_reaches(pages_state *pages, char *reach, int adds);
 

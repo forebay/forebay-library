@@ -118,6 +118,7 @@ add_library(forebay_objects OBJECT
     src/pages/state.c
     src/pages/teller.c
     src/pages/thread.c
+    src/pages/untold.c
     src/responses_decode_response.c
     src/responses_decode_stream.c
     src/responses_definition.c

@@ -199,15 +199,7 @@ static void filled(pages_state *pages, const char *field, const char *value) {
 }
 
 static void left(pages_state *pages) {
-    spisor_mutex_lock(&pages->mutex);
-    pages_flow *flow = pages->flow;
-    unsigned running = flow != NULL && flow->phase == FLOW_RUNNING ? flow->round : 0;
-    pages->flow = NULL;
-    spisor_mutex_unlock(&pages->mutex);
-    flow_free(flow);
-    if (running != 0) {
-        jobs_stop(pages, running);
-    }
+    jobs_leave_flow(pages);
 }
 
 const page_kind ACTION_PAGE = {ACTION_PAGE_NAME, tell, chosen, filled, left};

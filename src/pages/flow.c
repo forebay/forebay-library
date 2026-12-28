@@ -255,9 +255,14 @@ static void ask_back(pages_state *pages, const cJSON *ask) {
     flow->phase = flow->taken != NULL ? FLOW_CHOICES : FLOW_FORM;
 }
 
-static const char *called(const pages_flow *flow) {
+const char *flow_called(const pages_flow *flow) {
     const char *picked = declared_text(flow->picked, "label");
     return picked != NULL ? picked : declared_label(flow->action);
+}
+
+const char *flow_said(const cJSON *answer) {
+    const char *text = cJSON_GetStringValue(answer);
+    return text != NULL && text[0] != '\0' ? text : declared_text(answer, "said");
 }
 
 void flow_answered(pages_state *pages, const cJSON *answer) {
@@ -267,11 +272,11 @@ void flow_answered(pages_state *pages, const cJSON *answer) {
         ask_back(pages, ask);
         return;
     }
-    const char *said = declared_text(answer, "said");
+    const char *said = flow_said(answer);
     char *shown = said == NULL ? NULL : flow_without_secrets(flow, said);
     flow->phase = FLOW_OVER;
-    state_notice(pages, shown == NULL ? state_joined(called(flow), ": done", NULL)
-                                      : state_joined(called(flow), ": done. ", shown, NULL), ROLE_SUCCESS);
+    state_notice(pages, shown == NULL ? state_joined(flow_called(flow), ": done", NULL)
+                                      : state_joined(flow_called(flow), ": done. ", shown, NULL), ROLE_SUCCESS);
     spisor_memory_release(shown);
 }
 
@@ -296,15 +301,8 @@ void flow_failed(pages_state *pages, const char *why) {
         return;
     }
     flow->phase = FLOW_OVER;
-    state_notice(pages, shown == NULL ? NULL : state_joined(called(flow), ": ", shown, NULL), ROLE_DANGER);
+    state_notice(pages, shown == NULL ? NULL : state_joined(flow_called(flow), ": ", shown, NULL), ROLE_DANGER);
     spisor_memory_release(shown);
-}
-
-void flow_stopped(pages_state *pages) {
-    if (pages->flow != NULL) {
-        pages->flow->phase = FLOW_OVER;
-    }
-    state_notice(pages, state_joined("Stopped before it finished.", NULL), ROLE_WARNING);
 }
 
 void flow_reaches(pages_state *pages, char *reach, int adds) {
