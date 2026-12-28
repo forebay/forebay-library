@@ -8,11 +8,10 @@
 /**
  * @file
  * What came of a run that no page was drawn with, since its page was left or closed, said beneath the page seen next,
- * whatever page that is. When the pages
- * are closed before, it is kept as `<state>/forebay/untold/<host id>.json` for the pages opened next. It holds what the page
- * would have said, so no secret.
+ * whatever page that is. When the pages are closed before, only how it ended is kept for the pages opened next
+ * (pages/untold_file.h): what its plugin or `run_action` said is never written to disk, whether or not a secret was typed.
  *
- * All of it is called with `mutex` held, but for untold_take and untold_keep.
+ * All of it is called with `mutex` held, but for untold_take, untold_let_go and untold_keep.
  */
 
 /** Adds what the run of `flow`, which nobody waits for any more, came to. */
@@ -33,10 +32,16 @@ int untold_tell(pages_state *pages, sheet *sheet, const char *notice, sheet_role
 /** Drops what a page has said. */
 void untold_drop_told(pages_state *pages);
 
-/** Takes in what earlier pages kept under `state`, once for these pages. */
-void untold_take(pages_state *pages, const char *state);
+/** Takes in how the runs of earlier pages ended, once for these pages, named as `read` names them. The file keeps them. */
+void untold_take(pages_state *pages, const known *read);
 
-/** Keeps what no page said, once no job runs any more; lost when it cannot be written. */
+/**
+ * Takes out of the file what a page drawn before this call has said. A program that dies earlier, and a file that cannot be
+ * written, leave it there, and it is told again: better twice than never.
+ */
+void untold_let_go(pages_state *pages);
+
+/** Keeps how the runs ended that no page said, once no job runs any more; lost when it cannot be written. */
 void untold_keep(pages_state *pages);
 
 void untold_free(pages_state *pages);

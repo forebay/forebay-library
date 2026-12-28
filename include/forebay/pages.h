@@ -143,9 +143,9 @@ typedef struct forebay_pages_definition {
     spisor_status (*open)(void *context, const forebay_pages_open_argument *argument, forebay_pages_handle **pages,
                           const terminal_program **program, spisor_refusal *refusal);
     /**
-     * Stops what still runs, waits for it and frees the pages. What an action came to that no page said yet is kept in the
-     * state for this host's pages opened next, and lost when that cannot be written. It is called before the terminal's own close, outside every
-     * call into the pages. NULL does nothing.
+     * Stops what still runs, waits for it and frees the pages. How an action ended that no page said yet is kept in the
+     * state for this host's pages opened next, without anything its plugin said, and lost when that cannot be written. It is
+     * called before the terminal's own close, outside every call into the pages. NULL does nothing.
      */
     void (*close)(void *context, forebay_pages_handle *pages);
     void (*release_refusal)(void *context, spisor_refusal *refusal);

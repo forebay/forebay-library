@@ -3,13 +3,11 @@
 #include <string.h>
 
 #include "pages/declared.h"
+#include "pages/untold_file.h"
+#include "pages/untold_run.h"
 #include "spisor/allocation.h"
-#include "store_document.h"
 
-#define UNNAMED "Memory ran out over what an action came to. Look at what its plugin shows before you run it again."
 #define MEMORY_RAN_OUT "memory ran out, so look whether it was done"
-
-static const store_document_kind UNTOLD = {1, "untold"};
 
 static const char *between(const char *before) {
     size_t length = before == NULL ? 0 : strlen(before);
@@ -25,18 +23,37 @@ static sheet_role graver(sheet_role one, sheet_role other) {
     return one == ROLE_DANGER || other == ROLE_DANGER ? ROLE_DANGER : ROLE_WARNING;
 }
 
-/** Adds the text, freed, NULL as memory running out leaves it. */
-static void add(pages_state *pages, char *text, sheet_role role) {
+/** Adds the text, NULL as memory running out leaves it; 0 when it could not be. */
+static int add_text(pages_state *pages, const char *text, sheet_role role) {
     untold_drop_told(pages);
     char *whole = text == NULL ? NULL : behind(pages->untold, text);
-    spisor_memory_release(text);
     if (whole == NULL) {
-        pages->has_unnamed_untold = 1;
-        return;
+        return 0;
     }
     pages->untold_role = pages->untold == NULL ? role : graver(pages->untold_role, role);
     spisor_memory_release(pages->untold);
     pages->untold = whole;
+    return 1;
+}
+
+/** Adds the run, taken over, NULL as memory running out leaves it. */
+static void add_run(pages_state *pages, cJSON *run) {
+    if (pages->untold_runs == NULL) {
+        pages->untold_runs = cJSON_CreateArray();
+    }
+    if (run == NULL || !cJSON_AddItemToArray(pages->untold_runs, run)) {
+        cJSON_Delete(run);
+        pages->has_unnamed_run = 1;
+    }
+}
+
+/** Takes the text and the run over. */
+static void add(pages_state *pages, char *text, sheet_role role, cJSON *run) {
+    if (!add_text(pages, text, role)) {
+        pages->has_unnamed_untold = 1;
+    }
+    spisor_memory_release(text);
+    add_run(pages, run);
 }
 
 /** What the plugin said, `before` it naming the action; NULL when memory runs out. */
@@ -80,16 +97,18 @@ void untold_add(pages_state *pages, const pages_flow *flow, const job_outcome *o
     words made = {NULL, ROLE_WARNING};
     if (outcome->is_stopped && !outcome->is_run) {
         if (!pages->is_ending) {
-            add(pages, state_joined("Stopped before it finished.", NULL), ROLE_WARNING);
+            add(pages, state_joined("Stopped before it finished.", NULL), ROLE_WARNING, untold_run_of(pages, flow, outcome));
         }
     } else if (words_of(flow, outcome, "It was done already when it was to be stopped. ", &made)) {
-        add(pages, made.text, made.role);
+        add(pages, made.text, made.role, untold_run_of(pages, flow, outcome));
     }
 }
 
 static void forget_undrawn(pages_state *pages) {
     spisor_memory_release(pages->undrawn);
     pages->undrawn = NULL;
+    cJSON_Delete(pages->undrawn_run);
+    pages->undrawn_run = NULL;
     pages->has_undrawn = 0;
 }
 
@@ -99,26 +118,30 @@ void untold_await_drawing(pages_state *pages, const pages_flow *flow, const job_
     pages->has_undrawn = words_of(flow, outcome, "", &made);
     pages->undrawn = made.text;
     pages->undrawn_role = made.role;
+    pages->undrawn_run = pages->has_undrawn ? untold_run_of(pages, flow, outcome) : NULL;
 }
 
 void untold_add_undrawn(pages_state *pages) {
     if (pages->has_undrawn) {
         char *text = pages->undrawn;
+        cJSON *run = pages->undrawn_run;
         pages->undrawn = NULL;
+        pages->undrawn_run = NULL;
         pages->has_undrawn = 0;
-        add(pages, text, pages->undrawn_role);
+        add(pages, text, pages->undrawn_role, run);
     }
 }
 
 void untold_note_drawn(pages_state *pages, const sheet *sheet) {
     if (!sheet->failed && sheet->move_count == 0) {
         pages->is_untold_told = pages->untold != NULL || pages->has_unnamed_untold;
+        pages->is_kept_told = pages->is_kept_told || pages->untold_kept != NULL;
         forget_undrawn(pages);
     }
 }
 
 int untold_tell(pages_state *pages, sheet *sheet, const char *notice, sheet_role role) {
-    const char *parts[] = {notice, pages->untold, pages->has_unnamed_untold ? UNNAMED : NULL};
+    const char *parts[] = {notice, pages->untold, pages->has_unnamed_untold ? UNTOLD_UNNAMED : NULL};
     const char *whole = NULL;
     if (pages->untold == NULL && !pages->has_unnamed_untold) {
         return 0;
@@ -138,6 +161,9 @@ static void forget_untold(pages_state *pages) {
     pages->untold = NULL;
     pages->has_unnamed_untold = 0;
     pages->is_untold_told = 0;
+    cJSON_Delete(pages->untold_runs);
+    pages->untold_runs = NULL;
+    pages->has_unnamed_run = 0;
 }
 
 void untold_drop_told(pages_state *pages) {
@@ -149,102 +175,63 @@ void untold_drop_told(pages_state *pages) {
 void untold_free(pages_state *pages) {
     forget_untold(pages);
     forget_undrawn(pages);
+    cJSON_Delete(pages->untold_kept);
+    pages->untold_kept = NULL;
 }
 
-static char *path_under(const pages_state *pages, const char *state) {
-    return state_joined(state, "/forebay/untold/", pages->host_id, ".json", NULL);
-}
-
-static sheet_role role_in(const cJSON *entry) {
-    return declared_is_set(entry, "isDanger") ? ROLE_DANGER : ROLE_WARNING;
-}
-
-/** The document's entry saying the text, a NULL one empty; 0 when memory runs out. */
-static int put_entry(cJSON *document, const char *text, sheet_role role) {
-    cJSON *entry = cJSON_CreateObject();
-    int is_put = entry != NULL &&
-                 (text == NULL || (cJSON_AddStringToObject(entry, "text", text) != NULL &&
-                                   cJSON_AddBoolToObject(entry, "isDanger", role == ROLE_DANGER) != NULL)) &&
-                 cJSON_ReplaceItemInObjectCaseSensitive(document, UNTOLD.member, entry);
-    if (!is_put) {
-        cJSON_Delete(entry);
-    }
-    return is_put;
-}
-
-static int is_anything_kept(const char *path) {
-    cJSON *document = NULL;
-    int is_damaged = 0;
-    store_document_read(path, &UNTOLD, &document, &is_damaged);
-    int is_kept = declared_text(cJSON_GetObjectItemCaseSensitive(document, UNTOLD.member), "text") != NULL;
-    cJSON_Delete(document);
-    return is_kept;
-}
-
-/** Moves what the file keeps to *text, freed; 0 when memory ran out or another program has the file, which keeps it then. */
-static int take_file(const char *path, char **text, sheet_role *role) {
-    cJSON *document = NULL;
-    spisor_lock *guard = NULL;
-    store_document_status status = store_document_open(path, &UNTOLD, &guard, &document);
-    const cJSON *entry = cJSON_GetObjectItemCaseSensitive(document, UNTOLD.member);
-    const char *kept = declared_text(entry, "text");
-    int is_taken = status == STORE_DOCUMENT_READY;
-    if (is_taken && kept != NULL) {
-        *text = spisor_memory_duplicate_text(kept);
-        *role = role_in(entry);
-        is_taken = *text != NULL && put_entry(document, NULL, *role) &&
-                   store_document_write(path, document) != STORE_DOCUMENT_OUT_OF_MEMORY;
-    }
-    if (!is_taken) {
-        spisor_memory_release(*text);
-        *text = NULL;
-    }
-    cJSON_Delete(document);
-    spisor_unlock(guard);
-    return is_taken;
-}
-
-void untold_take(pages_state *pages, const char *state) {
-    char *path = pages->is_untold_taken ? NULL : path_under(pages, state);
-    char *text = NULL;
+/** Whether the entries are told by the next page, or there are none; 0 when memory ran out, which leaves them for later. */
+static int take_in(pages_state *pages, cJSON *kept, const known *read) {
     sheet_role role = ROLE_WARNING;
-    if (path == NULL) {
-        return;
+    if (kept == NULL || kept->child == NULL) {
+        cJSON_Delete(kept);
+        return kept != NULL;
     }
-    pages->is_untold_taken = !is_anything_kept(path) || take_file(path, &text, &role);
-    spisor_memory_release(path);
-    if (text != NULL) {
-        spisor_mutex_lock(&pages->mutex);
-        add(pages, text, role);
-        spisor_mutex_unlock(&pages->mutex);
+    char *text = untold_runs_said(kept, read, &pages->clock, &role);
+    spisor_mutex_lock(&pages->mutex);
+    int is_added = add_text(pages, text, role);
+    if (is_added) {
+        pages->untold_kept = kept;
+    }
+    spisor_mutex_unlock(&pages->mutex);
+    spisor_memory_release(text);
+    if (!is_added) {
+        cJSON_Delete(kept);
+    }
+    return is_added;
+}
+
+void untold_take(pages_state *pages, const known *read) {
+    if (!pages->is_untold_taken) {
+        pages->is_untold_taken = take_in(pages, untold_file_read(read->state, pages->host_id), read);
     }
 }
 
-static void keep_in(const char *path, const char *text, sheet_role role) {
-    cJSON *document = NULL;
-    spisor_lock *guard = NULL;
-    if (store_document_open(path, &UNTOLD, &guard, &document) == STORE_DOCUMENT_READY) {
-        const cJSON *entry = cJSON_GetObjectItemCaseSensitive(document, UNTOLD.member);
-        const char *before = declared_text(entry, "text");
-        char *whole = behind(before, text);
-        if (whole != NULL && put_entry(document, whole, before == NULL ? role : graver(role_in(entry), role))) {
-            store_document_write(path, document);
-        }
-        spisor_memory_release(whole);
+void untold_let_go(pages_state *pages) {
+    spisor_mutex_lock(&pages->mutex);
+    cJSON *told = pages->is_kept_told ? pages->untold_kept : NULL;
+    char *state = told == NULL ? NULL : state_joined(pages->known.state, NULL);
+    if (state != NULL) {
+        pages->untold_kept = NULL;
+        pages->is_kept_told = 0;
     }
-    cJSON_Delete(document);
-    spisor_unlock(guard);
+    spisor_mutex_unlock(&pages->mutex);
+    if (state != NULL) {
+        untold_file_change(state, pages->host_id, NULL, told);
+        cJSON_Delete(told);
+        spisor_memory_release(state);
+    }
 }
 
 void untold_keep(pages_state *pages) {
+    untold_let_go(pages);
     untold_add_undrawn(pages);
-    int is_named = pages->untold != NULL;
-    if (pages->is_untold_told || pages->known.state == NULL || (!is_named && !pages->has_unnamed_untold)) {
+    if (pages->is_untold_told || pages->known.state == NULL) {
         return;
     }
-    char *path = path_under(pages, pages->known.state);
-    if (path != NULL) {
-        keep_in(path, is_named ? pages->untold : UNNAMED, is_named ? pages->untold_role : ROLE_DANGER);
+    if (pages->has_unnamed_run) {
+        add_run(pages, untold_run_unnamed(pages));
     }
-    spisor_memory_release(path);
+    if (cJSON_GetArraySize(pages->untold_runs) > 0) {
+        untold_file_change(pages->known.state, pages->host_id, pages->untold_runs, NULL);
+    }
 }

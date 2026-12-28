@@ -14,6 +14,7 @@
 #include "cJSON.h"
 #include "naula/json.h"
 #include "pages/open.h"
+#include "spisor/file.h"
 #include "spisor/json_value.h"
 #include "spisor/value.h"
 #include "support.h"
@@ -385,12 +386,28 @@ static const pages_clock STAND_IN_CLOCK = {stand_in_now, stand_in_local};
 static const pages_threads STAND_IN_THREADS = {stand_in_start, stand_in_join, stand_in_start_after, stand_in_call_off};
 static const runtime_variable ENVIRONMENT[] = {{"ORCHARD", "north"}};
 
-/** A state folder of this run of the tests, in which earlier pages kept nothing. */
+/** What the pages keep in `state_folder` when they are closed. */
+static char kept_file[1500];
+static char registration_file[1400];
+
+static inline void write_text(const char *path, const char *text) {
+    FILE *file = fopen(path, "wb");
+    if (file == NULL || fputs(text, file) < 0 || fclose(file) != 0) {
+        support_fail(path, "cannot be written");
+        exit(1);
+    }
+}
+
+/** A state folder of this run of the tests, in which the loader is registered and earlier pages kept nothing. */
 static inline void begin_state(void) {
-    char kept[1400];
+    char folder[1400];
     snprintf(state_folder, sizeof state_folder, "%s/pages-%ld", LIBRARY_SCRATCH_PATH, (long)support_process_id());
-    snprintf(kept, sizeof kept, "%s/forebay/untold/orchard-loader.json", state_folder);
-    remove(kept);
+    snprintf(folder, sizeof folder, "%s/hosts/orchard-loader/forebay", state_folder);
+    snprintf(kept_file, sizeof kept_file, "%s/untold.json", folder);
+    snprintf(registration_file, sizeof registration_file, "%s/hosts/orchard-loader.json", state_folder);
+    spisor_make_directories(folder);
+    remove(kept_file);
+    write_text(registration_file, "{}");
 }
 
 static inline void services_begin(void) {

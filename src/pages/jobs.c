@@ -180,7 +180,7 @@ static void work_on_reading(pages_job *job) {
     char *failure = NULL;
     int is_read = reading_of(pages, &read, &failure);
     if (is_read) {
-        untold_take(pages, read.state);
+        untold_take(pages, &read);
     }
     spisor_mutex_lock(&pages->mutex);
     job->brings_offers = take_reading(pages, &read, failure, is_read);

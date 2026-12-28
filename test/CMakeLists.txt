@@ -47,7 +47,7 @@ forebay_definition_test(routing_step_test spisor_allocator)
 forebay_definition_test(routing_notices_test spisor_allocator)
 forebay_definition_test(routing_notices_concurrent_test spisor_allocator)
 
-foreach(pages_case IN ITEMS pages_test pages_late_test pages_offers_test pages_threads_test)
+foreach(pages_case IN ITEMS pages_test pages_late_test pages_offers_test pages_threads_test pages_untold_test)
     forebay_definition_test(${pages_case} spisor_allocator)
     target_include_directories(${pages_case} PRIVATE ${PROJECT_SOURCE_DIR}/src)
 endforeach()

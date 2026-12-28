@@ -240,7 +240,7 @@ static void what_closing_stops_is_said_by_the_pages_opened_next(const runtime_pr
     terminal.depth = 0;
     pages_definition()->open(NULL, &argument, &pages, &terminal.program, NULL);
     terminal_open(&terminal, "reach/providers");
-    expect("its end is said", comes_to_show("status Pause: it was cancelled"));
+    expect("its end is said", comes_to_show("status Pause of Plum was stopped ("));
     close_pages_here();
 }
 
