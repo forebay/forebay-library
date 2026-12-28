@@ -79,6 +79,12 @@ typedef struct pages_state {
     /** What was done last, said beneath the page seen next; NULL for nothing. */
     char *notice;
     sheet_role notice_role;
+    /** What runs left behind in their plugins' settings, NULL for nothing, which no other notice replaces. */
+    char *kept;
+    /** Whether a run left something that memory did not reach to name. */
+    int has_unnamed_kept;
+    /** Whether a page has said both. */
+    int is_kept_told;
     /** Whether memory ran out over what the user last did, which is then said in place of a notice. */
     int is_short;
     /** Whether the user went to the plugins' own pages, where a connector is switched on, off or installed. */
