@@ -276,7 +276,7 @@ void flow_answered(pages_state *pages, const cJSON *answer) {
     char *shown = said == NULL ? NULL : flow_without_secrets(flow, said);
     flow->phase = FLOW_OVER;
     state_notice(pages, shown == NULL ? state_joined(flow_called(flow), ": done", NULL)
-                                      : state_joined(flow_called(flow), ": done. ", shown, NULL), ROLE_SUCCESS);
+                                      : state_joined(flow_called(flow), ": ", shown, NULL), ROLE_SUCCESS);
     spisor_memory_release(shown);
 }
 
