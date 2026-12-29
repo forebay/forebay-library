@@ -1,0 +1,57 @@
+{
+  "source": "spisor S-378: a full id wins over a model of that very id, so a model whose own id begins with a provider's name and a colon is listed under its full id, also while that provider offers no such model",
+  "function": "modelEntries",
+  "argument": {
+    "profile": {
+      "defaultContext": 200000,
+      "defaultOutput": 64000,
+      "tierSourceProvider": "none",
+      "tierOrder": [],
+      "tierFallback": []
+    },
+    "models": {
+      "small": {
+        "models": {
+          "7b": {}
+        }
+      },
+      "many": {
+        "models": {
+          "small:7b": {},
+          "small:8b": {},
+          "other:8b": {}
+        }
+      }
+    }
+  },
+  "result": {
+    "entries": [
+      {
+        "id": "7b",
+        "name": "7b",
+        "context": 200000,
+        "output": 64000
+      },
+      {
+        "id": "many:small:7b",
+        "name": "small:7b (many)",
+        "context": 200000,
+        "output": 64000,
+        "of": "many/small:7b"
+      },
+      {
+        "id": "many:small:8b",
+        "name": "small:8b (many)",
+        "context": 200000,
+        "output": 64000,
+        "of": "many/small:8b"
+      },
+      {
+        "id": "other:8b",
+        "name": "other:8b",
+        "context": 200000,
+        "output": 64000
+      }
+    ]
+  }
+}

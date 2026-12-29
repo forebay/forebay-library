@@ -119,6 +119,38 @@ static void refuses_malformed_failures_and_ports(void) {
     expect_malformed(routing->port(NULL, &port, &ported, &refusal), &refusal, "port without a value");
 }
 
+static void refuses_a_request_to_pass_through_without_its_method(void) {
+    spisor_refusal refusal = SPISOR_INIT(spisor_refusal);
+    forebay_pass_through_argument pass = SPISOR_INIT(forebay_pass_through_argument);
+    forebay_pass_through_answer passed = SPISOR_INIT(forebay_pass_through_answer);
+    pass.upstream = "https://api.example.test";
+    pass.url = "/v1/files";
+    pass.placeholder_authorization = "Bearer placeholder";
+    expect_malformed(routing_definition()->pass_through(NULL, &pass, &passed, &refusal), &refusal,
+                     "a request to pass through without its method");
+}
+
+static void every_repeat_of_a_reply_header_is_kept(void) {
+    static const forebay_pair headers[] = {{"set-cookie", "a=1"}, {"connection", "x-one"}, {"x-one", "1"},
+                                           {"x-two", "2"},        {"connection", "x-two"}, {"set-cookie", "b=2"}};
+    static const char *const kept[] = {"a=1", "b=2"};
+    forebay_reply_headers_argument argument = SPISOR_INIT(forebay_reply_headers_argument);
+    forebay_reply_headers_answer answer = SPISOR_INIT(forebay_reply_headers_answer);
+    argument.headers = headers;
+    argument.header_count = sizeof headers / sizeof headers[0];
+    if (routing_definition()->reply_headers(NULL, &argument, &answer, NULL) != SPISOR_OK ||
+        answer.header_count != 2) {
+        support_failf("reply headers", "expected both cookies and nothing else, got %d headers", (int)answer.header_count);
+    }
+    for (size_t at = 0; at < answer.header_count && at < 2; at++) {
+        if (strcmp(answer.headers[at].name, "set-cookie") != 0 || strcmp(answer.headers[at].value, kept[at]) != 0) {
+            support_failf("reply headers", "header %d is %s: %s", (int)at, answer.headers[at].name,
+                          answer.headers[at].value);
+        }
+    }
+    routing_definition()->release_reply_headers_answer(NULL, &answer);
+}
+
 static void refuses_malformed_steps(void) {
     const forebay_routing_definition *routing = routing_definition();
     spisor_refusal refusal = SPISOR_INIT(spisor_refusal);
@@ -214,6 +246,37 @@ static forebay_catalog *opened_catalog(const char *label) {
     return catalog;
 }
 
+/** A full id is the provider's name, a colon and its model, so a name holding either sign would read as another's. */
+static void refuses_a_provider_whose_name_would_not_stand_in_an_id(void) {
+    const forebay_routing_definition *routing = routing_definition();
+    static const char *const NAMES[] = {"al:pha", "al/pha"};
+    static const char *const OFFERED[] = {"layer"};
+    for (size_t index = 0; index < sizeof NAMES / sizeof *NAMES; index++) {
+        spisor_refusal refusal = SPISOR_INIT(spisor_refusal);
+        forebay_catalog_event_argument event = SPISOR_INIT(forebay_catalog_event_argument);
+        forebay_catalog_event_answer answer = SPISOR_INIT(forebay_catalog_event_answer);
+        const forebay_catalog_provider named = {.provider = NAMES[index]};
+        event.catalog = opened_catalog(NAMES[index]);
+        event.kind = FOREBAY_CATALOG_READ;
+        event.implementations = OFFERED;
+        event.implementation_count = 1;
+        if (routing->catalog_event(NULL, &event, &answer, &refusal) != SPISOR_OK) {
+            support_fail(NAMES[index], "the round did not open");
+        }
+        routing->release_catalog_event_answer(NULL, &answer);
+        event.kind = FOREBAY_CATALOG_ANSWERED;
+        event.round = 1;
+        event.implementation = OFFERED[0];
+        event.models = &named;
+        spisor_status status = routing->catalog_event(NULL, &event, &answer, &refusal);
+        if (refusal.detail == NULL || strstr(refusal.detail, "name") == NULL) {
+            support_fail(NAMES[index], "the refusal does not speak of the name");
+        }
+        expect_malformed(status, &refusal, NAMES[index]);
+        routing->release_catalog(NULL, event.catalog);
+    }
+}
+
 static void refuses_malformed_catalog_events(void) {
     const forebay_routing_definition *routing = routing_definition();
     spisor_refusal refusal = SPISOR_INIT(spisor_refusal);
@@ -299,10 +362,13 @@ int main(void) {
     }
     refuses_malformed_tiers();
     refuses_malformed_failures_and_ports();
+    refuses_a_request_to_pass_through_without_its_method();
+    every_repeat_of_a_reply_header_is_kept();
     refuses_malformed_steps();
     refuses_malformed_model_entries();
     refuses_malformed_catalog_calls();
     refuses_malformed_catalog_events();
+    refuses_a_provider_whose_name_would_not_stand_in_an_id();
     a_profile_short_of_its_defaults_fills_no_default();
     a_limits_answer_short_of_the_reply_kind_gets_every_limit_but_it();
     printf("routing_test: %d vectors\n", vectors);

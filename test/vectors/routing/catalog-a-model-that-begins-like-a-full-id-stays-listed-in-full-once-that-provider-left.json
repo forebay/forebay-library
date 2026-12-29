@@ -1,0 +1,194 @@
+{
+  "source": "spisor S-378: a full id stays its provider's once that one left, so a model of that very id is still listed in full",
+  "function": "catalog",
+  "argument": {
+    "open": {
+      "now": 0,
+      "profile": {
+        "defaultContext": 1000,
+        "defaultOutput": 100,
+        "tierSourceProvider": "source",
+        "tierOrder": [
+          "large",
+          "small"
+        ],
+        "tierFallback": [
+          "large",
+          "small"
+        ],
+        "tierRegex": "^([a-z]+)-\\d"
+      },
+      "settings": {}
+    },
+    "events": [
+      {
+        "event": "read",
+        "now": 10,
+        "implementations": [
+          "a",
+          "b"
+        ]
+      },
+      {
+        "event": "answered",
+        "now": 20,
+        "round": 1,
+        "implementation": "a",
+        "models": {
+          "many": {
+            "models": {
+              "small:7b": {}
+            }
+          }
+        }
+      },
+      {
+        "event": "snapshot"
+      },
+      {
+        "event": "answered",
+        "now": 30,
+        "round": 1,
+        "implementation": "b",
+        "models": {
+          "small": {
+            "models": {
+              "7b": {}
+            }
+          }
+        }
+      },
+      {
+        "event": "snapshot"
+      },
+      {
+        "event": "read",
+        "now": 40,
+        "implementations": [
+          "a"
+        ]
+      },
+      {
+        "event": "snapshot"
+      }
+    ]
+  },
+  "result": {
+    "open": [
+      {
+        "set": "period",
+        "round": 0,
+        "due": 3600000
+      }
+    ],
+    "events": [
+      {
+        "ask": {
+          "round": 1,
+          "implementations": [
+            "a",
+            "b"
+          ],
+          "budgetMilliseconds": 2000
+        },
+        "timers": [
+          {
+            "set": "roundClose",
+            "round": 1,
+            "due": 2010
+          }
+        ],
+        "wait": 1
+      },
+      {},
+      {
+        "implementations": [
+          "a"
+        ],
+        "providers": [
+          "many"
+        ],
+        "map": {
+          "large": [],
+          "small": [],
+          "default": [],
+          "$routing.unanswered": [
+            "/asking"
+          ],
+          "$routing.unchosen": []
+        },
+        "entries": [
+          "small:7b"
+        ]
+      },
+      {
+        "timers": [
+          {
+            "clear": "roundClose",
+            "round": 1
+          }
+        ],
+        "released": [
+          1
+        ]
+      },
+      {
+        "implementations": [
+          "a",
+          "b"
+        ],
+        "providers": [
+          "many",
+          "small"
+        ],
+        "map": {
+          "large": [],
+          "small": [],
+          "default": [],
+          "$routing.unchosen": []
+        },
+        "entries": [
+          "many:small:7b",
+          "7b"
+        ]
+      },
+      {
+        "ask": {
+          "round": 2,
+          "implementations": [
+            "a"
+          ],
+          "budgetMilliseconds": 2000
+        },
+        "timers": [
+          {
+            "set": "roundClose",
+            "round": 2,
+            "due": 2040
+          }
+        ],
+        "wait": 2
+      },
+      {
+        "implementations": [
+          "a"
+        ],
+        "providers": [
+          "many"
+        ],
+        "map": {
+          "large": [],
+          "small": [],
+          "default": [],
+          "$routing.gone": [
+            "small/7b"
+          ],
+          "$routing.unchosen": []
+        },
+        "entries": [
+          "many:small:7b"
+        ]
+      }
+    ]
+  }
+}

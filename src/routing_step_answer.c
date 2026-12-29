@@ -36,8 +36,11 @@ static cJSON *step_carrying(const char *kind, const char *name, cJSON *item) {
 
 cJSON *routing_reply_step(const char *kind, int status, const char *message) {
     cJSON *reply = routing_kind_step(kind);
-    if (reply == NULL || cJSON_AddNumberToObject(reply, "status", status) == NULL ||
-        cJSON_AddStringToObject(reply, "message", message) == NULL) {
+    char *line = routing_on_one_line(message);
+    int is_whole = reply != NULL && line != NULL && cJSON_AddNumberToObject(reply, "status", status) != NULL &&
+                   cJSON_AddStringToObject(reply, "message", line) != NULL;
+    spisor_memory_release(line);
+    if (!is_whole) {
         cJSON_Delete(reply);
         return NULL;
     }
@@ -188,8 +191,10 @@ static cJSON *walk_json(const step_walk *walk) {
         !service_add(json, "asked", cJSON_Duplicate(walk->asked, 1)) ||
         (walk->gone != NULL && !service_add(json, "gone", cJSON_Duplicate(walk->gone, 1))) ||
         (walk->failure != NULL && cJSON_AddStringToObject(json, "failure", walk->failure) == NULL) ||
-        (walk->served_before != NULL &&
-         cJSON_AddStringToObject(json, "servedBefore", walk->served_before) == NULL) ||
+        (walk->served_before != NULL && !service_add(json, "servedBefore", cJSON_Duplicate(walk->served_before, 1))) ||
+        cJSON_AddBoolToObject(json, "isRecordUnread", walk->is_record_unread) == NULL ||
+        cJSON_AddBoolToObject(json, "isPlain", walk->is_plain) == NULL ||
+        cJSON_AddBoolToObject(json, "isServerKept", walk->is_server_kept) == NULL ||
         !add_accounts(json, walk) ||
         (walk->limited_headers != NULL && !service_add(json, "limited", limited_json(walk->limited_headers, walk->limited_reset_at)))) {
         cJSON_Delete(json);

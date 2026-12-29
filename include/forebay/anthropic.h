@@ -36,8 +36,8 @@ extern "C" {
  * A body to read: `bytes` of `length`, which may be NULL only when `length` is 0. `headers` are the client's headers
  * `decode_request` forwards, a later pair with a name already given replacing the earlier one, names compared ignoring
  * case; `decode_response` ignores them. `shares_conversation` is 1 for the request of a client whose conversation may also go
- * to the application's own service, which `decode_request` then reads as own_service_body says. First shape ends at
- * `length`.
+ * to the application's own service, which `decode_request` then reads as own_service_body says; the lines the host wrote for
+ * the user before an answer it takes off any request. First shape ends at `length`.
  */
 typedef struct forebay_anthropic_body_argument {
     uint32_t size;
@@ -529,11 +529,13 @@ typedef struct forebay_anthropic_definition {
      *
      * What `shares_conversation` does makes them tellable: a provider's answer is written with each signature, and the data
      * of redacted thinking, behind the mark `forebay:`, and with a tool id that holds more than letters, digits, `_` and `-`
-     * as `forebay-` and its bytes in hex, which decode_request turns back; it also leaves out a thinking block with a
-     * signature and no mark, as only the service that signed it can read it. Here a thinking block of an assistant's
-     * message goes when its signature is missing, null, empty or marked, one of redacted thinking when its data is marked, a text that is the line of FOREBAY_NOTICE_LOGIN_REFUSED, and
-     * a message that held nothing else goes with them, each with the comma it no longer needs. Every other byte stays as
-     * it was.
+     * as `forebay-` and its bytes in hex, which decode_request turns back. Thinking without a signature gets the mark
+     * alone, in a stream by a frame of its own before the block ends, and is read back with an empty signature.
+     * decode_request also leaves out a thinking block with a signature and no mark, as only the service that signed it can
+     * read it. Here a thinking block of an assistant's message goes when its signature is marked, one of redacted thinking
+     * when its data is, a text when it is a line a notice of `step` had the user told, and a message that held nothing else
+     * goes with them, each with the comma it no longer needs. Every other byte stays as it was, thinking nobody signed or
+     * marked too.
      *
      * Nothing at all is cut when the body is not read for sure: bytes that are no JSON, a compressed body among them, JSON
      * nested deeper than 256, a record this looks into that holds a name with an escape or a name it looks for twice, and a

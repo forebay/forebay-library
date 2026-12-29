@@ -6,6 +6,8 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "model_id.h"
+
 /** @implNote A sentence begins with a provider's id as it is, so this one, which may begin it too, has no article. */
 #define OWN_LOGIN "your own login"
 
@@ -36,8 +38,10 @@ int routing_walk_log(step_walk *walk, const char *level, const char *format, ...
 int routing_walk_notice(step_walk *walk, const char *kind, const char *format, ...) {
     va_list values;
     va_start(values, format);
-    char *text = routing_formatted_list(format, values);
+    char *formatted = routing_formatted_list(format, values);
+    char *text = formatted == NULL ? NULL : routing_on_one_line(formatted);
     va_end(values);
+    spisor_memory_release(formatted);
     cJSON *notice = cJSON_CreateObject();
     int added = text != NULL && notice != NULL && cJSON_AddStringToObject(notice, "kind", kind) != NULL &&
                 cJSON_AddStringToObject(notice, "model", walk->requested) != NULL &&
@@ -102,6 +106,11 @@ const char *routing_walk_provider(const step_walk *walk, int index) {
 
 const char *routing_walk_model(const step_walk *walk, int index) {
     return routing_walk_is_own(walk, index) ? walk->requested : member_of_entry(walk, index, "model");
+}
+
+int routing_walk_is_asked_for(const step_walk *walk, int index) {
+    const forebay_model_source source = {routing_walk_provider(walk, index), routing_walk_model(walk, index)};
+    return model_id_means(walk->requested, &source);
 }
 
 static int does_run(const step_walk *walk, const cJSON *providers, int index) {
@@ -179,7 +188,10 @@ int routing_walk_read(const cJSON *json, step_walk *walk) {
     walk->requested = cJSON_GetObjectItemCaseSensitive(json, "requested")->valuestring;
     walk->chain = cJSON_GetObjectItemCaseSensitive(json, "chain");
     walk->index = (int)cJSON_GetObjectItemCaseSensitive(json, "index")->valuedouble;
-    walk->served_before = cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(json, "servedBefore"));
+    walk->served_before = cJSON_GetObjectItemCaseSensitive(json, "servedBefore");
+    walk->is_record_unread = cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(json, "isRecordUnread"));
+    walk->is_plain = cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(json, "isPlain"));
+    walk->is_server_kept = cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(json, "isServerKept"));
     walk->is_own_model = cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(json, "isOwnModel"));
     walk->is_count = cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(json, "isCount"));
     walk->is_refreshed = cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(json, "isRefreshed"));

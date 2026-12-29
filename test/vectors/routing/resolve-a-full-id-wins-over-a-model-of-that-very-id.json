@@ -1,0 +1,59 @@
+{
+  "source": "spisor S-378: a full id always means its provider",
+  "function": "resolve",
+  "argument": {
+    "profile": {
+      "defaultContext": 200000,
+      "defaultOutput": 64000,
+      "upstream": "http://127.0.0.1:1",
+      "tierSourceProvider": "ok",
+      "tierOrder": [
+        "large"
+      ],
+      "tierFallback": [
+        "large"
+      ],
+      "tierRegex": "^acme-([a-z]+)-\\d",
+      "envPrefix": "ACME",
+      "nativeModelPattern": "^acme-"
+    },
+    "map": {
+      "large": [
+        {
+          "provider": "many",
+          "model": "small:7b",
+          "name": "small:7b",
+          "derived": false
+        }
+      ]
+    },
+    "models": {
+      "small": {
+        "models": {
+          "7b": {
+            "name": "7b"
+          }
+        }
+      },
+      "many": {
+        "models": {
+          "small:7b": {
+            "name": "small:7b"
+          }
+        }
+      }
+    },
+    "requestedModel": "small:7b"
+  },
+  "result": {
+    "chain": [
+      {
+        "provider": "small",
+        "model": "7b",
+        "name": "7b",
+        "derived": false
+      }
+    ],
+    "notices": []
+  }
+}

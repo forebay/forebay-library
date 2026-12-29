@@ -1,4 +1,5 @@
 #include "anthropic_call.h"
+#include "anthropic_short.h"
 
 #include "spisor/json_allocation.h"
 
@@ -106,8 +107,8 @@ typedef struct stream_case {
     const char *expected;
 } stream_case;
 
-#define STOP_FRAME "data: {\"type\":\"content_block_stop\",\"index\":0}"
-#define STOP_EVENT "{\"event\":\"content_block_stop\",\"index\":0}"
+#define STOP_FRAME "data: {\"type\":\"" BLOCK_STOP "\",\"index\":0}"
+#define STOP_EVENT "{\"event\":\"" BLOCK_STOP "\",\"index\":0}"
 
 static const stream_case DECODE_CASES[] = {
     {"a last frame that has no terminating blank line", STOP_FRAME "\n", "[" STOP_EVENT "]"},
@@ -119,8 +120,8 @@ static const stream_case DECODE_CASES[] = {
     {"CRLF ends a line, and only one CR before LF is dropped, so CR CR LF is no blank line",
      STOP_FRAME "\r\n\r\n" STOP_FRAME "\n\r\r\n" STOP_FRAME "\n\n", "[" STOP_EVENT "]"},
     {"data lines join with LF, the space after the field optional",
-     "data:{\"type\":\"content_block_stop\",\ndata:  \"index\":1}\n\n",
-     "[{\"event\":\"content_block_stop\",\"index\":1}]"},
+     "data:{\"type\":\"" BLOCK_STOP "\",\ndata:  \"index\":1}\n\n",
+     "[{\"event\":\"" BLOCK_STOP "\",\"index\":1}]"},
     {"comments, other fields and empty data yield nothing",
      ": hi\nid: 3\nretry: 5\nevent: x\ndata:\n\ndata: \n\n", "[]"},
     {"a JSON string holding NUL yields nothing", "data: {\"type\":\"error\",\"error\":{\"type\":\"a\\u0000\"}}\n\n",
@@ -128,13 +129,13 @@ static const stream_case DECODE_CASES[] = {
     {"a frame that is not valid UTF-8 yields nothing", "data: {\"type\":\"error\",\"error\":{\"type\":\"a\xff\"}}\n\n",
      "[]"},
     {"an index that is no count reads as 0",
-     "data: {\"type\":\"content_block_stop\",\"index\":-3}\n\ndata: {\"type\":\"content_block_stop\",\"index\":2.7}\n\n"
-     "data: {\"type\":\"content_block_stop\",\"index\":\"1\"}\n\n",
-     "[" STOP_EVENT ",{\"event\":\"content_block_stop\",\"index\":2}," STOP_EVENT "]"},
+     "data: {\"type\":\"" BLOCK_STOP "\",\"index\":-3}\n\ndata: {\"type\":\"" BLOCK_STOP "\",\"index\":2.7}\n\n"
+     "data: {\"type\":\"" BLOCK_STOP "\",\"index\":\"1\"}\n\n",
+     "[" STOP_EVENT ",{\"event\":\"" BLOCK_STOP "\",\"index\":2}," STOP_EVENT "]"},
     {"a delta's type decides its event, an unknown one yields nothing",
-     "data: {\"type\":\"content_block_delta\",\"index\":1,\"delta\":{\"type\":\"text_delta\",\"text\":5}}\n\n"
-     "data: {\"type\":\"content_block_delta\",\"index\":1,\"delta\":\"x\"}\n\n"
-     "data: {\"type\":\"content_block_delta\",\"delta\":{\"type\":\"input_json_delta\",\"partial_json\":\"{\"}}\n\n",
+     "data: {\"type\":\"" BLOCK_DELTA "\",\"index\":1,\"delta\":{\"type\":\"text_delta\",\"text\":5}}\n\n"
+     "data: {\"type\":\"" BLOCK_DELTA "\",\"index\":1,\"delta\":\"x\"}\n\n"
+     "data: {\"type\":\"" BLOCK_DELTA "\",\"delta\":{\"type\":\"input_json_delta\",\"partial_json\":\"{\"}}\n\n",
      "[{\"event\":\"text_delta\",\"index\":1},{\"event\":\"tool_input_delta\",\"index\":0,\"partialJson\":\"{\"}]"},
     {"a message delta keeps a wire key named like a note as a wire member",
      "data: {\"type\":\"message_delta\",\"delta\":{\"$anthropic.stopSequenceRaw\":1,"
@@ -142,7 +143,7 @@ static const stream_case DECODE_CASES[] = {
      "[{\"event\":\"message_delta\",\"stopReason\":\"error\",\"extensions\":{\"$anthropic.stopSequenceRaw\":\"s\","
      "\"$anthropic.extra\":{\"$anthropic.stopSequenceRaw\":1}}}]"},
     {"a text delta holding a 2-byte and a 4-byte character is whole however it is split",
-     "data: {\"type\":\"content_block_delta\",\"index\":0,\"delta\":{\"type\":\"text_delta\",\"text\":\"x"
+     "data: {\"type\":\"" BLOCK_DELTA "\",\"index\":0,\"delta\":{\"type\":\"text_delta\",\"text\":\"x"
      "\xc3\xa9" "\xf0\x9f\x98\x80" "y\"}}\n\n",
      "[{\"event\":\"text_delta\",\"index\":0,\"text\":\"x" "\xc3\xa9" "\xf0\x9f\x98\x80" "y\"}]"},
     {"a message start without a message object yields nothing, one with no members an empty start",

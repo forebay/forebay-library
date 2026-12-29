@@ -135,17 +135,12 @@ static inline void routing_read_catalog(const cJSON *argument, const forebay_cat
 }
 
 static inline int routing_read_pass_through(const cJSON *argument, forebay_pass_through_argument *pass) {
-    double length = routing_number_of(argument, "bodyLength");
     pass->upstream = routing_text_of(argument, "upstream");
     pass->url = routing_text_of(argument, "url");
+    pass->method = routing_text_of(argument, "method");
     pass->placeholder_authorization = routing_text_of(argument, "placeholderAuthorization");
     pass->placeholder_key_headers = routing_texts_of(routing_member(argument, "placeholderKeyHeaders"),
                                                      &pass->placeholder_key_header_count);
-    if (length < 0 || floor(length) != length) {
-        fprintf(stderr, "bodyLength %g cannot be a uint64_t\n", length);
-        return 0;
-    }
-    pass->body_length = (uint64_t)length;
     return routing_pairs_of(routing_member(argument, "headers"), &pass->headers, &pass->header_count);
 }
 
@@ -393,6 +388,15 @@ static inline cJSON *routing_limits_json_of(const forebay_limits_answer *answer)
     return result;
 }
 
+/** Whose model an entry is, as `of`, only where its id is not the model's own. */
+static inline void routing_add_source_json(cJSON *json, const forebay_catalog_model *entry, const forebay_model_source *source) {
+    char of[256];
+    if (strcmp(entry->id, source->model) != 0) {
+        snprintf(of, sizeof of, "%s/%s", source->provider, source->model);
+        cJSON_AddStringToObject(json, "of", of);
+    }
+}
+
 static inline cJSON *routing_entries_json_of(const forebay_model_entries_answer *answer) {
     cJSON *entries = cJSON_CreateArray();
     for (size_t index = 0; index < answer->entry_count; index++) {
@@ -406,6 +410,7 @@ static inline cJSON *routing_entries_json_of(const forebay_model_entries_answer 
         if (entry->has_output) {
             cJSON_AddNumberToObject(json, "output", (double)entry->output);
         }
+        routing_add_source_json(json, entry, &answer->entry_sources[index]);
         cJSON_AddItemToArray(entries, json);
     }
     return entries;
@@ -441,6 +446,10 @@ static inline cJSON *routing_answer_json_of(const routing_call *call, const rout
     case ROUTING_PASS_THROUGH:
         result = routing_wrap("headers", routing_pairs_json_of(answers->pass_through.headers,
                                                                answers->pass_through.header_count));
+        cJSON_AddItemToObject(result, "secretHeaders",
+                              routing_pairs_json_of(answers->pass_through.secret_headers,
+                                                    answers->pass_through.secret_header_count));
+        cJSON_AddBoolToObject(result, "sendsBody", answers->pass_through.sends_body);
         cJSON_AddStringToObject(result, "target", answers->pass_through.target);
         return result;
     case ROUTING_REPLY_HEADERS:

@@ -1,0 +1,24 @@
+{
+  "source": "only a GET and a HEAD are sent without their body",
+  "function": "passThrough",
+  "argument": {
+    "upstream": "https://api.example.test",
+    "url": "/v1/files",
+    "headers": {
+      "content-length": "12",
+      "accept": "*/*"
+    },
+    "method": "DELETE",
+    "placeholderAuthorization": "Bearer placeholder",
+    "placeholderKeyHeaders": []
+  },
+  "result": {
+    "target": "https://api.example.test/v1/files",
+    "headers": {
+      "accept": "*/*",
+      "host": "api.example.test"
+    },
+    "secretHeaders": {},
+    "sendsBody": true
+  }
+}

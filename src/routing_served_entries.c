@@ -117,20 +117,20 @@ static int take_served_limits(const forebay_catalog *catalog, forebay_catalog_re
     return 1;
 }
 
-/** Opens a resolver over the catalog's own profile and map; 0 with `is_refused` telling a refused profile from memory. */
-static int open_resolver(const forebay_catalog *catalog, const forebay_catalog_read_answer *answer,
-                         routing_resolver *resolver, int *is_refused) {
+/**
+ * Opens a resolver over the catalog's own profile and map and over `models`, which outlive it; 0 with `is_refused` telling a
+ * refused profile from memory.
+ */
+static int open_resolver(const forebay_catalog *catalog, const cJSON *models, routing_resolver *resolver, int *is_refused) {
     spisor_refusal unread = SPISOR_INIT(spisor_refusal);
     service_reply reply = {SPISOR_OK, NULL, &unread};
     spisor_status status = SPISOR_OK;
     routing_refusal refusal = {0, "", NULL};
     routing_profile profile;
-    cJSON *models = routing_catalog_json(answer->providers, answer->provider_count);
     int is_open = models != NULL &&
                   routing_read_profile(catalog->profile, ROUTING_RESOLUTION_NEEDS, &profile, &reply, &status) &&
-                  routing_open_resolver(&profile, catalog->map, models, resolver, &refusal);
+                  routing_open_resolver(&profile, catalog->map, models, NULL, resolver, &refusal);
     *is_refused = refusal.refused || status == SPISOR_REFUSED || status == SPISOR_MALFORMED;
-    cJSON_Delete(models);
     spisor_refusal_release(&unread);
     return is_open;
 }
@@ -151,10 +151,12 @@ int routing_fill_served_entries(const forebay_catalog *catalog, forebay_catalog_
     if (catalog->map == NULL || answer->entry_count == 0) {
         return 1;
     }
-    if (!open_resolver(catalog, answer, &resolver, &is_refused)) {
-        return is_refused;
+    cJSON *models = routing_catalog_json(answer->providers, answer->provider_count);
+    int is_open = open_resolver(catalog, models, &resolver, &is_refused);
+    int is_taken = is_open ? take_served_limits(catalog, answer, &resolver, served) : is_refused;
+    if (is_open) {
+        routing_close_resolver(&resolver);
     }
-    int is_taken = take_served_limits(catalog, answer, &resolver, served);
-    routing_close_resolver(&resolver);
+    cJSON_Delete(models);
     return is_taken;
 }

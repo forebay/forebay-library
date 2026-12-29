@@ -13,15 +13,16 @@
       "Content-Length": "99",
       "content-type": "application/json"
     },
-    "bodyLength": 12,
+    "method": "POST",
     "placeholderAuthorization": "Bearer placeholder"
   },
   "result": {
     "target": "https://api.example.test/v1/messages?beta=1",
     "headers": {
       "content-type": "application/json",
-      "host": "api.example.test",
-      "content-length": "12"
-    }
+      "host": "api.example.test"
+    },
+    "secretHeaders": {},
+    "sendsBody": true
   }
 }

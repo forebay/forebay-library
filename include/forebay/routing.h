@@ -47,7 +47,8 @@ typedef struct forebay_slot {
 
 /**
  * One provider's models in catalog order, and its ranking of model ids, best first, when `has_ranking` is 1; without
- * one its catalog order ranks them. `default_model` is the id the provider names its default, NULL for none.
+ * one its catalog order ranks them. `default_model` is the id the provider names its default, NULL for none. `provider` holds
+ * no `:` and no `/`, since a full id is `<provider>:<model>`.
  */
 typedef struct forebay_catalog_provider {
     const char *provider;
@@ -136,7 +137,12 @@ typedef struct forebay_model_map_answer {
  * tier in `tier_order` or `tier_fallback`, is one the
  * application asks by itself: the filled slot whose name it contains whatever the case serves it, the longest name first, else
  * `default`. Any other was picked by the user: that model itself, with the targets behind it in the first slot of theirs that
- * holds it, and an empty chain once nobody offers it and no slot holds it.
+ * holds it, and an empty chain once nobody offers it and no slot holds it. A full id, `<provider>:<model>`, is always such a
+ * pick and means that provider's model alone, with the targets the user put behind it, whatever other model or name of the
+ * application's reads the same: an id is one when what stands before its first colon names a provider that answered, left or
+ * stands in a slot, or may name one that has not answered. An own id that two providers offer and no slot holds, or that two
+ * slots hold at different providers, answers an empty chain: of two that offer it `step` then asks the one that served it last, and
+ * without such a one, or for two slots, it refuses it naming the ids to pick from.
  * First shape ends at `requested_model`.
  */
 typedef struct forebay_resolve_argument {
@@ -181,15 +187,26 @@ typedef struct forebay_model_entries_argument {
     size_t catalog_count;
 } forebay_model_entries_argument;
 
+/** Whose model an entry is: the provider's name and the id it serves the model by. */
+typedef struct forebay_model_source {
+    const char *provider;
+    const char *model;
+} forebay_model_source;
+
 /**
- * Every model id the catalog serves, once, in catalog order, each with `name` the catalog's, or the id when the catalog
- * names none, and each limit the model's, else the profile's default, present when its `has_` flag is 1. First shape
- * ends at `storage`.
+ * Every model the catalog serves, in catalog order, each once for a provider's name, with `id` what the application asks
+ * for it by, and `entry_sources` whose model it is at the same index. The id is the model's own while one provider offers
+ * it. Once a second does, each is listed under its full id, `<provider>:<model>`, and named `<name> (<provider>)`, and so is
+ * a model whose own id begins with the name of a provider of the catalog and a colon, in `catalog_read` also of one that left. `resolve` and `step` understand a full id whether it is listed or not.
+ * `name` is the catalog's, or the model's id when the catalog names none, and each limit the model's, else the profile's
+ * default, present when its `has_` flag is 1. First shape ends at `storage`.
  */
 typedef struct forebay_model_entries_answer {
     uint32_t size;
     const forebay_catalog_model *entries;
     size_t entry_count;
+    const forebay_model_source *entry_sources;
+    size_t entry_source_count;
     void *storage;
 } forebay_model_entries_answer;
 
@@ -245,10 +262,12 @@ typedef enum forebay_report_kind {
 /**
  * How an entry went and what it carries: `after_bytes` 1 when a stream failed after bytes went out, `message` (NULL for
  * none) for a throw, a failed stream or an entry not asked, and the upstream `status`, 0 for none or an HTTP status from 100 to 599, and
- * `headers` at `now` for a failure, whose `message` is its body as the provider answered it. A 401 is a refused key and a 403 a
+ * `headers` for a failure at `now`, milliseconds since 1970, which an answer names too as the time its provider served the model, whose `message` is its body as the provider answered it. A 401 is a refused key and a 403 a
  * refused request, whose reason the body gives; a provider whose vendor says otherwise answers the status that is meant.
  * First shape ends at `now`. A failure names the provider's `account` it happened on, NULL when the provider named none, and a
  * report of accounts carries the `accounts` in the order the user has them asked, none for a provider that could not list them.
+ * `plugin` is what a forebay_planned_provider calls the provider that was called while it has not told its name, NULL for no
+ * such id.
  */
 typedef struct forebay_report {
     uint32_t size;
@@ -265,6 +284,7 @@ typedef struct forebay_report {
     const char *account;
     const forebay_provider_account *accounts;
     size_t account_count;
+    const char *plugin;
 } forebay_report;
 
 /** What a request asks for, as a route answered it. Append-only: a published value keeps its number. */
@@ -281,7 +301,8 @@ typedef enum forebay_operation {
 /**
  * One provider the session was to run, as the host that runs it tells: its `id`, whether it is serving, whether it is
  * not yet but may be without anybody doing something, whether it was enabled only after the session began, which runs it
- * from the next one on, whether the user switched it off although it runs, so that nothing new is sent to it, and
+ * from the next one on, whether the user switched it off although it runs, so that nothing new is sent to it, `is_unwanted`
+ * whether the user has it switched off or removed by now, whatever became of it, so that no model waits for it, and
  * `reason`, one line for the user on how it stands. Appended to by no later version.
  */
 typedef struct forebay_planned_provider {
@@ -290,6 +311,7 @@ typedef struct forebay_planned_provider {
     uint32_t is_awaited;
     uint32_t is_next_session;
     uint32_t is_switched_off;
+    uint32_t is_unwanted;
     const char *reason;
 } forebay_planned_provider;
 
@@ -336,6 +358,24 @@ typedef struct forebay_own_service {
     const char *sign_in;
     const char *login;
 } forebay_own_service;
+
+/**
+ * Who served each model last, the library's from servers_open until release_servers. It may be used from any thread at once.
+ */
+typedef struct forebay_servers forebay_servers;
+
+/**
+ * The provider that answered `model` last, `plugin` what the report called its plugin, NULL for one it named none for, and `at` the
+ * report's `now`. `is_unread` is 1 when the step that chose it had a record whose file was never read, so that a choice in the file
+ * goes before it.
+ */
+typedef struct forebay_server {
+    const char *model;
+    const char *provider;
+    const char *plugin;
+    double at;
+    uint32_t is_unread;
+} forebay_server;
 
 /**
  * A first step when `walk` is NULL, which reads everything up to `settings_file` and `operation`: `model` the model
@@ -404,10 +444,12 @@ typedef struct forebay_step_argument {
     /** A forebay_operation, or 0. */
     uint32_t operation;
     /**
-     * The provider that last answered a request for `model` in this session, as the host noted it from its reports of a
-     * response or a stream, NULL for none. An argument whose size ends before it names none.
+     * Who last answered each model asked for by an id no slot holds and that names no provider, as `servers_open` answered it, handed
+     * to every step: a step reads it and adds what it learns, and touches no disk. Of several providers that offer the model that one is
+     * asked while it is among `providers`. While it is in `session` alone, and not switched off, a message for the model is refused
+     * naming both and not sent to the one that offers the same id. NULL to know nobody, also when `size` ends before it.
      */
-    const char *served_by;
+    forebay_servers *servers;
     /** The session's providers as they stand now, NULL while they were not asked for; also NULL when `size` ends before it. */
     const forebay_session_plan *session;
     /** NULL for a host that cannot send to the application's own service; also NULL when `size` ends before it. */
@@ -417,6 +459,16 @@ typedef struct forebay_step_argument {
      * of models, also when `size` ends before it.
      */
     const char *pick_model;
+    /**
+     * 1 when the user may name a model by an id the application's own list does not hold, as by typing it: only then a text names a
+     * full id that is not listed as a way out. 0 when `size` ends before it.
+     */
+    uint32_t takes_model_id;
+    /**
+     * 1 once the host waited for `servers` as FOREBAY_STEP_READ_SERVERS asks, or will not: the step then goes by what the record knows,
+     * and marks what it learns as `is_unread` when the file was not read. 0 when `size` ends before it.
+     */
+    uint32_t servers_awaited;
 } forebay_step_argument;
 
 /** What the caller does next. Append-only: a published value keeps its number. */
@@ -447,7 +499,12 @@ typedef enum forebay_step_kind {
      * Wait `wait_milliseconds`, and up to half a second more by chance, so that many who wait for one account do not ask it at
      * once; then report FOREBAY_REPORT_WAITED. Nothing is reported, and nobody asked, once the client went away.
      */
-    FOREBAY_STEP_WAIT = 13
+    FOREBAY_STEP_WAIT = 13,
+    /**
+     * Have keep_servers read the file of `servers` and make the same first step again with `servers_awaited` 1, read or not: whom the
+     * model goes to depends on what the file says, and it was never read.
+     */
+    FOREBAY_STEP_READ_SERVERS = 14
 } forebay_step_kind;
 
 /** A log line's level. Append-only: a published value keeps its number. */
@@ -472,7 +529,11 @@ typedef enum forebay_notice_kind {
     FOREBAY_NOTICE_HEALED = 2,
     FOREBAY_NOTICE_FALLBACK = 3,
     FOREBAY_NOTICE_RATE_LIMITED = 4,
-    /** The first entry answered a model the user mapped to none and another provider served before, as `served_by` says. */
+    /**
+     * A model the user mapped to none goes to another provider than the one that served it before, as `servers` says: told with
+     * the step that calls the one provider there is, else once the first entry answered. A host may write it before that answer as
+     * it does FOREBAY_NOTICE_LOGIN_REFUSED.
+     */
     FOREBAY_NOTICE_PROVIDER_CHANGED = 5,
     /**
      * The application's own service refuses the user's login, so another entry answers. A host may write its text as a
@@ -485,7 +546,13 @@ typedef enum forebay_notice_kind {
      * The chain holds the application's own login, which the asking window was opened without, so another entry answers in it. A
      * host may write it as the ones above.
      */
-    FOREBAY_NOTICE_LOGIN_MISSING = 8
+    FOREBAY_NOTICE_LOGIN_MISSING = 8,
+    /**
+     * A provider answers a model asked for by its own id while another, which failed or is silent, has not said whether it offers
+     * the model too: the text names who answers and, where `takes_model_id` is set, the full id that keeps it there. A host may
+     * write it as the ones above.
+     */
+    FOREBAY_NOTICE_PROVIDER_UNSURE = 9
 } forebay_notice_kind;
 
 /**
@@ -554,6 +621,8 @@ typedef struct forebay_step_answer {
     const char *account;
     /** What wait asks for, 0 in every other step. */
     double wait_milliseconds;
+    /** What this step learned and put in the argument's `servers`, for `keep_servers` to write; NULL for nothing. */
+    const forebay_server *learned;
 } forebay_step_answer;
 
 /**
@@ -706,11 +775,11 @@ typedef struct forebay_catalog_read_argument {
  * order, beside its answer at the same index of `providers`, the catalog a step reads; the model map last derived,
  * after it the slots a step reads to tell what the session holds: `$routing.gone` once a provider left, of the models it
  * had listed, `$routing.unanswered` while one offered has never answered or none was asked for, its one assignment's
- * `model` `asking` while an open round asks it and `silent` once each such was first asked 10 seconds or more before the
+ * `model` `asking` while an open round waits for it, `late` while its answer is due though the round closed, and `silent` once each such was first asked 10 seconds or more before the
  * latest event, `$routing.ahead`, empty, while the round a changed map started is open and the map names a model that a
  * provider has not listed so far, as one added a moment ago, `$routing.unchosen` while the user has chosen no model, empty, or
  * with one assignment whose `model` says why that cannot be told for sure, and `$routing.unreadable` while no map could be derived, its one assignment's `model` saying why; and the
- * entries `model_entries` lists over those providers. `served_entries` are those entries, in that order, for an application
+ * entries `model_entries` lists over those providers, with `entry_sources` as it answers them. `served_entries` are those entries, in that order, for an application
  * that counts with the limits it is told of the model it asks for: each limit is the smallest of the providers' models the
  * map sends that id to. One nobody stated, or 0, counts as the profile's default, and as unknown where that is 0 or absent;
  * one of a provider that left as it last stated it, and one its provider is there without offering for nothing. First shape ends at `storage`.
@@ -725,6 +794,8 @@ typedef struct forebay_catalog_read_answer {
     size_t slot_count;
     const forebay_catalog_model *entries;
     size_t entry_count;
+    const forebay_model_source *entry_sources;
+    size_t entry_source_count;
     void *storage;
     const forebay_catalog_model *served_entries;
     size_t served_entry_count;
@@ -756,8 +827,8 @@ typedef struct forebay_notice_due_answer {
 } forebay_notice_due_answer;
 
 /**
- * A request to send upstream undecoded, with the placeholder authorization a client sent. The placeholder never goes
- * upstream: an `authorization` header equal to `placeholder_authorization` exactly is dropped, and so is a header
+ * A request to send upstream undecoded, `method` as the client wrote it, with the placeholder authorization a client
+ * sent. The placeholder never goes upstream: an `authorization` header equal to `placeholder_authorization` exactly is dropped, and so is a header
  * named in `placeholder_key_headers` (compared ignoring case), the names the client's protocol carries a key in, equal
  * either to that whole value, as a client given the whole placeholder as its key sends it, or to the key it carries,
  * the text after a leading `Bearer ` (the scheme compared ignoring case), as a client given the bare key sends it. An
@@ -770,18 +841,28 @@ typedef struct forebay_pass_through_argument {
     const char *url;
     const forebay_pair *headers;
     size_t header_count;
-    uint64_t body_length;
+    const char *method;
     const char *placeholder_authorization;
     const char *const *placeholder_key_headers;
     size_t placeholder_key_header_count;
 } forebay_pass_through_argument;
 
-/** The upstream URL and the headers to send it. First shape ends at `storage`. */
+/**
+ * The upstream URL and the headers to send it. `secret_headers` are the ones that carry a credential: `authorization`, `cookie` and
+ * those named in `placeholder_key_headers`. `headers` holds none of them, so whoever sends the request can keep them out of every
+ * log and error text and from any other host. No `content-length` and no `transfer-encoding` is answered: the sender knows the bytes
+ * it sends and says their length itself. `sends_body` is 1 when the body goes with the request, and 0 for a GET or a HEAD, whose
+ * content means nothing to a server (RFC 9110, 9.3): it is then sent without the body the client gave it, and without a length.
+ * First shape ends at `storage`.
+ */
 typedef struct forebay_pass_through_answer {
     uint32_t size;
     const char *target;
     const forebay_pair *headers;
     size_t header_count;
+    const forebay_pair *secret_headers;
+    size_t secret_header_count;
+    uint32_t sends_body;
     void *storage;
 } forebay_pass_through_answer;
 
@@ -793,13 +874,38 @@ typedef struct forebay_reply_headers_argument {
     uint32_t rewritten;
 } forebay_reply_headers_argument;
 
-/** The headers fit to send the client. First shape ends at `storage`. */
+/**
+ * The headers fit to send the client, in the order given, a name sent more than once, as `set-cookie` is, standing once for
+ * each. First shape ends at `storage`.
+ */
 typedef struct forebay_reply_headers_answer {
     uint32_t size;
     const forebay_pair *headers;
     size_t header_count;
     void *storage;
 } forebay_reply_headers_answer;
+
+/**
+ * The record to keep, its file, an absolute path in a folder that outlives a session, and `now` in milliseconds since 1970. First shape
+ * ends at `now`.
+ */
+typedef struct forebay_keep_servers_argument {
+    uint32_t size;
+    forebay_servers *servers;
+    const char *record_file;
+    double now;
+} forebay_keep_servers_argument;
+
+/**
+ * `unkept` is why the file could not be read or written, a sentence for a log, NULL when nothing went wrong, and `is_read` 1 once this call
+ * or one before it could read the file, a missing one too: until then the record is empty. First shape ends at `storage`.
+ */
+typedef struct forebay_keep_servers_answer {
+    uint32_t size;
+    const char *unkept;
+    uint32_t is_read;
+    void *storage;
+} forebay_keep_servers_answer;
 
 /**
  * A request as it arrives at the proxy listening on `port`, from 1 to 65535. With `secret` the path has to begin with it as
@@ -964,8 +1070,7 @@ typedef struct forebay_routing_definition {
     void (*release_failure_answer)(void *context, forebay_failure_answer *answer);
     void (*release_refusal)(void *context, spisor_refusal *refusal);
     /**
-     * Every model id the catalog serves, once as the first provider offers it, each with its name and limits filled
-     * as forebay_model_entries_answer says; a profile short of `default_output` gives no defaults.
+     * Every model the catalog serves, each with its id, name and limits as forebay_model_entries_answer says; a profile short of `default_output` gives no defaults.
      */
     spisor_status (*model_entries)(void *context, const forebay_model_entries_argument *argument,
                                    forebay_model_entries_answer *answer, spisor_refusal *refusal);
@@ -986,7 +1091,7 @@ typedef struct forebay_routing_definition {
      * answer. The model map is derived over the answers kept, in the round's order, as a round starts and at each
      * answer the latest round keeps, so a read never waits for it. A change always starts a new round:
      * a READ, a NO_MODEL or a period whose ordered list differs from the one the latest round asked, a reordering
-     * included, since `model_entries` lists a model as the first provider offers it, asks a new round whether or not
+     * included, since of two implementations of one provider's name the first tells of a model both offer, asks a new round whether or not
      * one is open, and an open round it supersedes has its timer cleared and its requests wait for the new one.
      * Otherwise a READ waits while a round is open and reads now when none is; a period and a MODEL_GONE ask again unless a round is
      * open; and a NO_MODEL waits while a round is open, reads now while the latest round began less than `limits`'
@@ -1041,6 +1146,33 @@ typedef struct forebay_routing_definition {
                                 forebay_notice_due_answer *answer, spisor_refusal *refusal);
     /** Frees a ledger, NULL doing nothing; only after every notice_due using it has returned. */
     void (*release_notices)(void *context, forebay_notices *notices);
+    /**
+     * A new record of who served each model last that knows of nobody yet, for the steps of one running host.
+     *
+     * @param servers the consumer's empty handle, freed by `release_servers`. Required.
+     * @return OK; MALFORMED for a NULL `servers` or one already holding a record; OUT_OF_MEMORY.
+     */
+    spisor_status (*servers_open)(void *context, forebay_servers **servers, spisor_refusal *refusal);
+    /**
+     * Writes what steps learned since the last call into the record's file, made with its folder when it is missing, and takes in what the
+     * file says of every other model, as other hosts wrote it. A host calls it once before its first step, again when a
+     * step answers FOREBAY_STEP_READ_SERVERS, and after each request. What was learned here goes before what the file says until it is written, so that
+     * what could not be written is tried again by the next call. The newer of two choices stays, whichever is written last; a time in the
+     * file may be a minute too early, and one more than ten minutes ahead of `now`, left by a clock that was set back, counts as unknown.
+     * What a step chose before the file could be read never replaces a choice in it.
+     * The file is locked, by `<record_file>.lock` and for a tenth of a second at most, only to change what it says.
+     *
+     * Steps may run meanwhile, on any thread. A file another program holds keeps a call for seconds, so a caller makes one call at a time
+     * and lets no request wait for it for long. @blocking it waits for the disk.
+     *
+     * @return OK too when the file cannot be read or written, `unkept` then saying so and the record going on with what it knows;
+     * MALFORMED for no `servers`, no `record_file` or a `now` that is no exact number; OUT_OF_MEMORY, nothing learned being lost.
+     */
+    spisor_status (*keep_servers)(void *context, const forebay_keep_servers_argument *argument,
+                                  forebay_keep_servers_answer *answer, spisor_refusal *refusal);
+    void (*release_keep_servers_answer)(void *context, forebay_keep_servers_answer *answer);
+    /** Frees a record, NULL doing nothing; only after every step has returned and every keep_servers has at least begun to run. */
+    void (*release_servers)(void *context, forebay_servers *servers);
 } forebay_routing_definition;
 
 /** The static forebay_routing_definition, living until the library is unloaded. */

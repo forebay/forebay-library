@@ -47,7 +47,7 @@ static int decode_message_start(wire_reader *reader, const cJSON *frame, forebay
     return 1;
 }
 
-static int decode_content_block_start(wire_reader *reader, const cJSON *frame, forebay_ir_event *event) {
+static int decode_block_start(wire_reader *reader, const cJSON *frame, forebay_ir_event *event) {
     const cJSON *block = wire_map(wire_member(frame, "content_block"));
     const char *type = wire_string(wire_member(block, "type"));
     event->kind = FOREBAY_IR_EVENT_CONTENT_BLOCK_START;
@@ -151,7 +151,7 @@ typedef struct frame_kind {
 
 static const frame_kind FRAME_KINDS[] = {
     {"message_start", decode_message_start},
-    {"content_block_start", decode_content_block_start},
+    {"content_block_start", decode_block_start},
     {"content_block_delta", decode_content_block_delta},
     {"content_block_stop", decode_content_block_stop},
     {"message_delta", decode_message_delta},

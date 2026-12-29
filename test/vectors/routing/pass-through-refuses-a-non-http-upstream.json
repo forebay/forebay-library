@@ -4,7 +4,7 @@
     "upstream": "ftp://h",
     "url": "/x",
     "headers": {},
-    "bodyLength": 0,
+    "method": "POST",
     "placeholderAuthorization": "Bearer placeholder"
   },
   "result": {

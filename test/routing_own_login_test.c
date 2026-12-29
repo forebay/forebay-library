@@ -124,7 +124,7 @@ static forebay_own_service own_service_of(const scenario *asked) {
     own.refused_at = asked->refused_at;
     own.is_refused_login = asked->is_refused_login;
     own.sign_in = "type /login";
-    own.login = "Claude login";
+    own.login = "Acme login";
     return own;
 }
 
@@ -589,7 +589,7 @@ static void a_login_taken_out_of_the_map_is_told_of_no_more(void) {
 }
 
 static void a_window_opened_without_the_login_is_told_who_answers(void) {
-    const char *line = "forebay: This window was opened without your Claude login. Open a new one to use it; until then beta-large answers.";
+    const char *line = "forebay: This window was opened without your Acme login. Open a new one to use it; until then beta-large answers.";
     scenario asked = asking(OWN_FIRST, 2);
     asked.login = &PLACEHOLDER;
     told answer = step_of(&asked, 1, NULL, NULL);
@@ -622,7 +622,7 @@ static const forebay_slot NOTHING[1] = {{"$routing.unchosen", NULL, 0}};
 static const forebay_slot NOTHING_BESIDE_OFFERS[3] = {{"large", &DERIVED, 1}, {"default", &DERIVED, 1}, {"$routing.unchosen", NULL, 0}};
 static const forebay_slot IN_DOUBT[2] = {{"large", &DERIVED, 1}, {"$routing.unchosen", &WHY, 1}};
 static const forebay_slot UNREADABLE[1] = {{"$routing.unreadable", &WHY, 1}};
-static const forebay_planned_provider PLANNED_BETA = {"beta", 0, 1, 0, 0, "it is starting"};
+static const forebay_planned_provider PLANNED_BETA = {"beta", 0, 1, 0, 0, 0, "it is starting"};
 
 static forebay_session_plan beta_is_starting(void) {
     forebay_session_plan plan = SPISOR_INIT(forebay_session_plan);
@@ -687,9 +687,35 @@ static void with_nothing_chosen_a_provider_gets_nothing_a_window_asks_it_by_name
     scenario asked = asking(NULL, 0);
     asked.model = "beta-large";
     expect_in_every_session(asked,
-                            "reply 503 of 2|no model is chosen, so your Claude login answers, and beta-large is none of its models: pick one of "
+                            "reply 503 of 2|no model is chosen, so your Acme login answers, and beta-large is none of its models: pick one of "
                             "them in the application's own list, then send the prompt again",
                             "a provider's model");
+}
+
+/** A provider's name may begin like the login's own models, which its full id is none of. */
+static void a_full_id_that_reads_like_the_logins_models_is_not_sent_to_it(void) {
+    static const forebay_assignment left[1] = {{"acme-login", "large-9", NULL, 0}};
+    static const forebay_slot slots[2] = {{"$routing.unchosen", NULL, 0}, {"$routing.gone", left, 1}};
+    scenario asked = asking(NULL, 0);
+    forebay_own_service own = own_service_of(&asked);
+    forebay_routing_profile profile = SPISOR_INIT(forebay_routing_profile);
+    forebay_step_argument argument = SPISOR_INIT(forebay_step_argument);
+    profile.native_model_pattern = "^acme-";
+    argument.providers = RUNNING;
+    argument.provider_count = 1;
+    argument.profile = &profile;
+    argument.slots = slots;
+    argument.slot_count = 2;
+    argument.model = "acme-login:large-9";
+    argument.refreshed = 1;
+    argument.operation = FOREBAY_OPERATION_MESSAGE;
+    argument.interface_command = "host-cli ui";
+    argument.settings_file = "/settings.json";
+    argument.session = &NO_PLAN;
+    argument.own_service = &own;
+    told answer = step_with(&argument);
+    expect_text(answer.step, "reply 503 of 2|no model is chosen, so your Acme login answers, and acme-login:large-9 is none of its models: "
+                "pick one of them in the application's own list, then send the prompt again", "a full id");
 }
 
 /** A window opened while a tier was set goes on asking by its name, which no other pick changes. */
@@ -718,7 +744,7 @@ static void a_tiers_name_is_no_pick_while_it_is_no_slot(void) {
     argument.session = &NO_PLAN;
     argument.own_service = &own;
     told answer = step_with(&argument);
-    expect_text(answer.step, "reply 503 of 2|no model is chosen, so your Claude login answers, and swift is none of its models: open a new "
+    expect_text(answer.step, "reply 503 of 2|no model is chosen, so your Acme login answers, and swift is none of its models: open a new "
                              "window, or choose a model in routing.modelMap of /settings.json, then send the prompt again", "nothing chosen");
     argument.slots = &own_default;
     answer = step_with(&argument);
@@ -727,7 +753,7 @@ static void a_tiers_name_is_no_pick_while_it_is_no_slot(void) {
 }
 
 static void with_nothing_chosen_and_no_login_nothing_is_sent(void) {
-    const char *refused = "reply 503 of 2|no model is chosen, and this window was opened without your Claude login: choose a model in "
+    const char *refused = "reply 503 of 2|no model is chosen, and this window was opened without your Acme login: choose a model in "
                           "routing.modelMap of /settings.json, then send the prompt again, or sign in and open a new window";
     static const char *const OWN_ONES[1] = {OWN_MODEL};
     scenario asked = asking(NULL, 0);
@@ -762,7 +788,7 @@ static void a_choice_that_cannot_be_read_is_no_missing_one(void) {
     const char *doubted = "reply 503 of 2|nothing was sent: /settings.json cannot be read. The interface, which host-cli ui opens, shows it "
                           "too; then send the prompt again";
     forebay_session_plan starting = beta_is_starting();
-    static const forebay_planned_provider NEXT_BETA = {"beta", 0, 0, 1, 0, "it was enabled since"};
+    static const forebay_planned_provider NEXT_BETA = {"beta", 0, 0, 1, 0, 0, "it was enabled since"};
     forebay_session_plan enabled_since = starting;
     enabled_since.providers = &NEXT_BETA;
     const uint32_t operations[] = {FOREBAY_OPERATION_MESSAGE, FOREBAY_OPERATION_COUNT_TOKENS, FOREBAY_OPERATION_OTHER_PROMPT};
@@ -846,6 +872,7 @@ static void a_choice_taken_back_sends_no_running_prompt_to_the_login(void) {
 int main(void) {
     with_nothing_chosen_the_login_answers_whoever_runs();
     with_nothing_chosen_a_provider_gets_nothing_a_window_asks_it_by_name();
+    a_full_id_that_reads_like_the_logins_models_is_not_sent_to_it();
     a_tiers_name_is_no_pick_while_it_is_no_slot();
     with_nothing_chosen_and_no_login_nothing_is_sent();
     a_session_without_any_provider_is_as_without_the_proxy();

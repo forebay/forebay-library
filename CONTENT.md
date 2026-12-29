@@ -32,7 +32,7 @@ The rest is for people who work on this repository or build on it.
 ## What this is
 
 The forebay ecosystem's C library, `forebay-library`. `library.json` declares it in the weivel standard's
-format, `forebay-library` 0.7.0, with six services, `forebay.flow.0`, `forebay.accounts`, `anthropic`, `openai`, `responses` and `gemini`, each a
+format, `forebay-library` 0.8.0, with six services, `forebay.flow.0`, `forebay.accounts`, `anthropic`, `openai`, `responses` and `gemini`, each a
 definition, and names `forebay_contracts`, the exported function answering the text that describes them. The function that
 text names for each (`forebay_routing_definition_of`, `forebay_accounts_definition_of`, `forebay_anthropic_definition_of`,
 `forebay_openai_definition_of`, `forebay_responses_definition_of`, `forebay_gemini_definition_of`)
@@ -89,13 +89,14 @@ model map a slot per tier and the default, each served by `forebay_assignment`s 
 | `resolve` | the chain and its notices for a requested model: a picked id goes to the model itself and what the user put behind it in the first slot that holds it, and to nobody once it is not offered; a name of the application's own goes to the filled slot whose name it contains (the longest name first), then to the default |
 | `outcome` | whether a response was rate limited (on 429) and its reset: the retry hint in milliseconds when given, else the `retry-after` header in seconds |
 | `step` | the next thing a proxy plugin does for one request, the log lines to write, and the walk to hand back with the report of what happened |
-| `pass_through` | the target (the request path appended to the upstream's origin and path, trailing slashes dropped) and the request headers without the hop-by-hop set, `host` and `content-length`, and without an `authorization` equal to the placeholder, then `host` (with the port only when the upstream names one) and `content-length` set; a relative, non-http(s) or userinfo-carrying upstream, and a path not starting with `/`, are refused |
-| `reply_headers` | the reply headers without the hop-by-hop set, and for a rewritten body also without `content-encoding` and `content-length` |
+| `pass_through` | the target (the request path appended to the upstream's origin and path, trailing slashes dropped) and the request headers without the hop-by-hop set, `host` and `content-length`, and without an `authorization` equal to the placeholder, then `host` set (with the port only when the upstream names one). `authorization`, `cookie` and the key headers the argument names are answered apart, as `secret_headers`, for the sender to keep out of every log and error text. No length is answered, since the sender sets it from the bytes it sends, and `sends_body` is 0 for a GET or a HEAD, whose body is left out because it means nothing to a server; a relative, non-http(s) or userinfo-carrying upstream, and a path not starting with `/`, are refused |
+| `reply_headers` | the reply headers without the hop-by-hop set, each repeat of a name kept, and for a rewritten body also without `content-encoding` and `content-length` |
+| `servers_open`, `keep_servers` | the record of who served each model last, which steps read and add to in memory, and what of it a file keeps for the next start and other hosts; see below |
 | `arrival` | refuse (with a 403 `proxyError` reply) when an `origin` header is present, whatever its value, or `host`, ignoring case, is neither `127.0.0.1:<port>` nor `localhost:<port>`; else health (200, `text/plain`, `ok`) for the path `/health` without its query; else, when the host hands a `secret`, refuse the same way unless it is the first part of the path, compared in constant time; else route, with the `path` left without the secret. No answer names the secret or a path that was refused |
 | `limits` | the largest request body, the 413 `proxyError` reply for a larger one (its kind, status and message), the wait for providers' models at a start or a request finding no model (a host reads it from `catalog`'s ask), the least time between that request's asks (`catalog`'s alone, never a host's), and the interval of the periodic refresh |
 | `port` | the port and the loopback address for an integer 1 to 65535; else a refusal that the setting is no port, or, given a listen failure, that the port cannot be listened on |
 | `failure` | the reply: for an unreachable upstream a 502 `proxyError` naming the upstream's origin (scheme, host and port) and the detail, an unusable upstream refused as `pass_through` refuses it; for a failed request a 500 `proxyError` whose message is the detail, with a `warn` line `a request failed: <detail>` |
-| `model_entries` | every model id the catalog serves, once as the first provider offers it, with its name (the id when the catalog names none) and each limit the model's or the profile's default; the tier members are not read, so a profile with no tiers lists every model |
+| `model_entries` | every model the catalog serves, with the id it is asked for by, its name (the id when the catalog names none), whose model it is (`entry_sources`) and each limit the model's or the profile's default; the tier members are not read, so a profile with no tiers lists every model |
 | `catalog` | what a host does about an event of its providers' catalog, so it keeps only the timers, the asks and the models: a change always starts a new round, superseding an open one: a change of providers (their ordered list, a reordering included), and a read whose list changed, ask every provider within `limits`' budget whether or not a round is open, but one that owes an earlier round its answer, whose answer counts while the latest round waits for it: a provider that asks its vendor may take longer than the rounds are apart, and is asked again only once its ask is a minute old, or once its answer came, a malformed one counting as failed; so a provider logged out while it owed an answer is offered with its old models, each request then failing with its own error, until a request finds no model or the next period; a late answer of a provider the new round does not offer is dropped; every request that wants the catalog sends a read, which otherwise waits while a round is open and else reads the catalog as it stands; the periodic refresh asks unless a round is open, which it waits for; a request finding no model does the same, but asks nothing within `limits`' interval of the last round's start; a failed ask keeps the provider's last models with the `warn` line `a provider answered no models: <message>`; the model map is derived over the answers kept as a round starts and at each answer, so what an open round reads is the user's slots over the answers so far; a failure that is dropped is still warned; a request that waits reads the catalog only after the round's close; a failed derivation, which then fails always, leaves no map, with once the `warn` line `the model map could not be derived, so every model is refused: <message>` |
 | `notices` | whether a host shows a step's notice: a ledger the host opens and may ask from any thread answers a notice of one kind for one model as due at most once in 60000 milliseconds of the host's clock, recording it when due, and as due again when that clock went back past its record; it keeps 256 kinds and models, forgetting the earliest, and a notice it cannot record is not due |
 
@@ -149,7 +150,8 @@ or a model that went keeps its own answer. The user is told nothing of a switch 
 the account of whoever answers then; the log names both accounts, and for every request the one that served. A step also answers the `notices` an
 application may show its user, each its kind, the model the request asked for and one plain sentence: `healed`
 as the first step's resolve lists it, `fallback` when an entry after the first served,
-`provider_changed` when another provider serves a model the user mapped to none than did before, and `rate_limited`
+`provider_changed` when another provider serves a model the user mapped to none than did before, with the step that calls the
+only provider there is, else once one answered, and `rate_limited`
 when the request is refused as rate limited. A step answering refresh models raises no resolve
 notice, since the refresh may find the model offered; `healed` says that the default stands in for a slot nobody set, and is not
 raised when the model serving is the one the request names.
@@ -229,14 +231,54 @@ what it stated last, so switching one off shrinks nothing. A model its provider 
 **A 503 only the user can end carries `x-should-retry: false`**, since the clients of Anthropic and OpenAI else repeat it
 for over a minute without a word. One whose provider has not answered yet does not, until each such provider is silent.
 **A model whose provider answered waits for no other**: one the user's slot serves, once every provider of its chain runs,
-and one served as itself. A slot nobody set waits for the open round, since the answer may bring the model asked for itself.
-**Of two providers that offer a model no slot of the user names, the first in order serves it**, but the other does
-until the first has answered. The host hands a step the provider that last answered the model as `served_by`, and once
-the first answers in its place the step says so, in the log and as the notice `provider_changed`; a slot in the model map keeps it at one.
+and one asked for by its full id. A slot nobody set waits for the open round, since the answer may bring the model asked for
+itself; what then stands in is told with its provider's name, also where its model is the one asked for.
+**A plain id no slot holds is never sent while another provider may still answer** that it offers the model too: after one wait
+the prompt is refused until each such provider has answered, failed or is silent, unless the one that offers it served it last,
+which answers it whoever else does. The refusal names the full id that is sure only
+where the host says in `takes_model_id` that the application takes an id its own list does not hold; elsewhere it says to try again.
+A count of such an id is estimated meanwhile, as it goes to nobody. Past one
+that failed or is silent the prompt is served, and the notice `provider_unsure` and the log say by whom, so one broken provider
+does not block every plain id.
+**A model two providers offer is listed for each under its full id**, `<provider>:<model>`, and named `<name> (<provider>)`; one
+that a single provider offers keeps its own id. A model's own id that two providers offer goes by the user's slots when one
+holds it; else the running one of them that served it last answers, as the record in `servers` says. Without such a record no provider is
+asked, and the refusal names the ids to pick from, since the first in order may be a vendor the user never chose. So it is where
+two slots hold it at different providers, but not where one slot has the second behind the first. A stored own id thus stops
+working on the day a second provider offers the model only where no answer to it was kept, or while the one that served it does
+not run. A slot names a model by its provider and its own id, never by the full one.
+**A full id always means its provider**, whether it is listed or not and whoever comes or leaves; only what the user put behind
+that very model in a slot answers in its place. An id is a full one when what stands before its first colon names a provider that
+answered or left, whatever model of another has that very id: such a model is listed under its own full id alone. Before a name
+of the application's own is served by a slot, a provider in a slot or in the session's plan counts too, for which the step asks
+the plan, and while one has not answered, any name with a colon may be that one's and is refused. A provider's name holds no `:`,
+which ends it in a full id, and no `/`, which parts the ids of applications: an answer that names one so is refused.
+**A model asked for by its own id stays with the provider that served it**, across every restart. The host opens a record with `servers_open`
+and hands it to every step in `servers`: a step reads there which provider answered each such id last, with the `plugin` a report names,
+by which the session's plan knows a provider that has not told its name yet, and adds what it learns, which its answer tells in
+`learned`. A step touches no disk, since it runs where every request waits. `keep_servers`, an operation of its own marked blocking,
+writes what was learned into a file of the host's own and takes in what the file says: once before the first step, again when a
+step asks for it, and after each request, one call at a time. **A step asks for the file (`FOREBAY_STEP_READ_SERVERS`) only while it was never
+read and could change whom the model goes to**: several providers offer it and no slot decides, or one does and the session has another
+that the user did not switch off, whoever runs. The host says in `servers_awaited` that it waited, and how long is its own choice. **So a host knows what another one over the same file learned as soon as its first call after that has read
+it**, with the prompt after the next one at the latest while it can read the file, and until then goes by what it knew. What it
+learned itself counts at once and before what the file says, until it is written. **Each choice carries the time of its answer, and the
+newer one stays**, whichever host writes last. A time may stand up to a minute too early, since the same provider is not written again
+within one, and one more than ten minutes ahead of the clock counts as unknown. While that provider is down, starting or silent and
+another offers the id, the prompt is refused naming both; a retry can help only while it may still come. It does not hold the id
+once the user switched it off or removed it, which the plan says (`is_switched_off`, `is_unwanted`, or no entry), nor once it
+answered without the model. Then the next provider serves, and the step says so in the log and as the notice
+`provider_changed`. A slot in the model map or the full id names a provider itself, so neither is held, and a count of tokens is
+estimated in place of a refusal. A file that cannot be opened is never
+written over. At the start it leaves the record empty and later as it was; the answer of `keep_servers` says so for the log. A step that
+ran before the file could be read marks what it chose (`is_unread`), and that never replaces a choice in the file. A damaged file is
+replaced with the next answer. A record may be released while a call that has begun to run still keeps it: that call frees it when it ends.
+The file is locked only to change what it says, and for a tenth of a second at most: what could not be written is tried
+again by the next call.
 So a host waits for no round before a first step, which says when it must. What a step reads this from are slots `catalog_read` answers after
 the map's, which serve no request: `$routing.gone` (the models of each provider that left, until one of its name answers
 again), `$routing.unanswered`, whose one assignment says `asking` while an open round asks
-such a provider and `silent` once each was first asked 10 seconds ago or more, and `$routing.unreadable`. A host hands the slots on as they come and says in `operation`
+such a provider, `late` while its answer is due though the round closed, and `silent` once each was first asked 10 seconds ago or more, and `$routing.unreadable`. A host hands the slots on as they come and says in `operation`
 what the request is: a message, a count of tokens, or another prompt, as a batch is, which only a bare session lets pass, or what the
 proxy answers itself, a listing of models or a body it cannot read, which a bare session sends upstream too. A
 catalog whose implementations are none, at its first event or after the last one left, warns once that no provider runs.
@@ -315,10 +357,17 @@ body's), `content_type` and `headers`. A JSON body is `application/json`; a stre
 `text/event-stream` reply with `cache-control: no-cache`; an encoded response and a listing are 200, and a lookup 200
 or 404. An answer short of `header_count` gets the bytes alone.
 
+**A line the host wrote for the user before an answer is no model's word**, so `decode_request` takes it off every request.
+It is known by how it begins and ends (`src/told_line.h`), whatever the provider and the model in it are called, and a control
+character in a name becomes a blank in it, as in a refusal. A block of an assistant that is on one line and begins and ends as one of
+these lines is taken for it, so a model that quotes one as a block of its own is not heard.
 **One conversation may go to the application's own service and to other providers.** That service refuses a thinking block it
 did not sign, so with `shares_conversation` set a provider's signatures go out marked (`forebay:`) and its tool ids in letters
 that service takes, `decode_request` takes both back and leaves out the thinking the service signed, and
-`own_service_body` cuts the marked and the unsigned thinking out of the bytes on their way to the service. It scans the text
+`own_service_body` cuts the marked thinking out of the bytes on their way to the service. Thinking a provider did not sign goes out
+with the mark alone and comes back to a provider with an empty signature. Thinking without a mark is not ours: it goes as it came,
+since the service may be one whose models sign nothing. A block that broke off before it ended has no mark.
+Of a signature that comes in several parts the first alone is marked, so an application has to join them. The cut scans the text
 (`src/json_scan.c`) and copies all else unread; whatever it cannot read for sure it leaves whole. The cut is the same at every
 request, so the service sees one unchanging conversation. `prompt_models` names the models of a batch.
 `anthropic_shared_test` holds the bodies that only look as if something had to go.
@@ -489,7 +538,7 @@ with its documents in `test/vectors/ir/`; nothing here validates against it.
 
 A `v*` tag runs `intisy/workflows`' `library.yml`, which builds `forebay_library-linux-x64.so` and
 `forebay_library-win32-x64.dll`, and publishes them with `library.json` and `SHA256SUMS` as a GitHub release.
-Publishing is halted, and that workflow cannot release the 0.7.0 declaration yet: it reads a top-level
+Publishing is halted, and that workflow cannot release the 0.8.0 declaration yet: it reads a top-level
 `binary` the weivel standard's format does not have (spisor S-92). The releases below are the JSON builds.
 
 ### Released

@@ -48,6 +48,25 @@ int forebay_storage_text(void **storage, const char *text, const char **copy) {
     return 1;
 }
 
+int forebay_storage_joined(void **storage, const char *const *parts, const char **joined) {
+    size_t length = 0;
+    for (const char *const *part = parts; *part != NULL; part++) {
+        length += strlen(*part);
+    }
+    char *text = forebay_storage_allocate(storage, length + 1);
+    *joined = text;
+    if (text == NULL) {
+        return 0;
+    }
+    for (const char *const *part = parts; *part != NULL; part++) {
+        size_t size = strlen(*part);
+        memcpy(text, *part, size);
+        text += size;
+    }
+    *text = '\0';
+    return 1;
+}
+
 void forebay_storage_release(void *storage) {
     block_header *block = storage;
     while (block != NULL) {

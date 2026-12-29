@@ -350,6 +350,16 @@ char *routing_formatted_list(const char *format, va_list values) {
     return text;
 }
 
+char *routing_on_one_line(const char *text) {
+    char *line = routing_formatted("%s", text);
+    for (char *letter = line; letter != NULL && *letter != '\0'; letter++) {
+        if ((unsigned char)*letter < ' ' || *letter == '\x7f') {
+            *letter = ' ';
+        }
+    }
+    return line;
+}
+
 char *routing_formatted(const char *format, ...) {
     va_list values;
     va_start(values, format);

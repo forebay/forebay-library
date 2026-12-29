@@ -112,7 +112,7 @@ typedef struct forebay_connector_next_answer {
 
 /**
  * What the connector offers: `provider`, the name its models go by in the model map, that of the provider or, for a connector
- * that reaches several, its own; its models in catalog order, its ranking of their ids,
+ * that reaches several, its own, without `:` and `/`, which part it from a model in an id; its models in catalog order, its ranking of their ids,
  * best first, when `has_ranking` is 1, and the id it names its default, NULL for none. `asked_headers` are the names, in
  * lower case, of the client's headers a request to it depends on, as of this answer: one the connector comes to need later is
  * handed on once the consumer asked again. First shape ends at `storage`.

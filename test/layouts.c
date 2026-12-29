@@ -209,6 +209,9 @@ static void print_routing_layouts(void) {
     FIELD(forebay_resolve_answer, notice_count);
     FIELD(forebay_resolve_answer, storage);
     SIZE(forebay_resolve_answer);
+    FIELD(forebay_model_source, provider);
+    FIELD(forebay_model_source, model);
+    SIZE(forebay_model_source);
     FIELD(forebay_model_entries_argument, size);
     FIELD(forebay_model_entries_argument, profile);
     FIELD(forebay_model_entries_argument, catalog);
@@ -217,6 +220,8 @@ static void print_routing_layouts(void) {
     FIELD(forebay_model_entries_answer, size);
     FIELD(forebay_model_entries_answer, entries);
     FIELD(forebay_model_entries_answer, entry_count);
+    FIELD(forebay_model_entries_answer, entry_sources);
+    FIELD(forebay_model_entries_answer, entry_source_count);
     FIELD(forebay_model_entries_answer, storage);
     SIZE(forebay_model_entries_answer);
     FIELD(forebay_outcome_argument, size);
@@ -245,12 +250,14 @@ static void print_routing_layouts(void) {
     FIELD(forebay_report, account);
     FIELD(forebay_report, accounts);
     FIELD(forebay_report, account_count);
+    FIELD(forebay_report, plugin);
     SIZE(forebay_report);
     FIELD(forebay_planned_provider, id);
     FIELD(forebay_planned_provider, is_serving);
     FIELD(forebay_planned_provider, is_awaited);
     FIELD(forebay_planned_provider, is_next_session);
     FIELD(forebay_planned_provider, is_switched_off);
+    FIELD(forebay_planned_provider, is_unwanted);
     FIELD(forebay_planned_provider, reason);
     SIZE(forebay_planned_provider);
     FIELD(forebay_session_plan, size);
@@ -276,6 +283,12 @@ static void print_routing_layouts(void) {
     FIELD(forebay_own_service, sign_in);
     FIELD(forebay_own_service, login);
     SIZE(forebay_own_service);
+    FIELD(forebay_server, model);
+    FIELD(forebay_server, provider);
+    FIELD(forebay_server, plugin);
+    FIELD(forebay_server, at);
+    FIELD(forebay_server, is_unread);
+    SIZE(forebay_server);
     FIELD(forebay_step_argument, size);
     FIELD(forebay_step_argument, providers);
     FIELD(forebay_step_argument, provider_count);
@@ -292,10 +305,12 @@ static void print_routing_layouts(void) {
     FIELD(forebay_step_argument, settings_file);
     FIELD(forebay_step_argument, report);
     FIELD(forebay_step_argument, operation);
-    FIELD(forebay_step_argument, served_by);
+    FIELD(forebay_step_argument, servers);
     FIELD(forebay_step_argument, session);
     FIELD(forebay_step_argument, own_service);
     FIELD(forebay_step_argument, pick_model);
+    FIELD(forebay_step_argument, takes_model_id);
+    FIELD(forebay_step_argument, servers_awaited);
     SIZE(forebay_step_argument);
     FIELD(forebay_log_line, level);
     FIELD(forebay_log_line, message);
@@ -332,6 +347,7 @@ static void print_routing_layouts(void) {
     FIELD(forebay_step_answer, closes_connection);
     FIELD(forebay_step_answer, account);
     FIELD(forebay_step_answer, wait_milliseconds);
+    FIELD(forebay_step_answer, learned);
     SIZE(forebay_step_answer);
     FIELD(forebay_limits_answer, size);
     FIELD(forebay_limits_answer, max_request_bytes);
@@ -399,6 +415,8 @@ static void print_routing_layouts(void) {
     FIELD(forebay_catalog_read_answer, slot_count);
     FIELD(forebay_catalog_read_answer, entries);
     FIELD(forebay_catalog_read_answer, entry_count);
+    FIELD(forebay_catalog_read_answer, entry_sources);
+    FIELD(forebay_catalog_read_answer, entry_source_count);
     FIELD(forebay_catalog_read_answer, storage);
     FIELD(forebay_catalog_read_answer, served_entries);
     FIELD(forebay_catalog_read_answer, served_entry_count);
@@ -417,7 +435,7 @@ static void print_routing_layouts(void) {
     FIELD(forebay_pass_through_argument, url);
     FIELD(forebay_pass_through_argument, headers);
     FIELD(forebay_pass_through_argument, header_count);
-    FIELD(forebay_pass_through_argument, body_length);
+    FIELD(forebay_pass_through_argument, method);
     FIELD(forebay_pass_through_argument, placeholder_authorization);
     FIELD(forebay_pass_through_argument, placeholder_key_headers);
     FIELD(forebay_pass_through_argument, placeholder_key_header_count);
@@ -426,6 +444,9 @@ static void print_routing_layouts(void) {
     FIELD(forebay_pass_through_answer, target);
     FIELD(forebay_pass_through_answer, headers);
     FIELD(forebay_pass_through_answer, header_count);
+    FIELD(forebay_pass_through_answer, secret_headers);
+    FIELD(forebay_pass_through_answer, secret_header_count);
+    FIELD(forebay_pass_through_answer, sends_body);
     FIELD(forebay_pass_through_answer, storage);
     SIZE(forebay_pass_through_answer);
     FIELD(forebay_reply_headers_argument, size);
@@ -438,6 +459,16 @@ static void print_routing_layouts(void) {
     FIELD(forebay_reply_headers_answer, header_count);
     FIELD(forebay_reply_headers_answer, storage);
     SIZE(forebay_reply_headers_answer);
+    FIELD(forebay_keep_servers_argument, size);
+    FIELD(forebay_keep_servers_argument, servers);
+    FIELD(forebay_keep_servers_argument, record_file);
+    FIELD(forebay_keep_servers_argument, now);
+    SIZE(forebay_keep_servers_argument);
+    FIELD(forebay_keep_servers_answer, size);
+    FIELD(forebay_keep_servers_answer, unkept);
+    FIELD(forebay_keep_servers_answer, is_read);
+    FIELD(forebay_keep_servers_answer, storage);
+    SIZE(forebay_keep_servers_answer);
     FIELD(forebay_arrival_argument, size);
     FIELD(forebay_arrival_argument, path);
     FIELD(forebay_arrival_argument, headers);
@@ -524,6 +555,10 @@ static void print_routing_layouts(void) {
     FIELD(forebay_routing_definition, notices_open);
     FIELD(forebay_routing_definition, notice_due);
     FIELD(forebay_routing_definition, release_notices);
+    FIELD(forebay_routing_definition, servers_open);
+    FIELD(forebay_routing_definition, keep_servers);
+    FIELD(forebay_routing_definition, release_keep_servers_answer);
+    FIELD(forebay_routing_definition, release_servers);
     SIZE(forebay_routing_definition);
 }
 

@@ -1,0 +1,80 @@
+{
+  "source": "spisor S-378: the same model of another provider in an earlier place is another target",
+  "function": "resolve",
+  "argument": {
+    "profile": {
+      "defaultContext": 200000,
+      "defaultOutput": 64000,
+      "upstream": "http://127.0.0.1:1",
+      "tierSourceProvider": "ok",
+      "tierOrder": [
+        "large"
+      ],
+      "tierFallback": [
+        "large"
+      ],
+      "tierRegex": "^acme-([a-z]+)-\\d",
+      "envPrefix": "ACME",
+      "nativeModelPattern": "^acme-"
+    },
+    "map": {
+      "large": [
+        {
+          "provider": "alpha",
+          "model": "x",
+          "name": "x",
+          "derived": false
+        },
+        {
+          "provider": "beta",
+          "model": "x",
+          "name": "x",
+          "derived": false
+        },
+        {
+          "provider": "alpha",
+          "model": "y",
+          "name": "y",
+          "derived": false
+        }
+      ]
+    },
+    "models": {
+      "alpha": {
+        "models": {
+          "x": {
+            "name": "x"
+          },
+          "y": {
+            "name": "y"
+          }
+        }
+      },
+      "beta": {
+        "models": {
+          "x": {
+            "name": "x"
+          }
+        }
+      }
+    },
+    "requestedModel": "beta:x"
+  },
+  "result": {
+    "chain": [
+      {
+        "provider": "beta",
+        "model": "x",
+        "name": "x",
+        "derived": false
+      },
+      {
+        "provider": "alpha",
+        "model": "y",
+        "name": "y",
+        "derived": false
+      }
+    ],
+    "notices": []
+  }
+}

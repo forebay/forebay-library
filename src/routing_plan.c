@@ -2,6 +2,7 @@
 
 #include <string.h>
 
+#include "model_id.h"
 #include "routing_support.h"
 #include "spisor/allocation.h"
 
@@ -64,6 +65,16 @@ int routing_plan_awaits(const cJSON *plan, int saw_any) {
         }
     }
     return 0;
+}
+
+const char *routing_plan_named_by(const cJSON *plan, const char *id) {
+    const cJSON *provider = NULL;
+    cJSON_ArrayForEach(provider, planned_of(plan)) {
+        if (model_id_names(id, text_of(provider, "id"))) {
+            return text_of(provider, "id");
+        }
+    }
+    return NULL;
 }
 
 static int holds_any(const cJSON *plan, const cJSON *names) {

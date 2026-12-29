@@ -57,6 +57,7 @@ add_library(forebay_objects OBJECT
     src/anthropic_stop_reason.c
     src/anthropic_stream_decoder.c
     src/anthropic_stream_encoder.c
+    src/unsigned_thinking.c
     src/anthropic_usage.c
     src/anthropic_wire_shapes.c
     src/body_read.c
@@ -116,6 +117,8 @@ add_library(forebay_objects OBJECT
     src/routing_failure.c
     src/routing_headers.c
     src/routing_limits.c
+    src/model_id.c
+    src/routing_full_id.c
     src/routing_model_entries.c
     src/routing_served_entries.c
     src/routing_model_map.c
@@ -134,6 +137,12 @@ add_library(forebay_objects OBJECT
     src/routing_step_walk.c
     src/routing_support.c
     src/routing_tiers.c
+    src/routing_unsure.c
+    src/routing_held.c
+    src/routing_server_record.c
+    src/routing_servers.c
+    src/store_document.c
+    src/store_file.c
     src/routing_upstream.c
     src/routing_vendor_reason.c
     src/service_support.c

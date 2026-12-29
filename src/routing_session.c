@@ -4,6 +4,7 @@
 
 #include <string.h>
 
+#include "model_id.h"
 #include "routing_plan.h"
 #include "routing_resolve.h"
 #include "routing_step_answer.h"
@@ -26,7 +27,7 @@ routing_session routing_session_of(const cJSON *map, const cJSON *providers, con
     const cJSON *unchosen = cJSON_GetObjectItemCaseSensitive(map, ROUTING_UNCHOSEN_SLOT);
     routing_session session = {map, providers, cJSON_GetObjectItemCaseSensitive(map, ROUTING_GONE_SLOT), NULL,
                                unanswered != NULL, is_in_state(unanswered, ROUTING_ASKING),
-                               is_in_state(unanswered, ROUTING_SILENT),
+                               is_in_state(unanswered, ROUTING_LATE), is_in_state(unanswered, ROUTING_SILENT),
                                cJSON_GetObjectItemCaseSensitive(map, ROUTING_AHEAD_SLOT) != NULL, plan, 0, NULL};
     if (unreadable != NULL) {
         session.unreadable = unreadable->child == NULL ? "" : text_of(unreadable->child, "model");
@@ -64,14 +65,14 @@ int routing_session_maps_own_login(const routing_session *session) {
     return 0;
 }
 
-int routing_session_is_settled(const routing_session *session, const step_walk *walk) {
+int routing_session_is_settled(const routing_session *session, const step_walk *walk, int is_users_choice) {
     for (int index = 0; index < cJSON_GetArraySize(walk->chain); index++) {
         if (!routing_walk_is_own(walk, index) && !routing_walk_is_offered(walk, session->providers, index)) {
             return 0;
         }
     }
-    return routing_is_mapped(walk->chain) ||
-           strcmp(routing_walk_model(walk, 0), walk->requested) == 0;
+    const forebay_model_source first = {routing_walk_provider(walk, 0), routing_walk_model(walk, 0)};
+    return is_users_choice || model_id_is_full(walk->requested, &first);
 }
 
 char *routing_place_of_map(const cJSON *wording) {
@@ -120,14 +121,22 @@ static int name_absent(cJSON *names, const routing_session *session, const cJSON
     return 1;
 }
 
+/** Names the planned provider whose full id was asked for, which no slot tells of while it never answered. */
+static int name_the_one_planned(cJSON *names, const routing_session *session, const char *requested) {
+    const char *provider = routing_plan_named_by(session->plan, requested);
+    return provider == NULL || routing_is_listed(session->providers, provider) || service_push(names, cJSON_CreateString(provider));
+}
+
+/** Names the provider that listed the model before it left, or whose full id was asked for. */
 static int name_the_one_that_listed(cJSON *names, const routing_session *session, const char *requested) {
     const cJSON *entry = NULL;
     cJSON_ArrayForEach(entry, session->gone) {
-        if (requested[0] != '\0' && strcmp(text_of(entry, "model"), requested) == 0) {
+        const forebay_model_source left = {text_of(entry, "provider"), text_of(entry, "model")};
+        if (requested[0] != '\0' && (model_id_means(requested, &left) || model_id_names(requested, left.provider))) {
             return service_push(names, cJSON_CreateString(text_of(entry, "provider")));
         }
     }
-    return 1;
+    return name_the_one_planned(names, session, requested);
 }
 
 static int name_every_mapped(cJSON *names, const routing_session *session) {
@@ -166,12 +175,11 @@ cJSON *routing_absent_providers(const routing_session *session, const step_walk 
     return names;
 }
 
-/** The names as `alpha, beta`, or NULL when memory runs out. */
-static char *joined(const cJSON *names) {
+char *routing_joined(const cJSON *names, const char *between) {
     char *text = routing_formatted("%s", names->child == NULL ? "" : names->child->valuestring);
     const cJSON *name = names->child == NULL ? NULL : names->child->next;
     for (; text != NULL && name != NULL; name = name->next) {
-        char *longer = routing_formatted("%s, %s", text, name->valuestring);
+        char *longer = routing_formatted("%s%s%s", text, between, name->valuestring);
         spisor_memory_release(text);
         text = longer;
     }
@@ -224,9 +232,10 @@ cJSON *routing_unlisted_providers(const step_walk *walk, const cJSON *providers)
 
 static char *not_offered_message(const step_walk *walk, const cJSON *models, const cJSON *names) {
     int is_one = cJSON_GetArraySize(models) == 1;
-    int is_itself = is_one && strcmp(models->child->valuestring, walk->requested) == 0;
-    char *gone = joined(models);
-    char *providers = joined(names);
+    const forebay_model_source first = {cJSON_GetStringValue(names->child), cJSON_GetStringValue(models->child)};
+    int is_itself = is_one && model_id_means(walk->requested, &first);
+    char *gone = routing_joined(models, ", ");
+    char *providers = routing_joined(names, ", ");
     char *other = routing_other_model(walk);
     char *message = gone == NULL || providers == NULL || other == NULL
                         ? NULL
@@ -264,7 +273,7 @@ static char *what_is_wrong(const routing_session *session, const cJSON *absent) 
     if (count == 0) {
         return routing_formatted("the provider this session had is not running");
     }
-    char *names = joined(absent);
+    char *names = routing_joined(absent, ", ");
     char *wrong = NULL;
     if (names != NULL && session->is_unanswered) {
         wrong = routing_formatted("the provider%s %s %s not answered%s which models %s", count == 1 ? "" : "s", names,

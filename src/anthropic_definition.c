@@ -96,7 +96,7 @@ static spisor_status decode_request(void *context, const forebay_anthropic_body_
     spisor_status status = headers_checked == SPISOR_OK ? parse_body(argument, &root, refusal) : headers_checked;
     if (status == SPISOR_NONE) {
         status = anthropic_answer_invalid_request(answer, ANTHROPIC_UNREADABLE_BODY, refusal);
-    } else if (status == SPISOR_OK && is_shared_request(argument) && !anthropic_take_marks_off(root)) {
+    } else if (status == SPISOR_OK && !anthropic_take_marks_off(root, is_shared_request(argument))) {
         status = SPISOR_OUT_OF_MEMORY;
     } else if (status == SPISOR_OK) {
         status = cJSON_IsObject(root) ? read_request_body(argument, root, answer)

@@ -3,6 +3,7 @@
 #include <stdio.h>
 
 #include "definition_support.h"
+#include "model_id.h"
 #include "routing_support.h"
 
 #define PROFILE_SHAPE SPISOR_SHAPE_THROUGH(forebay_routing_profile, unserved_model_pattern)
@@ -54,7 +55,7 @@ int routing_are_slots(const forebay_slot *slots, size_t count) {
 }
 
 static int is_catalog_provider(const forebay_catalog_provider *provider) {
-    if (provider->provider == NULL || !ROUTING_IS_ARRAY(provider->models, provider->model_count) ||
+    if (provider->provider == NULL || !model_id_is_provider_name(provider->provider) || !ROUTING_IS_ARRAY(provider->models, provider->model_count) ||
         !routing_are_texts(provider->ranking, provider->ranking_count)) {
         return 0;
     }
@@ -129,6 +130,17 @@ cJSON *routing_pairs_json(const forebay_pair *pairs, size_t count) {
     cJSON *object = cJSON_CreateObject();
     for (size_t index = 0; object != NULL && index < count; index++) {
         if (!set_json(object, pairs[index].name, cJSON_CreateString(pairs[index].value))) {
+            cJSON_Delete(object);
+            return NULL;
+        }
+    }
+    return object;
+}
+
+cJSON *routing_repeated_pairs_json(const forebay_pair *pairs, size_t count) {
+    cJSON *object = cJSON_CreateObject();
+    for (size_t index = 0; object != NULL && index < count; index++) {
+        if (cJSON_AddStringToObject(object, pairs[index].name, pairs[index].value) == NULL) {
             cJSON_Delete(object);
             return NULL;
         }
