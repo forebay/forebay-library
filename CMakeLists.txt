@@ -224,12 +224,15 @@ foreach(format IN ITEMS anthropic openai responses gemini)
 endforeach()
 forebay_contract(forebay.connector connector PROVIDED_BY_PLUGINS)
 set(forebay_spisor_headers ${spisor_library_SOURCE_DIR}/include)
+set(forebay_pages_headers ${forebay_spisor_headers}/spisor/status.h
+    ${forebay_spisor_headers}/runtime/environment.h ${forebay_spisor_headers}/terminal/pages.h
+    ${CMAKE_CURRENT_SOURCE_DIR}/include/forebay/pages.h)
+set(forebay_pages_nested_texts ${spisor_library_SOURCE_DIR}/runtime/recorded.contracts
+    ${forebay_spisor_headers}/terminal/pages.contracts)
 weivel_contract(forebay_library forebay.pages.0 DEFINITION forebay_pages_definition
     ANSWERED_BY forebay_pages_definition_of
-    HEADERS ${forebay_spisor_headers}/spisor/status.h
-    ${forebay_spisor_headers}/runtime/environment.h ${forebay_spisor_headers}/terminal/pages.h
-    ${CMAKE_CURRENT_SOURCE_DIR}/include/forebay/pages.h
-    TEXT_OF ${spisor_library_SOURCE_DIR}/runtime/recorded.contracts ${forebay_spisor_headers}/terminal/pages.contracts
+    HEADERS ${forebay_pages_headers}
+    TEXT_OF ${forebay_pages_nested_texts}
     STATUS spisor_status REFUSAL spisor_refusal VALUE spisor_value TREE spisor_value_tree)
 weivel_carry_contracts(forebay_library FUNCTION forebay_contracts
     EXPORT FOREBAY_DEFINITION_API INCLUDE include/forebay/definition.h)

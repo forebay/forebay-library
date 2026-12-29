@@ -568,7 +568,9 @@ weivel standard, requiring a service for every getter and a contract for every h
 one, and `weivel_host_load_test` loads the library through `weivel/c`'s host, which holds the declaration and every
 definition to the text. The build writes that text with the standard's `weivel-describe` from `spisor/status.h` and every
 `include/forebay` header, so a language that cannot read a C header binds the definitions from it, and stops when the
-finished library differs from its declaration or its text. The text is not committed; `forebay_library_offsets` compares every offset the compiler chose with the text's. `forebay_library`
+finished library differs from its declaration or its text. Of the text only the pages' contract is committed,
+`include/forebay/pages.contracts` beside its header: `pages_text_is_what_its_header_says` fails while it is not what
+`weivel-describe` writes from the headers. `forebay_library_offsets` compares every offset the compiler chose with the text's. `forebay_library`
 links `weivel_standard` statically, and no other weivel library, and exports its definitions and its text and nothing
 else, which `forebay_exports_only_definitions_test` holds.
 `forebay_library_short_shape_test` and `forebay_library_empty_answer_test`, added by `spisor/library`'s

@@ -215,6 +215,19 @@ target_link_libraries(declaration_test PRIVATE weivel_standard)
 spisor_strict_warnings(declaration_test)
 add_test(NAME declaration_test COMMAND declaration_test)
 
+set(forebay_pages_options --contract forebay.pages.0 --definition forebay_pages_definition
+    --answered-by forebay_pages_definition_of --status spisor_status --refusal spisor_refusal
+    --value spisor_value --tree spisor_value_tree)
+foreach(text IN LISTS forebay_pages_nested_texts)
+    list(APPEND forebay_pages_options --text-of ${text})
+endforeach()
+add_test(NAME pages_text_is_what_its_header_says
+    COMMAND ${CMAKE_COMMAND} -DDESCRIBE=$<TARGET_FILE:weivel-describe>
+        -DTEXT=${PROJECT_SOURCE_DIR}/include/forebay/pages.contracts
+        -DWORK=${CMAKE_CURRENT_BINARY_DIR}/pages.contracts
+        "-DHEADERS=${forebay_pages_headers}" "-DOPTIONS=${forebay_pages_options}"
+        -P ${spisor_library_SOURCE_DIR}/cmake/contract_text_check.cmake)
+
 add_executable(weivel_host_load_test weivel_host_load_test.c)
 target_include_directories(weivel_host_load_test PRIVATE ${forebay_spisor_test_directory}
     ${PROJECT_SOURCE_DIR}/include ${spisor_library_SOURCE_DIR}/include)
