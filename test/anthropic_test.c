@@ -517,6 +517,19 @@ static void run_encode_cases(void) {
     }
 }
 
+/** The call answered exactly the expected bytes; what it answered is released. */
+static void expect_body(const char *label, spisor_status status, forebay_anthropic_body_answer *answer,
+                        spisor_refusal *refusal, const char *expected) {
+    if (status != SPISOR_OK || answer->bytes == NULL) {
+        support_failf(label, "answered %d", (int)status);
+    } else if (answer->length != strlen(expected) || memcmp(answer->bytes, expected, answer->length) != 0 ||
+               answer->bytes[answer->length] != '\0') {
+        support_failf(label, "wrote %.*s", (int)answer->length, (const char *)answer->bytes);
+    }
+    anthropic_definition()->release_body(NULL, answer);
+    anthropic_definition()->release_refusal(NULL, refusal);
+}
+
 /** The bytes of a body, which JSON equality cannot see: member order as JSON.stringify gives it, numbers, escapes. */
 static void a_body_has_the_bytes_the_translator_writes(void) {
     const char *ir_text =
@@ -530,15 +543,12 @@ static void a_body_has_the_bytes_the_translator_writes(void) {
     forebay_ir_request request;
     forebay_anthropic_body_answer answer = SPISOR_INIT(forebay_anthropic_body_answer);
     spisor_refusal refusal = SPISOR_INIT(spisor_refusal);
-    if (ir == NULL || !anthropic_read_ir(ir, &arena, &request) ||
-        anthropic_encode_request_of(&request, &answer, &refusal) != SPISOR_OK) {
-        support_fail("the bytes of a body", "the request was not encoded");
-    } else if (answer.length != sizeof expected - 1 || memcmp(answer.bytes, expected, answer.length) != 0 ||
-               answer.bytes[answer.length] != '\0') {
-        support_failf("the bytes of a body", "wrote %.*s", (int)answer.length, (const char *)answer.bytes);
+    if (ir == NULL || !anthropic_read_ir(ir, &arena, &request)) {
+        support_fail("the bytes of a body", "the request was not read");
+    } else {
+        spisor_status status = anthropic_encode_request_of(&request, &answer, &refusal);
+        expect_body("the bytes of a body", status, &answer, &refusal, expected);
     }
-    anthropic_definition()->release_body(NULL, &answer);
-    anthropic_definition()->release_refusal(NULL, &refusal);
     ir_json_arena_release(&arena);
     cJSON_Delete(ir);
 }
@@ -803,15 +813,12 @@ static void a_response_body_has_the_bytes_the_translator_writes(void) {
     forebay_ir_response response;
     forebay_anthropic_body_answer answer = SPISOR_INIT(forebay_anthropic_body_answer);
     spisor_refusal refusal = SPISOR_INIT(spisor_refusal);
-    if (ir == NULL || !anthropic_read_response_ir(ir, &arena, &response) ||
-        anthropic_encode_response_of(&response, &answer, &refusal) != SPISOR_OK) {
-        support_fail("the bytes of a response body", "the response was not encoded");
-    } else if (answer.length != sizeof expected - 1 || memcmp(answer.bytes, expected, answer.length) != 0 ||
-               answer.bytes[answer.length] != '\0') {
-        support_failf("the bytes of a response body", "wrote %.*s", (int)answer.length, (const char *)answer.bytes);
+    if (ir == NULL || !anthropic_read_response_ir(ir, &arena, &response)) {
+        support_fail("the bytes of a response body", "the response was not read");
+    } else {
+        spisor_status status = anthropic_encode_response_of(&response, &answer, &refusal);
+        expect_body("the bytes of a response body", status, &answer, &refusal, expected);
     }
-    anthropic_definition()->release_body(NULL, &answer);
-    anthropic_definition()->release_refusal(NULL, &refusal);
     ir_json_arena_release(&arena);
     cJSON_Delete(ir);
 }
@@ -879,23 +886,11 @@ static void run_shape_cases(void) {
     }
 }
 
-static void expect_body_bytes(const char *label, spisor_status status, const forebay_anthropic_body_answer *answer,
-                              const char *expected) {
-    if (status != SPISOR_OK || answer->bytes == NULL) {
-        support_failf(label, "answered %d", (int)status);
-    } else if (answer->length != strlen(expected) || memcmp(answer->bytes, expected, answer->length) != 0 ||
-               answer->bytes[answer->length] != '\0') {
-        support_failf(label, "wrote %.*s", (int)answer->length, (const char *)answer->bytes);
-    }
-}
-
 static void expect_listing(const char *label, const forebay_anthropic_model_listing_argument *listing, const char *expected) {
     forebay_anthropic_body_answer answer = SPISOR_INIT(forebay_anthropic_body_answer);
     spisor_refusal refusal = SPISOR_INIT(spisor_refusal);
     spisor_status status = anthropic_definition()->model_listing(NULL, listing, &answer, &refusal);
-    expect_body_bytes(label, status, &answer, expected);
-    anthropic_definition()->release_body(NULL, &answer);
-    anthropic_definition()->release_refusal(NULL, &refusal);
+    expect_body(label, status, &answer, &refusal, expected);
 }
 
 /** The bytes JSON.stringify writes: members in the order the proxy builds them, a control character escaped. */
@@ -909,9 +904,7 @@ static void the_shapes_have_the_bytes_the_proxy_writes(void) {
     forebay_anthropic_body_answer answer = SPISOR_INIT(forebay_anthropic_body_answer);
     spisor_refusal refusal = SPISOR_INIT(spisor_refusal);
     spisor_status status = anthropic_definition()->error_envelope(NULL, &error, &answer, &refusal);
-    expect_body_bytes("the bytes of an error body", status, &answer, expected_error);
-    anthropic_definition()->release_body(NULL, &answer);
-    anthropic_definition()->release_refusal(NULL, &refusal);
+    expect_body("the bytes of an error body", status, &answer, &refusal, expected_error);
 
     static const forebay_catalog_model models[] = {
         {.id = "a", .name = "A", .has_context = 1, .context = 9, .has_output = 1, .output = 8},
