@@ -405,7 +405,7 @@ static cJSON *report_json(const forebay_report *report) {
         cJSON_AddBoolToObject(json, "afterBytes", report->after_bytes != 0) == NULL ||
         !add_message(json, report) ||
         cJSON_AddNumberToObject(json, "status", report->status) == NULL ||
-        !routing_add_json(json, "headers", routing_pairs_json(report->headers, report->header_count)) ||
+        !routing_add_json(json, "headers", routing_repeated_pairs_json(report->headers, report->header_count)) ||
         (report->has_retry_after &&
          cJSON_AddNumberToObject(json, "retryAfterMilliseconds", report->retry_after_milliseconds) == NULL) ||
         cJSON_AddNumberToObject(json, "now", report->now) == NULL || !add_accounts(json, report) || !add_plugin(json, report)) {
