@@ -119,7 +119,7 @@ refresh, or when no provider that would serve it runs, naming them and, for one 
 `reply_headers` answers for a rewritten body, `retry-after` replaced by the wait the report names, in whole
 seconds rounded up, when it names one) when a provider fails and no later entry may answer for it, sent with the
 failure's own body; or rate limited (`headers`, its reset) in place of the 502 once any entry was rate
-limited, carrying the headers and the reset of the entry that answers again first. A report is
+limited, carrying the headers, each repeat of a name kept, and the reset of the entry that answers again first. A report is
 `response`, `streamed`, stream failed (`after_bytes`, `message`), `thrown` (`message`) or `failure`
 (`status`, `headers`, `retry_after_milliseconds`, `now`, read as `outcome` reads them); a stream failing
 before its first byte, a thrown call or a rate-limited failure falls to the next entry, and so does, while a later entry can
