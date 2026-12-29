@@ -8,20 +8,28 @@
 
 #define ERROR_SHAPE SPISOR_SHAPE_THROUGH(forebay_anthropic_error_argument, message)
 #define LISTING_SHAPE SPISOR_SHAPE_THROUGH(forebay_anthropic_model_listing_argument, model_count)
+#define LISTED_PROVIDERS_SHAPE SPISOR_SHAPE_THROUGH(forebay_anthropic_model_listing_argument, provider_count)
 #define LOOKUP_SHAPE SPISOR_SHAPE_THROUGH(forebay_anthropic_model_lookup_argument, id)
+#define LOOKUP_PROVIDERS_SHAPE SPISOR_SHAPE_THROUGH(forebay_anthropic_model_lookup_argument, provider_count)
 #define OK_STATUS 200u
 #define NOT_FOUND_STATUS 404u
 #define NO_STATUS 0u
 #define MEMBER_NAME_LIMIT 96
 
-/** What a listing and a lookup read alike: the entries routing decided. */
+/** What a listing and a lookup read alike: the entries routing decided and who provides each, unless the caller leaves it out. */
 typedef struct listing_view {
     const forebay_catalog_model *models;
     size_t model_count;
+    const char *const *providers;
+    size_t provider_count;
 } listing_view;
 
-/** The view of a listing or a lookup argument, which name these members alike. */
-#define LISTING_VIEW_OF(argument) ((listing_view){(argument)->models, (argument)->model_count})
+/** The view of a listing or a lookup argument, which name these members alike; the providers of one that reaches providers_shape. */
+#define LISTING_VIEW_OF(argument, providers_shape)                                                          \
+    (spisor_has_shape((argument)->size, providers_shape)                                                    \
+         ? (listing_view){(argument)->models, (argument)->model_count, (argument)->providers,               \
+                          (argument)->provider_count}                                                       \
+         : (listing_view){(argument)->models, (argument)->model_count, NULL, 0})
 
 static const char LISTED_CREATED_AT[] = "2025-01-01T00:00:00Z";
 
@@ -75,6 +83,23 @@ static spisor_status refuse_entry_member(spisor_refusal *refusal, size_t index, 
     return forebay_refuse_member(refusal, name, "a text");
 }
 
+static spisor_status check_providers(const listing_view *view, spisor_refusal *refusal) {
+    char name[MEMBER_NAME_LIMIT];
+    if (view->provider_count == 0) {
+        return SPISOR_OK;
+    }
+    if (view->providers == NULL || view->provider_count != view->model_count) {
+        return forebay_refuse_member(refusal, "providers", "as many texts as there are models, or none");
+    }
+    for (size_t index = 0; index < view->provider_count; index++) {
+        if (view->providers[index] == NULL) {
+            snprintf(name, sizeof name, "providers[%zu]", index);
+            return forebay_refuse_member(refusal, name, "a text");
+        }
+    }
+    return SPISOR_OK;
+}
+
 static spisor_status check_listing(const listing_view *view, spisor_refusal *refusal) {
     if (view->models == NULL && view->model_count > 0) {
         return forebay_refuse_member(refusal, "models", "a pointer to model_count entries");
@@ -87,10 +112,11 @@ static spisor_status check_listing(const listing_view *view, spisor_refusal *ref
             return refuse_entry_member(refusal, index, "name");
         }
     }
-    return SPISOR_OK;
+    return check_providers(view, refusal);
 }
 
-static cJSON *listed_model_object(wire_writer *writer, const forebay_catalog_model *model) {
+static cJSON *listed_model_object(wire_writer *writer, const listing_view *view, size_t index) {
+    const forebay_catalog_model *model = &view->models[index];
     cJSON *object = wire_new_object(writer);
     wire_set_text(writer, object, "type", "model");
     wire_set_text(writer, object, "id", model->id);
@@ -102,13 +128,16 @@ static cJSON *listed_model_object(wire_writer *writer, const forebay_catalog_mod
     if (model->has_output) {
         wire_set_count(writer, object, "max_tokens", model->output);
     }
+    if (view->provider_count > 0) {
+        wire_set_text(writer, object, "provider", view->providers[index]);
+    }
     return object;
 }
 
 static cJSON *listed_models(wire_writer *writer, const listing_view *view) {
     cJSON *listed = wire_new_array(writer);
     for (size_t index = 0; index < view->model_count; index++) {
-        wire_append(writer, listed, listed_model_object(writer, &view->models[index]));
+        wire_append(writer, listed, listed_model_object(writer, view, index));
     }
     return listed;
 }
@@ -126,7 +155,7 @@ spisor_status anthropic_model_listing(void *context, const forebay_anthropic_mod
         !anthropic_body_answer_is_empty(answer)) {
         return spisor_refuse_shape(refusal, "anthropic's model_listing");
     }
-    listing_view view = LISTING_VIEW_OF(argument);
+    listing_view view = LISTING_VIEW_OF(argument, LISTED_PROVIDERS_SHAPE);
     spisor_status checked = check_listing(&view, refusal);
     if (checked != SPISOR_OK) {
         return checked;
@@ -141,14 +170,13 @@ spisor_status anthropic_model_listing(void *context, const forebay_anthropic_mod
     return anthropic_finish_reply(&writer, wire, OK_STATUS, answer, refusal);
 }
 
-/** The first entry `id` names, NULL for none. */
-static const forebay_catalog_model *entry_named(const listing_view *view, const char *id) {
-    for (size_t index = 0; index < view->model_count; index++) {
-        if (strcmp(view->models[index].id, id) == 0) {
-            return &view->models[index];
-        }
+/** The index of the first entry `id` names, the count of them for none. */
+static size_t index_named(const listing_view *view, const char *id) {
+    size_t index = 0;
+    while (index < view->model_count && strcmp(view->models[index].id, id) != 0) {
+        index++;
     }
-    return NULL;
+    return index;
 }
 
 /** The wire object of the not_found_error for `id`, NULL once the writer has failed. */
@@ -184,22 +212,23 @@ spisor_status anthropic_model_lookup(void *context, const forebay_anthropic_mode
         !anthropic_lookup_answer_is_empty(answer)) {
         return spisor_refuse_shape(refusal, "anthropic's model_lookup");
     }
-    listing_view view = LISTING_VIEW_OF(argument);
+    listing_view view = LISTING_VIEW_OF(argument, LOOKUP_PROVIDERS_SHAPE);
     spisor_status checked = check_lookup(argument, &view, refusal);
     if (checked != SPISOR_OK) {
         return checked;
     }
     wire_writer writer = {SPISOR_OK, NULL};
-    const forebay_catalog_model *entry = entry_named(&view, argument->id);
-    cJSON *wire = entry != NULL ? listed_model_object(&writer, entry) : not_found_object(&writer, argument->id);
+    size_t index = index_named(&view, argument->id);
+    int is_found = index < view.model_count;
+    cJSON *wire = is_found ? listed_model_object(&writer, &view, index) : not_found_object(&writer, argument->id);
     forebay_anthropic_body_answer body = SPISOR_INIT(forebay_anthropic_body_answer);
     spisor_status status = anthropic_finish_body(&writer, wire, &body, refusal);
     if (status == SPISOR_OK) {
         answer->bytes = body.bytes;
         answer->length = body.length;
         answer->storage = body.storage;
-        answer->found = entry != NULL ? 1 : 0;
-        anthropic_head_lookup(answer, entry != NULL ? OK_STATUS : NOT_FOUND_STATUS);
+        answer->found = is_found ? 1 : 0;
+        anthropic_head_lookup(answer, is_found ? OK_STATUS : NOT_FOUND_STATUS);
     }
     return status;
 }
