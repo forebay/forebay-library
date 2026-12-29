@@ -53,6 +53,14 @@ static const anthropic_shape_case ANTHROPIC_SHAPE_CASES[] = {
      "{\"models\":[{\"id\":\"only\",\"name\":\"Only\",\"context\":1,\"output\":2}]}",
      "{\"data\":[{\"type\":\"model\",\"id\":\"only\",\"display_name\":\"Only\",\"created_at\":\"2025-01-01T00:00:00Z\","
      "\"max_input_tokens\":1,\"max_tokens\":2}],\"first_id\":\"only\",\"last_id\":\"only\",\"has_more\":false}"},
+    {"entries whose providers are named say so", "modelListing",
+     "{\"models\":[{\"id\":\"a\",\"name\":\"A\",\"provider\":\"acme\"},{\"id\":\"b\",\"name\":\"B\",\"provider\":\"other\"}]}",
+     "{\"data\":[{\"type\":\"model\",\"id\":\"a\",\"display_name\":\"A\",\"created_at\":\"2025-01-01T00:00:00Z\",\"provider\":\"acme\"},"
+     "{\"type\":\"model\",\"id\":\"b\",\"display_name\":\"B\",\"created_at\":\"2025-01-01T00:00:00Z\",\"provider\":\"other\"}],"
+     "\"first_id\":\"a\",\"last_id\":\"b\",\"has_more\":false}"},
+    {"a lookup says who provides the entry", "modelLookup",
+     "{\"id\":\"b\",\"models\":[{\"id\":\"a\",\"name\":\"A\",\"provider\":\"acme\"},{\"id\":\"b\",\"name\":\"B\",\"provider\":\"other\"}]}",
+     "{\"type\":\"model\",\"id\":\"b\",\"display_name\":\"B\",\"created_at\":\"2025-01-01T00:00:00Z\",\"provider\":\"other\"}"},
     {"a lookup writes the first entry the id names", "modelLookup",
      "{\"id\":\"a\",\"models\":[{\"id\":\"b\",\"name\":\"b\",\"context\":200000,\"output\":8192},"
      "{\"id\":\"a\",\"name\":\"A first\",\"context\":100,\"output\":8192}]}",
