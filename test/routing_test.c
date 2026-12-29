@@ -130,6 +130,27 @@ static void refuses_a_request_to_pass_through_without_its_method(void) {
                      "a request to pass through without its method");
 }
 
+static void every_repeat_of_a_reply_header_is_kept(void) {
+    static const forebay_pair headers[] = {{"set-cookie", "a=1"}, {"connection", "x-one"}, {"x-one", "1"},
+                                           {"x-two", "2"},        {"connection", "x-two"}, {"set-cookie", "b=2"}};
+    static const char *const kept[] = {"a=1", "b=2"};
+    forebay_reply_headers_argument argument = SPISOR_INIT(forebay_reply_headers_argument);
+    forebay_reply_headers_answer answer = SPISOR_INIT(forebay_reply_headers_answer);
+    argument.headers = headers;
+    argument.header_count = sizeof headers / sizeof headers[0];
+    if (routing_definition()->reply_headers(NULL, &argument, &answer, NULL) != SPISOR_OK ||
+        answer.header_count != 2) {
+        support_failf("reply headers", "expected both cookies and nothing else, got %d headers", (int)answer.header_count);
+    }
+    for (size_t at = 0; at < answer.header_count && at < 2; at++) {
+        if (strcmp(answer.headers[at].name, "set-cookie") != 0 || strcmp(answer.headers[at].value, kept[at]) != 0) {
+            support_failf("reply headers", "header %d is %s: %s", (int)at, answer.headers[at].name,
+                          answer.headers[at].value);
+        }
+    }
+    routing_definition()->release_reply_headers_answer(NULL, &answer);
+}
+
 static void refuses_malformed_steps(void) {
     const forebay_routing_definition *routing = routing_definition();
     spisor_refusal refusal = SPISOR_INIT(spisor_refusal);
@@ -342,6 +363,7 @@ int main(void) {
     refuses_malformed_tiers();
     refuses_malformed_failures_and_ports();
     refuses_a_request_to_pass_through_without_its_method();
+    every_repeat_of_a_reply_header_is_kept();
     refuses_malformed_steps();
     refuses_malformed_model_entries();
     refuses_malformed_catalog_calls();

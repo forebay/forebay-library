@@ -31,6 +31,9 @@ int routing_is_profile(const forebay_routing_profile *profile, int needs_tiers);
 /** {name: value}, a later pair of a name replacing an earlier one. */
 cJSON *routing_pairs_json(const forebay_pair *pairs, size_t count);
 
+/** {name: value} with a member for every pair, a name given more than once standing once for each, in their order. */
+cJSON *routing_repeated_pairs_json(const forebay_pair *pairs, size_t count);
+
 cJSON *routing_texts_json(const char *const *texts, size_t count);
 
 /** {slot: [{provider, model, name, derived}]}. */

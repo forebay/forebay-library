@@ -874,7 +874,10 @@ typedef struct forebay_reply_headers_argument {
     uint32_t rewritten;
 } forebay_reply_headers_argument;
 
-/** The headers fit to send the client. First shape ends at `storage`. */
+/**
+ * The headers fit to send the client, in the order given, a name sent more than once, as `set-cookie` is, standing once for
+ * each. First shape ends at `storage`.
+ */
 typedef struct forebay_reply_headers_answer {
     uint32_t size;
     const forebay_pair *headers;

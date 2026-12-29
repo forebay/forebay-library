@@ -57,8 +57,19 @@ static int is_listed_in_connection(const char *connection, const char *name) {
     return 0;
 }
 
-static int is_dropped(const char *name, const char *connection, int rewritten) {
-    return is_hop_by_hop(name) || is_listed_in_connection(connection, name) || (rewritten && is_reframed(name));
+static int is_named_by_a_connection_header(const cJSON *headers, const char *name) {
+    const cJSON *entry = NULL;
+    cJSON_ArrayForEach(entry, headers) {
+        if (cJSON_IsString(entry) && ascii_equals_ignoring_case(entry->string, "connection") &&
+            is_listed_in_connection(entry->valuestring, name)) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+static int is_dropped(const char *name, const cJSON *headers, int rewritten) {
+    return is_hop_by_hop(name) || is_named_by_a_connection_header(headers, name) || (rewritten && is_reframed(name));
 }
 
 cJSON *routing_end_to_end_headers(const cJSON *headers, int rewritten) {
@@ -66,10 +77,9 @@ cJSON *routing_end_to_end_headers(const cJSON *headers, int rewritten) {
     if (kept == NULL) {
         return NULL;
     }
-    const char *connection = routing_header(headers, "connection");
     const cJSON *entry = NULL;
     cJSON_ArrayForEach(entry, headers) {
-        if (cJSON_IsString(entry) && !is_dropped(entry->string, connection, rewritten) &&
+        if (cJSON_IsString(entry) && !is_dropped(entry->string, headers, rewritten) &&
             cJSON_AddStringToObject(kept, entry->string, entry->valuestring) == NULL) {
             cJSON_Delete(kept);
             return NULL;

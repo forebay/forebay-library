@@ -288,7 +288,7 @@ static spisor_status reply_headers(void *context, const forebay_reply_headers_ar
         return forebay_refuse_member(refusal, "the headers", "pairs, each with a name and a value");
     }
     static const char *const names[] = {"headers", "rewritten"};
-    cJSON *items[] = {routing_pairs_json(argument->headers, argument->header_count),
+    cJSON *items[] = {routing_repeated_pairs_json(argument->headers, argument->header_count),
                       cJSON_CreateBool(argument->rewritten != 0)};
     return routing_decide(routing_reply_headers_call, object_of(2, names, items), fill_reply_headers, answer,
                           &answer->storage, REPLY_HEADERS_ANSWER_SHAPE, refusal);

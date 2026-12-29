@@ -137,6 +137,17 @@ cJSON *routing_pairs_json(const forebay_pair *pairs, size_t count) {
     return object;
 }
 
+cJSON *routing_repeated_pairs_json(const forebay_pair *pairs, size_t count) {
+    cJSON *object = cJSON_CreateObject();
+    for (size_t index = 0; object != NULL && index < count; index++) {
+        if (cJSON_AddStringToObject(object, pairs[index].name, pairs[index].value) == NULL) {
+            cJSON_Delete(object);
+            return NULL;
+        }
+    }
+    return object;
+}
+
 cJSON *routing_texts_json(const char *const *texts, size_t count) {
     cJSON *array = cJSON_CreateArray();
     for (size_t index = 0; array != NULL && index < count; index++) {
