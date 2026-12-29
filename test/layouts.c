@@ -563,6 +563,22 @@ static void print_routing_layouts(void) {
     SIZE(forebay_routing_definition);
 }
 
+/** The members a listing and a lookup of models begin with alike. */
+#define FIELDS_OF_THE_LISTED(type) \
+    do {                           \
+        FIELD(type, size);         \
+        FIELD(type, models);       \
+        FIELD(type, model_count);  \
+    } while (0)
+
+/** The members both end with. */
+#define FIELDS_OF_THE_PROVIDERS(type) \
+    do {                              \
+        FIELD(type, providers);       \
+        FIELD(type, provider_count);  \
+        SIZE(type);                   \
+    } while (0)
+
 static void print_anthropic_layouts(void) {
     FIELD(forebay_anthropic_body_argument, size);
     FIELD(forebay_anthropic_body_argument, bytes);
@@ -621,19 +637,11 @@ static void print_anthropic_layouts(void) {
     FIELD(forebay_anthropic_error_argument, reply_kind);
     FIELD(forebay_anthropic_error_argument, message);
     SIZE(forebay_anthropic_error_argument);
-    FIELD(forebay_anthropic_model_listing_argument, size);
-    FIELD(forebay_anthropic_model_listing_argument, models);
-    FIELD(forebay_anthropic_model_listing_argument, model_count);
-    FIELD(forebay_anthropic_model_listing_argument, providers);
-    FIELD(forebay_anthropic_model_listing_argument, provider_count);
-    SIZE(forebay_anthropic_model_listing_argument);
-    FIELD(forebay_anthropic_model_lookup_argument, size);
-    FIELD(forebay_anthropic_model_lookup_argument, models);
-    FIELD(forebay_anthropic_model_lookup_argument, model_count);
+    FIELDS_OF_THE_LISTED(forebay_anthropic_model_listing_argument);
+    FIELDS_OF_THE_PROVIDERS(forebay_anthropic_model_listing_argument);
+    FIELDS_OF_THE_LISTED(forebay_anthropic_model_lookup_argument);
     FIELD(forebay_anthropic_model_lookup_argument, id);
-    FIELD(forebay_anthropic_model_lookup_argument, providers);
-    FIELD(forebay_anthropic_model_lookup_argument, provider_count);
-    SIZE(forebay_anthropic_model_lookup_argument);
+    FIELDS_OF_THE_PROVIDERS(forebay_anthropic_model_lookup_argument);
     FIELD(forebay_anthropic_model_lookup_answer, size);
     FIELD(forebay_anthropic_model_lookup_answer, found);
     FIELD(forebay_anthropic_model_lookup_answer, bytes);

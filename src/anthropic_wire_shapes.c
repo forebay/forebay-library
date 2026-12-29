@@ -8,9 +8,7 @@
 
 #define ERROR_SHAPE SPISOR_SHAPE_THROUGH(forebay_anthropic_error_argument, message)
 #define LISTING_SHAPE SPISOR_SHAPE_THROUGH(forebay_anthropic_model_listing_argument, model_count)
-#define LISTED_PROVIDERS_SHAPE SPISOR_SHAPE_THROUGH(forebay_anthropic_model_listing_argument, provider_count)
 #define LOOKUP_SHAPE SPISOR_SHAPE_THROUGH(forebay_anthropic_model_lookup_argument, id)
-#define LOOKUP_PROVIDERS_SHAPE SPISOR_SHAPE_THROUGH(forebay_anthropic_model_lookup_argument, provider_count)
 #define OK_STATUS 200u
 #define NOT_FOUND_STATUS 404u
 #define NO_STATUS 0u
@@ -24,9 +22,12 @@ typedef struct listing_view {
     size_t provider_count;
 } listing_view;
 
-/** The view of a listing or a lookup argument, which name these members alike; the providers of one that reaches providers_shape. */
-#define LISTING_VIEW_OF(argument, providers_shape)                                                          \
-    (spisor_has_shape((argument)->size, providers_shape)                                                    \
+#define REACHES(argument, member) \
+    spisor_has_shape((argument)->size, (size_t)((const char *)(&(argument)->member + 1) - (const char *)(argument)))
+
+/** The view of a listing or a lookup argument, which name these members alike; without providers for one too short to hold them. */
+#define LISTING_VIEW_OF(argument)                                                                           \
+    (REACHES(argument, provider_count)                                                                      \
          ? (listing_view){(argument)->models, (argument)->model_count, (argument)->providers,               \
                           (argument)->provider_count}                                                       \
          : (listing_view){(argument)->models, (argument)->model_count, NULL, 0})
@@ -155,7 +156,7 @@ spisor_status anthropic_model_listing(void *context, const forebay_anthropic_mod
         !anthropic_body_answer_is_empty(answer)) {
         return spisor_refuse_shape(refusal, "anthropic's model_listing");
     }
-    listing_view view = LISTING_VIEW_OF(argument, LISTED_PROVIDERS_SHAPE);
+    listing_view view = LISTING_VIEW_OF(argument);
     spisor_status checked = check_listing(&view, refusal);
     if (checked != SPISOR_OK) {
         return checked;
@@ -212,7 +213,7 @@ spisor_status anthropic_model_lookup(void *context, const forebay_anthropic_mode
         !anthropic_lookup_answer_is_empty(answer)) {
         return spisor_refuse_shape(refusal, "anthropic's model_lookup");
     }
-    listing_view view = LISTING_VIEW_OF(argument, LOOKUP_PROVIDERS_SHAPE);
+    listing_view view = LISTING_VIEW_OF(argument);
     spisor_status checked = check_lookup(argument, &view, refusal);
     if (checked != SPISOR_OK) {
         return checked;
