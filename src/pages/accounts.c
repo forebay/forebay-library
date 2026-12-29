@@ -26,11 +26,10 @@ typedef struct account_place {
 
 static void accounts_of_item(accounts_told *told, void (*each)(accounts_told *told, const account_place *place),
                              const connector *of, const cJSON *item) {
-    const cJSON *accounts = declared_accounts(item);
-    account_place place = {of, item, accounts == NULL ? NULL : accounts->child};
+    account_place place = {of, item, declared_first_account(item)};
     do {
         each(told, &place);
-        place.account = place.account == NULL ? NULL : place.account->next;
+        place.account = place.account == NULL ? NULL : declared_next_account(place.account);
     } while (place.account != NULL);
 }
 
@@ -144,7 +143,7 @@ static void tell(pages_state *pages, sheet *sheet, const char *rest) {
 static void tell_of_item(pages_state *pages, sheet *sheet, const char *rest) {
     const page_place place = page_place_of(pages, rest);
     const cJSON *item = place.connector == NULL ? NULL : declared_item(place.connector->listing, place.rest);
-    if (declared_accounts(item) == NULL) {
+    if (declared_first_account(item) == NULL) {
         page_tell_absent(pages, sheet, "Accounts", place.connector);
         return;
     }

@@ -25,9 +25,11 @@ static void tell_models(sheet *sheet, const connector *of, const char *id) {
 
 static void tell_accounts(sheet *sheet, const cJSON *item) {
     char label[48];
-    const cJSON *accounts = declared_accounts(item);
-    if (accounts != NULL) {
-        int count = cJSON_GetArraySize(accounts);
+    int count = 0;
+    for (const cJSON *account = declared_first_account(item); account != NULL; account = declared_next_account(account)) {
+        count++;
+    }
+    if (count > 0) {
         snprintf(label, sizeof label, count == 1 ? "Its account" : "Its %d accounts", count);
         sheet_row(sheet, ACCOUNTS_ROW, label);
     }

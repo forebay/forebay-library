@@ -42,8 +42,11 @@ const char *declared_added_by(const cJSON *action, const cJSON *entry);
 /** Whether the user still has to give `input` once the entry is picked. */
 int declared_leaves_open(const cJSON *entry, const char *input);
 
-/** The accounts behind an item, NULL for an item that names none and so is one itself. */
-const cJSON *declared_accounts(const cJSON *item);
+/** The first account behind an item, NULL for an item that names none and so is one itself. An entry that is no object is none. */
+const cJSON *declared_first_account(const cJSON *item);
+
+/** The one after it, NULL for the last. */
+const cJSON *declared_next_account(const cJSON *account);
 
 /** The account `id` of those behind an item, NULL when it names none. */
 const cJSON *declared_account(const cJSON *item, const char *id);

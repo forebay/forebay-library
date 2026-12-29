@@ -1,12 +1,15 @@
 #include "pages/offers.h"
 
-#include <math.h>
-
 #include "pages/declared.h"
+
+/** The largest number up to which each whole one is told from the next, so that what is shown is what was said. */
+#define LARGEST_CONTEXT 9007199254740991.0
 
 static double context_of(const cJSON *model) {
     const cJSON *context = cJSON_GetObjectItemCaseSensitive(model, "context");
-    return cJSON_IsNumber(context) && isfinite(context->valuedouble) && context->valuedouble >= 1 ? context->valuedouble : 0;
+    return cJSON_IsNumber(context) && context->valuedouble >= 1 && context->valuedouble <= LARGEST_CONTEXT
+               ? context->valuedouble
+               : 0;
 }
 
 const char *offers_provider(const connector *of) {

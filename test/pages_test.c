@@ -199,6 +199,22 @@ static void ids_with_slashes_are_told_apart(void) {
     close_pages_here();
 }
 
+static void an_entry_that_is_no_account_hides_no_other(void) {
+    static const char LISTING[] = "{\"items\":[{\"id\":\"mill\",\"label\":\"Mill\",\"accounts\":[7,{\"id\":\"1\",\"label\":\"First\"},"
+                                  "\"" TYPED_KEY "\",{\"id\":\"2\",\"label\":\"Second\"},null]}]}";
+    begin("reach/accounts");
+    services.answers[1].result = LISTING;
+    settle();
+    expect("each account has its row", terminal_has_row(&terminal, "account/quince/mill/1") && terminal_has_row(&terminal, "account/quince/mill/2"));
+    expect("and what is none has none", terminal.row_count == 4 && !terminal_shows(&terminal, TYPED_KEY));
+    close_pages_here();
+    begin("reach/provider/quince/mill");
+    services.answers[1].result = LISTING;
+    settle();
+    expect("nor is it counted", terminal_shows(&terminal, "Its 2 accounts"));
+    close_pages_here();
+}
+
 #define MANY_ACCOUNTS 8000
 
 static char many_accounts[MANY_ACCOUNTS * 32];
@@ -318,6 +334,13 @@ static void many_models_are_searched(void) {
     settle();
     expect("a size that was said", terminal_shows(&terminal, "> a : Quince : its plugin does not say : 128000\n"));
     expect("and one that was not", terminal_shows(&terminal, "> b : Quince : its plugin does not say : \n"));
+    close_pages_here();
+    begin("reach/pick/main");
+    services.answers[1].result = "{\"items\":[],\"models\":[{\"id\":\"a\",\"context\":9007199254740991},{\"id\":\"b\",\"context\":1e47},{\"id\":\"c\",\"context\":1e300}]}";
+    settle();
+    expect("the largest a number counts to", terminal_shows(&terminal, "> a : Quince : its plugin does not say : 9007199254740991\n"));
+    expect("and none past it", terminal_shows(&terminal, "> b : Quince : its plugin does not say : \n") &&
+                                   terminal_shows(&terminal, "> c : Quince : its plugin does not say : \n") && !terminal_shows(&terminal, "b, Quince, 1"));
     close_pages_here();
 }
 
@@ -680,6 +703,7 @@ int main(void) {
     a_page_of_its_own_says_the_key_and_why_it_is_paused();
     an_account_that_is_gone_leaves_its_page();
     ids_with_slashes_are_told_apart();
+    an_entry_that_is_no_account_hides_no_other();
     a_long_list_of_accounts_ends_and_says_so();
     a_pick_says_the_size_and_the_key();
     a_pick_says_beneath_that_a_key_is_missing();

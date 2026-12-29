@@ -83,15 +83,21 @@ int declared_leaves_open(const cJSON *entry, const char *input) {
            !declared_has(entry, "withoutInputs", input);
 }
 
-const cJSON *declared_accounts(const cJSON *item) {
-    const cJSON *accounts = cJSON_GetObjectItemCaseSensitive(item, "accounts");
-    const cJSON *account = NULL;
-    cJSON_ArrayForEach(account, accounts) {
-        if (!cJSON_IsObject(account)) {
-            return NULL;
-        }
+/** The first account from `entry` on, over whatever is none. */
+static const cJSON *account_from(const cJSON *entry) {
+    while (entry != NULL && !cJSON_IsObject(entry)) {
+        entry = entry->next;
     }
-    return cJSON_IsArray(accounts) && accounts->child != NULL ? accounts : NULL;
+    return entry;
+}
+
+const cJSON *declared_first_account(const cJSON *item) {
+    const cJSON *accounts = cJSON_GetObjectItemCaseSensitive(item, "accounts");
+    return cJSON_IsArray(accounts) ? account_from(accounts->child) : NULL;
+}
+
+const cJSON *declared_next_account(const cJSON *account) {
+    return account_from(account->next);
 }
 
 const cJSON *declared_item(const cJSON *listing, const char *id) {
@@ -99,5 +105,5 @@ const cJSON *declared_item(const cJSON *listing, const char *id) {
 }
 
 const cJSON *declared_account(const cJSON *item, const char *id) {
-    return with_id(declared_accounts(item), id);
+    return with_id(cJSON_GetObjectItemCaseSensitive(item, "accounts"), id);
 }

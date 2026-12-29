@@ -143,7 +143,7 @@ void page_item_says_credential(sheet *sheet, sheet_part *row, const cJSON *item)
 /** @implNote The key of an item with accounts is that of any of them, which beside "Account 3 has no key" reads as wrong. */
 static void tell_key(sheet *sheet, const cJSON *item) {
     const credential_words words = credential_of_item(item);
-    if (words.in_short != NULL && declared_accounts(item) == NULL) {
+    if (words.in_short != NULL && declared_first_account(item) == NULL) {
         sheet_text(sheet, sheet_joined(sheet, "Key: ", words.in_short, NULL), words.role);
     }
 }
