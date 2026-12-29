@@ -1004,6 +1004,16 @@ static void a_listing_that_breaks_its_header_is_malformed(void) {
     listing.models = without_name;
     listing.model_count = 1;
     expect_listing_malformed("an entry without a name", &listing, "models[0].name");
+    static const forebay_catalog_model named[] = {{.id = "a", .name = "A"}, {.id = "b", .name = "B"}};
+    static const char *const one_missing[] = {"acme", NULL};
+    listing.models = named;
+    listing.model_count = 2;
+    listing.provider_count = 2;
+    expect_listing_malformed("providers NULL beside a count", &listing, "providers");
+    listing.providers = one_missing;
+    expect_listing_malformed("a provider without a name", &listing, "providers[1]");
+    listing.provider_count = 1;
+    expect_listing_malformed("fewer providers than models", &listing, "providers");
 }
 
 static void expect_lookup(const char *label, const char *id, uint32_t found, const char *expected_bytes) {
@@ -1039,6 +1049,48 @@ static void a_lookup_answers_found_or_not_found_with_the_proxys_bodies(void) {
                   "{\"type\":\"error\",\"error\":{\"type\":\"not_found_error\",\"message\":\"model not found: zz\"}}");
 }
 
+/** Each model says who provides it, in the listing and looked up by its id, and a caller that names nobody is answered as before. */
+static void a_listed_model_says_who_provides_it(void) {
+    static const forebay_catalog_model models[] = {{.id = "a", .name = "A"}, {.id = "b", .name = "B"}};
+    static const char *const providers[] = {"acme", "a \"quoted\" one"};
+    static const char second[] = "{\"type\":\"model\",\"id\":\"b\",\"display_name\":\"B\",\"created_at\":\"2025-01-01T00:00:00Z\","
+                                 "\"provider\":\"a \\\"quoted\\\" one\"}";
+    forebay_anthropic_model_listing_argument listing = SPISOR_INIT(forebay_anthropic_model_listing_argument);
+    listing.models = models;
+    listing.model_count = 2;
+    listing.providers = providers;
+    listing.provider_count = 2;
+    forebay_anthropic_body_answer answer = SPISOR_INIT(forebay_anthropic_body_answer);
+    spisor_refusal refusal = SPISOR_INIT(spisor_refusal);
+    spisor_status status = anthropic_definition()->model_listing(NULL, &listing, &answer, &refusal);
+    if (status != SPISOR_OK || strstr((const char *)answer.bytes, second) == NULL ||
+        strstr((const char *)answer.bytes, "\"provider\":\"acme\"") == NULL) {
+        support_failf("a listing that names its providers", "answered %d, wrote %s", (int)status, (const char *)answer.bytes);
+    }
+    anthropic_definition()->release_body(NULL, &answer);
+    listing.size = (uint32_t)offsetof(forebay_anthropic_model_listing_argument, providers);
+    status = anthropic_definition()->model_listing(NULL, &listing, &answer, &refusal);
+    if (status != SPISOR_OK || strstr((const char *)answer.bytes, "provider") != NULL) {
+        support_failf("a listing argument short of the providers", "answered %d, wrote %s", (int)status,
+                      (const char *)answer.bytes);
+    }
+    anthropic_definition()->release_body(NULL, &answer);
+
+    forebay_anthropic_model_lookup_argument lookup = SPISOR_INIT(forebay_anthropic_model_lookup_argument);
+    lookup.models = models;
+    lookup.model_count = 2;
+    lookup.id = "b";
+    lookup.providers = providers;
+    lookup.provider_count = 2;
+    forebay_anthropic_model_lookup_answer found = SPISOR_INIT(forebay_anthropic_model_lookup_answer);
+    status = anthropic_definition()->model_lookup(NULL, &lookup, &found, &refusal);
+    if (status != SPISOR_OK || strcmp((const char *)found.bytes, second) != 0) {
+        support_failf("a lookup that names the provider", "answered %d, wrote %s", (int)status, (const char *)found.bytes);
+    }
+    anthropic_definition()->release_model_lookup(NULL, &found);
+    anthropic_definition()->release_refusal(NULL, &refusal);
+}
+
 static void expect_lookup_malformed(const char *label, const forebay_anthropic_model_lookup_argument *argument,
                                     const char *member) {
     forebay_anthropic_model_lookup_answer answer = SPISOR_INIT(forebay_anthropic_model_lookup_answer);
@@ -1060,6 +1112,9 @@ static void a_lookup_that_breaks_its_header_is_malformed(void) {
     argument.id = "a";
     argument.model_count = 1;
     expect_lookup_malformed("models NULL beside a count", &argument, "models");
+    argument.model_count = 0;
+    argument.provider_count = 1;
+    expect_lookup_malformed("a provider beside no model", &argument, "providers");
     argument.size = (uint32_t)sizeof argument.size;
     expect_lookup_malformed("a lookup argument short of its first shape", &argument, NULL);
     anthropic_definition()->release_model_lookup(NULL, NULL);
@@ -1373,6 +1428,7 @@ int main(void) {
     an_error_call_that_breaks_its_header_is_malformed();
     a_reply_of_a_newer_kind_is_an_api_error();
     a_listing_that_breaks_its_header_is_malformed();
+    a_listed_model_says_who_provides_it();
     a_lookup_answers_found_or_not_found_with_the_proxys_bodies();
     a_lookup_that_breaks_its_header_is_malformed();
     an_answer_short_of_the_reply_gets_the_body_alone();

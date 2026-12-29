@@ -624,11 +624,15 @@ static void print_anthropic_layouts(void) {
     FIELD(forebay_anthropic_model_listing_argument, size);
     FIELD(forebay_anthropic_model_listing_argument, models);
     FIELD(forebay_anthropic_model_listing_argument, model_count);
+    FIELD(forebay_anthropic_model_listing_argument, providers);
+    FIELD(forebay_anthropic_model_listing_argument, provider_count);
     SIZE(forebay_anthropic_model_listing_argument);
     FIELD(forebay_anthropic_model_lookup_argument, size);
     FIELD(forebay_anthropic_model_lookup_argument, models);
     FIELD(forebay_anthropic_model_lookup_argument, model_count);
     FIELD(forebay_anthropic_model_lookup_argument, id);
+    FIELD(forebay_anthropic_model_lookup_argument, providers);
+    FIELD(forebay_anthropic_model_lookup_argument, provider_count);
     SIZE(forebay_anthropic_model_lookup_argument);
     FIELD(forebay_anthropic_model_lookup_answer, size);
     FIELD(forebay_anthropic_model_lookup_answer, found);
