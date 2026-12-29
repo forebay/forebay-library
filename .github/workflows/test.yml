@@ -38,9 +38,9 @@ jobs:
         && ctest --test-dir build -C Release -V -R "_cost$"
 
   neutral:
-    uses: intisy/workflows/.github/workflows/neutral-core.yml@36a89b68e53251c3badb6829b309c874a69262e7
+    uses: intisy/workflows/.github/workflows/neutral-core.yml@d4e135add617b2ac1639244da4cd92734b94ad25
     with:
-      commit: 36a89b68e53251c3badb6829b309c874a69262e7
+      commit: d4e135add617b2ac1639244da4cd92734b94ad25
 
   numbers:
     uses: intisy/workflows/.github/workflows/released-numbers.yml@adcfce49ecca43a8039a7d87fb26f846e1704752
