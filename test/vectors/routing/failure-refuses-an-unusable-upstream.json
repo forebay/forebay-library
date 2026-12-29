@@ -2,7 +2,7 @@
   "function": "failure",
   "argument": {"reason": "upstreamUnreachable", "upstream": "/v1", "detail": "connect ECONNREFUSED"},
   "result": {
-    "refused": "the upstream /v1 is not an absolute http or https URL",
+    "refused": "the setting upstream holds no absolute http or https URL without a login",
     "fix": "give the profile an upstream such as https://api.example.com"
   }
 }

@@ -3,7 +3,6 @@
 #include "ascii_case.h"
 #include "spisor/allocation.h"
 
-#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -88,10 +87,10 @@ static upstream_parse split_upstream(const char *upstream, routing_upstream *par
     return UPSTREAM_PARSED;
 }
 
-static spisor_status refuse_upstream(const char *upstream, service_reply *reply) {
-    char cause[512];
-    snprintf(cause, sizeof(cause), "the upstream %.400s is not an absolute http or https URL", upstream);
-    return service_refuse(cause, UPSTREAM_FIX, reply);
+/** @implNote The value is not repeated, since it may hold a login. */
+static spisor_status refuse_upstream(service_reply *reply) {
+    return service_refuse("the setting upstream holds no absolute http or https URL without a login", UPSTREAM_FIX,
+                          reply);
 }
 
 int routing_read_upstream(const char *upstream, routing_upstream *parts, service_reply *reply,
@@ -100,7 +99,7 @@ int routing_read_upstream(const char *upstream, routing_upstream *parts, service
     if (parsed == UPSTREAM_OUT_OF_MEMORY) {
         *status = service_out_of_memory(reply);
     } else if (parsed == UPSTREAM_REFUSED) {
-        *status = refuse_upstream(upstream, reply);
+        *status = refuse_upstream(reply);
     }
     return parsed == UPSTREAM_PARSED;
 }
