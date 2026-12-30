@@ -36,14 +36,14 @@ The rest is for people who work on this repository or build on it.
 ## What this is
 
 The forebay ecosystem's C library, `forebay-library`. `library.json` declares it in the weivel standard's
-format, `forebay-library` 0.8.0, with six services, `forebay.flow.0`, `forebay.accounts`, `anthropic`, `openai`, `responses` and `gemini`, each a
+format, `forebay-library` 0.8.0, with seven services, `forebay.flow.0`, `forebay.accounts`, `anthropic`, `openai`, `responses`, `gemini` and `forebay.pages.0`, each a
 definition, and names `forebay_contracts`, the exported function answering the text that describes them. The function that
 text names for each (`forebay_routing_definition_of`, `forebay_accounts_definition_of`, `forebay_anthropic_definition_of`,
-`forebay_openai_definition_of`, `forebay_responses_definition_of`, `forebay_gemini_definition_of`)
+`forebay_openai_definition_of`, `forebay_responses_definition_of`, `forebay_gemini_definition_of`, `forebay_pages_definition_of`)
 answers a static C struct that begins with its `size`, then the provider's `context`, then one function pointer
 per operation and one release per kind of answer, living until the library is unloaded. The structs are declared
 in `include/forebay/routing.h`, `include/forebay/accounts.h`, `include/forebay/anthropic.h` and
-`include/forebay/openai.h`, `include/forebay/responses.h` and `include/forebay/gemini.h`, which document every operation, what it takes
+`include/forebay/openai.h`, `include/forebay/responses.h`, `include/forebay/gemini.h` and `include/forebay/pages.h`, which document every operation, what it takes
 and answers, and every refusal; this file says what they decide. No JSON crosses the boundary. The reply kinds both
 `routing` and `anthropic` answer with are `include/forebay/reply.h`'s.
 
@@ -89,7 +89,7 @@ model map a slot per tier and the default, each served by `forebay_assignment`s 
 | operation | decides |
 | --- | --- |
 | `tiers` | the tiers: `tier_regex` group 1 over the tier source's ranking, ordered by `tier_order`, unknown last |
-| `model_map` | the map stored in the user's settings, every entry kept in the user's order, one that is no longer offered too, and which slots nobody set another one's chain serves; every stored slot stays, one no tier names too, found whatever the case of its letters; a stored map of any shape but spisor/library's `include/spisor/model_map.h` (an object of tiers to lists of `{provider, model, name?}`) is refused naming the slot at fault, never reshaped, and so is a slot no id can be matched to: one with no name, with a space at an end, stored twice in two cases, or under a `$routing.` name |
+| `model_map` | the map stored in the user's settings, every entry kept in the user's order, one that is no longer offered too, and which slots nobody set another one's chain serves; every stored slot stays, one no tier names too, found whatever the case of its letters; a stored map of any shape but `model_map/model_map.h`'s (an object of tiers to lists of `{provider, model, name?}`) is refused naming the slot at fault, never reshaped, and so is a slot no id can be matched to: one with no name, with a space at an end, stored twice in two cases, or under a `$routing.` name |
 | `resolve` | the chain and its notices for a requested model: a picked id goes to the model itself and what the user put behind it in the first slot that holds it, and to nobody once it is not offered; a name of the application's own goes to the filled slot whose name it contains (the longest name first), then to the default |
 | `outcome` | whether a response was rate limited (on 429) and its reset: the retry hint in milliseconds when given, else the `retry-after` header in seconds |
 | `step` | the next thing a proxy plugin does for one request, the log lines to write, and the walk to hand back with the report of what happened |
@@ -123,7 +123,7 @@ refresh, or when no provider that would serve it runs, naming them and, for one 
 `reply_headers` answers for a rewritten body, `retry-after` replaced by the wait the report names, in whole
 seconds rounded up, when it names one) when a provider fails and no later entry may answer for it, sent with the
 failure's own body; or rate limited (`headers`, its reset) in place of the 502 once any entry was rate
-limited, carrying the headers and the reset of the entry that answers again first. A report is
+limited, carrying the headers, each repeat of a name kept, and the reset of the entry that answers again first. A report is
 `response`, `streamed`, stream failed (`after_bytes`, `message`), `thrown` (`message`) or `failure`
 (`status`, `headers`, `retry_after_milliseconds`, `now`, read as `outcome` reads them); a stream failing
 before its first byte, a thrown call or a rate-limited failure falls to the next entry, and so does, while a later entry can
@@ -381,7 +381,7 @@ Four operations write the proxy's own replies; the first three answer a `forebay
 | operation | does |
 | --- | --- |
 | `error_envelope` | a reply kind and a message to `{"type":"error","error":{"type":...,"message":...}}`, the message escaped as JSON text and the type the kind's: `loader_proxy_error` for a proxy error, `api_error` for an API error and a provider failure, `invalid_request_error` for an invalid request, `rate_limit_error` for a rate limit |
-| `model_listing` | the entries `routing.model_entries` answered, in order, to the `/v1/models` body: each entry as it is, `display_name` its name, `created_at` fixed, `max_input_tokens` and `max_tokens` its limits when it has them, in `data` with `first_id`, `last_id` and `has_more`; which models are listed, under which names and with which limits is routing's decision, never this one's |
+| `model_listing` | the entries `routing.model_entries` answered, in order, to the `/v1/models` body: each entry as it is, `display_name` its name, `created_at` fixed, `max_input_tokens` and `max_tokens` its limits when it has them, `provider` who provides it when the caller names the `providers`, a member of ours that readers of the format pass over and that says whose model the entry is, not who answers a prompt for that id, which the model map decides, in `data` with `first_id`, `last_id` and `has_more`; which models are listed, under which names and with which limits is routing's decision, never this one's |
 | `model_lookup`, `release_model_lookup` | the same entries and a URL-decoded id to the first entry the id names (`found` 1, answer 200) or the `not_found_error` body (`found` 0, answer 404) |
 | `rate_limit_reply`, `release_reply` | an upstream's own 429 (its headers, the latest reset, the clock's `now`, and the caller's zone name and its `offset_minutes` at the reset, since C does no zone lookup) to a `forebay_anthropic_reply_answer`: status 429, the upstream headers less `content-encoding`, `content-length` and the two `x-hub-` ones, the reset the latest of `reset_at` and the one `reset_time` reads from the upstream headers, `content-type`, `retry-after` (whole seconds to the reset, rounded up, else 60), and `anthropic-ratelimit-unified-status` and `-reset` when the upstream sent none, with the `rate_limit_error` body naming `h:mm AM` and the zone, or `try again later` for a reset not after `now` |
 | `route_request`, `release_route` | a method and a path to what the proxy does with the request: `messages` for a POST to `/v1/messages`, `modelList` for a GET to `/v1/models` or `/v1/models/`, `modelLookup` with the id for a GET to `/v1/models/<id>`, `countTokens` for a POST to `/v1/messages/count_tokens`, `otherPrompt` for what else carries a prompt or may, else `passThrough`: batches, every request with a body, whatever its method, and every other write, to whatever path, since Claude Code sends a proxy no write but its messages and counts, and a query other than `beta=true` to a path that names a prompt, climbs or is escaped twice; the method is compared ignoring case, a query is cut off, and all but the model paths are read as an upstream may read them: escapes decoded, a backslash as a slash, empty and `.` segments left out. It lives here and not in `routing` because the paths are Anthropic wire names |
@@ -483,6 +483,79 @@ each fix; `gemini_test` and `gemini_out_of_memory_test` run them as `openai`'s d
 The test-only IR JSON codec the vectors are read with has its own `ir_codec_test` round trip and
 `ir_codec_out_of_memory_test`.
 
+## The pages service
+
+`forebay.pages.0` draws the pages every program with providers shows in its terminal: the providers, one of them, all accounts, what
+can be added, and picking a model. It is `hostOnly`: the program that owns the terminal gets it, no plugin does. Its id ends
+in `.0`, so it may still break. `include/forebay/pages.h` names the pages and what `open` takes. Unlike the other services it
+keeps state, reads the clock and starts threads.
+
+It knows no connector. Which are on comes from `ui.session`, and everything else from each connector's own declared
+actions through `processes.run_action`, in the shapes `spisor/library`'s CONTENT.md gives under "What an action says of itself":
+
+- **Its listing** gives the services, how each stands and the models. A page is told at once, a connector that has not answered
+  says `asking`, and what it listed before stays meanwhile. It is asked by one run at a time, and
+  what is wanted meanwhile is asked once more after that one answered. After 10 seconds the page says that it does not
+  answer; `r` then has that run stopped and the connector asked again once it ended. One that ignores being stopped is waited
+  for, never run twice at once. When the plugins cannot be read, those known before are asked again all the same.
+- **An item's state** is said in the plugin's own words, so no page claims that a login works. A limit is shown as the user's clock
+  has its end, and as unknown when the connector names none.
+- **What a narrow window may cut** is said beneath the page as well, while the cursor is on the row: how it stands when that is
+  long, and when picking a model always, with the service. A list names a limit in short, `until 13:30` or `until Sun 09:05`.
+- **An action** runs from one page: its question, its form, what its connector asks back, and what it would change of what the
+  plugin may reach, each question standing on No. Leaving the page stops it. What came of it then, stopped, failed, refused or
+  done all the same, is said beneath the page seen next, in the words of `run_action`, which name what it could not take back and
+  that something it started may still run. It stands there until a key is pressed, and what comes meanwhile is said behind it.
+- **What a listing says beside its items** is said there too, by its plugin's name, when its last answer said something else: that
+  something it started may still run stands behind the plugin's own words, and nothing in the answer of `run_action` tells the two
+  apart. A listing that was stopped to be asked again says nothing, so what it may have left running is not said either.
+- **What no page said of an action before the pages were closed** is said by the next ones of that host only as far as these pages
+  know it themselves: which action of which plugin, how it ended and when. Where it said something, they say that its words were
+  not shown, and to look into the plugin's settings if one was to be changed for it, and unless it was refused whether something it
+  started still runs. That is kept in `<state>/hosts/<host id>/forebay/untold.json`, among the host's own files, so it goes when the
+  host is removed, and nothing is written for a host that is not registered. On POSIX only the user may read it. An entry leaves
+  the file once a page was drawn with it: a program that dies before, and a file that cannot be written, have it told again. One
+  that cannot be written when the pages are closed is lost. A file of more than 8 KB, or one a newer version wrote, is left alone
+  and unread, and what these pages would keep is lost while it is there. The oldest entries go before a file of ours grows so large.
+  Nothing is kept of a listing.
+- **A plugin that is off or not installed** leads to the program's own page for it.
+- **The size of a model** is `context` in a listing's model, optional: how many tokens it takes at once, a number from 1 to 9007199254740991,
+  up to where a number tells each count from the next; any other is taken for not said. It is documented here and not with the rest of the listing, since only a connector's models have one.
+- **Whether a key is there** is an item's `credential`, shown as `saved`, `signed in`, `none` or `missing`. A plugin's own word is
+  never shown in its place, so one that puts a key there by mistake does not show it. Beneath a list it is
+  said in a sentence only where the plugin has none of its own for how the item stands, or the same would be said twice; that one is
+  missing is said always, unless those words are a problem's. The page of
+  one item or account says it always, as `Key: saved`; that of an item with accounts leaves it to them.
+- **Why an item is paused**, its `said`, stands on its own page; a list says `paused` alone.
+- **Every account has a row** of its own: those in an item's `accounts`, but for an entry that is no object, else the item. An item's page leads to its accounts alone, and
+  an account to its own page: how it stands and what can be done at its item. **An action begun there is not told the account**, since
+  an action declares an input for its item and none for an account; the page says so. A connector that sends none of the three has its
+  pages as they are without them.
+- **A list of accounts ends at 500** and says above its rows how many there are, since its search does not find the others either.
+- **What a listing has under `problems`**, texts, stands above the providers, each behind its connector's name.
+- **An id in a page's name that others follow** is written with `%2F` for a slash and `%25` for a percent sign, so that item `a` with
+  account `b/c` and item `a/b` with account `c` are two pages.
+
+**A picked model is told by its full id**, `<provider>:<model>`, its name, and how a slot of the model map names it. The full id is given
+also while one provider alone offers the model, so what an application keeps means the same when another comes or its own leaves.
+The pages show the name and the service, never that id.
+
+**A program asks `offers` what is on offer**, and is told by the chooser's `changed` when that is new, so it asks no connector
+itself. Before anything is known `offers` begins the reading the pages share. A connector that has not said stands in it by its own id, since the name its models go by comes
+with its answer: a chosen model that is missing is gone only once all have said. A listing whose `provider` holds `:` or `/` counts as a
+failed answer, since no id could name its models.
+
+**Secrets.** What is typed as one is handed to `run_action` alone, is told back to the terminal only as held, is taken out of whatever
+that action answers or fails with where it stands as it was typed, with or without the spaces around it, whatever its length, and
+is overwritten when the action ended and the page is left. One said shortened, in another case, broken over lines or encoded is not
+recognised, nor one the plugin made itself, so these pages never write a text of a plugin or of `run_action` to disk. What a connector says
+in a later listing is its own.
+
+`src/pages/sheet.h` is what a page is written to before the terminal is told, so no lock is held while another library is
+called. `pages_test` walks the pages on one thread with a stand-in terminal and services, `pages_offers_test` asks what is on offer, `pages_threads_test` with real threads,
+`pages_untold_test` closes and opens them again,
+and `pages_out_of_memory_test` fails each allocation in turn, those of the slow work too.
+
 ## Building and testing
 
 ```
@@ -499,7 +572,9 @@ weivel standard, requiring a service for every getter and a contract for every h
 one, and `weivel_host_load_test` loads the library through `weivel/c`'s host, which holds the declaration and every
 definition to the text. The build writes that text with the standard's `weivel-describe` from `spisor/status.h` and every
 `include/forebay` header, so a language that cannot read a C header binds the definitions from it, and stops when the
-finished library differs from its declaration or its text. The text is not committed; `forebay_library_offsets` compares every offset the compiler chose with the text's. `forebay_library`
+finished library differs from its declaration or its text. Of the text only the pages' contract is committed,
+`include/forebay/pages.contracts` beside its header: `pages_text_is_what_its_header_says` fails while it is not what
+`weivel-describe` writes from the headers. `forebay_library_offsets` compares every offset the compiler chose with the text's. `forebay_library`
 links `weivel_standard` statically, and no other weivel library, and exports its definitions and its text and nothing
 else, which `forebay_exports_only_definitions_test` holds.
 `forebay_library_short_shape_test` and `forebay_library_empty_answer_test`, added by `spisor/library`'s
