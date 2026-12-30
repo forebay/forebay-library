@@ -32,6 +32,16 @@ target_compile_definitions(index_map_test PRIVATE LIBRARY_SCRATCH_PATH="${CMAKE_
 spisor_strict_warnings(index_map_test)
 add_test(NAME index_map_test COMMAND index_map_test)
 
+foreach(name IN ITEMS model_map_test model_map_shape_test)
+    add_executable(${name} ${name}.c)
+    target_link_libraries(${name} PRIVATE forebay_model_map spisor_library spisor_allocator)
+    target_include_directories(${name} PRIVATE ${forebay_spisor_test_directory})
+    target_compile_definitions(${name} PRIVATE
+        FOREBAY_MODEL_MAP_VECTORS_PATH="${CMAKE_CURRENT_SOURCE_DIR}/vectors/model-map.json")
+    spisor_strict_warnings(${name})
+    add_test(NAME ${name} COMMAND ${name})
+endforeach()
+
 forebay_vector_list(routing)
 set(forebay_routing_vectors ROUTING_VECTOR_LIST="${CMAKE_CURRENT_BINARY_DIR}/routing_vectors.txt")
 forebay_definition_test(routing_test spisor_allocator ${forebay_routing_vectors})
@@ -46,6 +56,13 @@ forebay_definition_test(anthropic_shared_test spisor_allocator_counting)
 forebay_definition_test(routing_step_test spisor_allocator)
 forebay_definition_test(routing_notices_test spisor_allocator)
 forebay_definition_test(routing_notices_concurrent_test spisor_allocator)
+
+foreach(pages_case IN ITEMS pages_test pages_late_test pages_offers_test pages_threads_test pages_untold_test)
+    forebay_definition_test(${pages_case} spisor_allocator)
+    target_include_directories(${pages_case} PRIVATE ${PROJECT_SOURCE_DIR}/src)
+endforeach()
+forebay_definition_test(pages_out_of_memory_test spisor_allocator_counting)
+target_include_directories(pages_out_of_memory_test PRIVATE ${PROJECT_SOURCE_DIR}/src)
 
 add_test(NAME sources_are_ascii
     COMMAND ${CMAKE_COMMAND} -DDIRECTORY=${PROJECT_SOURCE_DIR}/src
@@ -197,6 +214,19 @@ add_dependencies(declaration_test forebay_library)
 target_link_libraries(declaration_test PRIVATE weivel_standard)
 spisor_strict_warnings(declaration_test)
 add_test(NAME declaration_test COMMAND declaration_test)
+
+set(forebay_pages_options --contract forebay.pages.0 --definition forebay_pages_definition
+    --answered-by forebay_pages_definition_of --status spisor_status --refusal spisor_refusal
+    --value spisor_value --tree spisor_value_tree)
+foreach(text IN LISTS forebay_pages_nested_texts)
+    list(APPEND forebay_pages_options --text-of ${text})
+endforeach()
+add_test(NAME pages_text_is_what_its_header_says
+    COMMAND ${CMAKE_COMMAND} -DDESCRIBE=$<TARGET_FILE:weivel-describe>
+        -DTEXT=${PROJECT_SOURCE_DIR}/include/forebay/pages.contracts
+        -DWORK=${CMAKE_CURRENT_BINARY_DIR}/pages.contracts
+        "-DHEADERS=${forebay_pages_headers}" "-DOPTIONS=${forebay_pages_options}"
+        -P ${spisor_library_SOURCE_DIR}/cmake/contract_text_check.cmake)
 
 add_executable(weivel_host_load_test weivel_host_load_test.c)
 target_include_directories(weivel_host_load_test PRIVATE ${forebay_spisor_test_directory}

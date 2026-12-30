@@ -38,9 +38,9 @@ jobs:
         && ctest --test-dir build -C Release -V -R "_cost$"
 
   neutral:
-    uses: intisy/workflows/.github/workflows/neutral-core.yml@36a89b68e53251c3badb6829b309c874a69262e7
+    uses: intisy/workflows/.github/workflows/neutral.yml@67018dd07fab2897d56031acca3af3a66ff90171
     with:
-      commit: 36a89b68e53251c3badb6829b309c874a69262e7
+      commit: 67018dd07fab2897d56031acca3af3a66ff90171
 
   numbers:
     uses: intisy/workflows/.github/workflows/released-numbers.yml@adcfce49ecca43a8039a7d87fb26f846e1704752
@@ -52,6 +52,7 @@ jobs:
     uses: intisy/workflows/.github/workflows/promote.yml@main
     with:
       neutral: true
+      neutral_check: neutral
     permissions:
       contents: write
       statuses: write
@@ -63,6 +64,7 @@ jobs:
     uses: intisy/workflows/.github/workflows/readme.yml@main
     with:
       neutral: true
+      neutral_check: neutral
     permissions:
       contents: write
       statuses: write

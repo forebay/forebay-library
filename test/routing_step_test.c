@@ -386,9 +386,20 @@ static step_result reported_step(const forebay_walk *walk, const char *providers
     return result;
 }
 
+/** @implNote cJSON_Compare finds only the first of a repeated name, so what holds one is the same when it reads the same. */
+static int is_same_json(const cJSON *actual, const cJSON *wanted) {
+    char *actual_text = cJSON_PrintUnformatted(actual);
+    char *wanted_text = cJSON_PrintUnformatted(wanted);
+    int same = cJSON_Compare(actual, wanted, 1) ||
+               (actual_text != NULL && wanted_text != NULL && strcmp(actual_text, wanted_text) == 0);
+    cJSON_free(actual_text);
+    cJSON_free(wanted_text);
+    return same;
+}
+
 static void expect_json(const cJSON *actual, const char *expected, const char *name, const char *label) {
     cJSON *wanted = cJSON_Parse(expected);
-    if (wanted == NULL || !cJSON_Compare(actual, wanted, 1)) {
+    if (wanted == NULL || !is_same_json(actual, wanted)) {
         char *got = cJSON_PrintUnformatted(actual);
         support_failf(label, "%s differs\n  expected %s\n  answer   %s", name, expected, got);
         cJSON_free(got);
@@ -1036,6 +1047,14 @@ static void a_failures_wait_replaces_the_retry_after_its_headers_hold(void) {
                            "a_failures_wait_replaces_the_retry_after_its_headers_hold");
 }
 
+static void a_failures_repeated_headers_are_all_answered(void) {
+    expect_failure_headers("{\"kind\":\"failure\",\"status\":503,\"headers\":{\"set-cookie\":\"a=1\",\"x-trace\":\"t\","
+                           "\"set-cookie\":\"b=2\",\"retry-after\":\"30\",\"retry-after\":\"60\"},"
+                           "\"retryAfterMilliseconds\":5000,\"now\":1000}",
+                           503, "{\"set-cookie\":\"a=1\",\"x-trace\":\"t\",\"set-cookie\":\"b=2\",\"retry-after\":\"5\"}",
+                           "a_failures_repeated_headers_are_all_answered");
+}
+
 static void a_failure_naming_no_wait_keeps_its_headers(void) {
     const char *label = "a_failure_naming_no_wait_keeps_its_headers";
     const char *kept = "{\"retry-after\":\"Fri, 31 Dec 1999 23:59:59 GMT\"}";
@@ -1355,6 +1374,19 @@ static void exhaustion_after_a_limit_answers_rate_limited(void) {
     expect_exhausted_reply(walk, "{\"kind\":\"thrown\",\"message\":\"bust\"}",
                            "{\"kind\":\"reply\",\"reply\":{\"kind\":\"rateLimited\",\"headers\":{\"retry-after\":"
                            "\"30\"},\"resetAt\":31000}}",
+                           "[{\"level\":\"warn\",\"message\":\"beta failed beta-large, and no chain entry is left to "
+                           "serve " REQUESTED ": bust\"}]",
+                           label);
+}
+
+static void a_limits_repeated_headers_are_all_answered(void) {
+    const char *label = "a_limits_repeated_headers_are_all_answered";
+    forebay_walk *walk = walk_after_alpha_limited("{\"kind\":\"failure\",\"status\":429,\"headers\":{\"set-cookie\":\"a=1\","
+                                                  "\"retry-after\":\"30\",\"set-cookie\":\"b=2\"},\"now\":1000}",
+                                                  label);
+    expect_exhausted_reply(walk, "{\"kind\":\"thrown\",\"message\":\"bust\"}",
+                           "{\"kind\":\"reply\",\"reply\":{\"kind\":\"rateLimited\",\"headers\":{\"set-cookie\":\"a=1\","
+                           "\"retry-after\":\"30\",\"set-cookie\":\"b=2\"},\"resetAt\":31000}}",
                            "[{\"level\":\"warn\",\"message\":\"beta failed beta-large, and no chain entry is left to "
                            "serve " REQUESTED ": bust\"}]",
                            label);
@@ -2310,6 +2342,7 @@ int main(void) {
     a_plain_failure_is_answered_with_end_to_end_headers();
     a_failures_wait_is_answered_as_retry_after_rounded_up();
     a_failures_wait_replaces_the_retry_after_its_headers_hold();
+    a_failures_repeated_headers_are_all_answered();
     a_failure_naming_no_wait_keeps_its_headers();
     a_rate_limited_entry_falls_through();
     a_provider_that_cannot_serve_gives_way_to_the_next_entry();
@@ -2327,6 +2360,7 @@ int main(void) {
     a_refused_request_is_told_in_the_vendors_words();
     a_long_reason_is_cut_between_two_characters();
     exhaustion_after_a_limit_answers_rate_limited();
+    a_limits_repeated_headers_are_all_answered();
     the_reset_of_who_answers_again_first_is_kept();
     milliseconds_win_over_retry_after_in_a_report();
     a_limited_account_hands_the_request_to_the_next_one();

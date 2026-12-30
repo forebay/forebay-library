@@ -16,7 +16,8 @@
  * A decode vector's `input` is the wire body, printed to bytes; an encode vector's `input` is the IR, read by the
  * test-only IR codec. A wire-shape vector's `input` is the operation's argument as JSON: `replyKind` (a
  * forebay_reply_kind by its vector name, such as `proxyError`) and `message`, or `models`, a list of the entries
- * routing's `model_entries` answers, each with `id`, `name`, `context` and `output`, and for a lookup the `id`.
+ * routing's `model_entries` answers, each with `id`, `name`, `context` and `output`, and all or none with the `provider`,
+ * and for a lookup the `id`.
  * A rate-limit vector's `input` is `upstreamHeaders`, `resetAt`, `now`, `offsetMinutes`, `zoneEnUs` and `zoneEnGb`,
  * and its `output` the `status`, the `headers` in order and the `body` text of the reply. A `decodeRequestWithHeaders`
  * vector's `input` is the wire `body` as JSON, or the text `rawBody` as it is, and the client's `headers`, and its
@@ -152,6 +153,7 @@ typedef struct anthropic_input {
     forebay_anthropic_error_argument error;
     forebay_anthropic_model_listing_argument listing;
     forebay_catalog_model *models;
+    const char **providers;
     const char *lookup_id;
     forebay_anthropic_rate_limit_argument rate_limit;
     forebay_pair *pairs;
@@ -206,6 +208,7 @@ static inline void anthropic_input_release(anthropic_input *input) {
     free(input->joined);
     free(input->pieces);
     free(input->models);
+    free(input->providers);
     free(input->pairs);
     ir_json_arena_release(&input->arena);
     *input = (anthropic_input){0};
@@ -560,7 +563,8 @@ static inline int anthropic_read_listing_input(const cJSON *json, anthropic_inpu
     const cJSON *models = cJSON_GetObjectItemCaseSensitive(json, "models");
     size_t model_count = (size_t)cJSON_GetArraySize(models);
     input->models = calloc(model_count + 1, sizeof *input->models);
-    if (!cJSON_IsArray(models) || input->models == NULL) {
+    input->providers = calloc(model_count + 1, sizeof *input->providers);
+    if (!cJSON_IsArray(models) || input->models == NULL || input->providers == NULL) {
         support_fail("a listing input", "the test could not read or allocate its entries");
         anthropic_input_release(input);
         return 0;
@@ -568,11 +572,14 @@ static inline int anthropic_read_listing_input(const cJSON *json, anthropic_inpu
     size_t index = 0;
     const cJSON *model = NULL;
     cJSON_ArrayForEach(model, models) {
+        input->providers[index] = cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(model, "provider"));
         anthropic_read_listed_model(model, &input->models[index++]);
     }
     input->listing = (forebay_anthropic_model_listing_argument)SPISOR_INIT(forebay_anthropic_model_listing_argument);
     input->listing.models = input->models;
     input->listing.model_count = model_count;
+    input->listing.providers = input->providers;
+    input->listing.provider_count = input->providers[0] == NULL ? 0 : model_count;
     return 1;
 }
 
@@ -589,6 +596,8 @@ static inline spisor_status anthropic_call_model_lookup(const anthropic_input *i
     argument.models = input->listing.models;
     argument.model_count = input->listing.model_count;
     argument.id = input->lookup_id;
+    argument.providers = input->listing.providers;
+    argument.provider_count = input->listing.provider_count;
     return anthropic_definition()->model_lookup(NULL, &argument, &answer->lookup, refusal);
 }
 

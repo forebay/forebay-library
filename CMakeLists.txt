@@ -21,6 +21,13 @@ foreach(output RUNTIME LIBRARY ARCHIVE)
     set(CMAKE_${output}_OUTPUT_DIRECTORY_RELEASE ${CMAKE_BINARY_DIR}/bin)
 endforeach()
 
+# The user's model map read as JSON, for the library's routing and for a loader's program that links it.
+add_library(forebay_model_map STATIC model_map/model_map.c)
+target_include_directories(forebay_model_map PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+target_link_libraries(forebay_model_map PUBLIC naula)
+set_target_properties(forebay_model_map PROPERTIES POSITION_INDEPENDENT_CODE ON C_VISIBILITY_PRESET hidden)
+spisor_strict_warnings(forebay_model_map)
+
 add_library(forebay_objects OBJECT
     src/accounts_availability.c
     src/accounts_backoff.c
@@ -96,6 +103,35 @@ add_library(forebay_objects OBJECT
     src/openai_stream_decoder.c
     src/openai_stream_encoder.c
     src/openai_tables.c
+    src/pages/account.c
+    src/pages/accounts.c
+    src/pages/action.c
+    src/pages/add.c
+    src/pages/clock.c
+    src/pages/declared.c
+    src/pages/flow.c
+    src/pages/flow_given.c
+    src/pages/id_set.c
+    src/pages/item_actions.c
+    src/pages/job.c
+    src/pages/jobs.c
+    src/pages/offering.c
+    src/pages/offers.c
+    src/pages/open.c
+    src/pages/page.c
+    src/pages/pick_model.c
+    src/pages/provider.c
+    src/pages/providers.c
+    src/pages/reading.c
+    src/pages/sheet.c
+    src/pages/standing.c
+    src/pages/state.c
+    src/pages/teller.c
+    src/pages/thread.c
+    src/pages/untold.c
+    src/pages/untold_file.c
+    src/pages/untold_news.c
+    src/pages/untold_run.c
     src/responses_decode_response.c
     src/responses_decode_stream.c
     src/responses_definition.c
@@ -156,7 +192,7 @@ add_library(forebay_objects OBJECT
     src/wire_refusal.c
     src/wire_writer.c)
 target_include_directories(forebay_objects PUBLIC include PRIVATE src)
-target_link_libraries(forebay_objects PUBLIC spisor_library naula)
+target_link_libraries(forebay_objects PUBLIC spisor_library naula forebay_model_map)
 target_compile_definitions(forebay_objects PRIVATE FOREBAY_LIBRARY_BUILDING)
 set_target_properties(forebay_objects PROPERTIES POSITION_INDEPENDENT_CODE ON C_VISIBILITY_PRESET hidden)
 spisor_strict_warnings(forebay_objects)
@@ -172,6 +208,8 @@ spisor_strict_warnings(forebay_library)
 
 file(GLOB forebay_described_headers CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/include/forebay/*.h)
 list(SORT forebay_described_headers)
+# The pages nest contracts of other libraries, which no other service's description knows.
+list(FILTER forebay_described_headers EXCLUDE REGEX "/pages[.]h$")
 
 # forebay_contract(<id> <the word its C names carry> <weivel_contract's origin of the table>...)
 function(forebay_contract id word)
@@ -185,6 +223,17 @@ foreach(format IN ITEMS anthropic openai responses gemini)
     forebay_contract(${format} ${format} ANSWERED_BY forebay_${format}_definition_of)
 endforeach()
 forebay_contract(forebay.connector connector PROVIDED_BY_PLUGINS)
+set(forebay_spisor_headers ${spisor_library_SOURCE_DIR}/include)
+set(forebay_pages_headers ${forebay_spisor_headers}/spisor/status.h
+    ${forebay_spisor_headers}/runtime/environment.h ${forebay_spisor_headers}/terminal/pages.h
+    ${CMAKE_CURRENT_SOURCE_DIR}/include/forebay/pages.h)
+set(forebay_pages_nested_texts ${spisor_library_SOURCE_DIR}/runtime/recorded.contracts
+    ${forebay_spisor_headers}/terminal/pages.contracts)
+weivel_contract(forebay_library forebay.pages.0 DEFINITION forebay_pages_definition
+    ANSWERED_BY forebay_pages_definition_of
+    HEADERS ${forebay_pages_headers}
+    TEXT_OF ${forebay_pages_nested_texts}
+    STATUS spisor_status REFUSAL spisor_refusal VALUE spisor_value TREE spisor_value_tree)
 weivel_carry_contracts(forebay_library FUNCTION forebay_contracts
     EXPORT FOREBAY_DEFINITION_API INCLUDE include/forebay/definition.h)
 target_link_libraries(forebay_library PRIVATE weivel_standard)

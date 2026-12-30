@@ -168,23 +168,28 @@ typedef struct forebay_anthropic_error_argument {
 /**
  * What a `/v1/models` body lists: the entries routing's `model_entries` answered, in order, each written as it is, so
  * which models are listed, under which name and with which limits is routing's decision and none of this service's.
- * `models` may be NULL beside a 0 count. Borrowed for the call. First shape ends at `model_count`.
+ * `models` may be NULL beside a 0 count. `providers` names who provides each, at the same index, as `entry_sources` tells it;
+ * none, a 0 count, leaves it out of every model. Borrowed for the call. First shape ends at `model_count`.
  */
 typedef struct forebay_anthropic_model_listing_argument {
     uint32_t size;
     const forebay_catalog_model *models;
     size_t model_count;
+    const char *const *providers;
+    size_t provider_count;
 } forebay_anthropic_model_listing_argument;
 
 /**
  * One model to look up among the entries a listing writes, and `id`, required, the model id already URL-decoded by the
- * caller. Borrowed for the call. First shape ends at `id`.
+ * caller. `providers` is a listing's. Borrowed for the call. First shape ends at `id`.
  */
 typedef struct forebay_anthropic_model_lookup_argument {
     uint32_t size;
     const forebay_catalog_model *models;
     size_t model_count;
     const char *id;
+    const char *const *providers;
+    size_t provider_count;
 } forebay_anthropic_model_lookup_argument;
 
 /**
@@ -441,9 +446,11 @@ typedef struct forebay_anthropic_definition {
                                     forebay_anthropic_body_answer *answer, spisor_refusal *refusal);
     /**
      * The `/v1/models` body: every entry in order, each as `type`, `id`, `display_name` (its name), `created_at` the
-     * fixed 2025-01-01T00:00:00Z, and `max_input_tokens` and `max_tokens` when it has those limits, inside `data`,
+     * fixed 2025-01-01T00:00:00Z, `max_input_tokens` and `max_tokens` when it has those limits, and `provider`, which
+     * is no member of the format, when the argument names it, inside `data`,
      * `first_id` and `last_id` (null for no entry) and `has_more` false, as a 200 `application/json` reply. MALFORMED,
-     * naming the member, for a NULL `models` beside a count and an entry whose `id` or `name` is NULL.
+     * naming the member, for a NULL `models` beside a count, an entry whose `id` or `name` is NULL, a NULL provider and
+     * another count of providers than 0 or that of the models.
      */
     spisor_status (*model_listing)(void *context, const forebay_anthropic_model_listing_argument *argument,
                                    forebay_anthropic_body_answer *answer, spisor_refusal *refusal);

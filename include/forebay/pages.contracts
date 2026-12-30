@@ -1,0 +1,825 @@
+weivel-contracts 1
+contract forebay.pages.0 1
+  answered-by forebay_pages_definition_of
+definition forebay_pages_definition 5
+operation forebay_pages_definition open status
+  parameter context context input none - - -
+  parameter argument pointer input struct forebay_pages_open_argument - -
+  parameter pages handle answer none forebay_pages_handle - close
+  parameter program definition answer none terminal_program - -
+  parameter refusal pointer refusal struct spisor_refusal - release_refusal
+operation forebay_pages_definition close nothing
+  parameter context context input none - - -
+  parameter pages handle input none forebay_pages_handle - close
+operation forebay_pages_definition release_refusal nothing
+  parameter context context input none - - -
+  parameter refusal pointer refusal struct spisor_refusal - -
+operation forebay_pages_definition offers status
+  parameter context context input none - - -
+  parameter pages handle input none forebay_pages_handle - close
+  parameter answer pointer answer struct forebay_pages_offers_answer - release_offers_answer
+  parameter refusal pointer refusal struct spisor_refusal - release_refusal
+operation forebay_pages_definition release_offers_answer nothing
+  parameter context context input none - - -
+  parameter answer pointer answer struct forebay_pages_offers_answer - -
+struct forebay_pages_definition spisor_refusal sized 4
+  member size u32 none - - -
+  member detail text none - - -
+  member fix text none - - -
+  member storage storage none - - -
+struct forebay_pages_definition runtime_variable unsized 0
+  member name text none - - -
+  member value text none - - -
+struct forebay_pages_definition forebay_pages_model unsized 0
+  member id text none - - -
+  member name text none - - -
+  member model text none - - -
+struct forebay_pages_definition forebay_pages_provider unsized 0
+  member name text none - - -
+  member has_said u32 none - - -
+  member models array struct forebay_pages_model model_count -
+  member model_count size none - - -
+struct forebay_pages_definition forebay_pages_offers_answer sized 5
+  member size u32 none - - -
+  member is_read u32 none - - -
+  member providers array struct forebay_pages_provider provider_count -
+  member provider_count size none - - -
+  member storage storage none - - -
+struct forebay_pages_definition forebay_pages_open_argument sized 11
+  member size u32 none - - -
+  member writer definition none terminal_writer - -
+  member prefix text none - - -
+  member environment array struct runtime_variable environment_count -
+  member environment_count size none - - -
+  member host_id text none - - -
+  member plugin_pages text none - - -
+  member chooser definition none forebay_pages_chooser - -
+  member ui definition none runtime_ui_definition - -
+  member processes definition none runtime_processes_definition - -
+  member places definition none runtime_places_definition - -
+struct forebay_pages_definition forebay_pages_definition sized 2
+  member size u32 none - - -
+  member context context none - - -
+definition terminal_writer 19
+operation terminal_writer changed status
+  parameter context context input none - - -
+operation terminal_writer go status
+  parameter context context input none - - -
+  parameter page text input none - - -
+operation terminal_writer back status
+  parameter context context input none - - -
+operation terminal_writer hand_over status
+  parameter context context input none - - -
+operation terminal_writer await_key status
+  parameter context context input none - - -
+  parameter words text input none - - -
+operation terminal_writer title status
+  parameter context context input none - - -
+  parameter title text input none - - -
+  parameter beside text input none - - -
+operation terminal_writer text status
+  parameter context context input none - - -
+  parameter text text input none - - -
+  parameter role u32 input none terminal_role - -
+operation terminal_writer heading status
+  parameter context context input none - - -
+  parameter heading text input none - - -
+operation terminal_writer column status
+  parameter context context input none - - -
+  parameter column pointer input struct terminal_column - -
+operation terminal_writer row status
+  parameter context context input none - - -
+  parameter row pointer input struct terminal_row - -
+operation terminal_writer bar status
+  parameter context context input none - - -
+  parameter bar pointer input struct terminal_bar - -
+operation terminal_writer field status
+  parameter context context input none - - -
+  parameter field pointer input struct terminal_field - -
+operation terminal_writer area status
+  parameter context context input none - - -
+  parameter area pointer input struct terminal_area - -
+operation terminal_writer put status
+  parameter context context input none - - -
+  parameter put pointer input struct terminal_put - -
+operation terminal_writer tab status
+  parameter context context input none - - -
+  parameter id text input none - - -
+  parameter label text input none - - -
+  parameter is_shown u32 input none - - -
+operation terminal_writer search status
+  parameter context context input none - - -
+  parameter label text input none - - -
+operation terminal_writer status status
+  parameter context context input none - - -
+  parameter status text input none - - -
+  parameter role u32 input none terminal_role - -
+operation terminal_writer key status
+  parameter context context input none - - -
+  parameter key text input none - - -
+  parameter label text input none - - -
+operation terminal_writer stand status
+  parameter context context input none - - -
+  parameter id text input none - - -
+struct terminal_writer terminal_column sized 5
+  member size u32 none - - -
+  member label text none - - -
+  member align u32 none terminal_align - -
+  member cut u32 none terminal_cut - -
+  member rank u32 none - - -
+struct terminal_writer terminal_cell unsized 0
+  member text text none - - -
+  member role u32 none terminal_role - -
+struct terminal_writer terminal_key unsized 0
+  member key text none - - -
+  member label text none - - -
+struct terminal_writer terminal_row sized 8
+  member size u32 none - - -
+  member id text none - - -
+  member label text none - - -
+  member cells array struct terminal_cell cell_count -
+  member cell_count size none - - -
+  member about text none - - -
+  member keys array struct terminal_key key_count -
+  member key_count size none - - -
+struct terminal_writer terminal_bar sized 6
+  member size u32 none - - -
+  member label text none - - -
+  member is_known u32 none - - -
+  member thousandths u32 none - - -
+  member role u32 none terminal_role - -
+  member detail text none - - -
+struct terminal_writer terminal_choice unsized 0
+  member value text none - - -
+  member label text none - - -
+struct terminal_writer terminal_field sized 10
+  member size u32 none - - -
+  member id text none - - -
+  member label text none - - -
+  member kind u32 none terminal_kind - -
+  member value text none - - -
+  member is_held u32 none - - -
+  member choices array struct terminal_choice choice_count -
+  member choice_count size none - - -
+  member help text none - - -
+  member problem text none - - -
+struct terminal_writer terminal_area sized 3
+  member size u32 none - - -
+  member id text none - - -
+  member lines u32 none - - -
+struct terminal_writer terminal_put sized 7
+  member size u32 none - - -
+  member column u32 none - - -
+  member line u32 none - - -
+  member text text none - - -
+  member role u32 none terminal_role - -
+  member background u32 none terminal_role - -
+  member is_bold u32 none - - -
+struct terminal_writer terminal_writer sized 2
+  member size u32 none - - -
+  member context context none - - -
+enum terminal_writer terminal_role
+  entry TERMINAL_ROLE_TEXT 0
+  entry TERMINAL_ROLE_TEXT_MUTED 1
+  entry TERMINAL_ROLE_ACCENT_TEXT 2
+  entry TERMINAL_ROLE_SUCCESS_TEXT 3
+  entry TERMINAL_ROLE_WARNING_TEXT 4
+  entry TERMINAL_ROLE_DANGER_TEXT 5
+  entry TERMINAL_ROLE_BACKGROUND 6
+  entry TERMINAL_ROLE_SELECTION 7
+  entry TERMINAL_ROLE_BORDER 8
+enum terminal_writer terminal_align
+  entry TERMINAL_ALIGN_START 0
+  entry TERMINAL_ALIGN_END 1
+enum terminal_writer terminal_cut
+  entry TERMINAL_CUT_END 0
+  entry TERMINAL_CUT_START 1
+enum terminal_writer terminal_kind
+  entry TERMINAL_KIND_TEXT 0
+  entry TERMINAL_KIND_SECRET 1
+  entry TERMINAL_KIND_NUMBER 2
+  entry TERMINAL_KIND_SWITCH 3
+  entry TERMINAL_KIND_CHOICE 4
+definition forebay_pages_chooser 2
+operation forebay_pages_chooser chosen status
+  parameter context context input none - - -
+  parameter choice pointer input struct forebay_pages_choice - -
+operation forebay_pages_chooser changed status
+  parameter context context input none - - -
+struct forebay_pages_chooser forebay_pages_choice sized 6
+  member size u32 none - - -
+  member question text none - - -
+  member id text none - - -
+  member name text none - - -
+  member provider text none - - -
+  member model text none - - -
+struct forebay_pages_chooser forebay_pages_chooser sized 2
+  member size u32 none - - -
+  member context context none - - -
+definition runtime_ui_definition 11
+  of ui 1
+operation runtime_ui_definition navigation status
+  parameter context context input none - - -
+  parameter argument pointer input struct runtime_ui_navigation_argument - -
+  parameter answer pointer answer struct runtime_ui_navigation_answer - release_navigation_answer
+  parameter refusal pointer refusal struct spisor_refusal - release_refusal
+operation runtime_ui_definition settings_view status
+  parameter context context input none - - -
+  parameter argument pointer input struct runtime_ui_settings_view_argument - -
+  parameter answer pointer answer struct runtime_ui_settings_view_answer - release_settings_view_answer
+  parameter refusal pointer refusal struct spisor_refusal - release_refusal
+operation runtime_ui_definition plan status
+  parameter context context input none - - -
+  parameter argument pointer input struct runtime_ui_screen_argument - -
+  parameter answer pointer answer struct runtime_ui_plan_answer - release_plan_answer
+  parameter refusal pointer refusal struct spisor_refusal - release_refusal
+operation runtime_ui_definition render status
+  parameter context context input none - - -
+  parameter argument pointer input struct runtime_ui_screen_argument - -
+  parameter answer pointer answer struct runtime_ui_screen - release_screen
+  parameter refusal pointer refusal struct spisor_refusal - release_refusal
+operation runtime_ui_definition plugin_list status
+  parameter context context input none - - -
+  parameter argument pointer input struct runtime_ui_plugin_list_argument - -
+  parameter answer pointer answer struct runtime_ui_plugin_list_answer - release_plugin_list_answer
+  parameter refusal pointer refusal struct spisor_refusal - release_refusal
+operation runtime_ui_definition release_navigation_answer nothing
+  parameter context context input none - - -
+  parameter answer pointer answer struct runtime_ui_navigation_answer - -
+operation runtime_ui_definition release_settings_view_answer nothing
+  parameter context context input none - - -
+  parameter answer pointer answer struct runtime_ui_settings_view_answer - -
+operation runtime_ui_definition release_plan_answer nothing
+  parameter context context input none - - -
+  parameter answer pointer answer struct runtime_ui_plan_answer - -
+operation runtime_ui_definition release_screen nothing
+  parameter context context input none - - -
+  parameter answer pointer answer struct runtime_ui_screen - -
+operation runtime_ui_definition release_plugin_list_answer nothing
+  parameter context context input none - - -
+  parameter answer pointer answer struct runtime_ui_plugin_list_answer - -
+operation runtime_ui_definition release_refusal nothing
+  parameter context context input none - - -
+  parameter refusal pointer refusal struct spisor_refusal - -
+operation runtime_ui_definition action status
+  parameter context context input none - - -
+  parameter argument pointer input struct runtime_ui_action_argument - -
+  parameter answer pointer answer struct runtime_ui_action_answer - release_action_answer
+  parameter refusal pointer refusal struct spisor_refusal - release_refusal
+operation runtime_ui_definition release_action_answer nothing
+  parameter context context input none - - -
+  parameter answer pointer answer struct runtime_ui_action_answer - -
+operation runtime_ui_definition session status
+  parameter context context input none - - -
+  parameter argument pointer input struct runtime_ui_session_argument - -
+  parameter answer pointer answer struct runtime_ui_session_answer - release_session_answer
+  parameter refusal pointer refusal struct spisor_refusal - release_refusal
+operation runtime_ui_definition release_session_answer nothing
+  parameter context context input none - - -
+  parameter answer pointer answer struct runtime_ui_session_answer - -
+struct runtime_ui_definition spisor_refusal sized 4
+  member size u32 none - - -
+  member detail text none - - -
+  member fix text none - - -
+  member storage storage none - - -
+struct runtime_ui_definition runtime_catalog_source unsized 0
+  member kind u32 none runtime_catalog_source_kind - -
+  member location text none - - -
+struct runtime_ui_definition runtime_setting_declaration unsized 0
+  member key text none - - -
+  member type text none - - -
+  member layer u32 none runtime_settings_layer - -
+  member choices pointer value - - -
+  member shape pointer value - - -
+  member remembered u32 none - - -
+struct runtime_ui_definition runtime_config_plugin sized 10
+  member size u32 none - - -
+  member home text none - - -
+  member names pointer value - - -
+  member portable text none - - -
+  member plugin text none - - -
+  member config pointer value - - -
+  member settings array struct runtime_setting_declaration setting_count -
+  member setting_count size none - - -
+  member places pointer struct runtime_secret_places - -
+  member access pointer value - - -
+struct runtime_ui_definition runtime_variable unsized 0
+  member name text none - - -
+  member value text none - - -
+struct runtime_ui_definition runtime_places_answer sized 9
+  member size u32 none - - -
+  member home text none - - -
+  member portable text none - - -
+  member state text none - - -
+  member cache text none - - -
+  member secrets_file text none - - -
+  member force_file_store u32 none - - -
+  member path_entries text none - - -
+  member storage storage none - - -
+struct runtime_ui_definition runtime_secret_places sized 3
+  member size u32 none - - -
+  member secrets_file text none - - -
+  member force_file_store u32 none - - -
+struct runtime_ui_definition runtime_ui_navigation_argument sized 3
+  member size u32 none - - -
+  member descriptions pointer value - - -
+  member ui pointer value - - -
+struct runtime_ui_definition runtime_ui_entry unsized 0
+  member plugin text none - - -
+  member kind u32 none runtime_ui_kind - -
+  member id text none - - -
+  member title text none - - -
+  member pinned u32 none - - -
+struct runtime_ui_definition runtime_ui_navigation_answer sized 5
+  member size u32 none - - -
+  member entries array struct runtime_ui_entry entry_count -
+  member entry_count size none - - -
+  member preferences pointer value - - -
+  member storage storage none - - -
+struct runtime_ui_definition runtime_ui_settings_view_argument sized 2
+  member size u32 none - - -
+  member description pointer value - - -
+struct runtime_ui_definition runtime_ui_settings_node unsized 0
+  member id text none - - -
+  member parent text none - - -
+  member component u32 none runtime_ui_component - -
+  member field text none - - -
+  member label text none - - -
+struct runtime_ui_definition runtime_ui_field_type unsized 0
+  member type u32 none runtime_ui_field_kind - -
+  member choices texts none - choice_count -
+  member choice_count size none - - -
+  member default_value pointer value - - -
+struct runtime_ui_definition runtime_ui_settings_view_answer sized 5
+  member size u32 none - - -
+  member title text none - - -
+  member nodes array struct runtime_ui_settings_node node_count -
+  member node_count size none - - -
+  member storage storage none - - -
+  member fields array struct runtime_ui_field_type field_count -
+  member field_count size none - - -
+struct runtime_ui_definition runtime_ui_target unsized 0
+  member plugin text none - - -
+  member service text none - - -
+  member method text none - - -
+  member arguments pointer value - - -
+struct runtime_ui_definition runtime_ui_check unsized 0
+  member against text none - - -
+  member has_members u32 none - - -
+  member members texts none - member_count -
+  member member_count size none - - -
+struct runtime_ui_definition runtime_ui_call unsized 0
+  member target struct none runtime_ui_target - -
+  member checks array struct runtime_ui_check check_count -
+  member check_count size none - - -
+struct runtime_ui_definition runtime_ui_issue unsized 0
+  member message text none - - -
+  member fix text none - - -
+  member path text none - - -
+struct runtime_ui_definition runtime_ui_checked unsized 0
+  member check struct none runtime_ui_check - -
+  member issues array struct runtime_ui_issue issue_count -
+  member issue_count size none - - -
+struct runtime_ui_definition runtime_ui_error unsized 0
+  member detail text none - - -
+  member fix text none - - -
+  member path text none - - -
+struct runtime_ui_definition runtime_ui_reply unsized 0
+  member target struct none runtime_ui_target - -
+  member outcome u32 none runtime_ui_outcome - -
+  member answer pointer value - - -
+  member checked array struct runtime_ui_checked checked_count -
+  member checked_count size none - - -
+  member error struct none runtime_ui_error - -
+struct runtime_ui_definition runtime_ui_screen_argument sized 5
+  member size u32 none - - -
+  member descriptions pointer value - - -
+  member screen pointer struct runtime_ui_entry - -
+  member replies array struct runtime_ui_reply reply_count -
+  member reply_count size none - - -
+  member round u32 none - - -
+struct runtime_ui_definition runtime_ui_plan_answer sized 4
+  member size u32 none - - -
+  member calls array struct runtime_ui_call call_count -
+  member call_count size none - - -
+  member storage storage none - - -
+struct runtime_ui_definition runtime_ui_node unsized 0
+  member id text none - - -
+  member component text none - - -
+  member parent text none - - -
+  member state u32 none runtime_ui_state - -
+  member data pointer value - - -
+  member error pointer struct runtime_ui_error - -
+  member props pointer value - - -
+struct runtime_ui_definition runtime_ui_screen sized 8
+  member size u32 none - - -
+  member plugin text none - - -
+  member kind u32 none runtime_ui_kind - -
+  member view text none - - -
+  member title text none - - -
+  member nodes array struct runtime_ui_node node_count -
+  member node_count size none - - -
+  member storage storage none - - -
+struct runtime_ui_definition runtime_ui_plugin_list_argument sized 4
+  member size u32 none - - -
+  member installed pointer value - - -
+  member detected pointer value - - -
+  member available pointer value - - -
+struct runtime_ui_definition runtime_ui_plugin_row unsized 0
+  member id text none - - -
+  member state u32 none runtime_list_state - -
+  member unavailable u32 none - - -
+  member install u32 none - - -
+  member row pointer value - - -
+struct runtime_ui_definition runtime_ui_plugin_list_answer sized 5
+  member size u32 none - - -
+  member title text none - - -
+  member rows array struct runtime_ui_plugin_row row_count -
+  member row_count size none - - -
+  member storage storage none - - -
+struct runtime_ui_definition runtime_ui_action_argument sized 8
+  member size u32 none - - -
+  member description pointer value - - -
+  member action text none - - -
+  member input pointer value - - -
+  member item text none - - -
+  member has_items u32 none - - -
+  member items texts none - item_count -
+  member item_count size none - - -
+struct runtime_ui_definition runtime_ui_action_answer sized 3
+  member size u32 none - - -
+  member target struct none runtime_ui_target - -
+  member storage storage none - - -
+struct runtime_ui_definition runtime_ui_session_argument sized 3
+  member size u32 none - - -
+  member places pointer struct runtime_places_answer - -
+  member loader text none - - -
+  member environment array struct runtime_variable environment_count -
+  member environment_count size none - - -
+struct runtime_ui_definition runtime_ui_session_plugin unsized 0
+  member id text none - - -
+  member version text none - - -
+  member description pointer value - - -
+  member config pointer struct runtime_config_plugin - -
+struct runtime_ui_definition runtime_ui_session_loader unsized 0
+  member application text none - - -
+  member provider_capability text none - - -
+  member front_door text none - - -
+  member model_map text none - - -
+  member slots texts none - slot_count -
+  member slot_count size none - - -
+  member own_login text none - - -
+  member is_shortened u32 none - - -
+struct runtime_ui_definition runtime_ui_session_answer sized 13
+  member size u32 none - - -
+  member host text none - - -
+  member plugins array struct runtime_ui_session_plugin plugin_count -
+  member plugin_count size none - - -
+  member descriptions pointer value - - -
+  member ui pointer value - - -
+  member installed pointer value - - -
+  member detected pointer value - - -
+  member available pointer value - - -
+  member problems pointer value - - -
+  member sources array struct runtime_catalog_source source_count -
+  member source_count size none - - -
+  member storage storage none - - -
+  member no_color u32 none - - -
+  member loader pointer struct runtime_ui_session_loader - -
+struct runtime_ui_definition runtime_ui_definition sized 2
+  member size u32 none - - -
+  member context context none - - -
+enum runtime_ui_definition runtime_catalog_source_kind
+  entry RUNTIME_CATALOG_LOCAL 1
+  entry RUNTIME_CATALOG_HTTPS 2
+enum runtime_ui_definition runtime_list_state
+  entry RUNTIME_LIST_INSTALLED 1
+  entry RUNTIME_LIST_DETECTED 2
+  entry RUNTIME_LIST_AVAILABLE 3
+enum runtime_ui_definition runtime_settings_layer
+  entry RUNTIME_SETTINGS_LAYER_DEFAULT 0
+  entry RUNTIME_SETTINGS_LAYER_APPLICATION 1
+  entry RUNTIME_SETTINGS_LAYER_PORTABLE 2
+enum runtime_ui_definition runtime_ui_kind
+  entry RUNTIME_UI_KIND_VIEW 1
+  entry RUNTIME_UI_KIND_SETTINGS 2
+  entry RUNTIME_UI_KIND_ACTION 3
+  entry RUNTIME_UI_KIND_HOST 4
+enum runtime_ui_definition runtime_ui_component
+  entry RUNTIME_UI_COMPONENT_STACK 1
+  entry RUNTIME_UI_COMPONENT_GRID 2
+  entry RUNTIME_UI_COMPONENT_SPLIT 3
+  entry RUNTIME_UI_COMPONENT_TABS 4
+  entry RUNTIME_UI_COMPONENT_SECTION 5
+  entry RUNTIME_UI_COMPONENT_CARD 6
+  entry RUNTIME_UI_COMPONENT_DIVIDER 7
+  entry RUNTIME_UI_COMPONENT_TEXT 8
+  entry RUNTIME_UI_COMPONENT_LIST 9
+  entry RUNTIME_UI_COMPONENT_TABLE 10
+  entry RUNTIME_UI_COMPONENT_TREE 11
+  entry RUNTIME_UI_COMPONENT_KEY_VALUE 12
+  entry RUNTIME_UI_COMPONENT_CHART 13
+  entry RUNTIME_UI_COMPONENT_LOG_STREAM 14
+  entry RUNTIME_UI_COMPONENT_CODE_BLOCK 15
+  entry RUNTIME_UI_COMPONENT_DIFF 16
+  entry RUNTIME_UI_COMPONENT_BADGE 17
+  entry RUNTIME_UI_COMPONENT_ICON 18
+  entry RUNTIME_UI_COMPONENT_FIELD 19
+  entry RUNTIME_UI_COMPONENT_SEARCH 20
+  entry RUNTIME_UI_COMPONENT_FORM 21
+  entry RUNTIME_UI_COMPONENT_COMMAND_ENTRY 22
+  entry RUNTIME_UI_COMPONENT_CONFIRMATION 23
+  entry RUNTIME_UI_COMPONENT_TOAST 24
+  entry RUNTIME_UI_COMPONENT_PROGRESS 25
+  entry RUNTIME_UI_COMPONENT_SPINNER 26
+  entry RUNTIME_UI_COMPONENT_EMPTY 27
+  entry RUNTIME_UI_COMPONENT_LOADING 28
+  entry RUNTIME_UI_COMPONENT_ERROR 29
+  entry RUNTIME_UI_COMPONENT_UNAVAILABLE 30
+enum runtime_ui_definition runtime_ui_field_kind
+  entry RUNTIME_UI_FIELD_TEXT 1
+  entry RUNTIME_UI_FIELD_SECRET 2
+  entry RUNTIME_UI_FIELD_NUMBER 3
+  entry RUNTIME_UI_FIELD_TOGGLE 4
+  entry RUNTIME_UI_FIELD_CHOICE 5
+  entry RUNTIME_UI_FIELD_MULTI_CHOICE 6
+  entry RUNTIME_UI_FIELD_PATH 7
+  entry RUNTIME_UI_FIELD_LIST 8
+  entry RUNTIME_UI_FIELD_KEY_VALUE 9
+  entry RUNTIME_UI_FIELD_STRUCTURED 10
+enum runtime_ui_definition runtime_ui_outcome
+  entry RUNTIME_UI_OUTCOME_ANSWERED 1
+  entry RUNTIME_UI_OUTCOME_FAILED 2
+  entry RUNTIME_UI_OUTCOME_UNAVAILABLE 3
+enum runtime_ui_definition runtime_ui_state
+  entry RUNTIME_UI_STATE_READY 1
+  entry RUNTIME_UI_STATE_ERROR 2
+  entry RUNTIME_UI_STATE_UNAVAILABLE 3
+definition runtime_processes_definition 14
+  of processes.2 1
+operation runtime_processes_definition hold status
+  parameter context context input none - - -
+  parameter argument pointer input struct runtime_processes_hold_argument - -
+  parameter answer pointer answer struct runtime_processes_hold_answer - release_hold_answer
+  parameter refusal pointer refusal struct spisor_refusal - release_refusal
+operation runtime_processes_definition release status
+  parameter context context input none - - -
+  parameter argument pointer input struct runtime_processes_holder_argument - -
+  parameter answer pointer answer struct runtime_processes_release_answer - release_release_answer
+  parameter refusal pointer refusal struct spisor_refusal - release_refusal
+operation runtime_processes_definition prune status
+  parameter context context input none - - -
+  parameter argument pointer input struct runtime_processes_prune_argument - -
+  parameter answer pointer answer struct runtime_processes_prune_answer - release_prune_answer
+  parameter refusal pointer refusal struct spisor_refusal - release_refusal
+operation runtime_processes_definition ready status
+  parameter context context input none - - -
+  parameter argument pointer input struct runtime_processes_ready_argument - -
+  parameter refusal pointer refusal struct spisor_refusal - release_refusal
+operation runtime_processes_definition await_ready status
+  parameter context context input none - - -
+  parameter argument pointer input struct runtime_processes_await_argument - -
+  parameter refusal pointer refusal struct spisor_refusal - release_refusal
+operation runtime_processes_definition record_run status
+  parameter context context input none - - -
+  parameter argument pointer input struct runtime_processes_record_argument - -
+  parameter answer pointer answer struct runtime_processes_record_answer - release_record_answer
+  parameter refusal pointer refusal struct spisor_refusal - release_refusal
+operation runtime_processes_definition live_runs status
+  parameter context context input none - - -
+  parameter argument pointer input struct runtime_processes_live_argument - -
+  parameter answer pointer answer struct runtime_processes_live_answer - release_live_answer
+  parameter refusal pointer refusal struct spisor_refusal - release_refusal
+operation runtime_processes_definition remove_runs status
+  parameter context context input none - - -
+  parameter argument pointer input struct runtime_processes_remove_argument - -
+  parameter refusal pointer refusal struct spisor_refusal - release_refusal
+operation runtime_processes_definition release_hold_answer nothing
+  parameter context context input none - - -
+  parameter answer pointer answer struct runtime_processes_hold_answer - -
+operation runtime_processes_definition release_release_answer nothing
+  parameter context context input none - - -
+  parameter answer pointer answer struct runtime_processes_release_answer - -
+operation runtime_processes_definition release_prune_answer nothing
+  parameter context context input none - - -
+  parameter answer pointer answer struct runtime_processes_prune_answer - -
+operation runtime_processes_definition release_record_answer nothing
+  parameter context context input none - - -
+  parameter answer pointer answer struct runtime_processes_record_answer - -
+operation runtime_processes_definition release_live_answer nothing
+  parameter context context input none - - -
+  parameter answer pointer answer struct runtime_processes_live_answer - -
+operation runtime_processes_definition release_refusal nothing
+  parameter context context input none - - -
+  parameter refusal pointer refusal struct spisor_refusal - -
+operation runtime_processes_definition run_action status
+  parameter context context input none - - -
+  parameter argument pointer input struct runtime_processes_run_action_argument - -
+  parameter answer pointer answer struct runtime_processes_run_action_answer - release_run_action_answer
+  parameter refusal pointer refusal struct spisor_refusal - release_refusal
+operation runtime_processes_definition release_run_action_answer nothing
+  parameter context context input none - - -
+  parameter answer pointer answer struct runtime_processes_run_action_answer - -
+operation runtime_processes_definition open_cancel status
+  parameter context context input none - - -
+  parameter cancel handle answer none runtime_processes_cancel - release_cancel
+  parameter refusal pointer refusal struct spisor_refusal - release_refusal
+operation runtime_processes_definition request_cancel status
+  parameter context context input none - - -
+  parameter cancel handle input none runtime_processes_cancel - release_cancel
+  parameter refusal pointer refusal struct spisor_refusal - release_refusal
+operation runtime_processes_definition release_cancel nothing
+  parameter context context input none - - -
+  parameter cancel handle input none runtime_processes_cancel - release_cancel
+operation runtime_processes_definition action_reach status
+  parameter context context input none - - -
+  parameter argument pointer input struct runtime_processes_run_action_argument - -
+  parameter answer pointer answer struct runtime_processes_reach_answer - release_reach_answer
+  parameter refusal pointer refusal struct spisor_refusal - release_refusal
+operation runtime_processes_definition release_reach_answer nothing
+  parameter context context input none - - -
+  parameter answer pointer answer struct runtime_processes_reach_answer - -
+struct runtime_processes_definition spisor_refusal sized 4
+  member size u32 none - - -
+  member detail text none - - -
+  member fix text none - - -
+  member storage storage none - - -
+struct runtime_processes_definition runtime_variable unsized 0
+  member name text none - - -
+  member value text none - - -
+struct runtime_processes_definition runtime_item_version unsized 0
+  member id text none - - -
+  member version text none - - -
+struct runtime_processes_definition runtime_processes_hold_argument sized 10
+  member size u32 none - - -
+  member state text none - - -
+  member host_id text none - - -
+  member holder i64 none - - -
+  member executable text none - - -
+  member arguments texts none - argument_count -
+  member argument_count size none - - -
+  member environment array struct runtime_variable environment_count -
+  member environment_count size none - - -
+  member directory text none - - -
+struct runtime_processes_definition runtime_processes_hold_answer sized 5
+  member size u32 none - - -
+  member pid i64 none - - -
+  member started u32 none - - -
+  member outside_job u32 none - - -
+  member storage storage none - - -
+struct runtime_processes_definition runtime_processes_holder_argument sized 4
+  member size u32 none - - -
+  member state text none - - -
+  member host_id text none - - -
+  member holder i64 none - - -
+struct runtime_processes_definition runtime_processes_release_answer sized 4
+  member size u32 none - - -
+  member holders array i64 - holder_count -
+  member holder_count size none - - -
+  member storage storage none - - -
+struct runtime_processes_definition runtime_processes_prune_argument sized 6
+  member size u32 none - - -
+  member state text none - - -
+  member host_id text none - - -
+  member self i64 none - - -
+  member now f64 none - - -
+  member check_milliseconds f64 none - - -
+struct runtime_processes_definition runtime_processes_prune_answer sized 3
+  member size u32 none - - -
+  member exit u32 none - - -
+  member storage storage none - - -
+struct runtime_processes_definition runtime_processes_ready_argument sized 6
+  member size u32 none - - -
+  member state text none - - -
+  member host_id text none - - -
+  member pid i64 none - - -
+  member refused text none - - -
+  member fix text none - - -
+struct runtime_processes_definition runtime_processes_await_argument sized 5
+  member size u32 none - - -
+  member state text none - - -
+  member host_id text none - - -
+  member pid i64 none - - -
+  member timeout_milliseconds i64 none - - -
+struct runtime_processes_definition runtime_processes_record_argument sized 7
+  member size u32 none - - -
+  member state text none - - -
+  member host_id text none - - -
+  member run array struct runtime_item_version run_count -
+  member run_count size none - - -
+  member check_milliseconds f64 none - - -
+  member record text none - - -
+struct runtime_processes_definition runtime_processes_record_answer sized 3
+  member size u32 none - - -
+  member record text none - - -
+  member storage storage none - - -
+struct runtime_processes_definition runtime_processes_live_argument sized 3
+  member size u32 none - - -
+  member state text none - - -
+  member now f64 none - - -
+struct runtime_processes_definition runtime_processes_run unsized 0
+  member versions array struct runtime_item_version version_count -
+  member version_count size none - - -
+struct runtime_processes_definition runtime_processes_live_answer sized 4
+  member size u32 none - - -
+  member runs array struct runtime_processes_run run_count -
+  member run_count size none - - -
+  member storage storage none - - -
+struct runtime_processes_definition runtime_processes_remove_argument sized 4
+  member size u32 none - - -
+  member state text none - - -
+  member host_id text none - - -
+  member record text none - - -
+struct runtime_processes_definition runtime_processes_run_action_argument sized 9
+  member size u32 none - - -
+  member cache text none - - -
+  member state text none - - -
+  member environment array struct runtime_variable environment_count -
+  member environment_count size none - - -
+  member loader_id text none - - -
+  member plugin text none - - -
+  member action text none - - -
+  member input text none - - -
+  member cancel handle none runtime_processes_cancel - release_cancel
+  member approved_reach text none - - -
+struct runtime_processes_definition runtime_processes_reach_answer sized 4
+  member size u32 none - - -
+  member reach text none - - -
+  member adds u32 none - - -
+  member storage storage none - - -
+struct runtime_processes_definition runtime_processes_run_action_answer sized 5
+  member size u32 none - - -
+  member exit_code i64 none - - -
+  member result pointer value - - -
+  member failure text none - - -
+  member storage storage none - - -
+  member cancelled u32 none - - -
+struct runtime_processes_definition runtime_processes_definition sized 2
+  member size u32 none - - -
+  member context context none - - -
+definition runtime_places_definition 3
+  of places 1
+operation runtime_places_definition resolve status
+  parameter context context input none - - -
+  parameter argument pointer input struct runtime_places_resolve_argument - -
+  parameter answer pointer answer struct runtime_places_answer - release_answer
+  parameter refusal pointer refusal struct spisor_refusal - release_refusal
+operation runtime_places_definition release_answer nothing
+  parameter context context input none - - -
+  parameter answer pointer answer struct runtime_places_answer - -
+operation runtime_places_definition release_refusal nothing
+  parameter context context input none - - -
+  parameter refusal pointer refusal struct spisor_refusal - -
+struct runtime_places_definition spisor_refusal sized 4
+  member size u32 none - - -
+  member detail text none - - -
+  member fix text none - - -
+  member storage storage none - - -
+struct runtime_places_definition runtime_variable unsized 0
+  member name text none - - -
+  member value text none - - -
+struct runtime_places_definition runtime_places_resolve_argument sized 4
+  member size u32 none - - -
+  member home text none - - -
+  member environment array struct runtime_variable environment_count -
+  member environment_count size none - - -
+struct runtime_places_definition runtime_places_answer sized 9
+  member size u32 none - - -
+  member home text none - - -
+  member portable text none - - -
+  member state text none - - -
+  member cache text none - - -
+  member secrets_file text none - - -
+  member force_file_store u32 none - - -
+  member path_entries text none - - -
+  member storage storage none - - -
+struct runtime_places_definition runtime_places_definition sized 2
+  member size u32 none - - -
+  member context context none - - -
+definition terminal_program 5
+operation terminal_program tell status
+  parameter context context input none - - -
+  parameter page text input none - - -
+operation terminal_program chosen status
+  parameter context context input none - - -
+  parameter page text input none - - -
+  parameter row text input none - - -
+  parameter key text input none - - -
+operation terminal_program filled status
+  parameter context context input none - - -
+  parameter page text input none - - -
+  parameter field text input none - - -
+  parameter value text input none - - -
+operation terminal_program left status
+  parameter context context input none - - -
+  parameter page text input none - - -
+operation terminal_program draw status
+  parameter context context input none - - -
+  parameter page text input none - - -
+  parameter area text input none - - -
+  parameter columns u32 input none - - -
+  parameter lines u32 input none - - -
+struct terminal_program terminal_program sized 2
+  member size u32 none - - -
+  member context context none - - -
+end 824

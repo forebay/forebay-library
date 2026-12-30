@@ -517,6 +517,19 @@ static void run_encode_cases(void) {
     }
 }
 
+/** The call answered exactly the expected bytes; what it answered is released. */
+static void expect_body(const char *label, spisor_status status, forebay_anthropic_body_answer *answer,
+                        spisor_refusal *refusal, const char *expected) {
+    if (status != SPISOR_OK || answer->bytes == NULL) {
+        support_failf(label, "answered %d", (int)status);
+    } else if (answer->length != strlen(expected) || memcmp(answer->bytes, expected, answer->length) != 0 ||
+               answer->bytes[answer->length] != '\0') {
+        support_failf(label, "wrote %.*s", (int)answer->length, (const char *)answer->bytes);
+    }
+    anthropic_definition()->release_body(NULL, answer);
+    anthropic_definition()->release_refusal(NULL, refusal);
+}
+
 /** The bytes of a body, which JSON equality cannot see: member order as JSON.stringify gives it, numbers, escapes. */
 static void a_body_has_the_bytes_the_translator_writes(void) {
     const char *ir_text =
@@ -530,15 +543,12 @@ static void a_body_has_the_bytes_the_translator_writes(void) {
     forebay_ir_request request;
     forebay_anthropic_body_answer answer = SPISOR_INIT(forebay_anthropic_body_answer);
     spisor_refusal refusal = SPISOR_INIT(spisor_refusal);
-    if (ir == NULL || !anthropic_read_ir(ir, &arena, &request) ||
-        anthropic_encode_request_of(&request, &answer, &refusal) != SPISOR_OK) {
-        support_fail("the bytes of a body", "the request was not encoded");
-    } else if (answer.length != sizeof expected - 1 || memcmp(answer.bytes, expected, answer.length) != 0 ||
-               answer.bytes[answer.length] != '\0') {
-        support_failf("the bytes of a body", "wrote %.*s", (int)answer.length, (const char *)answer.bytes);
+    if (ir == NULL || !anthropic_read_ir(ir, &arena, &request)) {
+        support_fail("the bytes of a body", "the request was not read");
+    } else {
+        spisor_status status = anthropic_encode_request_of(&request, &answer, &refusal);
+        expect_body("the bytes of a body", status, &answer, &refusal, expected);
     }
-    anthropic_definition()->release_body(NULL, &answer);
-    anthropic_definition()->release_refusal(NULL, &refusal);
     ir_json_arena_release(&arena);
     cJSON_Delete(ir);
 }
@@ -803,15 +813,12 @@ static void a_response_body_has_the_bytes_the_translator_writes(void) {
     forebay_ir_response response;
     forebay_anthropic_body_answer answer = SPISOR_INIT(forebay_anthropic_body_answer);
     spisor_refusal refusal = SPISOR_INIT(spisor_refusal);
-    if (ir == NULL || !anthropic_read_response_ir(ir, &arena, &response) ||
-        anthropic_encode_response_of(&response, &answer, &refusal) != SPISOR_OK) {
-        support_fail("the bytes of a response body", "the response was not encoded");
-    } else if (answer.length != sizeof expected - 1 || memcmp(answer.bytes, expected, answer.length) != 0 ||
-               answer.bytes[answer.length] != '\0') {
-        support_failf("the bytes of a response body", "wrote %.*s", (int)answer.length, (const char *)answer.bytes);
+    if (ir == NULL || !anthropic_read_response_ir(ir, &arena, &response)) {
+        support_fail("the bytes of a response body", "the response was not read");
+    } else {
+        spisor_status status = anthropic_encode_response_of(&response, &answer, &refusal);
+        expect_body("the bytes of a response body", status, &answer, &refusal, expected);
     }
-    anthropic_definition()->release_body(NULL, &answer);
-    anthropic_definition()->release_refusal(NULL, &refusal);
     ir_json_arena_release(&arena);
     cJSON_Delete(ir);
 }
@@ -879,14 +886,11 @@ static void run_shape_cases(void) {
     }
 }
 
-static void expect_body_bytes(const char *label, spisor_status status, const forebay_anthropic_body_answer *answer,
-                              const char *expected) {
-    if (status != SPISOR_OK || answer->bytes == NULL) {
-        support_failf(label, "answered %d", (int)status);
-    } else if (answer->length != strlen(expected) || memcmp(answer->bytes, expected, answer->length) != 0 ||
-               answer->bytes[answer->length] != '\0') {
-        support_failf(label, "wrote %.*s", (int)answer->length, (const char *)answer->bytes);
-    }
+static void expect_listing(const char *label, const forebay_anthropic_model_listing_argument *listing, const char *expected) {
+    forebay_anthropic_body_answer answer = SPISOR_INIT(forebay_anthropic_body_answer);
+    spisor_refusal refusal = SPISOR_INIT(spisor_refusal);
+    spisor_status status = anthropic_definition()->model_listing(NULL, listing, &answer, &refusal);
+    expect_body(label, status, &answer, &refusal, expected);
 }
 
 /** The bytes JSON.stringify writes: members in the order the proxy builds them, a control character escaped. */
@@ -900,8 +904,7 @@ static void the_shapes_have_the_bytes_the_proxy_writes(void) {
     forebay_anthropic_body_answer answer = SPISOR_INIT(forebay_anthropic_body_answer);
     spisor_refusal refusal = SPISOR_INIT(spisor_refusal);
     spisor_status status = anthropic_definition()->error_envelope(NULL, &error, &answer, &refusal);
-    expect_body_bytes("the bytes of an error body", status, &answer, expected_error);
-    anthropic_definition()->release_body(NULL, &answer);
+    expect_body("the bytes of an error body", status, &answer, &refusal, expected_error);
 
     static const forebay_catalog_model models[] = {
         {.id = "a", .name = "A", .has_context = 1, .context = 9, .has_output = 1, .output = 8},
@@ -909,16 +912,12 @@ static void the_shapes_have_the_bytes_the_proxy_writes(void) {
     forebay_anthropic_model_listing_argument listing = SPISOR_INIT(forebay_anthropic_model_listing_argument);
     listing.models = models;
     listing.model_count = 2;
-    answer = (forebay_anthropic_body_answer)SPISOR_INIT(forebay_anthropic_body_answer);
-    status = anthropic_definition()->model_listing(NULL, &listing, &answer, &refusal);
-    expect_body_bytes("the bytes of a listing body", status, &answer,
-                      "{\"data\":[{\"type\":\"model\",\"id\":\"a\",\"display_name\":\"A\","
-                      "\"created_at\":\"2025-01-01T00:00:00Z\",\"max_input_tokens\":9,\"max_tokens\":8},"
-                      "{\"type\":\"model\",\"id\":\"b\",\"display_name\":\"b\","
-                      "\"created_at\":\"2025-01-01T00:00:00Z\",\"max_input_tokens\":5,\"max_tokens\":6}],"
-                      "\"first_id\":\"a\",\"last_id\":\"b\",\"has_more\":false}");
-    anthropic_definition()->release_body(NULL, &answer);
-    anthropic_definition()->release_refusal(NULL, &refusal);
+    expect_listing("the bytes of a listing body", &listing,
+                   "{\"data\":[{\"type\":\"model\",\"id\":\"a\",\"display_name\":\"A\","
+                   "\"created_at\":\"2025-01-01T00:00:00Z\",\"max_input_tokens\":9,\"max_tokens\":8},"
+                   "{\"type\":\"model\",\"id\":\"b\",\"display_name\":\"b\","
+                   "\"created_at\":\"2025-01-01T00:00:00Z\",\"max_input_tokens\":5,\"max_tokens\":6}],"
+                   "\"first_id\":\"a\",\"last_id\":\"b\",\"has_more\":false}");
 }
 
 static void expect_refused(const char *label, spisor_status status, const forebay_anthropic_body_answer *answer,
@@ -1004,20 +1003,23 @@ static void a_listing_that_breaks_its_header_is_malformed(void) {
     listing.models = without_name;
     listing.model_count = 1;
     expect_listing_malformed("an entry without a name", &listing, "models[0].name");
+    static const forebay_catalog_model named[] = {{.id = "a", .name = "A"}, {.id = "b", .name = "B"}};
+    static const char *const one_missing[] = {"acme", NULL};
+    listing.models = named;
+    listing.model_count = 2;
+    listing.provider_count = 2;
+    expect_listing_malformed("providers NULL beside a count", &listing, "providers");
+    listing.providers = one_missing;
+    expect_listing_malformed("a provider without a name", &listing, "providers[1]");
+    listing.provider_count = 1;
+    expect_listing_malformed("fewer providers than models", &listing, "providers");
 }
 
-static void expect_lookup(const char *label, const char *id, uint32_t found, const char *expected_bytes) {
-    static const forebay_catalog_model models[] = {
-        {.id = "a", .name = "A", .has_context = 1, .context = 5, .has_output = 1, .output = 6},
-        {.id = "b", .name = "b", .has_context = 2, .context = 7, .has_output = 3, .output = 8},
-        {.id = "a", .name = "A later", .has_context = 1, .context = 1, .has_output = 1, .output = 1}};
-    forebay_anthropic_model_lookup_argument argument = SPISOR_INIT(forebay_anthropic_model_lookup_argument);
-    argument.models = models;
-    argument.model_count = 3;
-    argument.id = id;
+static void expect_lookup(const char *label, const forebay_anthropic_model_lookup_argument *lookup, uint32_t found,
+                          const char *expected_bytes) {
     forebay_anthropic_model_lookup_answer answer = SPISOR_INIT(forebay_anthropic_model_lookup_answer);
     spisor_refusal refusal = SPISOR_INIT(spisor_refusal);
-    spisor_status status = anthropic_definition()->model_lookup(NULL, &argument, &answer, &refusal);
+    spisor_status status = anthropic_definition()->model_lookup(NULL, lookup, &answer, &refusal);
     size_t expected_length = strlen(expected_bytes);
     if (status != SPISOR_OK || answer.found != found || answer.length != expected_length ||
         memcmp(answer.bytes, expected_bytes, expected_length) != 0 || answer.bytes[answer.length] != '\0') {
@@ -1029,14 +1031,53 @@ static void expect_lookup(const char *label, const char *id, uint32_t found, con
 }
 
 static void a_lookup_answers_found_or_not_found_with_the_proxys_bodies(void) {
-    expect_lookup("a found model", "a", 1,
+    static const forebay_catalog_model models[] = {
+        {.id = "a", .name = "A", .has_context = 1, .context = 5, .has_output = 1, .output = 6},
+        {.id = "b", .name = "b", .has_context = 2, .context = 7, .has_output = 3, .output = 8},
+        {.id = "a", .name = "A later", .has_context = 1, .context = 1, .has_output = 1, .output = 1}};
+    forebay_anthropic_model_lookup_argument lookup = SPISOR_INIT(forebay_anthropic_model_lookup_argument);
+    lookup.models = models;
+    lookup.model_count = 3;
+    lookup.id = "a";
+    expect_lookup("a found model", &lookup, 1,
                   "{\"type\":\"model\",\"id\":\"a\",\"display_name\":\"A\",\"created_at\":\"2025-01-01T00:00:00Z\","
                   "\"max_input_tokens\":5,\"max_tokens\":6}");
-    expect_lookup("limits whose has_ flags are set but not 1", "b", 1,
+    lookup.id = "b";
+    expect_lookup("limits whose has_ flags are set but not 1", &lookup, 1,
                   "{\"type\":\"model\",\"id\":\"b\",\"display_name\":\"b\",\"created_at\":\"2025-01-01T00:00:00Z\","
                   "\"max_input_tokens\":7,\"max_tokens\":8}");
-    expect_lookup("a model not found", "zz", 0,
+    lookup.id = "zz";
+    expect_lookup("a model not found", &lookup, 0,
                   "{\"type\":\"error\",\"error\":{\"type\":\"not_found_error\",\"message\":\"model not found: zz\"}}");
+}
+
+#define LISTED_AS(id, name, rest)                                                                            \
+    "{\"type\":\"model\",\"id\":\"" id "\",\"display_name\":\"" name "\",\"created_at\":\"2025-01-01T00:00:00Z\"" rest "}"
+#define ENDS_OF_THE_LIST "\"first_id\":\"a\",\"last_id\":\"b\",\"has_more\":false}"
+
+/** Each model says who provides it, in the listing and looked up by its id, and a caller that names nobody is answered as before. */
+static void a_listed_model_says_who_provides_it(void) {
+    static const forebay_catalog_model models[] = {{.id = "a", .name = "A"}, {.id = "b", .name = "B"}};
+    static const char *const providers[] = {"acme", "a \"quoted\" one"};
+    forebay_anthropic_model_listing_argument listing = SPISOR_INIT(forebay_anthropic_model_listing_argument);
+    listing.models = models;
+    listing.model_count = 2;
+    listing.providers = providers;
+    listing.provider_count = 2;
+    expect_listing("a listing that names its providers", &listing,
+                   "{\"data\":[" LISTED_AS("a", "A", ",\"provider\":\"acme\"") ","
+                   LISTED_AS("b", "B", ",\"provider\":\"a \\\"quoted\\\" one\"") "]," ENDS_OF_THE_LIST);
+    listing.size = (uint32_t)offsetof(forebay_anthropic_model_listing_argument, providers);
+    expect_listing("a listing argument short of the providers", &listing,
+                   "{\"data\":[" LISTED_AS("a", "A", "") "," LISTED_AS("b", "B", "") "]," ENDS_OF_THE_LIST);
+
+    forebay_anthropic_model_lookup_argument lookup = SPISOR_INIT(forebay_anthropic_model_lookup_argument);
+    lookup.models = models;
+    lookup.model_count = 2;
+    lookup.id = "b";
+    lookup.providers = providers;
+    lookup.provider_count = 2;
+    expect_lookup("a lookup that names the provider", &lookup, 1, LISTED_AS("b", "B", ",\"provider\":\"a \\\"quoted\\\" one\""));
 }
 
 static void expect_lookup_malformed(const char *label, const forebay_anthropic_model_lookup_argument *argument,
@@ -1060,6 +1101,9 @@ static void a_lookup_that_breaks_its_header_is_malformed(void) {
     argument.id = "a";
     argument.model_count = 1;
     expect_lookup_malformed("models NULL beside a count", &argument, "models");
+    argument.model_count = 0;
+    argument.provider_count = 1;
+    expect_lookup_malformed("a provider beside no model", &argument, "providers");
     argument.size = (uint32_t)sizeof argument.size;
     expect_lookup_malformed("a lookup argument short of its first shape", &argument, NULL);
     anthropic_definition()->release_model_lookup(NULL, NULL);
@@ -1373,6 +1417,7 @@ int main(void) {
     an_error_call_that_breaks_its_header_is_malformed();
     a_reply_of_a_newer_kind_is_an_api_error();
     a_listing_that_breaks_its_header_is_malformed();
+    a_listed_model_says_who_provides_it();
     a_lookup_answers_found_or_not_found_with_the_proxys_bodies();
     a_lookup_that_breaks_its_header_is_malformed();
     an_answer_short_of_the_reply_gets_the_body_alone();
