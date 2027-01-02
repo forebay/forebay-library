@@ -32,7 +32,7 @@
       "systems": ["windows-x64"],
       "minutes": 60,
       "siblings": true,
-      "tools": { "cmake": "4.4.4" },
+      "tools": { "node": "24.23.0", "cmake": "4.4.4" },
       "run": [
         ["cmake", "-S", ".", "-B", "build"],
         ["cmake", "--build", "build", "--config", "Debug"],
@@ -45,7 +45,7 @@
       "systems": ["linux-x64", "macos-arm64"],
       "minutes": 60,
       "siblings": true,
-      "tools": { "cmake": "4.4.4" },
+      "tools": { "node": "24.23.0", "cmake": "4.4.4" },
       "run": [
         ["cmake", "-S", ".", "-B", "build", "-DCMAKE_BUILD_TYPE=Debug", "-DSPISOR_SANITIZE=ON"],
         ["cmake", "--build", "build", "--config", "Debug"],
