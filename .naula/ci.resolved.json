@@ -1,7 +1,19 @@
 {
   "format": 1,
-  "from": "abb6c8ef3339fada723618801f4df6f4aa73dc41c7d4fa9badf2a45f693cd7cc",
+  "from": "02481b31adf3d0422293d0c93708bb82cd1cd3349e07505eea47dae63d2fe120",
   "jobs": {
+    "readme": {
+      "run": [
+        ["node",{"source":".github/actions/generate-readme/generate-readme.ts"},"--offline","--repository","forebay/forebay-library","--output","README.md"]
+      ],
+      "writes": [
+        "README.md"
+      ],
+      "minutes": 10,
+      "tools": {
+        "node": "24.23.0"
+      }
+    },
     "neutral": {
       "run": [
         ["cmake","-P",{"source":".github/actions/neutral/shared.cmake"},{"setting":"NEUTRAL_NAMES"}]
@@ -18,18 +30,6 @@
       "minutes": 10,
       "tools": {
         "cmake": "4.4.4"
-      }
-    },
-    "readme": {
-      "run": [
-        ["node",{"source":".github/actions/generate-readme/generate-readme.ts"},"--offline","--repository","forebay/forebay-library","--output","README.md"]
-      ],
-      "writes": [
-        "README.md"
-      ],
-      "minutes": 10,
-      "tools": {
-        "node": "24.23.0"
       }
     }
   }
